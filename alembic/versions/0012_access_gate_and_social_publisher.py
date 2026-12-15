@@ -1,6 +1,6 @@
 """Add access_invite_codes, waitlist_requests, pending_moderation_items, and watcher social-to-channel columns.
 
-Revision ID: 0012_access_gate_and_social_publisher
+Revision ID: 0012_access_social_publisher
 Revises: 0011_bridges_groups_community
 Create Date: 2026-12-11 10:05:00
 """
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0012_access_gate_and_social_publisher"
+revision = "0012_access_social_publisher"
 down_revision = "0011_bridges_groups_community"
 branch_labels = None
 depends_on = None

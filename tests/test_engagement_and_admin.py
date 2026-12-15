@@ -150,7 +150,12 @@ def test_alembic_upgrade_head_on_fresh_sqlite(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{db_path}")
     get_settings.cache_clear()
 
+    from alembic.script import ScriptDirectory
+
     cfg = Config("alembic.ini")
+    scripts = ScriptDirectory.from_config(cfg)
+    for rev in scripts.walk_revisions():
+        assert len(rev.revision) <= 32, f"Alembic revision ID exceeds VARCHAR(32): {rev.revision}"
     command.upgrade(cfg, "head")
     assert db_path.exists()
     get_settings.cache_clear()

@@ -183,7 +183,7 @@ Datacenter VPS IPs are frequently rate-limited or flagged by **YouTube**, **Inst
   3. **Custom Outbound Tunnel** (`OUTBOUND_PROXY_URL`, e.g., Gluetun / external SOCKS5).
   4. **Cobalt / Piped API Failover** (`COBALT_API_URL`, `PIPED_API_URL`) when `yt-dlp` hits upstream blocks.
 - **Automatic Proxy Harvester & Speed Verification**:
-  - Enable `AUTO_PROXY_FETCH_ENABLED=true` (or toggle **به‌روزرسانی خودکار پروکسی** inside **Admin -> Proxies** or click **دریافت خودکار پروکسی**) to periodically fetch candidate proxies from `PROXY_FEED_URLS`, test them concurrently against TLS latency, prune dead nodes, and preserve manual proxies.
+  - Enable `AUTO_PROXY_FETCH_ENABLED=true` (or toggle **Auto Proxy Refresh** inside **Admin -> Proxies** or click **Auto-Fetch Proxies**) to periodically fetch candidate proxies from `PROXY_FEED_URLS`, test them concurrently against TLS latency, prune dead nodes, and preserve manual proxies.
 - **Circuit Breaker & Multi-Proxy Retry**:
   - On `429`, `403`, or bot-check errors, `download_orchestrator` automatically quarantines the offending proxy for `PROXY_COOLDOWN_SECONDS` (default `300s`, scaling on repeated failures) and retries on the next healthy proxy before failing the job.
 - **Humanized Request Throttling & Caching**:
