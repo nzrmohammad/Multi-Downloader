@@ -1,0 +1,9 @@
+{
+  "name": "MediaPulse — Multi-Downloader",
+  "short_name": "MediaPulse",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#6366f1",
+  "orientation": "portrait"
+}

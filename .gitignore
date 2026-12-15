@@ -1,0 +1,43 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment & local databases
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.session
+*.session-journal
+*cookies*.txt
+*.pem
+*.key
+data/
+logs/
+backups/
+
+# Node / Frontend build artifacts
+frontend/node_modules/
+bot/web/dist/
+dist/
+build/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Assistant workspace configuration
+.agents/
+skills-lock.json

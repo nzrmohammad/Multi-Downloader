@@ -1,0 +1,98 @@
+"""Viral Gift Drop giveaway links funded from wallet (or free by admins)."""
+
+from __future__ import annotations
+
+import secrets
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.config import get_settings
+from bot.db.models import GiftDropLink, User, utcnow
+from bot.db.repositories.wallet_repo import WalletRepository
+
+
+async def create_gift_drop(
+    session: AsyncSession,
+    creator_telegram_id: int,
+    *,
+    downloads_per_claim: int = 5,
+    max_claims: int = 1,
+    ttl_hours: int = 72,
+) -> GiftDropLink:
+    dl = max(1, min(100, int(downloads_per_claim)))
+    claims = max(1, min(50, int(max_claims)))
+    is_admin = creator_telegram_id in get_settings().ADMIN_IDS
+    unit_price = max(0, int(get_settings().GIFT_DROP_PRICE_PER_DOWNLOAD_TOMAN))
+    cost = 0 if is_admin else (dl * claims * unit_price)
+
+    if cost > 0:
+        wallet_repo = WalletRepository(session)
+        wallet = await wallet_repo.get_wallet(creator_telegram_id)
+        if wallet.balance < cost:
+            raise ValueError(f"موجودی کیف پول برای ساخت لینک هدیه کافی نیست ({cost:,} تومان نیاز است).")
+        await wallet_repo.adjust_balance(
+            creator_telegram_id,
+            -cost,
+            kind="gift_drop",
+            reference=f"drop:{dl}x{claims}",
+            note=f"ساخت لینک هدیه ({claims} نفر × {dl} دانلود)",
+        )
+
+    code = f"DROP-{secrets.token_hex(4).upper()}"
+    drop = GiftDropLink(
+        code=code,
+        creator_telegram_id=creator_telegram_id,
+        downloads_per_claim=dl,
+        max_claims=claims,
+        total_cost_toman=cost,
+        expires_at=utcnow() + timedelta(hours=max(1, ttl_hours)),
+    )
+    session.add(drop)
+    await session.flush()
+    return drop
+
+
+async def claim_gift_drop(session: AsyncSession, user: User, raw_code: str) -> dict:
+    code = (raw_code or "").strip().upper()
+    drop = (await session.execute(select(GiftDropLink).where(GiftDropLink.code == code))).scalar_one_or_none()
+    if drop is None or not drop.is_active:
+        return {"ok": False, "error": "این لینک هدیه نامعتبر یا غیرفعال است."}
+    if drop.expires_at is not None:
+        exp = drop.expires_at if drop.expires_at.tzinfo else drop.expires_at.replace(tzinfo=utcnow().tzinfo)
+        if exp <= utcnow():
+            return {"ok": False, "error": "مهلت دریافت این هدیه به پایان رسیده است."}
+    if drop.claimed_count >= drop.max_claims:
+        return {"ok": False, "error": "ظرفیت این لینک هدیه تکمیل شده است."}
+
+    claimers = [int(x) for x in (drop.claimers_json or [])]
+    if user.telegram_id in claimers:
+        return {"ok": False, "error": "شما قبلاً از این لینک هدیه استفاده کرده‌اید."}
+    if user.telegram_id == drop.creator_telegram_id and user.telegram_id not in get_settings().ADMIN_IDS:
+        return {"ok": False, "error": "نمی‌توانید لینک هدیه خودتان را دریافت کنید."}
+
+    claimers.append(user.telegram_id)
+    drop.claimers_json = claimers
+    drop.claimed_count += 1
+    if drop.claimed_count >= drop.max_claims:
+        drop.is_active = False
+
+    user.extra_quota_balance += drop.downloads_per_claim
+    await session.flush()
+    return {
+        "ok": True,
+        "code": drop.code,
+        "downloads_added": drop.downloads_per_claim,
+        "remaining_claims": max(0, drop.max_claims - drop.claimed_count),
+    }
+
+
+async def list_user_gift_drops(session: AsyncSession, creator_telegram_id: int) -> list[GiftDropLink]:
+    res = await session.execute(
+        select(GiftDropLink)
+        .where(GiftDropLink.creator_telegram_id == creator_telegram_id)
+        .order_by(GiftDropLink.created_at.desc())
+        .limit(20)
+    )
+    return list(res.scalars().all())

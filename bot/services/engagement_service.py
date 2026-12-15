@@ -1,0 +1,197 @@
+"""Engagement & support services: Lucky Wheel, Pay-for-Me shared links, and Support Tickets."""
+from __future__ import annotations
+
+import secrets
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.config import get_settings
+from bot.db.models import LuckyWheelSpin, SharedPaymentLink, SupportTicket, utcnow
+from bot.db.repositories.subscription_repo import SubscriptionRepository
+from bot.db.repositories.user_repo import UserRepository
+from bot.db.repositories.wallet_repo import WalletRepository
+
+WHEEL_PRIZES: tuple[tuple[str, int, str, int], ...] = (
+    ("bonus_downloads", 2, "🎁 +۲ دانلود رایگان امروز", 35),
+    ("bonus_downloads", 5, "🚀 +۵ دانلود رایگان امروز", 20),
+    ("wallet_toman", 5_000, "💰 ۵,۰۰۰ تومان شارژ کیف پول", 20),
+    ("wallet_toman", 15_000, "💎 ۱۵,۰۰۰ تومان شارژ کیف پول", 10),
+    ("wallet_toman", 30_000, "👑 ۳۰,۰۰۰ تومان جایزه ویژه", 5),
+    ("bonus_downloads", 1, "✨ +۱ دانلود هدیه", 10),
+)
+
+
+def _today_utc_start(tz_name: str) -> datetime:
+    tz = ZoneInfo(tz_name)
+    now_local = datetime.now(tz)
+    return now_local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+
+
+async def can_spin_wheel_today(session: AsyncSession, telegram_id: int) -> bool:
+    start = _today_utc_start(get_settings().TIMEZONE)
+    res = await session.execute(
+        select(LuckyWheelSpin.id).where(
+            LuckyWheelSpin.user_telegram_id == telegram_id,
+            LuckyWheelSpin.spun_at >= start,
+        )
+    )
+    return res.scalar_one_or_none() is None
+
+
+async def spin_lucky_wheel(session: AsyncSession, telegram_id: int) -> dict:
+    if not await can_spin_wheel_today(session, telegram_id):
+        return {"ok": False, "error": "شما امروز گردونه شانس را چرخانده‌اید! فردا دوباره سر بزنید."}
+
+    weights = [p[3] for p in WHEEL_PRIZES]
+    total = sum(weights)
+    pick = secrets.randbelow(total)
+    cumulative = 0
+    chosen = WHEEL_PRIZES[0]
+    for prize in WHEEL_PRIZES:
+        cumulative += prize[3]
+        if pick < cumulative:
+            chosen = prize
+            break
+
+    reward_type, reward_value, label, _ = chosen
+    user = await UserRepository(session).get_or_create(telegram_id)
+    if reward_type == "bonus_downloads":
+        user.bonus_daily_downloads += reward_value
+    elif reward_type == "wallet_toman":
+        await WalletRepository(session).adjust_balance(
+            telegram_id,
+            reward_value,
+            kind="wheel",
+            reference="lucky_wheel",
+            note=label,
+        )
+
+    spin = LuckyWheelSpin(
+        user_telegram_id=telegram_id,
+        reward_type=reward_type,
+        reward_value=reward_value,
+        label=label,
+    )
+    session.add(spin)
+    await session.flush()
+    return {
+        "ok": True,
+        "reward_type": reward_type,
+        "reward_value": reward_value,
+        "label": label,
+    }
+
+
+async def create_shared_payment_link(
+    session: AsyncSession,
+    creator_telegram_id: int,
+    plan_id: int,
+) -> dict:
+    plan = await SubscriptionRepository(session).get_plan(plan_id)
+    if plan is None or not plan.is_active:
+        return {"ok": False, "error": "پلن یافت نشد."}
+    code = f"PAY{secrets.token_hex(4).upper()}"
+    row = SharedPaymentLink(
+        code=code,
+        creator_telegram_id=creator_telegram_id,
+        plan_id=plan.id,
+        amount=plan.price_toman,
+        status="pending",
+    )
+    session.add(row)
+    await session.flush()
+    return {"ok": True, "code": code, "amount": plan.price_toman, "plan_name": plan.name_fa}
+
+
+async def settle_shared_payment_link(
+    session: AsyncSession,
+    code: str,
+    payer_telegram_id: int,
+) -> dict:
+    clean = code.strip().upper()
+    res = await session.execute(select(SharedPaymentLink).where(SharedPaymentLink.code == clean))
+    link = res.scalar_one_or_none()
+    if link is None or link.status != "pending":
+        return {"ok": False, "error": "این لینک پرداخت معتبر نیست یا قبلاً پرداخت شده است."}
+
+    sub_repo = SubscriptionRepository(session)
+    wallet_repo = WalletRepository(session)
+    plan = await sub_repo.get_plan(link.plan_id)
+    if plan is None:
+        return {"ok": False, "error": "پلن مرتبط یافت نشد."}
+
+    payer_wallet = await wallet_repo.get_wallet(payer_telegram_id)
+    if payer_wallet.balance < link.amount:
+        return {"ok": False, "error": f"موجودی کیف پول شما کافی نیست (نیاز: {link.amount:,} تومان)."}
+
+    upd = await session.execute(
+        update(SharedPaymentLink)
+        .where(SharedPaymentLink.id == link.id, SharedPaymentLink.status == "pending")
+        .values(status="paid", payer_telegram_id=payer_telegram_id, paid_at=utcnow())
+    )
+    if upd.rowcount != 1:
+        return {"ok": False, "error": "این لینک پرداخت معتبر نیست یا قبلاً پرداخت شده است."}
+
+    if link.amount > 0:
+        try:
+            payer_wallet = await wallet_repo.adjust_balance(
+                payer_telegram_id,
+                -link.amount,
+                kind="paylink",
+                reference=f"paylink:{clean}",
+                note=f"پرداخت اشتراکی برای کاربر {link.creator_telegram_id}",
+            )
+        except ValueError:
+            return {"ok": False, "error": f"موجودی کیف پول شما کافی نیست (نیاز: {link.amount:,} تومان)."}
+
+    await sub_repo.activate_plan(link.creator_telegram_id, plan)
+    await sub_repo.create_order(
+        telegram_id=link.creator_telegram_id,
+        plan=plan,
+        amount=link.amount,
+        coupon_code=f"PAYLINK:{clean}",
+    )
+    await session.refresh(link)
+    await session.flush()
+    return {
+        "ok": True,
+        "creator_telegram_id": link.creator_telegram_id,
+        "plan_name": plan.name_fa,
+        "amount": link.amount,
+        "new_balance": payer_wallet.balance,
+    }
+
+
+async def create_support_ticket(
+    session: AsyncSession,
+    user_telegram_id: int,
+    subject: str,
+    message: str,
+) -> SupportTicket:
+    ticket = SupportTicket(
+        user_telegram_id=user_telegram_id,
+        subject=subject.strip()[:120],
+        message=message.strip()[:2000],
+        status="open",
+    )
+    session.add(ticket)
+    await session.flush()
+    return ticket
+
+
+async def list_tickets(
+    session: AsyncSession,
+    user_telegram_id: int | None = None,
+    status: str | None = None,
+    limit: int = 30,
+) -> list[SupportTicket]:
+    stmt = select(SupportTicket).order_by(SupportTicket.created_at.desc()).limit(limit)
+    if user_telegram_id is not None:
+        stmt = stmt.where(SupportTicket.user_telegram_id == user_telegram_id)
+    if status:
+        stmt = stmt.where(SupportTicket.status == status)
+    res = await session.execute(stmt)
+    return list(res.scalars().all())

@@ -1,0 +1,27 @@
+import type { LucideIcon } from "lucide-preact";
+
+export type IosTileColor = "green" | "blue" | "pink" | "cyan" | "indigo" | "amber" | "violet";
+
+const TILE_CLASSES: Record<IosTileColor, string> = {
+  green: "ios-tile ios-tile-green",
+  blue: "ios-tile ios-tile-blue",
+  pink: "ios-tile ios-tile-pink",
+  cyan: "ios-tile ios-tile-cyan",
+  indigo: "ios-tile ios-tile-indigo",
+  amber: "ios-tile ios-tile-amber",
+  violet: "ios-tile ios-tile-violet",
+};
+
+interface Props {
+  color: IosTileColor;
+  icon: LucideIcon;
+  size?: number;
+}
+
+export function IosTile({ color, icon: Icon, size = 16 }: Props) {
+  return (
+    <span class={TILE_CLASSES[color]}>
+      <Icon size={size} strokeWidth={2.2} />
+    </span>
+  );
+}

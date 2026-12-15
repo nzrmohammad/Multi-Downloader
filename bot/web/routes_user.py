@@ -1,0 +1,2311 @@
+"""User API endpoints for Telegram Mini App (Analyze, Download, Library, Wallet, Plans, SSE)."""
+from __future__ import annotations
+
+import asyncio
+import io
+import shutil
+import uuid
+from pathlib import Path
+
+from aiohttp import web
+
+from bot.common.helpers import sanitize_url_tracking
+from bot.config import get_settings
+from bot.db.repositories.download_repo import DownloadRepository
+from bot.db.repositories.session_repo import SessionPoolRepository
+from bot.db.repositories.subscription_repo import SubscriptionRepository
+from bot.db.repositories.user_repo import UserRepository
+from bot.db.repositories.wallet_repo import WalletRepository
+from bot.downloaders.base import DownloadContext
+from bot.downloaders.registry import get_registry
+from bot.downloaders.session_pool import InstagramSessionManager
+from bot.handlers.downloader import QueueCapError, enqueue_download
+from bot.handlers.payment_stars import create_stars_invoice_link
+from bot.services.addons_and_reseller import (
+    buy_addon_pack,
+    create_reseller_key,
+    list_addon_packs,
+    list_reseller_keys,
+)
+from bot.services.admin_notifier import notify_admin_topic
+from bot.services.age_gate import verify_jalali_age_18_plus
+from bot.services.bank_bins import lookup_bank_name
+from bot.services.channel_publisher_service import (
+    cancel_scheduled_post,
+    list_scheduled_posts,
+    schedule_channel_post,
+)
+from bot.services.cloud_export_service import (
+    build_signed_export_url,
+    push_job_to_export_webhook,
+    sync_file_to_cloud_url,
+    verify_export_token,
+)
+from bot.services.crypto_gateway import create_crypto_invoice, get_enabled_crypto_coins
+from bot.services.download_orchestrator import send_cached_or_file
+from bot.services.engagement_service import (
+    can_spin_wheel_today,
+    create_shared_payment_link,
+    create_support_ticket,
+    list_tickets,
+    spin_lucky_wheel,
+)
+from bot.services.image_tools import extract_text_ocr, remove_image_background
+from bot.services.loyalty_service import get_user_loyalty_status
+from bot.services.music_search import search_music
+from bot.services.provider_health import report_user_outage
+from bot.services.proxy_service import acquire_healthy_proxy
+from bot.services.purchase_service import purchase_subscription
+from bot.services.quota_service import resolve_entitlements
+from bot.services.referral_service import (
+    get_referral_leaderboard,
+    get_referral_summary,
+    redeem_gift_code,
+)
+from bot.services.team_service import add_team_member, list_team_members, remove_team_member
+from bot.services.watcher_service import create_watcher, delete_watcher, list_watchers
+from bot.web.auth import create_web_session_token, require_user, verify_web_otp_code
+
+
+def setup_user_routes(app: web.Application) -> None:
+    app.router.add_post("/api/auth/webcode", handle_webcode_login)
+    app.router.add_get("/api/user/me", handle_me)
+    app.router.add_post("/api/user/analyze", handle_analyze)
+    app.router.add_post("/api/user/download", handle_download)
+    app.router.add_post("/api/user/download-batch", handle_download_batch)
+    app.router.add_get("/api/user/music-search", handle_music_search)
+    app.router.add_get("/api/user/trending", handle_trending)
+    app.router.add_get("/api/user/scheduled-posts", handle_list_scheduled_posts)
+    app.router.add_post("/api/user/scheduled-posts", handle_create_scheduled_post)
+    app.router.add_delete("/api/user/scheduled-posts/{post_id}", handle_delete_scheduled_post)
+    app.router.add_post("/api/user/tools/ocr", handle_tool_ocr)
+    app.router.add_post("/api/user/tools/removebg", handle_tool_removebg)
+    app.router.add_get("/api/user/jobs", handle_list_jobs)
+    app.router.add_get("/api/user/jobs/{job_uid}/stream", handle_stream_job)
+    app.router.add_post("/api/user/jobs/{job_uid}/resend", handle_resend_job)
+    app.router.add_post("/api/user/jobs/{job_uid}/cancel", handle_cancel_job)
+    app.router.add_post("/api/user/jobs/{job_uid}/export", handle_export_job)
+    app.router.add_post("/api/user/jobs/{job_uid}/cloud-sync", handle_cloud_sync_job)
+    app.router.add_get("/api/public/export/{job_uid}", handle_public_export)
+    app.router.add_get("/api/user/collections", handle_list_collections)
+    app.router.add_post("/api/user/collections", handle_create_collection)
+    app.router.add_post("/api/user/collections/{col_id}/toggle", handle_toggle_collection_item)
+    app.router.add_post("/api/user/collections/{col_id}/publish", handle_publish_collection)
+    app.router.add_post("/api/user/collections/{col_id}/upvote", handle_upvote_collection)
+    app.router.add_get("/api/user/collections/community", handle_list_community_collections)
+    app.router.add_get("/api/public/mix/{slug}", handle_public_mix)
+    app.router.add_delete("/api/user/collections/{col_id}", handle_delete_collection)
+    app.router.add_get("/api/user/bridges", handle_list_bridges)
+    app.router.add_post("/api/user/bridges", handle_create_bridge)
+    app.router.add_post("/api/user/bridges/{bid}/toggle", handle_toggle_bridge)
+    app.router.add_delete("/api/user/bridges/{bid}", handle_delete_bridge)
+    app.router.add_get("/api/user/groups", handle_list_groups)
+    app.router.add_post("/api/user/groups", handle_upsert_group)
+    app.router.add_get("/api/user/gift-drops", handle_list_gift_drops)
+    app.router.add_post("/api/user/gift-drops", handle_create_gift_drop)
+    app.router.add_post("/api/user/gift-drops/claim", handle_claim_gift_drop)
+    app.router.add_get("/api/user/reports", handle_user_report)
+    app.router.add_get("/api/user/reports/export.csv", handle_user_report_csv)
+    app.router.add_get("/api/user/reports/card", handle_user_wrapped_card)
+    app.router.add_post("/api/user/studio/cover", handle_studio_cover)
+    app.router.add_post("/api/user/studio/article-podcast", handle_studio_article_podcast)
+    app.router.add_post("/api/user/studio/reel", handle_studio_reel)
+    app.router.add_get("/api/user/watchers", handle_list_watchers)
+    app.router.add_post("/api/user/watchers", handle_create_watcher)
+    app.router.add_post("/api/user/watchers/{watcher_id}/config", handle_update_watcher_config)
+    app.router.add_post("/api/user/watchers/{watcher_id}/flush-digest", handle_flush_digest)
+    app.router.add_get("/api/user/watchers/bundles", handle_list_bundles)
+    app.router.add_post("/api/user/watchers/bundles/{bundle_id}/install", handle_install_bundle)
+    app.router.add_get("/api/user/moderation", handle_list_moderation)
+    app.router.add_post("/api/user/moderation/{mod_id}/decide", handle_decide_moderation)
+    app.router.add_get("/api/user/invites", handle_list_user_invites)
+    app.router.add_post("/api/user/invites", handle_create_user_invite)
+    app.router.add_post("/api/user/invites/redeem", handle_redeem_user_invite)
+    app.router.add_delete("/api/user/watchers/{watcher_id}", handle_delete_watcher)
+    app.router.add_get("/api/user/referral", handle_referral_info)
+    app.router.add_post("/api/user/gifts/redeem", handle_redeem_gift)
+    app.router.add_get("/api/user/team", handle_list_team)
+    app.router.add_post("/api/user/team", handle_add_team_member)
+    app.router.add_delete("/api/user/team/{member_id}", handle_remove_team_member)
+    app.router.add_post("/api/user/assets", handle_upload_asset)
+    app.router.add_delete("/api/user/assets/{kind}", handle_delete_asset)
+    app.router.add_post("/api/user/plans/buy", handle_buy_plan)
+    app.router.add_post("/api/user/addons/buy", handle_buy_addon)
+    app.router.add_post("/api/user/reseller-keys", handle_create_reseller_key)
+    app.router.add_delete("/api/user/reseller-keys/{key_id}", handle_delete_reseller_key)
+    app.router.add_post("/api/user/paylinks", handle_create_paylink)
+    app.router.add_post("/api/user/wallet/topup", handle_create_topup)
+    app.router.add_post("/api/user/wallet/stars-invoice", handle_stars_invoice)
+    app.router.add_post("/api/user/wallet/crypto-invoice", handle_crypto_invoice)
+    app.router.add_post("/api/user/settings", handle_update_settings)
+    app.router.add_post("/api/user/verify-age", handle_verify_age)
+    app.router.add_post("/api/user/providers/{platform_id}/report-outage", handle_report_outage)
+    app.router.add_post("/api/user/ig-cookie", handle_save_ig_cookie)
+    app.router.add_get("/api/user/wheel", handle_wheel_status)
+    app.router.add_post("/api/user/wheel/spin", handle_wheel_spin)
+    app.router.add_get("/api/user/tickets", handle_list_tickets)
+    app.router.add_post("/api/user/tickets", handle_create_ticket)
+    app.router.add_get("/api/user/progress", handle_progress_sse)
+
+
+async def _resolve_bot_username(bot) -> str:
+    if bot is None:
+        return ""
+    try:
+        me_obj = await bot.me()
+        uname = getattr(me_obj, "username", "")
+        return uname if isinstance(uname, str) else ""
+    except Exception:
+        return ""
+
+
+async def handle_me(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    settings = get_settings()
+    sf = request.app["session_factory"]
+    bot = request.app.get("bot")
+    cache = request.app.get("cache")
+
+    async with sf() as session:
+        user_repo = UserRepository(session)
+        sub_repo = SubscriptionRepository(session)
+        wallet_repo = WalletRepository(session)
+        pool_repo = SessionPoolRepository(session)
+
+        await sub_repo.ensure_default_plans()
+        user = await user_repo.get_or_create(
+            tg_id,
+            tg_user.get("username"),
+            f"{tg_user.get('first_name', '')} {tg_user.get('last_name', '')}".strip() or None,
+            settings.DEFAULT_LANGUAGE,
+        )
+        from bot.services.streak_service import record_daily_activity
+
+        streak_res = await record_daily_activity(session, user, bot=bot)
+        streak_info = streak_res["streak"]
+        ent = await resolve_entitlements(session, tg_id)
+        wallet = await wallet_repo.get_wallet(tg_id)
+        ledger = await wallet_repo.list_ledger(tg_id, limit=10)
+        reseller_keys = await list_reseller_keys(session, tg_id)
+
+        bot_uname = await _resolve_bot_username(bot)
+        ref_summary = await get_referral_summary(session, tg_id, bot_uname)
+        loyalty_info = await get_user_loyalty_status(session, tg_id)
+        team_members = await list_team_members(session, tg_id)
+        from bot.services.access_policy_service import get_access_policy, is_user_invite_authorized
+
+        access_policy = await get_access_policy(session)
+        invite_authorized = await is_user_invite_authorized(session, tg_id)
+
+        # FastCache for semi-static catalog data (plans, add-ons, providers)
+        catalog = await cache.get_json("catalog:v1") if cache is not None else None
+        if catalog is None:
+            plans_rows = await sub_repo.list_plans(active_only=True)
+            addons_rows = await list_addon_packs(session)
+            provider_rows = await pool_repo.list_providers()
+            providers_db = {p.platform_id: p.is_enabled for p in provider_rows}
+            health_db = {p.platform_id: p.health_status for p in provider_rows}
+            catalog = {
+                "plans": [
+                    {
+                        "id": p.id,
+                        "slug": p.slug,
+                        "name_fa": p.name_fa,
+                        "name_en": p.name_en,
+                        "description_fa": p.description_fa,
+                        "description_en": p.description_en,
+                        "price_toman": p.price_toman,
+                        "duration_days": p.duration_days,
+                        "daily_quota": p.daily_quota,
+                        "max_file_mb": p.max_file_mb,
+                        "max_quality": p.max_quality,
+                        "allow_private_ig": p.allow_private_ig,
+                        "priority_queue": p.priority_queue,
+                    }
+                    for p in plans_rows
+                ],
+                "addon_packs": [
+                    {
+                        "id": a.id,
+                        "slug": a.slug,
+                        "name_fa": a.name_fa,
+                        "name_en": a.name_en,
+                        "downloads_count": a.downloads_count,
+                        "price_toman": a.price_toman,
+                    }
+                    for a in addons_rows
+                ],
+                "providers": get_registry().describe_all(
+                    providers_db,
+                    health_map=health_db,
+                    include_adult=settings.ADULT_ENABLED,
+                ),
+            }
+            if cache is not None:
+                await cache.set_json("catalog:v1", catalog, ttl_seconds=30)
+
+        await session.commit()
+
+    return web.json_response(
+        {
+            "ok": True,
+            "app_name": settings.APP_NAME,
+            "bot_username": bot_uname,
+            "is_admin": tg_id in settings.ADMIN_IDS,
+            "adult_enabled": settings.ADULT_ENABLED,
+            "user": {
+                "telegram_id": user.telegram_id,
+                "username": user.username,
+                "full_name": user.full_name,
+                "phone_number": user.phone_number,
+                "phone_verified": bool(user.phone_number),
+                "is_age_verified": bool(user.is_age_verified),
+                "language": user.language,
+                "presets": user.presets_json or {},
+                "ui_preferences": user.ui_preferences_json or {},
+            },
+            "entitlements": {
+                "plan_name": ent.plan_name,
+                "is_paid": ent.is_paid,
+                "daily_quota": ent.daily_quota,
+                "used_today": ent.used_today,
+                "remaining_today": ent.remaining_today,
+                "extra_quota_balance": ent.extra_quota_balance,
+                "max_file_mb": ent.max_file_mb,
+                "max_quality": ent.max_quality,
+                "allow_playlist": ent.allow_playlist,
+                "allow_format_convert": ent.allow_format_convert,
+                "allow_private_ig": ent.allow_private_ig,
+                "allow_ai_tools": ent.allow_ai_tools,
+                "priority_queue": ent.priority_queue,
+                "is_team_member": ent.is_team_member,
+                "happy_hour_active": ent.happy_hour_active,
+                "happy_hour_mode": ent.happy_hour_mode,
+                "expires_at": ent.expires_at,
+            },
+            "wallet": {
+                "balance": wallet.balance,
+                "card_number": settings.CARD_NUMBER,
+                "card_holder": settings.CARD_HOLDER,
+                "bank_name": lookup_bank_name(settings.CARD_NUMBER, user.language),
+                "min_topup": settings.TOPUP_MIN_AMOUNT,
+                "max_topup": settings.TOPUP_MAX_AMOUNT,
+                "stars_enabled": settings.STARS_ENABLED,
+                "stars_rate_toman": settings.STARS_RATE_TOMAN,
+                "crypto_coins": get_enabled_crypto_coins(),
+                "ledger": [
+                    {
+                        "id": entry.id,
+                        "delta": entry.delta,
+                        "balance_after": entry.balance_after,
+                        "kind": entry.kind,
+                        "note": entry.note,
+                        "created_at": entry.created_at.isoformat(),
+                    }
+                    for entry in ledger
+                ],
+            },
+            "referral": ref_summary,
+            "loyalty": loyalty_info,
+            "streak": streak_info,
+            "system_status": {
+                "maintenance_mode": bool(access_policy.get("maintenance_mode")),
+                "maintenance_message": str(access_policy.get("maintenance_message") or ""),
+                "maintenance_eta": str(access_policy.get("maintenance_eta") or ""),
+                "drain_mode": bool(access_policy.get("drain_mode")),
+                "invite_only": bool(access_policy.get("invite_only")),
+                "invite_authorized": bool(invite_authorized),
+                "vip_only_mode": bool(access_policy.get("vip_only_mode")),
+            },
+            "team_members": team_members,
+            "plans": catalog["plans"],
+            "providers": catalog["providers"],
+            "addon_packs": catalog["addon_packs"],
+            "reseller_keys": [
+                {
+                    "id": k.id,
+                    "name": k.name,
+                    "key_prefix": k.key_prefix,
+                    "requests_count": k.requests_count,
+                    "is_active": k.is_active,
+                }
+                for k in reseller_keys
+            ],
+        }
+    )
+
+
+async def _ensure_provider_allowed(
+    session,
+    provider,
+    user,
+    settings,
+) -> tuple[int, str] | None:
+    """Enforce provider enable switch and 18+ age-verification uniformly."""
+    if provider.requires_age_verification:
+        if not settings.ADULT_ENABLED:
+            return 403, "این بخش غیرفعال است."
+        if not user.is_age_verified:
+            return 403, "ابتدا تایید سن ۱۸+ را در تنظیمات انجام دهید."
+    cfg = await SessionPoolRepository(session).get_provider(provider.platform_id)
+    if cfg is not None and not cfg.is_enabled:
+        return 403, "این سرویس موقتاً غیرفعال است."
+    return None
+
+
+async def handle_analyze(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    url = sanitize_url_tracking(str(body.get("url") or "").strip())
+    if not url:
+        return web.json_response({"ok": False, "error": "لینک وارد نشده است."}, status=400)
+
+    provider = get_registry().match_url(url)
+    if provider is None:
+        return web.json_response({"ok": False, "error": "این پلتفرم پشتیبانی نمی‌شود."}, status=400)
+
+    settings = get_settings()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        prov_err = await _ensure_provider_allowed(session, provider, user, settings)
+        if prov_err is not None:
+            return web.json_response({"ok": False, "error": prov_err[1]}, status=prov_err[0])
+        ent = await resolve_entitlements(session, tg_id)
+        work_dir = settings.temp_dir_path / f"probe_{uuid.uuid4().hex[:8]}"
+        work_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            ctx = DownloadContext(work_dir=work_dir)
+            if provider.platform_id == "instagram":
+                auth = await InstagramSessionManager(session).acquire_for_job(
+                    work_dir, tg_id, prefer_personal=ent.allow_private_ig
+                )
+                if auth:
+                    ctx.cookies_file = auth.cookies_file
+                    ctx.proxy_url = auth.proxy_url
+            if not ctx.proxy_url:
+                ctx.proxy_url = await acquire_healthy_proxy(session)
+            meta = await provider.extract(url, ctx)
+            await session.commit()
+        except Exception as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
+    return web.json_response(
+        {
+            "ok": True,
+            "platform": meta.platform,
+            "display_name": provider.display_name,
+            "accent_color": provider.accent_color,
+            "media_id": meta.media_id,
+            "title": meta.title,
+            "author": meta.author,
+            "thumbnail_url": meta.thumbnail_url,
+            "duration_sec": meta.duration_sec,
+            "is_playlist": meta.is_playlist,
+            "requires_auth": meta.requires_auth,
+            "entries": [
+                {
+                    "id": e.id,
+                    "title": e.title,
+                    "url": e.url,
+                    "duration_sec": e.duration_sec,
+                    "thumbnail_url": e.thumbnail_url,
+                }
+                for e in meta.entries
+            ],
+            "qualities": [
+                {
+                    "id": q.id,
+                    "label": q.label,
+                    "ext": q.ext,
+                    "filesize_mb": q.filesize_mb,
+                    "allowed": ent.is_quality_allowed(q.id),
+                }
+                for q in meta.qualities
+            ],
+            "formats": list(provider.capabilities.supported_formats),
+        }
+    )
+
+
+async def handle_download(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    url = sanitize_url_tracking(str(body.get("url") or "").strip())
+    quality = str(body.get("quality") or "best")
+    target_format = str(body.get("target_format") or "original")
+    media_id = body.get("media_id")
+    title = body.get("title")
+    thumbnail_url = body.get("thumbnail_url")
+    options_json = {}
+    if body.get("trim_start") is not None:
+        options_json["trim_start"] = max(0, int(body["trim_start"]))
+    if body.get("trim_end") is not None:
+        options_json["trim_end"] = max(0, int(body["trim_end"]))
+    if (
+        "trim_start" in options_json
+        and "trim_end" in options_json
+        and options_json["trim_end"] <= options_json["trim_start"]
+    ):
+        return web.json_response({"ok": False, "error": "زمان پایان برش باید بزرگ‌تر از زمان شروع باشد."}, status=400)
+    if body.get("compress_mb") is not None:
+        options_json["compress_mb"] = max(1, int(body["compress_mb"]))
+    if body.get("burn_subtitles"):
+        options_json["burn_subtitles"] = True
+        options_json["subtitle_langs"] = str(body.get("subtitle_langs") or "fa,en")[:24]
+    if body.get("audio_fx") in (
+        "karaoke",
+        "vocal_remove",
+        "vocal_extract",
+        "voice_enhance",
+        "nightcore",
+        "slowed_reverb",
+        "bass_boost",
+    ):
+        options_json["audio_fx"] = body["audio_fx"]
+    if body.get("gif_caption"):
+        options_json["gif_caption"] = str(body["gif_caption"])[:60]
+    if body.get("auto_split"):
+        options_json["auto_split"] = True
+    if body.get("live_duration_sec") is not None:
+        options_json["live_duration_sec"] = max(10, min(3600, int(body["live_duration_sec"])))
+    explicit_privacy = body.get("privacy_clean")
+    use_logo_overlay = bool(body.get("use_logo_overlay", False))
+    use_intro_outro = bool(body.get("use_intro_outro", False))
+
+    provider = get_registry().match_url(url)
+    if provider is None:
+        return web.json_response({"ok": False, "error": "لینک پشتیبانی نمی‌شود."}, status=400)
+
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    settings = get_settings()
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        prov_err = await _ensure_provider_allowed(session, provider, user, settings)
+        if prov_err is not None:
+            return web.json_response({"ok": False, "error": prov_err[1]}, status=prov_err[0])
+        ent = await resolve_entitlements(session, tg_id)
+        from bot.services.access_policy_service import evaluate_download_access_gate
+
+        gate_status, gate_err = await evaluate_download_access_gate(
+            session, tg_id, ent, check_maintenance=True, check_invite=True
+        )
+        if gate_err:
+            return web.json_response({"ok": False, "error": gate_err}, status=gate_status)
+        if not ent.can_download:
+            return web.json_response({"ok": False, "error": "سهمیه روزانه شما تکمیل شده است."}, status=403)
+        if not ent.is_quality_allowed(quality):
+            return web.json_response({"ok": False, "error": f"سقف کیفیت پلن شما {ent.max_quality} است."}, status=403)
+
+        presets = user.presets_json or {}
+        if target_format in ("", "auto"):
+            plat_defaults = presets.get("platform_defaults") or {}
+            target_format = str(plat_defaults.get(provider.platform_id) or "original")
+        strip_caption = bool(presets.get("strip_caption", False))
+        if explicit_privacy is not None:
+            options_json["privacy_clean"] = bool(explicit_privacy)
+        elif presets.get("privacy_clean"):
+            options_json["privacy_clean"] = True
+        wm = str(presets.get("watermark_text") or "").strip()
+        if wm:
+            options_json["watermark_text"] = wm
+        if use_logo_overlay and presets.get("overlay_logo_path"):
+            options_json["overlay_logo_path"] = str(presets["overlay_logo_path"])
+        if use_intro_outro:
+            if presets.get("intro_clip_path"):
+                options_json["intro_clip_path"] = str(presets["intro_clip_path"])
+            if presets.get("outro_clip_path"):
+                options_json["outro_clip_path"] = str(presets["outro_clip_path"])
+        try:
+            job_uid = await enqueue_download(
+                bot=bot,
+                session=session,
+                user_id=tg_id,
+                platform=provider.platform_id,
+                url=url,
+                quality=quality,
+                target_format=target_format,
+                media_id=media_id,
+                title=title,
+                thumbnail_url=thumbnail_url,
+                strip_caption=strip_caption,
+                options_json=options_json,
+                priority=ent.priority_queue,
+                lang=user.language or "fa",
+                quota_ent=ent,
+            )
+        except QueueCapError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=429)
+        await session.commit()
+
+    return web.json_response({"ok": True, "job_uid": job_uid})
+
+
+async def handle_download_batch(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    items = body.get("items") or []
+    target_format = str(body.get("target_format") or "mp3")
+    quality = str(body.get("quality") or "mp3")
+    if not items:
+        return web.json_response({"ok": False, "error": "آیتمی انتخاب نشده است."}, status=400)
+
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    job_uids: list[str] = []
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        ent = await resolve_entitlements(session, tg_id)
+        from bot.services.access_policy_service import evaluate_download_access_gate
+
+        gate_status, gate_err = await evaluate_download_access_gate(
+            session, tg_id, ent, check_maintenance=True, check_invite=True
+        )
+        if gate_err:
+            return web.json_response({"ok": False, "error": gate_err}, status=gate_status)
+        if not ent.allow_playlist:
+            return web.json_response({"ok": False, "error": "دانلود دسته‌ای پلی‌لیست ویژه کاربران اشتراکی است."}, status=403)
+        if not ent.can_download:
+            return web.json_response({"ok": False, "error": "سهمیه روزانه شما تکمیل شده است."}, status=403)
+        if not ent.is_quality_allowed(quality):
+            return web.json_response({"ok": False, "error": f"سقف کیفیت پلن شما {ent.max_quality} است."}, status=403)
+        settings = get_settings()
+        strip_caption = bool((user.presets_json or {}).get("strip_caption", False))
+        pack_zip = bool(body.get("pack_zip", False))
+        if pack_zip:
+            urls: list[str] = []
+            for it in items[:15]:
+                cand_url = sanitize_url_tracking(str(it.get("url") or "").strip())
+                if not cand_url:
+                    continue
+                cand_prov = get_registry().match_url(cand_url)
+                if cand_prov is not None:
+                    prov_err = await _ensure_provider_allowed(session, cand_prov, user, settings)
+                    if prov_err is not None:
+                        continue
+                urls.append(cand_url)
+            if urls:
+                first_prov = get_registry().match_url(urls[0])
+                uid = await enqueue_download(
+                    bot=bot,
+                    session=session,
+                    user_id=tg_id,
+                    platform=first_prov.platform_id if first_prov else "youtube",
+                    url=urls[0],
+                    quality=quality,
+                    target_format="zip",
+                    title=f"Playlist ZIP ({len(urls)} items)",
+                    strip_caption=strip_caption,
+                    options_json={
+                        "batch_urls": urls,
+                        "batch_inner_format": target_format,
+                        "privacy_clean": bool((user.presets_json or {}).get("privacy_clean", False)),
+                    },
+                    priority=ent.priority_queue,
+                    enforce_cap=False,
+                    lang=user.language or "fa",
+                    quota_ent=ent,
+                )
+                job_uids.append(uid)
+                await session.commit()
+            return web.json_response({"ok": True, "job_uids": job_uids, "count": len(job_uids)})
+
+        for item in items[:25]:
+            cur_ent = await resolve_entitlements(session, tg_id)
+            if not cur_ent.can_download:
+                break
+            item_url = sanitize_url_tracking(str(item.get("url") or "").strip())
+            provider = get_registry().match_url(item_url)
+            if provider is None:
+                continue
+            prov_err = await _ensure_provider_allowed(session, provider, user, settings)
+            if prov_err is not None:
+                continue
+            uid = await enqueue_download(
+                bot=bot,
+                session=session,
+                user_id=tg_id,
+                platform=provider.platform_id,
+                url=item_url,
+                quality=quality,
+                target_format=target_format,
+                media_id=item.get("id"),
+                title=item.get("title"),
+                thumbnail_url=item.get("thumbnail_url"),
+                strip_caption=strip_caption,
+                priority=cur_ent.priority_queue,
+                enforce_cap=False,
+                lang=user.language or "fa",
+                quota_ent=cur_ent,
+            )
+            job_uids.append(uid)
+        if job_uids:
+            await session.commit()
+    return web.json_response({"ok": True, "job_uids": job_uids, "count": len(job_uids)})
+
+
+async def handle_music_search(request: web.Request) -> web.Response:
+    require_user(request)
+    q = str(request.query.get("q") or "").strip()
+    kind = str(request.query.get("kind") or "music").strip().lower()
+    if kind not in ("music", "video", "podcast", "docs"):
+        kind = "music"
+    if len(q) < 2:
+        return web.json_response({"ok": True, "hits": []})
+    hits = await search_music(q, limit=6, kind=kind)
+    return web.json_response(
+        {
+            "ok": True,
+            "hits": [
+                {
+                    "id": h.id,
+                    "title": h.title,
+                    "artist": h.artist,
+                    "duration_sec": h.duration_sec,
+                    "thumbnail_url": h.thumbnail_url,
+                    "url": h.url,
+                    "kind": h.kind,
+                }
+                for h in hits
+            ],
+        }
+    )
+
+
+async def handle_webcode_login(request: web.Request) -> web.Response:
+    body = await request.json()
+    code = str(body.get("code") or "").strip()
+    user_data = await verify_web_otp_code(request.app.get("cache"), code)
+    if not user_data:
+        return web.json_response({"ok": False, "error": "کد ورود نامعتبر یا منقضی شده است."}, status=401)
+    token = create_web_session_token(user_data)
+    return web.json_response({"ok": True, "token": token, "user": user_data})
+
+
+async def handle_trending(request: web.Request) -> web.Response:
+    require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        items = await DownloadRepository(session).get_trending_media(days=7, limit=8)
+    return web.json_response({"ok": True, "trending": items})
+
+
+async def handle_list_scheduled_posts(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        posts = await list_scheduled_posts(session, tg_id)
+    return web.json_response(
+        {
+            "ok": True,
+            "posts": [
+                {
+                    "id": p.id,
+                    "target_chat_id": p.target_chat_id,
+                    "job_uid": p.job_uid,
+                    "caption": p.caption,
+                    "publish_at": p.publish_at.isoformat(),
+                    "status": p.status,
+                }
+                for p in posts
+            ],
+        }
+    )
+
+
+async def handle_create_scheduled_post(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await schedule_channel_post(
+            session,
+            user_telegram_id=tg_id,
+            target_chat_id=str(body.get("target_chat_id") or ""),
+            job_uid=str(body.get("job_uid") or ""),
+            delay_minutes=int(body.get("delay_minutes") or 30),
+            caption=str(body.get("caption") or ""),
+        )
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+        p = res["post"]
+    return web.json_response({"ok": True, "id": p.id, "publish_at": p.publish_at.isoformat()})
+
+
+async def handle_delete_scheduled_post(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    post_id = int(request.match_info["post_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await cancel_scheduled_post(session, post_id, tg_id)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+async def handle_list_jobs(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    platform = request.query.get("platform") or None
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        repo = DownloadRepository(session)
+        jobs = await repo.list_user_jobs(tg_id, limit=40, platform=platform)
+        positions = await repo.get_queue_positions()
+    return web.json_response(
+        {
+            "ok": True,
+            "active_queue_total": len(positions),
+            "jobs": [
+                {
+                    "job_uid": j.job_uid,
+                    "platform": j.platform,
+                    "title": j.title or j.source_url,
+                    "source_url": j.source_url,
+                    "thumbnail_url": j.thumbnail_url,
+                    "quality": j.quality,
+                    "target_format": j.target_format,
+                    "media_type": j.media_type,
+                    "status": j.status,
+                    "progress": j.progress,
+                    "queue_position": positions.get(j.job_uid),
+                    "is_priority": bool((j.options_json or {}).get("priority", False)),
+                    "tags": list((j.options_json or {}).get("tags") or []),
+                    "file_size_bytes": j.file_size_bytes,
+                    "has_file_id": bool(j.telegram_file_id),
+                    "error_message": j.error_message,
+                    "created_at": j.created_at.isoformat(),
+                }
+                for j in jobs
+            ],
+        }
+    )
+
+
+async def handle_cancel_job(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        dl_repo = DownloadRepository(session)
+        ok = await dl_repo.cancel_job(job_uid, tg_id)
+        if not ok:
+            return web.json_response({"ok": False, "error": "امکان لغو این کار وجود ندارد."}, status=400)
+        from bot.services.quota_service import refund_job_extra_quota_if_needed
+
+        job = await dl_repo.get_by_uid(job_uid)
+        if job is not None:
+            await refund_job_extra_quota_if_needed(session, job)
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_referral_info(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    bot = request.app.get("bot")
+    uname = await _resolve_bot_username(bot)
+    async with sf() as session:
+        summary = await get_referral_summary(session, tg_id, uname)
+        leaders = await get_referral_leaderboard(session, limit=5)
+    return web.json_response({"ok": True, **summary, "leaderboard": leaders})
+
+
+async def _fetch_telegram_file_bytes(bot, file_id: str) -> bytes:
+    tg_file = await bot.get_file(file_id)
+    buf = io.BytesIO()
+    await bot.download_file(tg_file.file_path, destination=buf)
+    return buf.getvalue()
+
+
+def _infer_content_type(media_type: str | None, target_format: str | None) -> str:
+    fmt = (target_format or "").lower()
+    mtype = (media_type or "").lower()
+    if fmt == "voice" or mtype == "voice":
+        return "audio/ogg"
+    if fmt == "m4a":
+        return "audio/mp4"
+    if fmt == "mp3" or mtype == "audio":
+        return "audio/mpeg"
+    if mtype in ("video", "video_note"):
+        return "video/mp4"
+    if fmt == "pdf":
+        return "application/pdf"
+    return "application/octet-stream"
+
+
+def serve_bytes_with_range(
+    request: web.Request,
+    payload: bytes,
+    content_type: str,
+    filename: str | None = None,
+) -> web.Response:
+    """Serve in-memory bytes with standard HTTP 206 Partial Content Range support."""
+    total = len(payload)
+    base_headers = {"Accept-Ranges": "bytes"}
+    if filename:
+        base_headers["Content-Disposition"] = f'inline; filename="{filename}"'
+
+    range_hdr = (request.headers.get("Range") or "").strip()
+    if not range_hdr:
+        return web.Response(body=payload, content_type=content_type, headers=base_headers)
+
+    if not range_hdr.startswith("bytes="):
+        return web.Response(status=416, headers={"Content-Range": f"bytes */{total}"})
+
+    spec = range_hdr[6:].split(",", 1)[0].strip()
+    if "-" not in spec:
+        return web.Response(status=416, headers={"Content-Range": f"bytes */{total}"})
+
+    start_str, end_str = spec.split("-", 1)
+    try:
+        if start_str == "":
+            suffix_len = int(end_str)
+            if suffix_len <= 0:
+                raise ValueError("empty suffix")
+            start = max(0, total - suffix_len)
+            end = max(0, total - 1)
+        else:
+            start = int(start_str)
+            end = int(end_str) if end_str else total - 1
+    except ValueError:
+        return web.Response(status=416, headers={"Content-Range": f"bytes */{total}"})
+
+    if start < 0 or end < start or start >= total:
+        return web.Response(status=416, headers={"Content-Range": f"bytes */{total}"})
+
+    end = min(end, total - 1)
+    chunk = payload[start : end + 1]
+    headers = {
+        **base_headers,
+        "Content-Range": f"bytes {start}-{end}/{total}",
+        "Content-Length": str(len(chunk)),
+    }
+    return web.Response(status=206, body=chunk, content_type=content_type, headers=headers)
+
+
+async def handle_stream_job(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id:
+            return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+        if not job.telegram_file_id:
+            return web.json_response({"ok": False, "error": "فایل آماده پخش نیست."}, status=400)
+        file_id = job.telegram_file_id
+        mtype = job.media_type
+        fmt = job.target_format
+
+    try:
+        payload = await _fetch_telegram_file_bytes(bot, file_id)
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": f"خطا در دریافت فایل: {exc}"}, status=502)
+
+    return serve_bytes_with_range(request, payload, _infer_content_type(mtype, fmt))
+
+
+async def handle_export_job(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id or not job.telegram_file_id:
+            return web.json_response({"ok": False, "error": "فایل قابل خروجی یافت نشد."}, status=404)
+        user = await UserRepository(session).get_or_create(tg_id)
+        webhook_url = str((user.presets_json or {}).get("export_webhook_url") or "").strip()
+
+    signed_url = build_signed_export_url(job_uid)
+    pushed = False
+    if webhook_url:
+        push_res = await push_job_to_export_webhook(
+            webhook_url,
+            {
+                "job_uid": job_uid,
+                "platform": job.platform,
+                "title": job.title or job.source_url,
+                "media_type": job.media_type,
+                "size_bytes": job.file_size_bytes,
+                "download_url": signed_url,
+            },
+        )
+        pushed = bool(push_res.get("ok"))
+    return web.json_response({"ok": True, "download_url": signed_url, "webhook_pushed": pushed})
+
+
+async def handle_public_export(request: web.Request) -> web.Response:
+    job_uid = request.match_info["job_uid"]
+    exp = request.query.get("exp", "")
+    sig = request.query.get("sig", "")
+    if not verify_export_token(job_uid, exp, sig):
+        return web.json_response({"ok": False, "error": "لینک خروجی نامعتبر یا منقضی است."}, status=403)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or not job.telegram_file_id:
+            return web.json_response({"ok": False, "error": "فایل یافت نشد."}, status=404)
+        file_id = job.telegram_file_id
+        mtype = job.media_type
+        fmt = job.target_format
+
+    payload = await _fetch_telegram_file_bytes(bot, file_id)
+    ext = fmt if fmt and fmt != "original" else ("mp3" if mtype == "audio" else "mp4")
+    return serve_bytes_with_range(
+        request,
+        payload,
+        _infer_content_type(mtype, fmt),
+        filename=f"{job_uid}.{ext}",
+    )
+
+
+async def handle_redeem_gift(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    code = str(body.get("code") or "").strip()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await redeem_gift_code(session, tg_id, code)
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+    return web.json_response(res)
+
+
+async def handle_list_team(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        members = await list_team_members(session, tg_id)
+    return web.json_response({"ok": True, "members": members})
+
+
+async def handle_add_team_member(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    raw_id = str(body.get("member_telegram_id") or "").strip()
+    if not raw_id.lstrip("-").isdigit():
+        return web.json_response({"ok": False, "error": "شناسه تلگرام معتبر نیست."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await add_team_member(session, tg_id, int(raw_id))
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+    return web.json_response(res)
+
+
+async def handle_remove_team_member(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    member_id = int(request.match_info["member_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await remove_team_member(session, tg_id, member_id)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+_ASSET_KEY_MAP = {
+    "logo": ("overlay_logo_path", ".png", 2 * 1024 * 1024),
+    "intro": ("intro_clip_path", ".mp4", 15 * 1024 * 1024),
+    "outro": ("outro_clip_path", ".mp4", 15 * 1024 * 1024),
+}
+
+
+async def _read_multipart_upload(request: web.Request, max_bytes: int = 16 * 1024 * 1024) -> tuple[str, bytes]:
+    reader = await request.multipart()
+    kind = ""
+    data_bytes = b""
+    while True:
+        part = await reader.next()
+        if part is None:
+            break
+        if part.name == "kind":
+            kind = (await part.text()).strip().lower()
+        elif part.name == "file":
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                chunk = await part.read_chunk(size=65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError("حجم فایل زیاد است.")
+                chunks.append(chunk)
+            data_bytes = b"".join(chunks)
+    return kind, data_bytes
+
+
+async def handle_upload_asset(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    try:
+        kind, data_bytes = await _read_multipart_upload(request)
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=413)
+
+    if kind not in _ASSET_KEY_MAP or not data_bytes:
+        return web.json_response({"ok": False, "error": "نوع فایل یا داده نامعتبر است."}, status=400)
+    preset_key, ext, max_size = _ASSET_KEY_MAP[kind]
+    if len(data_bytes) > max_size:
+        return web.json_response({"ok": False, "error": "حجم فایل از سقف مجاز بیشتر است."}, status=413)
+
+    dest_dir = Path("data") / "uploads" / str(tg_id)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_file = dest_dir / f"{kind}{ext}"
+    dest_file.write_bytes(data_bytes)
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        repo = UserRepository(session)
+        user = await repo.get_or_create(tg_id)
+        await repo.update_presets(user, {preset_key: str(dest_file)})
+        await session.commit()
+    return web.json_response({"ok": True, "kind": kind, "path": str(dest_file)})
+
+
+async def handle_tool_ocr(request: web.Request) -> web.Response:
+    require_user(request)
+    try:
+        _, data_bytes = await _read_multipart_upload(request, max_bytes=10 * 1024 * 1024)
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=413)
+    if not data_bytes:
+        return web.json_response({"ok": False, "error": "تصویر ارسال نشده است."}, status=400)
+    work_dir = get_settings().temp_dir_path / f"ocr_web_{uuid.uuid4().hex[:8]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        img = work_dir / "in.jpg"
+        img.write_bytes(data_bytes)
+        txt = await extract_text_ocr(img)
+        return web.json_response({"ok": True, "text": txt})
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+
+async def handle_tool_removebg(request: web.Request) -> web.Response:
+    require_user(request)
+    try:
+        _, data_bytes = await _read_multipart_upload(request, max_bytes=10 * 1024 * 1024)
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=413)
+    if not data_bytes:
+        return web.json_response({"ok": False, "error": "تصویر ارسال نشده است."}, status=400)
+    work_dir = get_settings().temp_dir_path / f"rmbg_web_{uuid.uuid4().hex[:8]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        src = work_dir / "in.png"
+        out = work_dir / "out.png"
+        src.write_bytes(data_bytes)
+        await remove_image_background(src, out)
+        return web.Response(body=out.read_bytes(), content_type="image/png")
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+
+async def handle_delete_asset(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    kind = request.match_info["kind"].strip().lower()
+    if kind not in _ASSET_KEY_MAP:
+        return web.json_response({"ok": False, "error": "نوع نامعتبر است."}, status=400)
+    preset_key, _, _ = _ASSET_KEY_MAP[kind]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        repo = UserRepository(session)
+        user = await repo.get_or_create(tg_id)
+        old_path = (user.presets_json or {}).get(preset_key)
+        if old_path:
+            Path(str(old_path)).unlink(missing_ok=True)
+        await repo.update_presets(user, {preset_key: ""})
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_list_watchers(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_watchers(session, tg_id)
+    return web.json_response(
+        {
+            "ok": True,
+            "watchers": [
+                {
+                    "id": w.id,
+                    "platform": w.platform,
+                    "source_url": w.source_url,
+                    "label": w.label,
+                    "target_format": w.target_format,
+                    "target_chat_id": w.target_chat_id,
+                    "require_moderation": w.require_moderation,
+                    "auto_translate": w.auto_translate,
+                    "digest_mode": w.digest_mode,
+                    "interval_hours": w.interval_hours,
+                    "filters": w.filters_json or {},
+                    "last_run_at": w.last_run_at.isoformat() if w.last_run_at else None,
+                    "next_run_at": w.next_run_at.isoformat(),
+                }
+                for w in rows
+            ],
+        }
+    )
+
+
+async def handle_create_watcher(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    source_url = str(body.get("source_url") or "").strip()
+    if not source_url:
+        return web.json_response({"ok": False, "error": "لینک الزامی است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await create_watcher(
+            session,
+            user_telegram_id=tg_id,
+            source_url=source_url,
+            label=str(body.get("label") or ""),
+            interval_hours=int(body.get("interval_hours") or 6),
+            target_format=str(body.get("target_format") or "original"),
+            min_duration_sec=body.get("min_duration_sec"),
+            max_duration_sec=body.get("max_duration_sec"),
+            keyword_filter=body.get("keyword_filter"),
+            target_chat_id=str(body.get("target_chat_id") or ""),
+            require_moderation=bool(body.get("require_moderation", False)),
+            auto_translate=bool(body.get("auto_translate", False)),
+            digest_mode=bool(body.get("digest_mode", False)),
+            media_only=bool(body.get("media_only", False)),
+            exclude_retweets=bool(body.get("exclude_retweets", True)),
+            ig_watch_posts=bool(body.get("ig_watch_posts", True)),
+            ig_watch_stories=bool(body.get("ig_watch_stories", True)),
+            ig_notify_live=bool(body.get("ig_notify_live", True)),
+            ig_notify_bio=bool(body.get("ig_notify_bio", False)),
+            ig_notify_only=bool(body.get("ig_notify_only", False)),
+            ig_custom_alert=str(body.get("ig_custom_alert") or ""),
+        )
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+        w = res["watcher"]
+    return web.json_response({"ok": True, "id": w.id})
+
+
+async def handle_delete_watcher(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    watcher_id = int(request.match_info["watcher_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await delete_watcher(session, watcher_id, tg_id)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+async def handle_resend_job(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id:
+            return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+        if not job.telegram_file_id or not job.media_type:
+            return web.json_response({"ok": False, "error": "فایل کش‌شده برای این آیتم موجود نیست."}, status=400)
+        await send_cached_or_file(
+            bot,
+            tg_id,
+            job.media_type,
+            job.telegram_file_id,
+            caption=f"✨ <b>{job.title or 'Media'}</b>",
+            title=job.title,
+        )
+    return web.json_response({"ok": True})
+
+
+async def handle_buy_plan(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    plan_id = int(body.get("plan_id") or 0)
+    coupon = body.get("coupon_code")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await purchase_subscription(session, tg_id, plan_id, coupon)
+        if not res.ok:
+            return web.json_response({"ok": False, "error": res.message}, status=400)
+        await session.commit()
+    return web.json_response(
+        {
+            "ok": True,
+            "message": res.message,
+            "order_id": res.order_id,
+            "new_balance": res.new_balance,
+            "expires_at": res.expires_at,
+        }
+    )
+
+
+async def handle_create_topup(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    settings = get_settings()
+    body = await request.json()
+    amount = int(body.get("amount") or 0)
+    tracking_code = str(body.get("tracking_code") or "").strip()[:64]
+    card_last4 = str(body.get("card_last4") or "").strip()[:4] or None
+
+    if amount < settings.TOPUP_MIN_AMOUNT or amount > settings.TOPUP_MAX_AMOUNT:
+        return web.json_response({"ok": False, "error": "مبلغ خارج از بازه مجاز است."}, status=400)
+
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        if not user.phone_number:
+            return web.json_response(
+                {"ok": False, "error": "ابتدا شماره تماس خود را در ربات تأیید کنید.", "needs_phone": True},
+                status=403,
+            )
+        wallet_repo = WalletRepository(session)
+        if await wallet_repo.count_pending_topups(tg_id) >= 3:
+            return web.json_response({"ok": False, "error": "حداکثر ۳ فیش در انتظار مجاز است."}, status=400)
+        topup = await wallet_repo.create_topup(
+            telegram_id=tg_id,
+            amount=amount,
+            method="card_manual",
+            tracking_code=tracking_code or None,
+            card_last4=card_last4,
+        )
+        await session.commit()
+
+    await notify_admin_topic(
+        bot,
+        "ADMIN_TOPIC_TOPUPS",
+        f"💳 <b>فیش جدید از مینی‌اپ #{topup.id}</b>\n"
+        f"👤 کاربر: <code>{tg_id}</code>\n"
+        f"💰 مبلغ: <b>{amount:,} تومان</b>\n"
+        f"🧾 پیگیری: <code>{tracking_code or '—'}</code>",
+    )
+    return web.json_response({"ok": True, "topup_id": topup.id})
+
+
+async def handle_stars_invoice(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    settings = get_settings()
+    if not settings.STARS_ENABLED or settings.STARS_RATE_TOMAN <= 0:
+        return web.json_response({"ok": False, "error": "Telegram Stars غیرفعال است."}, status=403)
+    body = await request.json()
+    stars = max(1, min(100_000, int(body.get("stars") or 50)))
+    bot = request.app["bot"]
+    url = await create_stars_invoice_link(bot, tg_id, stars)
+    return web.json_response({"ok": True, "invoice_url": url, "toman_credit": stars * settings.STARS_RATE_TOMAN})
+
+
+async def handle_crypto_invoice(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    coin = str(body.get("coin") or "TON").upper()
+    amount_toman = max(10_000, int(body.get("amount_toman") or 100_000))
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            inv = await create_crypto_invoice(session, tg_id, coin, amount_toman)
+        except ValueError as err:
+            return web.json_response({"ok": False, "error": str(err)}, status=400)
+        await session.commit()
+    return web.json_response(
+        {
+            "ok": True,
+            "code": inv.code,
+            "coin": inv.coin,
+            "amount_toman": inv.amount_toman,
+            "expected_coin_amount": inv.expected_coin_amount,
+            "wallet_address": inv.wallet_address,
+            "memo": inv.memo,
+            "expires_at": inv.expires_at.isoformat(),
+        }
+    )
+
+
+async def handle_verify_age(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    raw_date = str(body.get("birth_date") or "")
+    ok, formatted, msg = verify_jalali_age_18_plus(raw_date, get_settings().TIMEZONE)
+    if not ok:
+        return web.json_response({"ok": False, "error": msg}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        user.birth_date_jalali = formatted
+        user.is_age_verified = True
+        await session.commit()
+    return web.json_response({"ok": True, "message": msg, "birth_date": formatted})
+
+
+async def handle_report_outage(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    platform_id = request.match_info["platform_id"]
+    body = await request.json()
+    note = str(body.get("note") or "")
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        await report_user_outage(session, platform_id, tg_id, note=note, bot=bot)
+        await session.commit()
+    return web.json_response({"ok": True, "message": "گزارش خرابی به مدیریت ارسال شد."})
+
+
+async def handle_update_settings(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        repo = UserRepository(session)
+        user = await repo.get_or_create(tg_id)
+        if isinstance(body.get("presets"), dict):
+            await repo.update_presets(user, body["presets"])
+        if isinstance(body.get("ui_preferences"), dict):
+            await repo.update_ui_preferences(user, body["ui_preferences"])
+        if body.get("language") in ("fa", "en"):
+            await repo.set_language(user, body["language"])
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_save_ig_cookie(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    raw_cookies = str(body.get("cookies") or "").strip()
+    ig_username = str(body.get("ig_username") or "").strip() or None
+    if not raw_cookies:
+        return web.json_response({"ok": False, "error": "کوکی ارسال نشده است."}, status=400)
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ent = await resolve_entitlements(session, tg_id)
+        if not ent.allow_private_ig:
+            return web.json_response({"ok": False, "error": "ویژه کاربران پلن Pro است."}, status=403)
+        await InstagramSessionManager(session).save_user_personal_session(tg_id, raw_cookies, ig_username)
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_buy_addon(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    pack_id = int(body.get("pack_id") or 0)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await buy_addon_pack(session, tg_id, pack_id)
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+    return web.json_response(res)
+
+
+async def handle_create_reseller_key(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    name = str(body.get("name") or "API Key")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row, raw_key = await create_reseller_key(session, tg_id, name)
+        await session.commit()
+    return web.json_response({"ok": True, "id": row.id, "api_key": raw_key, "key_prefix": row.key_prefix})
+
+
+async def handle_delete_reseller_key(request: web.Request) -> web.Response:
+    from sqlalchemy import select
+
+    from bot.db.models import ResellerApiKey
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    key_id = int(request.match_info["key_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = (
+            await session.execute(
+                select(ResellerApiKey).where(
+                    ResellerApiKey.id == key_id,
+                    ResellerApiKey.user_telegram_id == tg_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if row is not None:
+            await session.delete(row)
+            await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_create_paylink(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    plan_id = int(body.get("plan_id") or 0)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        res = await create_shared_payment_link(session, tg_id, plan_id)
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+    me_bot = await bot.me()
+    share_url = f"https://t.me/{me_bot.username}?start=pay_{res['code']}"
+    return web.json_response({"ok": True, **res, "share_url": share_url})
+
+
+async def handle_wheel_status(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        can_spin = await can_spin_wheel_today(session, tg_id)
+    return web.json_response({"ok": True, "can_spin": can_spin})
+
+
+async def handle_wheel_spin(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await spin_lucky_wheel(session, tg_id)
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+    return web.json_response(res)
+
+
+async def handle_list_tickets(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        tickets = await list_tickets(session, user_telegram_id=tg_id, limit=20)
+    return web.json_response(
+        {
+            "ok": True,
+            "tickets": [
+                {
+                    "id": tk.id,
+                    "subject": tk.subject,
+                    "message": tk.message,
+                    "admin_reply": tk.admin_reply,
+                    "status": tk.status,
+                    "created_at": tk.created_at.isoformat(),
+                }
+                for tk in tickets
+            ],
+        }
+    )
+
+
+async def handle_create_ticket(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    subject = str(body.get("subject") or "").strip()
+    message = str(body.get("message") or "").strip()
+    if not (subject and message):
+        return web.json_response({"ok": False, "error": "عنوان و متن پیام الزامی است."}, status=400)
+
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        tk = await create_support_ticket(session, tg_id, subject, message)
+        await session.commit()
+
+    await notify_admin_topic(
+        bot,
+        "ADMIN_TOPIC_SUPPORT",
+        f"🎫 <b>تیکت پشتیبانی جدید #{tk.id}</b>\n"
+        f"👤 کاربر: <code>{tg_id}</code>\n"
+        f"📌 موضوع: <b>{subject}</b>\n"
+        f"💬 پیام: {message[:500]}",
+    )
+    return web.json_response({"ok": True, "ticket_id": tk.id})
+
+
+async def handle_progress_sse(request: web.Request) -> web.StreamResponse:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    resp = web.StreamResponse(
+        status=200,
+        reason="OK",
+        headers={
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+        },
+    )
+    await resp.prepare(request)
+    cache = request.app.get("cache")
+    redis_client = getattr(cache, "redis", None)
+
+    if redis_client is None:
+        # Heartbeat only when Redis isn't connected; UI polls /api/user/jobs smoothly
+        try:
+            await resp.write(b": connected\n\n")
+            for _ in range(12):
+                await asyncio.sleep(5)
+                await resp.write(b": keepalive\n\n")
+        except Exception:
+            pass
+        return resp
+
+    pubsub = redis_client.pubsub()
+    await pubsub.subscribe(f"progress:{tg_id}")
+    try:
+        await resp.write(b": connected\n\n")
+        async for msg in pubsub.listen():
+            if msg.get("type") == "message":
+                data = msg["data"]
+                payload = f"data: {data}\n\n".encode()
+                await resp.write(payload)
+    except Exception:
+        pass
+    finally:
+        await pubsub.unsubscribe(f"progress:{tg_id}")
+        await pubsub.close()
+    return resp
+
+
+async def handle_list_collections(request: web.Request) -> web.Response:
+    from bot.services.collection_service import list_collections
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_collections(session, int(tg_user["id"]))
+    return web.json_response(
+        {
+            "ok": True,
+            "collections": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "job_uids": list(c.job_uids_json or []),
+                    "is_public": bool(c.is_public),
+                    "share_slug": c.share_slug,
+                    "upvotes": int(c.upvotes or 0),
+                }
+                for c in rows
+            ],
+        }
+    )
+
+
+async def handle_create_collection(request: web.Request) -> web.Response:
+    from bot.services.collection_service import create_collection
+
+    tg_user = require_user(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    try:
+        async with sf() as session:
+            col = await create_collection(session, int(tg_user["id"]), str(body.get("name") or ""))
+            await session.commit()
+        return web.json_response({"ok": True, "collection": {"id": col.id, "name": col.name, "job_uids": []}})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_toggle_collection_item(request: web.Request) -> web.Response:
+    from bot.services.collection_service import toggle_collection_item
+
+    tg_user = require_user(request)
+    col_id = int(request.match_info["col_id"])
+    body = await request.json()
+    job_uid = str(body.get("job_uid") or "").strip()
+    sf = request.app["session_factory"]
+    try:
+        async with sf() as session:
+            res = await toggle_collection_item(session, int(tg_user["id"]), col_id, job_uid)
+            await session.commit()
+        return web.json_response({"ok": True, **res})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_delete_collection(request: web.Request) -> web.Response:
+    from bot.services.collection_service import delete_collection
+
+    tg_user = require_user(request)
+    col_id = int(request.match_info["col_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await delete_collection(session, int(tg_user["id"]), col_id)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+async def handle_list_gift_drops(request: web.Request) -> web.Response:
+    from bot.services.gift_drop_service import list_user_gift_drops
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    bot_uname = await _resolve_bot_username(request.app.get("bot"))
+    async with sf() as session:
+        rows = await list_user_gift_drops(session, int(tg_user["id"]))
+    return web.json_response(
+        {
+            "ok": True,
+            "drops": [
+                {
+                    "id": d.id,
+                    "code": d.code,
+                    "downloads_per_claim": d.downloads_per_claim,
+                    "max_claims": d.max_claims,
+                    "claimed_count": d.claimed_count,
+                    "is_active": d.is_active,
+                    "share_url": f"https://t.me/{bot_uname}?start=drop_{d.code}" if bot_uname else d.code,
+                }
+                for d in rows
+            ],
+        }
+    )
+
+
+async def handle_create_gift_drop(request: web.Request) -> web.Response:
+    from bot.services.gift_drop_service import create_gift_drop
+
+    tg_user = require_user(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    bot_uname = await _resolve_bot_username(request.app.get("bot"))
+    try:
+        async with sf() as session:
+            drop = await create_gift_drop(
+                session,
+                int(tg_user["id"]),
+                downloads_per_claim=int(body.get("downloads_per_claim") or 5),
+                max_claims=int(body.get("max_claims") or 1),
+            )
+            await session.commit()
+        return web.json_response(
+            {
+                "ok": True,
+                "drop": {
+                    "id": drop.id,
+                    "code": drop.code,
+                    "downloads_per_claim": drop.downloads_per_claim,
+                    "max_claims": drop.max_claims,
+                    "claimed_count": drop.claimed_count,
+                    "is_active": drop.is_active,
+                    "share_url": f"https://t.me/{bot_uname}?start=drop_{drop.code}" if bot_uname else drop.code,
+                },
+            }
+        )
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_claim_gift_drop(request: web.Request) -> web.Response:
+    from bot.services.gift_drop_service import claim_gift_drop
+
+    tg_user = require_user(request)
+    body = await request.json()
+    code = str(body.get("code") or "").strip().removeprefix("drop_")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(int(tg_user["id"]))
+        res = await claim_gift_drop(session, user, code)
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+    return web.json_response(res)
+
+
+async def handle_user_report(request: web.Request) -> web.Response:
+    from bot.services.reports_service import compute_user_report
+
+    tg_user = require_user(request)
+    days = max(1, min(90, int(request.query.get("days") or 14)))
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        report = await compute_user_report(session, int(tg_user["id"]), days=days)
+    return web.json_response({"ok": True, **report})
+
+
+async def handle_user_report_csv(request: web.Request) -> web.Response:
+    from bot.services.reports_service import build_user_jobs_csv
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        csv_bytes = await build_user_jobs_csv(session, int(tg_user["id"]))
+    return web.Response(
+        body=csv_bytes,
+        content_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="mediapulse_my_history.csv"'},
+    )
+
+
+async def handle_user_wrapped_card(request: web.Request) -> web.Response:
+    from bot.services.achievements_service import render_wrapped_stats_card
+    from bot.services.reports_service import compute_user_report
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    settings = get_settings()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        report = await compute_user_report(session, tg_id, days=30)
+
+    work_dir = settings.temp_dir_path / f"wrap_{uuid.uuid4().hex[:8]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_png = work_dir / "wrapped.png"
+        label = user.username or user.full_name or str(tg_id)
+        await asyncio.to_thread(render_wrapped_stats_card, label, settings.APP_NAME, report, out_png)
+        data = out_png.read_bytes()
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+    return web.Response(
+        body=data,
+        content_type="image/png",
+        headers={"Content-Disposition": 'inline; filename="mediapulse_wrapped.png"'},
+    )
+
+
+async def handle_cloud_sync_job(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    body = await request.json()
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id or not job.telegram_file_id:
+            return web.json_response({"ok": False, "error": "آیتم قابل همگام‌سازی یافت نشد."}, status=404)
+        user = await UserRepository(session).get_or_create(tg_id)
+        target_url = str(body.get("cloud_sync_url") or (user.presets_json or {}).get("cloud_sync_url") or "").strip()
+        file_id = job.telegram_file_id
+        mtype = job.media_type
+        fmt = job.target_format
+
+    payload = await _fetch_telegram_file_bytes(bot, file_id)
+    res = await sync_file_to_cloud_url(payload, target_url, content_type=_infer_content_type(mtype, fmt))
+    if not res.get("ok"):
+        return web.json_response({"ok": False, "error": res.get("error") or "خطای آپلود"}, status=400)
+    return web.json_response({"ok": True, **res})
+
+
+async def handle_studio_cover(request: web.Request) -> web.Response:
+    from bot.services.creative_studio import render_cover_card
+
+    require_user(request)
+    reader = await request.multipart()
+    img_bytes = b""
+    title = "MediaPulse"
+    subtitle = ""
+    while True:
+        part = await reader.next()
+        if part is None:
+            break
+        if part.name == "file":
+            img_bytes = await part.read(decode=False)
+        elif part.name == "title":
+            title = (await part.text()).strip() or title
+        elif part.name == "subtitle":
+            subtitle = (await part.text()).strip()
+    if not img_bytes or len(img_bytes) > 10 * 1024 * 1024:
+        return web.json_response({"ok": False, "error": "تصویر معتبر (حداکثر ۱۰MB) ارسال کنید."}, status=400)
+
+    work_dir = get_settings().temp_dir_path / f"cover_{uuid.uuid4().hex[:8]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        src = work_dir / "src.jpg"
+        out = work_dir / "cover_card.jpg"
+        src.write_bytes(img_bytes)
+        await asyncio.to_thread(render_cover_card, src, title, subtitle, out)
+        return web.Response(body=out.read_bytes(), content_type="image/jpeg")
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+
+async def handle_studio_article_podcast(request: web.Request) -> web.Response:
+    from bot.services.creative_studio import article_to_podcast
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    raw_input = str(body.get("input") or "").strip()
+    work_dir = get_settings().temp_dir_path / f"pod_{uuid.uuid4().hex[:8]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        mp3_path, script = await article_to_podcast(raw_input, work_dir)
+        bot = request.app.get("bot")
+        if bot is not None:
+            from aiogram.types import FSInputFile
+
+            await bot.send_audio(
+                tg_id,
+                FSInputFile(str(mp3_path)),
+                title="AI Article Podcast",
+                caption=f"🎙 <b>پادکست صوتی آماده شد</b>\n\n{script[:300]}...",
+                parse_mode="HTML",
+            )
+        return web.json_response({"ok": True, "preview_script": script[:400]})
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+
+async def handle_studio_reel(request: web.Request) -> web.Response:
+    from bot.services.creative_studio import create_photo_slideshow_reel
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    reader = await request.multipart()
+    work_dir = get_settings().temp_dir_path / f"reel_{uuid.uuid4().hex[:8]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    img_paths: list[Path] = []
+    audio_path: Path | None = None
+    idx = 0
+    try:
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name == "images":
+                data = await part.read(decode=False)
+                if data and idx < 15:
+                    p = work_dir / f"img_{idx}.jpg"
+                    p.write_bytes(data)
+                    img_paths.append(p)
+                    idx += 1
+            elif part.name == "audio":
+                adata = await part.read(decode=False)
+                if adata:
+                    audio_path = work_dir / "bgm.mp3"
+                    audio_path.write_bytes(adata)
+        if not img_paths:
+            return web.json_response({"ok": False, "error": "حداقل یک تصویر ارسال کنید."}, status=400)
+        out_mp4 = await create_photo_slideshow_reel(img_paths, work_dir, audio_path=audio_path)
+        bot = request.app.get("bot")
+        if bot is not None:
+            from aiogram.types import FSInputFile
+
+            await bot.send_video(
+                tg_id,
+                FSInputFile(str(out_mp4)),
+                caption="🎬 <b>ریلز اسلایدشو آماده شد!</b>",
+                supports_streaming=True,
+                parse_mode="HTML",
+            )
+        return web.Response(body=out_mp4.read_bytes(), content_type="video/mp4")
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+
+async def handle_publish_collection(request: web.Request) -> web.Response:
+    from bot.services.collection_service import publish_collection
+
+    tg_user = require_user(request)
+    col_id = int(request.match_info["col_id"])
+    body = await request.json()
+    is_public = bool(body.get("is_public", True))
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        col = await publish_collection(session, int(tg_user["id"]), col_id, is_public)
+        if col is None:
+            return web.json_response({"ok": False, "error": "پلی‌لیست یافت نشد."}, status=404)
+        await session.commit()
+    return web.json_response({"ok": True, "is_public": col.is_public, "share_slug": col.share_slug})
+
+
+async def handle_list_community_collections(request: web.Request) -> web.Response:
+    from bot.services.collection_service import list_community_collections
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_community_collections(session, limit=12)
+    return web.json_response(
+        {
+            "ok": True,
+            "mixes": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "items_count": len(c.job_uids_json or []),
+                    "share_slug": c.share_slug,
+                    "upvotes": int(c.upvotes or 0),
+                    "voted": tg_id in [int(v) for v in (c.voters_json or [])],
+                }
+                for c in rows
+            ],
+        }
+    )
+
+
+async def handle_upvote_collection(request: web.Request) -> web.Response:
+    from bot.services.collection_service import upvote_collection
+
+    tg_user = require_user(request)
+    col_id = int(request.match_info["col_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await upvote_collection(session, int(tg_user["id"]), col_id)
+        if res is None:
+            return web.json_response({"ok": False, "error": "پلی‌لیست عمومی یافت نشد."}, status=404)
+        await session.commit()
+    return web.json_response({"ok": True, **res})
+
+
+async def handle_public_mix(request: web.Request) -> web.Response:
+    from bot.services.collection_service import get_collection_by_slug
+
+    slug = request.match_info["slug"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        col = await get_collection_by_slug(session, slug)
+        if col is None:
+            return web.json_response({"ok": False, "error": "میکس یافت نشد."}, status=404)
+    return web.json_response(
+        {
+            "ok": True,
+            "mix": {
+                "id": col.id,
+                "name": col.name,
+                "upvotes": int(col.upvotes or 0),
+                "job_uids": list(col.job_uids_json or []),
+            },
+        }
+    )
+
+
+async def handle_list_bridges(request: web.Request) -> web.Response:
+    from bot.services.channel_bridge_service import list_bridges
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_bridges(session, int(tg_user["id"]))
+    return web.json_response(
+        {
+            "ok": True,
+            "bridges": [
+                {
+                    "id": b.id,
+                    "source_chat_id": b.source_chat_id,
+                    "target_chat_id": b.target_chat_id,
+                    "caption_template": b.caption_template,
+                    "strip_links": b.strip_links,
+                    "delay_minutes": b.delay_minutes,
+                    "forwarded_count": b.forwarded_count,
+                    "is_active": b.is_active,
+                }
+                for b in rows
+            ],
+        }
+    )
+
+
+async def handle_create_bridge(request: web.Request) -> web.Response:
+    from bot.services.channel_bridge_service import create_bridge
+
+    tg_user = require_user(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    try:
+        async with sf() as session:
+            b = await create_bridge(
+                session,
+                int(tg_user["id"]),
+                source_chat_id=str(body.get("source_chat_id") or ""),
+                target_chat_id=str(body.get("target_chat_id") or ""),
+                caption_template=str(body.get("caption_template") or ""),
+                strip_links=bool(body.get("strip_links", True)),
+                delay_minutes=int(body.get("delay_minutes") or 0),
+            )
+            await session.commit()
+        return web.json_response({"ok": True, "id": b.id})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_toggle_bridge(request: web.Request) -> web.Response:
+    from bot.services.channel_bridge_service import toggle_bridge
+
+    tg_user = require_user(request)
+    bid = int(request.match_info["bid"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        st = await toggle_bridge(session, int(tg_user["id"]), bid)
+        if st is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        await session.commit()
+    return web.json_response({"ok": True, "is_active": st})
+
+
+async def handle_delete_bridge(request: web.Request) -> web.Response:
+    from bot.services.channel_bridge_service import delete_bridge
+
+    tg_user = require_user(request)
+    bid = int(request.match_info["bid"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await delete_bridge(session, int(tg_user["id"]), bid)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+async def handle_list_groups(request: web.Request) -> web.Response:
+    from bot.services.group_config_service import list_owner_groups
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_owner_groups(session, int(tg_user["id"]))
+    return web.json_response(
+        {
+            "ok": True,
+            "groups": [
+                {
+                    "chat_id": g.chat_id,
+                    "allowed_platforms": list(g.allowed_platforms_json or []),
+                    "max_file_mb": g.max_file_mb,
+                    "vip_only": g.vip_only,
+                    "admin_tag": g.admin_tag,
+                    "is_enabled": g.is_enabled,
+                }
+                for g in rows
+            ],
+        }
+    )
+
+
+async def handle_upsert_group(request: web.Request) -> web.Response:
+    from bot.services.group_config_service import upsert_group_config
+
+    tg_user = require_user(request)
+    body = await request.json()
+    raw_chat = str(body.get("chat_id") or "").strip()
+    if not raw_chat.lstrip("-").isdigit():
+        return web.json_response({"ok": False, "error": "شناسه عددی گروه نامعتبر است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        g = await upsert_group_config(
+            session,
+            chat_id=int(raw_chat),
+            owner_telegram_id=int(tg_user["id"]),
+            allowed_platforms=body.get("allowed_platforms") or [],
+            max_file_mb=int(body.get("max_file_mb") or 100),
+            vip_only=bool(body.get("vip_only", False)),
+            admin_tag=str(body.get("admin_tag") or ""),
+            is_enabled=bool(body.get("is_enabled", True)),
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "chat_id": g.chat_id})
+
+
+async def handle_list_bundles(request: web.Request) -> web.Response:
+    from bot.services.social_feed_service import CHANNEL_BUNDLES
+
+    require_user(request)
+    return web.json_response({"ok": True, "bundles": list(CHANNEL_BUNDLES)})
+
+
+async def handle_install_bundle(request: web.Request) -> web.Response:
+    from bot.services.watcher_service import install_channel_bundle
+
+    tg_user = require_user(request)
+    bundle_id = request.match_info["bundle_id"]
+    body = await request.json()
+    sf = request.app["session_factory"]
+    try:
+        async with sf() as session:
+            rows = await install_channel_bundle(
+                session,
+                int(tg_user["id"]),
+                bundle_id,
+                target_chat_id=str(body.get("target_chat_id") or ""),
+                auto_translate=bool(body.get("auto_translate", False)),
+                require_moderation=bool(body.get("require_moderation", False)),
+                digest_mode=bool(body.get("digest_mode", False)),
+            )
+            await session.commit()
+        return web.json_response({"ok": True, "installed_count": len(rows)})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_list_moderation(request: web.Request) -> web.Response:
+    from bot.services.watcher_service import list_pending_moderation
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_pending_moderation(session, int(tg_user["id"]))
+    return web.json_response(
+        {
+            "ok": True,
+            "items": [
+                {
+                    "id": it.id,
+                    "target_chat_id": it.target_chat_id,
+                    "platform": it.platform,
+                    "title": it.title,
+                    "source_url": it.source_url,
+                    "created_at": it.created_at.isoformat(),
+                }
+                for it in rows
+            ],
+        }
+    )
+
+
+async def handle_decide_moderation(request: web.Request) -> web.Response:
+    from bot.services.watcher_service import decide_moderation_item
+
+    tg_user = require_user(request)
+    mod_id = int(request.match_info["mod_id"])
+    body = await request.json()
+    approve = bool(body.get("approve", True))
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        ok = await decide_moderation_item(session, int(tg_user["id"]), mod_id, approve=approve, bot=bot)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+async def handle_flush_digest(request: web.Request) -> web.Response:
+    from bot.services.watcher_service import flush_watcher_digests_once
+
+    require_user(request)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        sent = await flush_watcher_digests_once(session, bot)
+        await session.commit()
+    return web.json_response({"ok": True, "sent": sent})
+
+
+async def handle_list_user_invites(request: web.Request) -> web.Response:
+    from bot.services.access_policy_service import list_invite_codes
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_invite_codes(session, creator_telegram_id=int(tg_user["id"]))
+    return web.json_response(
+        {
+            "ok": True,
+            "codes": [
+                {"code": c.code, "max_uses": c.max_uses, "used_count": c.used_count, "is_active": c.is_active}
+                for c in rows
+            ],
+        }
+    )
+
+
+async def handle_create_user_invite(request: web.Request) -> web.Response:
+    from bot.services.access_policy_service import create_invite_code
+
+    tg_user = require_user(request)
+    sf = request.app["session_factory"]
+    try:
+        async with sf() as session:
+            row = await create_invite_code(session, creator_telegram_id=int(tg_user["id"]), is_admin=False)
+            await session.commit()
+        return web.json_response({"ok": True, "code": row.code})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_redeem_user_invite(request: web.Request) -> web.Response:
+    from bot.services.access_policy_service import redeem_access_invite_code
+
+    tg_user = require_user(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await redeem_access_invite_code(session, int(tg_user["id"]), str(body.get("code") or ""))
+        if not res.get("ok"):
+            return web.json_response({"ok": False, "error": res.get("error")}, status=400)
+        await session.commit()
+    return web.json_response(res)
+
+
+async def handle_update_watcher_config(request: web.Request) -> web.Response:
+    from bot.services.watcher_service import update_watcher_config
+
+    tg_user = require_user(request)
+    watcher_id = int(request.match_info["watcher_id"])
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        w = await update_watcher_config(
+            session,
+            watcher_id,
+            int(tg_user["id"]),
+            interval_hours=body.get("interval_hours"),
+            target_chat_id=body.get("target_chat_id"),
+            require_moderation=body.get("require_moderation"),
+            auto_translate=body.get("auto_translate"),
+            digest_mode=body.get("digest_mode"),
+            ig_watch_posts=body.get("ig_watch_posts"),
+            ig_watch_stories=body.get("ig_watch_stories"),
+            ig_notify_live=body.get("ig_notify_live"),
+            ig_notify_bio=body.get("ig_notify_bio"),
+            ig_notify_only=body.get("ig_notify_only"),
+            ig_custom_alert=body.get("ig_custom_alert"),
+        )
+        if w is None:
+            return web.json_response({"ok": False, "error": "واچر یافت نشد."}, status=404)
+        await session.commit()
+    return web.json_response({"ok": True, "id": w.id, "filters": w.filters_json or {}})

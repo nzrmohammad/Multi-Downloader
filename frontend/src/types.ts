@@ -1,0 +1,567 @@
+export interface UserInfo {
+  telegram_id: number;
+  username: string | null;
+  full_name: string | null;
+  phone_number: string | null;
+  phone_verified: boolean;
+  is_age_verified?: boolean;
+  language: "fa" | "en";
+  presets: {
+    auto_best?: boolean;
+    strip_caption?: boolean;
+    privacy_clean?: boolean;
+    auto_split?: boolean;
+    watermark_text?: string;
+    caption_template?: string;
+    strip_source_links?: boolean;
+    platform_defaults?: Record<string, string>;
+    overlay_logo_path?: string;
+    intro_clip_path?: string;
+    outro_clip_path?: string;
+    export_webhook_url?: string;
+    cloud_sync_url?: string;
+  };
+  ui_preferences: {
+    theme?: "dark" | "light";
+    accent?: string;
+    font?: "vazirmatn" | "handwriting" | "display";
+    density?: "normal" | "compact";
+    skin?: "default" | "aurora" | "amoled" | "sunset";
+    card_style?: "glass" | "solid" | "outline";
+    text_scale?: "sm" | "md" | "lg";
+    reduce_motion?: boolean;
+  };
+}
+
+export interface Entitlements {
+  plan_name: string;
+  is_paid: boolean;
+  daily_quota: number;
+  used_today: number;
+  remaining_today: number | null;
+  extra_quota_balance?: number;
+  max_file_mb: number;
+  max_quality: string;
+  allow_playlist: boolean;
+  allow_format_convert: boolean;
+  allow_private_ig: boolean;
+  allow_ai_tools?: boolean;
+  priority_queue: boolean;
+  is_team_member?: boolean;
+  happy_hour_active?: boolean;
+  happy_hour_mode?: string;
+  expires_at: string | null;
+}
+
+export interface LedgerItem {
+  id: number;
+  delta: number;
+  balance_after: number;
+  kind: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface WalletInfo {
+  balance: number;
+  card_number: string;
+  card_holder: string;
+  bank_name: string | null;
+  min_topup: number;
+  max_topup: number;
+  stars_enabled?: boolean;
+  stars_rate_toman?: number;
+  crypto_coins?: { coin: string; rate_toman: number; address: string }[];
+  ledger: LedgerItem[];
+}
+
+export interface PlanItem {
+  id: number;
+  slug: string;
+  name_fa: string;
+  name_en: string;
+  description_fa: string;
+  description_en?: string;
+  price_toman: number;
+  duration_days: number;
+  daily_quota: number;
+  max_file_mb: number;
+  max_quality: string;
+  allow_private_ig: boolean;
+  priority_queue: boolean;
+}
+
+export interface ProviderItem {
+  platform_id: string;
+  display_name: string;
+  accent_color: string;
+  is_enabled: boolean;
+  health_status?: "healthy" | "degraded" | "down";
+}
+
+export interface AddonPackItem {
+  id: number;
+  slug: string;
+  name_fa: string;
+  name_en?: string;
+  downloads_count: number;
+  price_toman: number;
+}
+
+export interface ResellerKeyItem {
+  id: number;
+  name: string;
+  key_prefix: string;
+  requests_count: number;
+  is_active: boolean;
+}
+
+export interface AdminAnalytics {
+  total_users: number;
+  active_subscriptions: number;
+  total_order_revenue_toman: number;
+  approved_topups_toman: number;
+  period_downloads: number;
+  period_traffic_bytes: number;
+  daily_series: { date: string; count: number }[];
+  top_platforms: { platform: string; count: number }[];
+  disk_free_gb: number;
+  disk_used_pct: number;
+}
+
+export interface ReferralSummary {
+  telegram_id: number;
+  invite_link: string;
+  invited_count: number;
+  commission_earned_toman: number;
+  bonus_downloads_per_invite: number;
+  commission_percent: number;
+  milestones?: { target: number; bonus_downloads: number; reached: boolean; claimed: boolean }[];
+}
+
+export interface SponsorItem {
+  id: string;
+  title: string;
+  chat_id: string;
+  invite_link: string;
+}
+
+export interface GiftCodeItem {
+  id: number;
+  code: string;
+  bonus_downloads: number;
+  bonus_days: number;
+  max_uses: number;
+  used_count: number;
+  is_active: boolean;
+}
+
+export interface ReferralLeaderboardItem {
+  telegram_id: number;
+  name: string;
+  invited_count: number;
+}
+
+export interface LoyaltyInfo {
+  tier: string;
+  label_fa: string;
+  label_en: string;
+  discount_percent: number;
+  points: number;
+  downloads_count: number;
+  next_target_points: number | null;
+}
+
+export interface TeamMemberItem {
+  id: number;
+  telegram_id: number;
+  name: string;
+}
+
+export interface StreakMilestone {
+  days: number;
+  downloads: number;
+  coupon_percent: number;
+  reached: boolean;
+}
+
+export interface StreakInfo {
+  days: number;
+  best: number;
+  last_date: string | null;
+  next_milestone: number;
+  next_reward_downloads: number;
+  claimed_milestones: number[];
+  latest_coupon?: string | null;
+  milestones: StreakMilestone[];
+}
+
+export interface MePayload {
+  ok: boolean;
+  app_name: string;
+  bot_username?: string;
+  is_admin: boolean;
+  adult_enabled?: boolean;
+  user: UserInfo;
+  entitlements: Entitlements;
+  wallet: WalletInfo;
+  plans: PlanItem[];
+  providers: ProviderItem[];
+  addon_packs?: AddonPackItem[];
+  reseller_keys?: ResellerKeyItem[];
+  referral?: ReferralSummary;
+  loyalty?: LoyaltyInfo;
+  streak?: StreakInfo;
+  team_members?: TeamMemberItem[];
+  system_status?: {
+    maintenance_mode: boolean;
+    maintenance_message: string;
+    maintenance_eta: string;
+    drain_mode: boolean;
+    invite_only: boolean;
+    invite_authorized: boolean;
+    vip_only_mode: boolean;
+  };
+}
+
+export interface PlaylistEntry {
+  id: string;
+  title: string;
+  url: string;
+  duration_sec: number | null;
+  thumbnail_url: string | null;
+}
+
+export interface AnalyzedMedia {
+  ok: boolean;
+  platform: string;
+  display_name: string;
+  accent_color: string;
+  media_id: string;
+  title: string;
+  author: string;
+  thumbnail_url: string | null;
+  duration_sec: number | null;
+  is_playlist?: boolean;
+  requires_auth: boolean;
+  entries?: PlaylistEntry[];
+  qualities: { id: string; label: string; ext: string; filesize_mb?: number | null; allowed: boolean }[];
+  formats: string[];
+}
+
+export interface MusicSearchHit {
+  id: string;
+  title: string;
+  artist: string;
+  duration_sec: number | null;
+  thumbnail_url: string | null;
+  url: string;
+  kind?: string;
+}
+
+export interface TrendingItem {
+  platform: string;
+  source_url: string;
+  title: string;
+  thumbnail_url: string | null;
+  count: number;
+}
+
+export interface ScheduledPostItem {
+  id: number;
+  target_chat_id: string;
+  job_uid: string;
+  caption: string;
+  publish_at: string;
+  status: string;
+}
+
+export interface ProxyItem {
+  id: string;
+  url: string;
+  label: string;
+  is_active: boolean;
+  healthy: boolean;
+  latency_ms: number | null;
+  failures: number;
+}
+
+export interface ServerTelemetry {
+  cpu_cores: number;
+  load_1m: number | null;
+  ram_used_mb: number;
+  ram_total_mb: number;
+  disk_free_gb: number;
+  disk_used_pct: number;
+  temp_dir_mb: number;
+  redis_connected: boolean;
+}
+
+export interface SupportTicketItem {
+  id: number;
+  user_telegram_id?: number;
+  subject: string;
+  message: string;
+  admin_reply: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface WatchSubscriptionItem {
+  id: number;
+  platform: string;
+  source_url: string;
+  label: string;
+  target_format: string;
+  target_chat_id?: string;
+  require_moderation?: boolean;
+  auto_translate?: boolean;
+  digest_mode?: boolean;
+  interval_hours: number;
+  filters?: {
+    min_duration_sec?: number;
+    max_duration_sec?: number;
+    keyword_filter?: string;
+    ig_watch_posts?: boolean;
+    ig_watch_stories?: boolean;
+    ig_notify_live?: boolean;
+    ig_notify_bio?: boolean;
+    ig_notify_only?: boolean;
+    ig_custom_alert?: string;
+  };
+  last_run_at: string | null;
+  next_run_at: string;
+}
+
+export interface HappyHourConfig {
+  enabled: boolean;
+  start_hour: number;
+  end_hour: number;
+  mode: "free" | "half";
+}
+
+export interface BackupPreviewInfo {
+  schema_version: number;
+  app: string;
+  exported_at: string | null;
+  checksum_verified: boolean;
+  total_records: number;
+  counts: Record<string, number>;
+}
+
+export interface AdminAuditLogItem {
+  id: number;
+  admin_telegram_id: number;
+  action: string;
+  target: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface DownloadJobItem {
+  job_uid: string;
+  platform: string;
+  title: string;
+  source_url: string;
+  thumbnail_url: string | null;
+  quality: string;
+  target_format: string;
+  media_type?: string | null;
+  status: string;
+  progress: number;
+  file_size_bytes: number;
+  has_file_id: boolean;
+  error_message: string | null;
+  queue_position?: number | null;
+  is_priority?: boolean;
+  tags?: string[];
+  created_at: string;
+}
+
+export interface LibraryCollectionItem {
+  id: number;
+  name: string;
+  job_uids: string[];
+  is_public?: boolean;
+  share_slug?: string | null;
+  upvotes?: number;
+}
+
+export interface CommunityMixItem {
+  id: number;
+  name: string;
+  items_count: number;
+  share_slug: string | null;
+  upvotes: number;
+  voted: boolean;
+}
+
+export interface ChannelBridgeItem {
+  id: number;
+  source_chat_id: string;
+  target_chat_id: string;
+  caption_template: string;
+  strip_links: boolean;
+  delay_minutes: number;
+  forwarded_count: number;
+  is_active: boolean;
+}
+
+export interface GroupConfigItem {
+  chat_id: number;
+  allowed_platforms: string[];
+  max_file_mb: number;
+  vip_only: boolean;
+  admin_tag: string;
+  is_enabled: boolean;
+}
+
+export interface AdminQueueJobItem {
+  job_uid: string;
+  user_telegram_id: number;
+  platform: string;
+  title: string;
+  status: string;
+  progress: number;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface ProxyLatencySample {
+  ts: string;
+  proxy_id: string;
+  label: string;
+  healthy: boolean;
+  latency_ms: number;
+}
+
+export interface GiftDropItem {
+  id: number;
+  code: string;
+  downloads_per_claim: number;
+  max_claims: number;
+  claimed_count: number;
+  is_active: boolean;
+  share_url: string;
+}
+
+export interface UserBadgeItem {
+  id: string;
+  title_fa: string;
+  title_en: string;
+  icon: string;
+  progress: number;
+  target: number;
+  earned: boolean;
+}
+
+export interface UserReportPayload {
+  total_downloads: number;
+  completed_downloads: number;
+  failed_downloads: number;
+  success_rate_pct: number;
+  total_bytes: number;
+  streak_days: number;
+  streak_best: number;
+  invited_count: number;
+  daily_series: { date: string; count: number }[];
+  top_platforms: { platform: string; count: number; bytes: number }[];
+  badges: UserBadgeItem[];
+}
+
+export interface AdminDetailedReport extends AdminAnalytics {
+  platform_breakdown: {
+    platform: string;
+    total: number;
+    done: number;
+    failed: number;
+    success_rate_pct: number;
+    total_bytes: number;
+  }[];
+  cache_savings: {
+    cached_entries: number;
+    total_cache_hits: number;
+    saved_bytes_estimate: number;
+    top_cached: { platform: string; title: string; hits: number }[];
+  };
+  revenue_breakdown: {
+    orders_toman: number;
+    topups_toman: number;
+    crypto_paid_count: number;
+    crypto_toman: number;
+  };
+  top_users: { telegram_id: number; downloads: number; bytes: number }[];
+}
+
+export interface AdminOverview {
+  ok: boolean;
+  total_users: number;
+  platform_stats: { platform: string; total: number }[];
+  providers: ProviderItem[];
+  ig_sessions: {
+    id: number;
+    label: string;
+    username: string;
+    proxy_url: string | null;
+    status: string;
+    request_count: number;
+    failure_count: number;
+    last_error: string | null;
+  }[];
+  tg_userbots: {
+    id: number;
+    label: string;
+    phone_hint: string | null;
+    status: string;
+  }[];
+  pending_topups: {
+    id: number;
+    user_telegram_id: number;
+    amount: number;
+    method: string;
+    tracking_code: string | null;
+    created_at: string;
+  }[];
+}
+
+export interface ChannelBundleItem {
+  id: string;
+  title_fa: string;
+  title_en: string;
+  desc_fa: string;
+  feeds: { label: string; url: string; interval_hours: number }[];
+}
+
+export interface PendingModerationItem {
+  id: number;
+  target_chat_id: string;
+  platform: string;
+  title: string;
+  source_url: string;
+  created_at: string;
+}
+
+export interface AccessInviteItem {
+  code: string;
+  max_uses: number;
+  used_count: number;
+  is_active: boolean;
+}
+
+export interface WaitlistEntry {
+  user_telegram_id: number;
+  status: string;
+  note: string;
+  created_at: string;
+}
+
+export interface SystemAccessPolicy {
+  maintenance_mode: boolean;
+  maintenance_message: string;
+  maintenance_eta: string;
+  drain_mode: boolean;
+  invite_only: boolean;
+  vip_only_mode: boolean;
+  antispam_cooldown_sec: number;
+  global_webhook_url: string;
+}

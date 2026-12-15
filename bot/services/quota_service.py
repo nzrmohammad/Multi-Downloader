@@ -1,0 +1,227 @@
+"""Subscription, Happy Hour, and free-tier quota enforcement."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.config import get_settings
+from bot.db.models import AppSetting, User
+from bot.db.repositories.download_repo import DownloadRepository
+from bot.db.repositories.subscription_repo import SubscriptionRepository
+from bot.db.repositories.user_repo import UserRepository
+
+QUALITY_RANK = {"360p": 1, "480p": 2, "720p": 3, "1080p": 4, "1440p": 5, "4k": 6, "2160p": 6, "best": 4}
+_HAPPY_HOUR_KEY = "happy_hour_config"
+_DEFAULT_HAPPY_HOUR = {"enabled": False, "start_hour": 2, "end_hour": 7, "mode": "free"}
+
+
+async def get_happy_hour_config(session: AsyncSession) -> dict[str, Any]:
+    row = (await session.execute(select(AppSetting).where(AppSetting.key == _HAPPY_HOUR_KEY))).scalar_one_or_none()
+    if row is None or not isinstance(row.value_json, dict):
+        return dict(_DEFAULT_HAPPY_HOUR)
+    return {
+        "enabled": bool(row.value_json.get("enabled", False)),
+        "start_hour": int(row.value_json.get("start_hour", 2)) % 24,
+        "end_hour": int(row.value_json.get("end_hour", 7)) % 24,
+        "mode": row.value_json.get("mode") if row.value_json.get("mode") in ("free", "half") else "free",
+    }
+
+
+async def set_happy_hour_config(
+    session: AsyncSession,
+    *,
+    enabled: bool,
+    start_hour: int,
+    end_hour: int,
+    mode: str = "free",
+) -> dict[str, Any]:
+    norm = {
+        "enabled": bool(enabled),
+        "start_hour": int(start_hour) % 24,
+        "end_hour": int(end_hour) % 24,
+        "mode": mode if mode in ("free", "half") else "free",
+    }
+    row = (await session.execute(select(AppSetting).where(AppSetting.key == _HAPPY_HOUR_KEY))).scalar_one_or_none()
+    if row is None:
+        session.add(AppSetting(key=_HAPPY_HOUR_KEY, value_json=norm))
+    else:
+        row.value_json = norm
+    await session.flush()
+    return norm
+
+
+def is_happy_hour_active(cfg: dict[str, Any], *, now: datetime | None = None) -> bool:
+    """Return True if local hour falls inside the configured Happy Hour window."""
+    if not cfg.get("enabled"):
+        return False
+    tz = ZoneInfo(get_settings().TIMEZONE or "Asia/Tehran")
+    local_dt = now.astimezone(tz) if now is not None else datetime.now(tz)
+    h = local_dt.hour
+    start_h = int(cfg.get("start_hour", 2)) % 24
+    end_h = int(cfg.get("end_hour", 7)) % 24
+    if start_h == end_h:
+        return True
+    if start_h < end_h:
+        return start_h <= h < end_h
+    return h >= start_h or h < end_h
+
+
+@dataclass(slots=True)
+class EffectiveEntitlements:
+    plan_name: str
+    is_paid: bool
+    daily_quota: int  # 0 = unlimited
+    used_today: int
+    extra_quota_balance: int
+    max_file_mb: int
+    max_quality: str
+    allow_playlist: bool
+    allow_format_convert: bool
+    allow_private_ig: bool
+    allow_ai_tools: bool
+    priority_queue: bool
+    remove_watermark_footer: bool
+    expires_at: str | None = None
+    is_team_member: bool = False
+    happy_hour_active: bool = False
+    happy_hour_mode: str = ""
+
+    @property
+    def remaining_today(self) -> int | None:
+        if self.daily_quota <= 0:
+            return None
+        return max(0, self.daily_quota - self.used_today)
+
+    @property
+    def can_download(self) -> bool:
+        if self.daily_quota <= 0:
+            return True
+        return self.used_today < self.daily_quota or self.extra_quota_balance > 0
+
+    def is_quality_allowed(self, quality: str) -> bool:
+        q = quality.lower().strip()
+        if q in ("best", "audio", "original"):
+            return True
+        max_rank = QUALITY_RANK.get(self.max_quality.lower(), 3)
+        req_rank = QUALITY_RANK.get(q, 3)
+        return req_rank <= max_rank
+
+
+async def resolve_entitlements(
+    session: AsyncSession,
+    telegram_id: int,
+    *,
+    now: datetime | None = None,
+) -> EffectiveEntitlements:
+    settings = get_settings()
+    sub_repo = SubscriptionRepository(session)
+    dl_repo = DownloadRepository(session)
+    user = await UserRepository(session).get_by_telegram_id(telegram_id)
+    bonus = user.bonus_daily_downloads if user else 0
+    extra_bal = user.extra_quota_balance if user else 0
+
+    used_today = await dl_repo.count_today_usage(telegram_id, settings.TIMEZONE)
+    active = await sub_repo.get_active_subscription(telegram_id)
+    is_team_member = False
+    if active is None:
+        from bot.services.team_service import get_team_owner_id
+
+        owner_id = await get_team_owner_id(session, telegram_id)
+        if owner_id is not None:
+            owner_active = await sub_repo.get_active_subscription(owner_id)
+            if owner_active is not None:
+                active = owner_active
+                is_team_member = True
+
+    hh_cfg = await get_happy_hour_config(session)
+    hh_active = is_happy_hour_active(hh_cfg, now=now)
+    hh_mode = str(hh_cfg.get("mode") or "free") if hh_active else ""
+
+    if active is None:
+        daily = settings.FREE_DAILY_QUOTA + bonus
+        if hh_active:
+            daily = 0 if hh_mode == "free" else (daily * 2)
+        return EffectiveEntitlements(
+            plan_name="رایگان" if settings.DEFAULT_LANGUAGE == "fa" else "Free",
+            is_paid=False,
+            daily_quota=daily,
+            used_today=used_today,
+            extra_quota_balance=extra_bal,
+            max_file_mb=settings.FREE_MAX_FILE_MB,
+            max_quality=settings.FREE_MAX_QUALITY,
+            allow_playlist=False,
+            allow_format_convert=True,
+            allow_private_ig=False,
+            allow_ai_tools=False,
+            priority_queue=False,
+            remove_watermark_footer=False,
+            expires_at=None,
+            happy_hour_active=hh_active,
+            happy_hour_mode=hh_mode,
+        )
+
+    sub, plan = active
+    daily = plan.daily_quota
+    if hh_active and daily > 0:
+        daily = 0 if hh_mode == "free" else (daily * 2)
+    return EffectiveEntitlements(
+        plan_name=plan.name_fa,
+        is_paid=True,
+        daily_quota=daily,
+        used_today=used_today,
+        extra_quota_balance=extra_bal,
+        max_file_mb=plan.max_file_mb,
+        max_quality=plan.max_quality,
+        allow_playlist=plan.allow_playlist,
+        allow_format_convert=plan.allow_format_convert,
+        allow_private_ig=plan.allow_private_ig,
+        allow_ai_tools=plan.allow_ai_tools,
+        priority_queue=plan.priority_queue,
+        remove_watermark_footer=plan.remove_watermark_footer,
+        expires_at=sub.expires_at.isoformat(),
+        is_team_member=is_team_member,
+        happy_hour_active=hh_active,
+        happy_hour_mode=hh_mode,
+    )
+
+
+async def consume_extra_quota_if_needed(session: AsyncSession, telegram_id: int, ent: EffectiveEntitlements) -> bool:
+    """Atomically decrement extra_quota_balance when daily_quota is exhausted. Returns True if consumed."""
+    if ent.daily_quota > 0 and ent.used_today >= ent.daily_quota and ent.extra_quota_balance > 0:
+        res = await session.execute(
+            update(User)
+            .where(User.telegram_id == telegram_id, User.extra_quota_balance > 0)
+            .values(extra_quota_balance=User.extra_quota_balance - 1)
+        )
+        if res.rowcount == 1:
+            await session.flush()
+            return True
+    return False
+
+
+async def refund_extra_quota(session: AsyncSession, telegram_id: int, count: int = 1) -> None:
+    """Refund extra_quota_balance when a queued job fails or is cancelled before delivery."""
+    if count <= 0:
+        return
+    await session.execute(
+        update(User)
+        .where(User.telegram_id == telegram_id)
+        .values(extra_quota_balance=User.extra_quota_balance + count)
+    )
+    await session.flush()
+
+
+async def refund_job_extra_quota_if_needed(session: AsyncSession, job: Any) -> bool:
+    """Idempotently refund +1 extra_quota_balance if `job` consumed extra quota and hasn't been refunded."""
+    opts = dict(getattr(job, "options_json", None) or {})
+    if not opts.get("consumed_extra_quota"):
+        return False
+    opts["consumed_extra_quota"] = False
+    job.options_json = opts
+    await refund_extra_quota(session, job.user_telegram_id)
+    return True

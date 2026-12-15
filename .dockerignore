@@ -1,0 +1,48 @@
+# Version control & local docs/metadata
+.git/
+.github/
+.agents/
+skills-lock.json
+AGENTS.md
+README.md
+docs/
+tests/
+
+# Python caches & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node & build outputs (rebuilt inside Docker builder stage)
+frontend/node_modules/
+bot/web/dist/
+dist/
+build/
+
+# Secrets, runtime data, sessions & logs
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.session
+*.session-journal
+*cookies*.txt
+*.pem
+*.key
+data/
+logs/
+backups/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1202 @@
+"""Admin API endpoints & Bank SMS Auto-Approval webhook."""
+from __future__ import annotations
+
+import asyncio
+from html import escape
+
+from aiohttp import web
+from sqlalchemy import select
+
+from bot.config import get_settings
+from bot.db.models import (
+    AdminLog,
+    Coupon,
+    DownloadJob,
+    SubscriptionPlan,
+    SupportTicket,
+    TGUserbotSession,
+    TopupRequest,
+    User,
+    utcnow,
+)
+from bot.db.repositories.download_repo import DownloadRepository
+from bot.db.repositories.session_repo import SessionPoolRepository
+from bot.db.repositories.subscription_repo import SubscriptionRepository
+from bot.db.repositories.user_repo import UserRepository
+from bot.db.repositories.wallet_repo import WalletRepository
+from bot.downloaders.registry import get_registry
+from bot.downloaders.session_pool import InstagramSessionManager
+from bot.downloaders.userbot_pool import TelegramUserbotPool
+from bot.services.admin_notifier import notify_admin_topic
+from bot.services.backup_service import (
+    build_encrypted_backup_bytes,
+    preview_encrypted_backup,
+    restore_encrypted_backup,
+)
+from bot.services.bank_sms_parser import parse_deposit_sms
+from bot.services.engagement_service import list_tickets
+from bot.services.menu import add_sponsor_channel, delete_sponsor_channel, get_sponsor_channels
+from bot.services.provider_health import reset_provider_health
+from bot.services.proxy_service import (
+    add_proxy,
+    auto_fetch_and_verify_proxies,
+    check_proxy_health,
+    check_warp_status,
+    delete_proxy,
+    get_auto_proxy_config,
+    get_proxy_latency_history,
+    list_proxies,
+    run_server_speedtest,
+    set_auto_proxy_config,
+)
+from bot.services.quota_service import get_happy_hour_config, set_happy_hour_config
+from bot.services.referral_service import create_gift_code, list_gift_codes
+from bot.services.reports_service import (
+    build_admin_report_csv,
+    compute_analytics_summary,
+    compute_detailed_admin_report,
+    format_nightly_report_html,
+)
+from bot.services.retention_service import run_winback_offers_once
+from bot.services.telemetry_service import cleanup_temp_dir_now, collect_server_telemetry
+from bot.web.auth import require_admin
+
+
+def setup_admin_routes(app: web.Application) -> None:
+    app.router.add_get("/api/admin/overview", handle_overview)
+    app.router.add_post("/api/admin/providers/{platform_id}/toggle", handle_toggle_provider)
+    app.router.add_post("/api/admin/providers/{platform_id}/reset-health", handle_reset_provider_health)
+    app.router.add_post("/api/admin/ig-sessions", handle_add_ig_session)
+    app.router.add_post("/api/admin/ig-sessions/{session_id}/reset", handle_reset_ig_session)
+    app.router.add_post("/api/admin/tg-userbots", handle_add_tg_userbot)
+    app.router.add_delete("/api/admin/tg-userbots/{bot_id}", handle_delete_tg_userbot)
+    app.router.add_post("/api/admin/topups/{topup_id}/decide", handle_decide_topup)
+
+    # Plans, Coupons, Users, Tickets & Broadcast CRUD
+    app.router.add_get("/api/admin/plans", handle_list_plans)
+    app.router.add_post("/api/admin/plans", handle_create_plan)
+    app.router.add_post("/api/admin/plans/{plan_id}/toggle", handle_toggle_plan)
+    app.router.add_get("/api/admin/coupons", handle_list_coupons)
+    app.router.add_post("/api/admin/coupons", handle_create_coupon)
+    app.router.add_post("/api/admin/coupons/{coupon_id}/toggle", handle_toggle_coupon)
+    app.router.add_get("/api/admin/gifts", handle_list_gifts)
+    app.router.add_post("/api/admin/gifts", handle_create_gift)
+    app.router.add_post("/api/admin/gifts/{gift_id}/toggle", handle_toggle_gift)
+    app.router.add_get("/api/admin/sponsors", handle_list_sponsors)
+    app.router.add_post("/api/admin/sponsors", handle_add_sponsor)
+    app.router.add_delete("/api/admin/sponsors/{sponsor_id}", handle_delete_sponsor)
+    app.router.add_post("/api/admin/retention/run", handle_run_winback)
+    app.router.add_get("/api/admin/proxies", handle_list_proxies)
+    app.router.add_post("/api/admin/proxies", handle_add_proxy)
+    app.router.add_delete("/api/admin/proxies/{proxy_id}", handle_delete_proxy)
+    app.router.add_post("/api/admin/proxies/{proxy_id}/check", handle_check_proxy)
+    app.router.add_post("/api/admin/proxies/speedtest", handle_proxy_speedtest)
+    app.router.add_post("/api/admin/proxies/auto-fetch", handle_proxy_auto_fetch)
+    app.router.add_post("/api/admin/proxies/auto-config", handle_proxy_auto_config)
+    app.router.add_get("/api/admin/proxies/warp-status", handle_warp_status)
+    app.router.add_get("/api/admin/ops/queue", handle_admin_queue_inspector)
+    app.router.add_post("/api/admin/ops/jobs/{job_uid}/retry", handle_admin_retry_job)
+    app.router.add_post("/api/admin/ops/jobs/{job_uid}/cancel", handle_admin_cancel_job)
+    app.router.add_get("/api/admin/telemetry", handle_admin_telemetry)
+    app.router.add_post("/api/admin/telemetry/cleanup", handle_cleanup_temp)
+    app.router.add_post("/api/admin/health/canary", handle_run_canary_check)
+    app.router.add_get("/api/admin/backup/download", handle_admin_backup_download)
+    app.router.add_post("/api/admin/backup/preview", handle_admin_backup_preview)
+    app.router.add_post("/api/admin/backup/restore", handle_admin_backup_restore)
+    app.router.add_get("/api/admin/happy-hour", handle_get_happy_hour)
+    app.router.add_post("/api/admin/happy-hour", handle_set_happy_hour)
+    app.router.add_get("/api/admin/audit-logs", handle_list_audit_logs)
+    app.router.add_get("/api/admin/users", handle_list_users)
+    app.router.add_post("/api/admin/users/{tg_id}/ban", handle_toggle_ban)
+    app.router.add_post("/api/admin/users/{tg_id}/wallet", handle_adjust_user_wallet)
+    app.router.add_post("/api/admin/users/{tg_id}/grant-plan", handle_grant_user_plan)
+    app.router.add_get("/api/admin/tickets", handle_admin_list_tickets)
+    app.router.add_post("/api/admin/tickets/{ticket_id}/reply", handle_admin_reply_ticket)
+    app.router.add_post("/api/admin/broadcast", handle_broadcast)
+    app.router.add_get("/api/admin/analytics", handle_admin_analytics)
+    app.router.add_get("/api/admin/reports/detailed", handle_admin_detailed_report)
+    app.router.add_get("/api/admin/reports/export.csv", handle_admin_export_csv)
+    app.router.add_post("/api/admin/reports/send-nightly", handle_send_nightly_report)
+    app.router.add_get("/api/admin/access-policy", handle_get_access_policy)
+    app.router.add_post("/api/admin/access-policy", handle_update_access_policy)
+    app.router.add_post("/api/admin/access-policy/invites", handle_admin_create_invite)
+    app.router.add_post("/api/admin/access-policy/waitlist/{tg_id}/decide", handle_admin_decide_waitlist)
+
+    app.router.add_post("/api/webhooks/bank-sms", handle_bank_sms_webhook)
+
+
+async def handle_overview(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user_repo = UserRepository(session)
+        dl_repo = DownloadRepository(session)
+        wallet_repo = WalletRepository(session)
+        pool_repo = SessionPoolRepository(session)
+
+        await get_registry().sync_db_configs(session)
+        provider_rows = await pool_repo.list_providers()
+        providers_db = {p.platform_id: p.is_enabled for p in provider_rows}
+        health_db = {p.platform_id: p.health_status for p in provider_rows}
+        ig_sessions = await pool_repo.list_ig_sessions()
+        tg_bots = await pool_repo.list_tg_userbots()
+        pending_topups = await wallet_repo.list_topups(status="pending", limit=30)
+        stats = await dl_repo.platform_stats()
+        total_users = await user_repo.count_users()
+        await session.commit()
+
+    return web.json_response(
+        {
+            "ok": True,
+            "total_users": total_users,
+            "platform_stats": stats,
+            "providers": get_registry().describe_all(providers_db, health_map=health_db, include_adult=True),
+            "ig_sessions": [
+                {
+                    "id": s.id,
+                    "label": s.label,
+                    "username": s.username,
+                    "proxy_url": s.proxy_url,
+                    "status": s.status,
+                    "request_count": s.request_count,
+                    "failure_count": s.failure_count,
+                    "last_error": s.last_error,
+                }
+                for s in ig_sessions
+            ],
+            "tg_userbots": [
+                {
+                    "id": b.id,
+                    "label": b.label,
+                    "phone_hint": b.phone_hint,
+                    "status": b.status,
+                }
+                for b in tg_bots
+            ],
+            "pending_topups": [
+                {
+                    "id": t.id,
+                    "user_telegram_id": t.user_telegram_id,
+                    "amount": t.amount,
+                    "method": t.method,
+                    "tracking_code": t.tracking_code,
+                    "created_at": t.created_at.isoformat(),
+                }
+                for t in pending_topups
+            ],
+        }
+    )
+
+
+async def handle_toggle_provider(request: web.Request) -> web.Response:
+    admin = require_admin(request)
+    platform_id = request.match_info["platform_id"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        repo = SessionPoolRepository(session)
+        cfg = await repo.get_provider(platform_id)
+        if cfg is None:
+            return web.json_response({"ok": False, "error": "پلاگین یافت نشد."}, status=404)
+        cfg.is_enabled = not cfg.is_enabled
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="toggle_provider",
+                target=platform_id,
+                details={"is_enabled": cfg.is_enabled},
+            )
+        )
+        await session.commit()
+        enabled = cfg.is_enabled
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True, "platform_id": platform_id, "is_enabled": enabled})
+
+
+async def handle_reset_provider_health(request: web.Request) -> web.Response:
+    require_admin(request)
+    platform_id = request.match_info["platform_id"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await reset_provider_health(session, platform_id)
+        await session.commit()
+    if not ok:
+        return web.json_response({"ok": False, "error": "پلاگین یافت نشد."}, status=404)
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True})
+
+
+async def handle_add_ig_session(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    label = str(body.get("label") or "").strip()
+    username = str(body.get("username") or "").strip()
+    cookies = str(body.get("cookies") or "").strip()
+    proxy_url = str(body.get("proxy_url") or "").strip() or None
+    if not (label and username and cookies):
+        return web.json_response({"ok": False, "error": "نام، یوزرنیم و کوکی الزامی است."}, status=400)
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = await InstagramSessionManager(session).add_admin_session(label, username, cookies, proxy_url)
+        await session.commit()
+    return web.json_response({"ok": True, "id": row.id})
+
+
+async def handle_reset_ig_session(request: web.Request) -> web.Response:
+    require_admin(request)
+    session_id = int(request.match_info["session_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        sessions = await SessionPoolRepository(session).list_ig_sessions()
+        target = next((s for s in sessions if s.id == session_id), None)
+        if target is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        target.status = "healthy"
+        target.cooldown_until = None
+        target.last_error = None
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_add_tg_userbot(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    label = str(body.get("label") or "").strip()
+    session_string = str(body.get("session_string") or "").strip()
+    phone_hint = str(body.get("phone_hint") or "").strip() or None
+    if not (label and session_string):
+        return web.json_response({"ok": False, "error": "نام و session_string الزامی است."}, status=400)
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = await TelegramUserbotPool(session).add_session(label, session_string, phone_hint)
+        await session.commit()
+    return web.json_response({"ok": True, "id": row.id})
+
+
+async def handle_decide_topup(request: web.Request) -> web.Response:
+    admin = require_admin(request)
+    topup_id = int(request.match_info["topup_id"])
+    body = await request.json()
+    approved = bool(body.get("approved"))
+
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        wallet_repo = WalletRepository(session)
+        topup = await wallet_repo.get_topup(topup_id)
+        if topup is None:
+            return web.json_response({"ok": False, "error": "درخواست یافت نشد."}, status=404)
+        if topup.status != "pending":
+            return web.json_response({"ok": False, "error": "قبلاً تعیین وضعیت شده است."}, status=400)
+        await wallet_repo.resolve_topup(topup, approved=approved, admin_id=int(admin["id"]))
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="decide_topup",
+                target=str(topup_id),
+                details={"approved": approved, "amount": topup.amount},
+            )
+        )
+        await session.commit()
+
+    try:
+        msg = (
+            f"✅ <b>شارژ #{topup_id} تایید شد!</b> (+{topup.amount:,} تومان)"
+            if approved
+            else f"❌ <b>درخواست شارژ #{topup_id} رد شد.</b>"
+        )
+        await bot.send_message(topup.user_telegram_id, msg, parse_mode="HTML")
+    except Exception:
+        pass
+    return web.json_response({"ok": True})
+
+
+async def handle_bank_sms_webhook(request: web.Request) -> web.Response:
+    settings = get_settings()
+    if not settings.CARD_AUTO_ENABLED or not settings.SMS_WEBHOOK_SECRET:
+        return web.json_response({"ok": False, "error": "Auto SMS disabled"}, status=403)
+    secret = request.headers.get("X-SMS-Secret") or request.query.get("secret", "")
+    if secret != settings.SMS_WEBHOOK_SECRET:
+        return web.json_response({"ok": False, "error": "Invalid secret"}, status=401)
+
+    body = await request.json()
+    raw_text = str(body.get("text") or body.get("message") or "")
+    parsed = parse_deposit_sms(raw_text)
+    if parsed is None:
+        return web.json_response({"ok": True, "matched": False, "reason": "not_a_deposit"})
+
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    matched_id: int | None = None
+    async with sf() as session:
+        res = await session.execute(
+            select(TopupRequest)
+            .where(
+                TopupRequest.status == "pending",
+                TopupRequest.amount == parsed.amount_toman,
+            )
+            .order_by(TopupRequest.created_at.asc())
+        )
+        candidates = list(res.scalars().all())
+        if len(candidates) == 1:
+            target = candidates[0]
+            await WalletRepository(session).resolve_topup(target, approved=True, admin_note="Auto SMS match")
+            await session.commit()
+            matched_id = target.id
+            try:
+                await bot.send_message(
+                    target.user_telegram_id,
+                    f"⚡ <b>واریز شما به‌صورت خودکار تایید شد!</b>\n💰 مبلغ: <b>{target.amount:,} تومان</b>",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                pass
+
+    await notify_admin_topic(
+        bot,
+        "ADMIN_TOPIC_SMS_LOGS",
+        f"📩 <b>پیامک بانکی دریافت شد</b>\n"
+        f"💰 مبلغ تشخیص‌داده‌شده: <b>{parsed.amount_toman:,} تومان</b>\n"
+        f"🔗 وضعیت تطبیق: {f'✅ تایید خودکار فیش #{matched_id}' if matched_id else '⚠️ بدون تطبیق یکتا'}",
+    )
+    return web.json_response({"ok": True, "matched": bool(matched_id), "topup_id": matched_id})
+
+
+async def handle_delete_tg_userbot(request: web.Request) -> web.Response:
+    require_admin(request)
+    bot_id = int(request.match_info["bot_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await session.execute(select(TGUserbotSession).where(TGUserbotSession.id == bot_id))
+        row = res.scalar_one_or_none()
+        if row is not None:
+            await session.delete(row)
+            await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_list_plans(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        plans = await SubscriptionRepository(session).list_plans(active_only=False)
+    return web.json_response(
+        {
+            "ok": True,
+            "plans": [
+                {
+                    "id": p.id,
+                    "slug": p.slug,
+                    "name_fa": p.name_fa,
+                    "price_toman": p.price_toman,
+                    "duration_days": p.duration_days,
+                    "daily_quota": p.daily_quota,
+                    "max_quality": p.max_quality,
+                    "max_file_mb": p.max_file_mb,
+                    "allow_private_ig": p.allow_private_ig,
+                    "is_active": p.is_active,
+                }
+                for p in plans
+            ],
+        }
+    )
+
+
+async def handle_create_plan(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    slug = str(body.get("slug") or "").strip().lower()
+    name_fa = str(body.get("name_fa") or "").strip()
+    if not (slug and name_fa):
+        return web.json_response({"ok": False, "error": "slug و نام فارسی الزامی است."}, status=400)
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        plan = SubscriptionPlan(
+            slug=slug,
+            name_fa=name_fa,
+            name_en=str(body.get("name_en") or name_fa),
+            description_fa=str(body.get("description_fa") or ""),
+            description_en=str(body.get("description_en") or ""),
+            price_toman=max(0, int(body.get("price_toman") or 0)),
+            duration_days=max(1, int(body.get("duration_days") or 30)),
+            daily_quota=max(0, int(body.get("daily_quota") or 0)),
+            max_file_mb=max(10, int(body.get("max_file_mb") or 500)),
+            max_quality=str(body.get("max_quality") or "1080p"),
+            allow_playlist=bool(body.get("allow_playlist", True)),
+            allow_format_convert=bool(body.get("allow_format_convert", True)),
+            allow_private_ig=bool(body.get("allow_private_ig", False)),
+            priority_queue=bool(body.get("priority_queue", False)),
+            remove_watermark_footer=bool(body.get("remove_watermark_footer", True)),
+        )
+        session.add(plan)
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True, "id": plan.id})
+
+
+async def handle_toggle_plan(request: web.Request) -> web.Response:
+    require_admin(request)
+    plan_id = int(request.match_info["plan_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        plan = await SubscriptionRepository(session).get_plan(plan_id)
+        if plan is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        plan.is_active = not plan.is_active
+        await session.commit()
+        active = plan.is_active
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True, "is_active": active})
+
+
+async def handle_list_coupons(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = (await session.execute(select(Coupon).order_by(Coupon.created_at.desc()))).scalars().all()
+    return web.json_response(
+        {
+            "ok": True,
+            "coupons": [
+                {
+                    "id": c.id,
+                    "code": c.code,
+                    "discount_percent": c.discount_percent,
+                    "discount_amount": c.discount_amount,
+                    "max_uses": c.max_uses,
+                    "used_count": c.used_count,
+                    "is_active": c.is_active,
+                }
+                for c in rows
+            ],
+        }
+    )
+
+
+async def handle_create_coupon(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    code = str(body.get("code") or "").strip().upper()
+    if not code:
+        return web.json_response({"ok": False, "error": "کد تخفیف الزامی است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        coupon = Coupon(
+            code=code,
+            discount_percent=max(0, min(100, int(body.get("discount_percent") or 0))),
+            discount_amount=max(0, int(body.get("discount_amount") or 0)),
+            max_uses=max(1, int(body.get("max_uses") or 100)),
+        )
+        session.add(coupon)
+        await session.commit()
+    return web.json_response({"ok": True, "id": coupon.id})
+
+
+async def handle_toggle_coupon(request: web.Request) -> web.Response:
+    require_admin(request)
+    coupon_id = int(request.match_info["coupon_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = (await session.execute(select(Coupon).where(Coupon.id == coupon_id))).scalar_one_or_none()
+        if row is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        row.is_active = not row.is_active
+        await session.commit()
+        active = row.is_active
+    return web.json_response({"ok": True, "is_active": active})
+
+
+async def handle_list_users(request: web.Request) -> web.Response:
+    require_admin(request)
+    q = str(request.query.get("q") or "").strip()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        users = await UserRepository(session).list_users(limit=40, search=q)
+        wallet_repo = WalletRepository(session)
+        sub_repo = SubscriptionRepository(session)
+        items = []
+        for u in users:
+            w = await wallet_repo.get_wallet(u.telegram_id)
+            active_sub = await sub_repo.get_active_subscription(u.telegram_id)
+            items.append(
+                {
+                    "telegram_id": u.telegram_id,
+                    "username": u.username,
+                    "full_name": u.full_name,
+                    "phone_number": u.phone_number,
+                    "is_banned": u.is_banned,
+                    "balance": w.balance,
+                    "plan_name": active_sub[1].name_fa if active_sub else "رایگان",
+                }
+            )
+    return web.json_response({"ok": True, "users": items})
+
+
+async def handle_toggle_ban(request: web.Request) -> web.Response:
+    require_admin(request)
+    tg_id = int(request.match_info["tg_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_by_telegram_id(tg_id)
+        if user is None:
+            return web.json_response({"ok": False, "error": "کاربر یافت نشد."}, status=404)
+        user.is_banned = not user.is_banned
+        await session.commit()
+        banned = user.is_banned
+    return web.json_response({"ok": True, "is_banned": banned})
+
+
+async def handle_adjust_user_wallet(request: web.Request) -> web.Response:
+    require_admin(request)
+    tg_id = int(request.match_info["tg_id"])
+    body = await request.json()
+    delta = int(body.get("delta") or 0)
+    if delta == 0:
+        return web.json_response({"ok": False, "error": "مقدار تغییر نمی‌تواند صفر باشد."}, status=400)
+    note = str(body.get("note") or "تغییر دستی توسط ادمین")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        w = await WalletRepository(session).adjust_balance(tg_id, delta, kind="admin_adjust", note=note)
+        await session.commit()
+        bal = w.balance
+    return web.json_response({"ok": True, "balance": bal})
+
+
+async def handle_grant_user_plan(request: web.Request) -> web.Response:
+    require_admin(request)
+    tg_id = int(request.match_info["tg_id"])
+    body = await request.json()
+    plan_id = int(body.get("plan_id") or 0)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        sub_repo = SubscriptionRepository(session)
+        plan = await sub_repo.get_plan(plan_id)
+        if plan is None:
+            return web.json_response({"ok": False, "error": "پلن یافت نشد."}, status=404)
+        await UserRepository(session).get_or_create(tg_id)
+        await sub_repo.activate_plan(tg_id, plan)
+        await session.commit()
+    try:
+        await bot.send_message(tg_id, f"🎁 اشتراک <b>{escape(plan.name_fa)}</b> از طرف مدیریت برای شما فعال شد!", parse_mode="HTML")
+    except Exception:
+        pass
+    return web.json_response({"ok": True})
+
+
+async def handle_admin_list_tickets(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        tickets = await list_tickets(session, limit=40)
+    return web.json_response(
+        {
+            "ok": True,
+            "tickets": [
+                {
+                    "id": tk.id,
+                    "user_telegram_id": tk.user_telegram_id,
+                    "subject": tk.subject,
+                    "message": tk.message,
+                    "admin_reply": tk.admin_reply,
+                    "status": tk.status,
+                    "created_at": tk.created_at.isoformat(),
+                }
+                for tk in tickets
+            ],
+        }
+    )
+
+
+async def handle_admin_reply_ticket(request: web.Request) -> web.Response:
+    require_admin(request)
+    ticket_id = int(request.match_info["ticket_id"])
+    body = await request.json()
+    reply = str(body.get("reply") or "").strip()
+    if not reply:
+        return web.json_response({"ok": False, "error": "متن پاسخ خالی است."}, status=400)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        tk = (await session.execute(select(SupportTicket).where(SupportTicket.id == ticket_id))).scalar_one_or_none()
+        if tk is None:
+            return web.json_response({"ok": False, "error": "تیکت یافت نشد."}, status=404)
+        tk.admin_reply = reply
+        tk.status = "answered"
+        tk.resolved_at = utcnow()
+        await session.commit()
+        target_uid = tk.user_telegram_id
+        subj = tk.subject
+    try:
+        await bot.send_message(
+            target_uid,
+            f"💬 <b>پاسخ پشتیبانی به تیکت #{ticket_id} ({subj}):</b>\n\n{reply}",
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
+    return web.json_response({"ok": True})
+
+
+async def handle_broadcast(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    text = str(body.get("text") or "").strip()
+    if not text:
+        return web.json_response({"ok": False, "error": "متن پیام خالی است."}, status=400)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        rows = (await session.execute(select(User.telegram_id).where(User.is_banned.is_(False)))).scalars().all()
+
+    sent = 0
+    failed = 0
+    for uid in rows:
+        try:
+            await bot.send_message(uid, text, parse_mode="HTML")
+            sent += 1
+        except Exception:
+            failed += 1
+    return web.json_response({"ok": True, "sent": sent, "failed": failed})
+
+
+async def handle_admin_analytics(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        summary = await compute_analytics_summary(session, days=7)
+    return web.json_response({"ok": True, **summary})
+
+
+async def handle_admin_detailed_report(request: web.Request) -> web.Response:
+    require_admin(request)
+    days = max(1, min(90, int(request.query.get("days") or 14)))
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        report = await compute_detailed_admin_report(session, days=days)
+    return web.json_response({"ok": True, **report})
+
+
+async def handle_admin_export_csv(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        csv_bytes = await build_admin_report_csv(session)
+    return web.Response(
+        body=csv_bytes,
+        content_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="mediapulse_admin_report.csv"'},
+    )
+
+
+async def handle_send_nightly_report(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        summary = await compute_analytics_summary(session, days=7)
+    await notify_admin_topic(bot, "ADMIN_TOPIC_REPORTS", format_nightly_report_html(summary))
+    return web.json_response({"ok": True})
+
+
+async def handle_list_gifts(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = await list_gift_codes(session)
+    return web.json_response(
+        {
+            "ok": True,
+            "gifts": [
+                {
+                    "id": g.id,
+                    "code": g.code,
+                    "bonus_downloads": g.bonus_downloads,
+                    "bonus_days": g.bonus_days,
+                    "max_uses": g.max_uses,
+                    "used_count": g.used_count,
+                    "is_active": g.is_active,
+                }
+                for g in rows
+            ],
+        }
+    )
+
+
+async def handle_create_gift(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    code = str(body.get("code") or "").strip().upper()
+    if not code:
+        return web.json_response({"ok": False, "error": "کد هدیه الزامی است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = await create_gift_code(
+            session,
+            code=code,
+            bonus_downloads=int(body.get("bonus_downloads") or 0),
+            bonus_days=int(body.get("bonus_days") or 0),
+            max_uses=int(body.get("max_uses") or 100),
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "id": row.id})
+
+
+async def handle_toggle_gift(request: web.Request) -> web.Response:
+    from bot.db.models import GiftCode
+
+    require_admin(request)
+    gift_id = int(request.match_info["gift_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = (await session.execute(select(GiftCode).where(GiftCode.id == gift_id))).scalar_one_or_none()
+        if row is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        row.is_active = not row.is_active
+        await session.commit()
+        active = row.is_active
+    return web.json_response({"ok": True, "is_active": active})
+
+
+async def handle_list_sponsors(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        channels = await get_sponsor_channels(session)
+    return web.json_response({"ok": True, "sponsors": channels})
+
+
+async def handle_add_sponsor(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    chat_id = str(body.get("chat_id") or "").strip()
+    if not chat_id:
+        return web.json_response({"ok": False, "error": "آیدی کانال الزامی است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        item = await add_sponsor_channel(
+            session,
+            title=str(body.get("title") or chat_id),
+            chat_id=chat_id,
+            invite_link=str(body.get("invite_link") or ""),
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "sponsor": item})
+
+
+async def handle_delete_sponsor(request: web.Request) -> web.Response:
+    require_admin(request)
+    sponsor_id = request.match_info["sponsor_id"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await delete_sponsor_channel(session, sponsor_id)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+async def handle_run_winback(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        sent = await run_winback_offers_once(session, bot)
+        await session.commit()
+    return web.json_response({"ok": True, "sent": sent})
+
+
+async def handle_list_proxies(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        proxies = await list_proxies(session)
+        auto_cfg = await get_auto_proxy_config(session)
+    return web.json_response({"ok": True, "proxies": proxies, "auto_config": auto_cfg})
+
+
+async def handle_proxy_auto_fetch(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await auto_fetch_and_verify_proxies(session)
+        await session.commit()
+    return web.json_response({"ok": True, **res})
+
+
+async def handle_proxy_auto_config(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        cfg = await set_auto_proxy_config(session, enabled=bool(body.get("enabled", False)))
+        await session.commit()
+    return web.json_response({"ok": True, "auto_config": cfg})
+
+
+async def handle_warp_status(request: web.Request) -> web.Response:
+    require_admin(request)
+    warp = await check_warp_status()
+    return web.json_response({"ok": True, "warp": warp})
+
+
+async def handle_add_proxy(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    try:
+        async with sf() as session:
+            item = await add_proxy(session, url=str(body.get("url") or ""), label=str(body.get("label") or ""))
+            await session.commit()
+        return web.json_response({"ok": True, "proxy": item})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_delete_proxy(request: web.Request) -> web.Response:
+    require_admin(request)
+    pid = request.match_info["proxy_id"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await delete_proxy(session, pid)
+        await session.commit()
+    return web.json_response({"ok": ok})
+
+
+async def handle_check_proxy(request: web.Request) -> web.Response:
+    require_admin(request)
+    pid = request.match_info["proxy_id"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        item = await check_proxy_health(session, pid)
+        await session.commit()
+    if item is None:
+        return web.json_response({"ok": False, "error": "پروکسی یافت نشد."}, status=404)
+    return web.json_response({"ok": True, "proxy": item})
+
+
+async def handle_admin_telemetry(request: web.Request) -> web.Response:
+    require_admin(request)
+    tel = await collect_server_telemetry(cache=request.app.get("cache"))
+    return web.json_response({"ok": True, **tel})
+
+
+async def handle_cleanup_temp(request: web.Request) -> web.Response:
+    require_admin(request)
+    removed = await asyncio.to_thread(cleanup_temp_dir_now)
+    return web.json_response({"ok": True, "removed": removed})
+
+
+async def handle_run_canary_check(request: web.Request) -> web.Response:
+    require_admin(request)
+    from bot.services.provider_health import run_synthetic_canary_check
+
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        results = await run_synthetic_canary_check(session, bot=bot)
+        await session.commit()
+    return web.json_response({"ok": True, "results": results})
+
+
+async def _read_backup_multipart(request: web.Request) -> tuple[bytes, str, str]:
+    reader = await request.multipart()
+    file_bytes = b""
+    mode = "merge"
+    password = ""
+    while True:
+        part = await reader.next()
+        if part is None:
+            break
+        if part.name == "file":
+            file_bytes = await part.read(decode=False)
+            if len(file_bytes) > 25 * 1024 * 1024:
+                raise ValueError("حداکثر حجم مجاز بکاپ ۲۵ مگابایت است.")
+        elif part.name == "mode":
+            mode = (await part.text()).strip().lower() or "merge"
+        elif part.name == "password":
+            password = (await part.text()).strip()
+    if not file_bytes:
+        raise ValueError("فایل بکاپ (.zip) انتخاب نشده است.")
+    return file_bytes, mode, password
+
+
+async def handle_admin_backup_download(request: web.Request) -> web.Response:
+    require_admin(request)
+    password = (request.query.get("password") or "").strip() or None
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        fname, payload = await build_encrypted_backup_bytes(session, password=password)
+    return web.Response(
+        body=payload,
+        content_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+async def handle_admin_backup_preview(request: web.Request) -> web.Response:
+    require_admin(request)
+    try:
+        zip_bytes, _, password = await _read_backup_multipart(request)
+        info = preview_encrypted_backup(zip_bytes, password=password or None)
+        return web.json_response({"ok": True, **info})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_admin_backup_restore(request: web.Request) -> web.Response:
+    admin = require_admin(request)
+    try:
+        zip_bytes, mode, password = await _read_backup_multipart(request)
+        sf = request.app["session_factory"]
+        async with sf() as session:
+            result = await restore_encrypted_backup(
+                session,
+                zip_bytes,
+                mode=mode,
+                password=password or None,
+                admin_id=int(admin["id"]),
+            )
+            await session.commit()
+        return web.json_response({"ok": True, **result})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+
+async def handle_get_happy_hour(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        cfg = await get_happy_hour_config(session)
+    return web.json_response({"ok": True, **cfg})
+
+
+async def handle_set_happy_hour(request: web.Request) -> web.Response:
+    admin = require_admin(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        cfg = await set_happy_hour_config(
+            session,
+            enabled=bool(body.get("enabled", False)),
+            start_hour=int(body.get("start_hour", 2)),
+            end_hour=int(body.get("end_hour", 7)),
+            mode=str(body.get("mode") or "free"),
+        )
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="set_happy_hour",
+                target=cfg["mode"],
+                details=cfg,
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, **cfg})
+
+
+async def handle_list_audit_logs(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = (
+            await session.execute(select(AdminLog).order_by(AdminLog.created_at.desc()).limit(30))
+        ).scalars().all()
+    return web.json_response(
+        {
+            "ok": True,
+            "logs": [
+                {
+                    "id": row.id,
+                    "admin_telegram_id": row.admin_telegram_id,
+                    "action": row.action,
+                    "target": row.target,
+                    "details": row.details or {},
+                    "created_at": row.created_at.isoformat(),
+                }
+                for row in rows
+            ],
+        }
+    )
+
+
+async def handle_proxy_speedtest(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await run_server_speedtest(session)
+        await session.commit()
+    return web.json_response({"ok": True, **res})
+
+
+async def handle_admin_queue_inspector(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        dl_repo = DownloadRepository(session)
+        active_count = await dl_repo.count_active_jobs()
+        jobs = (
+            await session.execute(select(DownloadJob).order_by(DownloadJob.created_at.desc()).limit(25))
+        ).scalars().all()
+        history = await get_proxy_latency_history(session)
+    return web.json_response(
+        {
+            "ok": True,
+            "active_count": active_count,
+            "proxy_history": history,
+            "jobs": [
+                {
+                    "job_uid": j.job_uid,
+                    "user_telegram_id": j.user_telegram_id,
+                    "platform": j.platform,
+                    "title": j.title or j.source_url,
+                    "status": j.status,
+                    "progress": j.progress,
+                    "error_message": j.error_message,
+                    "created_at": j.created_at.isoformat(),
+                }
+                for j in jobs
+            ],
+        }
+    )
+
+
+async def handle_admin_retry_job(request: web.Request) -> web.Response:
+    admin = require_admin(request)
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        dl_repo = DownloadRepository(session)
+        job = await dl_repo.get_by_uid(job_uid)
+        if job is None:
+            return web.json_response({"ok": False, "error": "جاب یافت نشد."}, status=404)
+        await dl_repo.mark_status(job, "queued", progress=0, error_message="")
+        session.add(AdminLog(admin_telegram_id=int(admin["id"]), action="retry_job", target=job_uid, details={}))
+        await session.commit()
+
+    arq_pool = getattr(bot, "arq_pool", None)
+    if arq_pool is not None:
+        await arq_pool.enqueue_job("process_download_job", job_uid, None, None, False)
+    else:
+        import asyncio
+
+        from bot.services.download_orchestrator import execute_download_job
+
+        asyncio.create_task(execute_download_job(job_uid=job_uid, session_factory=sf, bot=bot))
+    return web.json_response({"ok": True, "job_uid": job_uid, "status": "queued"})
+
+
+async def handle_admin_cancel_job(request: web.Request) -> web.Response:
+    admin = require_admin(request)
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        dl_repo = DownloadRepository(session)
+        job = await dl_repo.get_by_uid(job_uid)
+        if job is None:
+            return web.json_response({"ok": False, "error": "جاب یافت نشد."}, status=404)
+        if job.status in ("done", "failed", "cancelled"):
+            return web.json_response({"ok": False, "error": "این کار قبلاً پایان یافته است."}, status=400)
+        from bot.services.quota_service import refund_job_extra_quota_if_needed
+
+        await dl_repo.mark_status(job, "cancelled", error_message="لغو شده توسط ادمین")
+        await refund_job_extra_quota_if_needed(session, job)
+        session.add(AdminLog(admin_telegram_id=int(admin["id"]), action="cancel_job", target=job_uid, details={}))
+        await session.commit()
+    return web.json_response({"ok": True, "job_uid": job_uid, "status": "cancelled"})
+
+
+async def handle_get_access_policy(request: web.Request) -> web.Response:
+    from bot.services.access_policy_service import (
+        get_access_policy,
+        list_invite_codes,
+        list_waitlist,
+    )
+
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        policy = await get_access_policy(session)
+        waitlist = await list_waitlist(session, status="pending")
+        invites = await list_invite_codes(session)
+    return web.json_response(
+        {
+            "ok": True,
+            "policy": policy,
+            "waitlist": [
+                {"user_telegram_id": w.user_telegram_id, "status": w.status, "note": w.note, "created_at": w.created_at.isoformat()}
+                for w in waitlist
+            ],
+            "invites": [
+                {"code": c.code, "max_uses": c.max_uses, "used_count": c.used_count, "is_active": c.is_active}
+                for c in invites
+            ],
+        }
+    )
+
+
+async def handle_update_access_policy(request: web.Request) -> web.Response:
+    from bot.services.access_policy_service import update_access_policy
+
+    admin = require_admin(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        policy = await update_access_policy(
+            session,
+            bot=bot,
+            maintenance_mode=body.get("maintenance_mode"),
+            maintenance_message=body.get("maintenance_message"),
+            maintenance_eta=body.get("maintenance_eta"),
+            drain_mode=body.get("drain_mode"),
+            invite_only=body.get("invite_only"),
+            vip_only_mode=body.get("vip_only_mode"),
+            antispam_cooldown_sec=body.get("antispam_cooldown_sec"),
+            global_webhook_url=body.get("global_webhook_url"),
+        )
+        session.add(AdminLog(admin_telegram_id=int(admin["id"]), action="update_access_policy", target="system", details=body))
+        await session.commit()
+    return web.json_response({"ok": True, "policy": policy})
+
+
+async def handle_admin_create_invite(request: web.Request) -> web.Response:
+    from bot.services.access_policy_service import create_invite_code
+
+    admin = require_admin(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = await create_invite_code(
+            session,
+            creator_telegram_id=int(admin["id"]),
+            max_uses=int(body.get("max_uses") or 1),
+            is_admin=True,
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "code": row.code, "max_uses": row.max_uses})
+
+
+async def handle_admin_decide_waitlist(request: web.Request) -> web.Response:
+    from bot.services.access_policy_service import decide_waitlist
+
+    require_admin(request)
+    tg_id = int(request.match_info["tg_id"])
+    body = await request.json()
+    approved = bool(body.get("approved", True))
+    sf = request.app["session_factory"]
+    bot = request.app["bot"]
+    async with sf() as session:
+        ok = await decide_waitlist(session, tg_id, approved=approved, bot=bot)
+        await session.commit()
+    return web.json_response({"ok": ok})
+

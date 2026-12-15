@@ -1,0 +1,770 @@
+"""Unified download execution, Telegram delivery (including Local Bot API), file_id cache & cleanup."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import shutil
+import uuid
+from html import escape
+from pathlib import Path
+from typing import Any
+
+from aiogram import Bot
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
+from aiogram.types import FSInputFile, InputMediaPhoto, InputMediaVideo
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from bot.common.formatting import fmt_bytes, progress_bar, render_custom_caption
+from bot.config import get_settings
+from bot.db.repositories.download_repo import DownloadRepository
+from bot.db.repositories.user_repo import UserRepository
+from bot.downloaders.base import DownloadContext, DownloadRequest, DownloadResult
+from bot.downloaders.media_pipeline import bundle_files_zip, split_oversized_file
+from bot.downloaders.registry import get_registry
+from bot.downloaders.session_pool import InstagramSessionManager
+from bot.downloaders.userbot_pool import TelegramUserbotPool
+from bot.services.admin_notifier import notify_admin_topic
+from bot.services.cache import FastCache
+from bot.services.cloud_export_service import build_signed_export_url, push_job_to_export_webhook
+from bot.services.provider_health import record_provider_failure, record_provider_success
+from bot.services.proxy_service import (
+    acquire_healthy_proxy,
+    is_ip_block_error,
+    report_proxy_outcome,
+)
+from bot.services.quota_service import refund_job_extra_quota_if_needed, resolve_entitlements
+from bot.services.sticker_pack_service import add_sticker_to_user_pack
+
+logger = logging.getLogger(__name__)
+_BACKGROUND_TASKS: set[asyncio.Task[None]] = set()
+
+
+def build_bot_instance() -> Bot:
+    """Create aiogram Bot configured for Local Bot API Server when enabled."""
+    settings = get_settings()
+    if settings.TELEGRAM_LOCAL_API_ENABLED and settings.TELEGRAM_API_URL.strip():
+        api_server = TelegramAPIServer.from_base(settings.TELEGRAM_API_URL.strip())
+        session = AiohttpSession(api=api_server)
+        return Bot(token=settings.BOT_TOKEN, session=session)
+    return Bot(token=settings.BOT_TOKEN)
+
+
+async def _send_media_with_id(
+    bot: Bot,
+    chat_id: int,
+    media_type: str,
+    file_or_id: str | FSInputFile,
+    caption: str,
+    title: str | None = None,
+    performer: str | None = None,
+    duration: int | None = None,
+    thumb: FSInputFile | None = None,
+    protect_content: bool = False,
+) -> tuple[str | None, int | None]:
+    """Send media via Telegram Bot API and return (telegram_file_id, message_id)."""
+    if media_type == "video":
+        msg = await bot.send_video(
+            chat_id,
+            file_or_id,
+            caption=caption,
+            duration=duration,
+            thumbnail=thumb,
+            supports_streaming=True,
+            protect_content=protect_content,
+            parse_mode="HTML",
+        )
+        return (msg.video.file_id if msg.video else None), msg.message_id
+    if media_type == "audio":
+        msg = await bot.send_audio(
+            chat_id,
+            file_or_id,
+            caption=caption,
+            title=title,
+            performer=performer,
+            duration=duration,
+            thumbnail=thumb,
+            protect_content=protect_content,
+            parse_mode="HTML",
+        )
+        return (msg.audio.file_id if msg.audio else None), msg.message_id
+    if media_type == "voice":
+        msg = await bot.send_voice(
+            chat_id,
+            file_or_id,
+            caption=caption,
+            duration=duration,
+            protect_content=protect_content,
+            parse_mode="HTML",
+        )
+        return (msg.voice.file_id if msg.voice else None), msg.message_id
+    if media_type == "video_note":
+        msg = await bot.send_video_note(chat_id, file_or_id, duration=duration, protect_content=protect_content)
+        return (msg.video_note.file_id if msg.video_note else None), msg.message_id
+    if media_type == "photo":
+        msg = await bot.send_photo(chat_id, file_or_id, caption=caption, protect_content=protect_content, parse_mode="HTML")
+        return (msg.photo[-1].file_id if msg.photo else None), msg.message_id
+    if media_type == "animation":
+        msg = await bot.send_animation(chat_id, file_or_id, caption=caption, protect_content=protect_content, parse_mode="HTML")
+        return (msg.animation.file_id if msg.animation else None), msg.message_id
+    if media_type == "sticker":
+        msg = await bot.send_sticker(chat_id, file_or_id, protect_content=protect_content)
+        return (msg.sticker.file_id if msg.sticker else None), msg.message_id
+
+    msg = await bot.send_document(chat_id, file_or_id, caption=caption, protect_content=protect_content, parse_mode="HTML")
+    return (msg.document.file_id if msg.document else None), msg.message_id
+
+
+async def send_cached_or_file(
+    bot: Bot,
+    chat_id: int,
+    media_type: str,
+    file_or_id: str | FSInputFile,
+    caption: str,
+    title: str | None = None,
+    performer: str | None = None,
+    duration: int | None = None,
+    thumb: FSInputFile | None = None,
+) -> str | None:
+    """Send media via Telegram Bot API and return resulting telegram file_id."""
+    fid, _ = await _send_media_with_id(
+        bot,
+        chat_id,
+        media_type,
+        file_or_id,
+        caption,
+        title=title,
+        performer=performer,
+        duration=duration,
+        thumb=thumb,
+    )
+    return fid
+
+
+def schedule_auto_delete_message(
+    bot: Bot, chat_id: int, message_id: int | None, delay_seconds: int
+) -> asyncio.Task[None] | None:
+    """Non-blocking background timer to auto-delete sensitive messages after delay_seconds."""
+    if not message_id or delay_seconds <= 0:
+        return None
+
+    async def _delete_later() -> None:
+        try:
+            await asyncio.sleep(delay_seconds)
+            await bot.delete_message(chat_id, message_id)
+        except Exception:
+            pass
+
+    task = asyncio.create_task(_delete_later())
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return task
+
+
+async def mirror_to_archive_channel(
+    bot: Bot,
+    media_type: str,
+    file_id: str | None,
+    platform: str,
+    user_id: int,
+    title: str,
+    size_bytes: int,
+    source_url: str,
+) -> None:
+    """Mirror downloaded media via Telegram file_id to configured Archive Channel/Supergroup."""
+    settings = get_settings()
+    if not settings.ARCHIVE_CHANNEL_ID or not file_id:
+        return
+    archive_cap = (
+        f"🗄 <b>آرشیو دانلود (#{escape(platform)})</b>\n"
+        f"📌 {escape(title[:100])}\n"
+        f"👤 کاربر: <code>{user_id}</code> · 💾 {fmt_bytes(size_bytes)}\n"
+        f"🔗 <code>{escape(source_url[:180])}</code>"
+    )
+    kwargs: dict = {"parse_mode": "HTML"}
+    if settings.ARCHIVE_TOPIC_ID:
+        kwargs["message_thread_id"] = settings.ARCHIVE_TOPIC_ID
+    try:
+        if media_type == "video":
+            await bot.send_video(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+        elif media_type == "audio":
+            await bot.send_audio(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+        elif media_type == "voice":
+            await bot.send_voice(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+        elif media_type == "video_note":
+            await bot.send_video_note(settings.ARCHIVE_CHANNEL_ID, file_id, **({"message_thread_id": settings.ARCHIVE_TOPIC_ID} if settings.ARCHIVE_TOPIC_ID else {}))
+        elif media_type == "photo":
+            await bot.send_photo(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+        elif media_type == "animation":
+            await bot.send_animation(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+        elif media_type == "sticker":
+            await bot.send_sticker(
+                settings.ARCHIVE_CHANNEL_ID,
+                file_id,
+                **({"message_thread_id": settings.ARCHIVE_TOPIC_ID} if settings.ARCHIVE_TOPIC_ID else {}),
+            )
+        else:
+            await bot.send_document(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+    except Exception as exc:
+        logger.warning("Archive channel mirror failed: %s", exc)
+
+
+async def _maybe_push_export_webhook(
+    session: AsyncSession,
+    user_id: int,
+    job_uid: str,
+    platform: str,
+    title: str,
+    media_type: str,
+    size_bytes: int,
+    file_id: str | None,
+) -> None:
+    if not file_id:
+        return
+    owner = await UserRepository(session).get_by_telegram_id(user_id)
+    user_hook = str((owner.presets_json or {}).get("export_webhook_url") or "").strip() if owner else ""
+    from bot.services.access_policy_service import get_access_policy
+
+    policy = await get_access_policy(session)
+    global_hook = str(policy.get("global_webhook_url") or "").strip()
+    hooks = {h for h in (user_hook, global_hook) if h}
+    if hooks:
+        payload = {
+            "event": "download_completed",
+            "job_uid": job_uid,
+            "platform": platform,
+            "title": title,
+            "media_type": media_type,
+            "size_bytes": size_bytes,
+            "download_url": build_signed_export_url(job_uid),
+        }
+        for webhook_url in hooks:
+            await push_job_to_export_webhook(webhook_url, payload)
+
+
+async def _deliver_reused_media(
+    *,
+    bot: Bot,
+    session: AsyncSession,
+    dl_repo: DownloadRepository,
+    job: Any,
+    user_id: int,
+    target_chat_id: int | str,
+    caption: str,
+    telegram_file_id: str,
+    media_type: str,
+    file_size_bytes: int | None,
+    title: str | None,
+    publish_cb: Any,
+    status_chat_id: int | None,
+    status_message_id: int | None,
+) -> None:
+    """Shared DRY delivery path for MediaCache and In-Flight Deduplication hits."""
+    await send_cached_or_file(
+        bot,
+        target_chat_id,
+        media_type,
+        telegram_file_id,
+        caption=caption,
+        title=title,
+    )
+    await dl_repo.mark_status(
+        job,
+        "done",
+        progress=100,
+        telegram_file_id=telegram_file_id,
+        media_type=media_type,
+        file_size_bytes=file_size_bytes,
+    )
+    await session.commit()
+    await publish_cb(100, "done")
+    await _maybe_push_export_webhook(
+        session,
+        user_id,
+        job.job_uid,
+        job.platform,
+        title or job.title or "Media",
+        media_type,
+        file_size_bytes,
+        telegram_file_id,
+    )
+    if status_chat_id and status_message_id:
+        try:
+            await bot.delete_message(status_chat_id, status_message_id)
+        except Exception:
+            pass
+
+
+async def execute_download_job(
+    job_uid: str,
+    session_factory: async_sessionmaker[AsyncSession],
+    bot: Bot,
+    cache: FastCache | None = None,
+    status_chat_id: int | None = None,
+    status_message_id: int | None = None,
+    strip_caption: bool = False,
+) -> None:
+    settings = get_settings()
+    work_dir = settings.temp_dir_path / f"job_{job_uid}_{uuid.uuid4().hex[:6]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    ig_session_id: int | None = None
+    dedup_key: str | None = None
+    is_dedup_leader = False
+
+    async def _publish(pct: int, stage: str) -> None:
+        if cache is not None:
+            await cache.publish_progress(
+                user_id,
+                {"job_uid": job_uid, "progress": pct, "status": stage},
+            )
+        if status_chat_id and status_message_id and pct in (10, 35, 70, 95):
+            try:
+                await bot.edit_message_text(
+                    chat_id=status_chat_id,
+                    message_id=status_message_id,
+                    text=f"⚡ <b>در حال پردازش ({stage})</b>\n<code>{progress_bar(pct)}</code> {pct}%",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                pass
+
+    try:
+        async with session_factory() as session:
+            dl_repo = DownloadRepository(session)
+            job = await dl_repo.get_by_uid(job_uid)
+            if job is None or job.status == "cancelled":
+                return
+            user_id = job.user_telegram_id
+            opts = dict(job.options_json or {})
+            raw_reply = opts.get("reply_chat_id")
+            if isinstance(raw_reply, str) and raw_reply.strip() and not raw_reply.strip().lstrip("-").isdigit():
+                target_chat_id: int | str = raw_reply.strip()
+            else:
+                target_chat_id = int(raw_reply or user_id)
+            ent = await resolve_entitlements(session, user_id)
+            owner = await UserRepository(session).get_by_telegram_id(user_id)
+            user_presets = dict(owner.presets_json or {}) if owner else {}
+
+            is_adult = job.platform == "adult_18"
+            bot_uname = (await bot.me()).username or ""
+            caption = render_custom_caption(
+                raw_title=job.title or "Media",
+                platform=job.platform,
+                bot_username=bot_uname,
+                presets=user_presets,
+                strip_caption=strip_caption,
+                remove_footer=ent.remove_watermark_footer,
+                is_adult=is_adult,
+                auto_delete_seconds=settings.ADULT_AUTO_DELETE_SECONDS,
+            )
+
+            # 1. Check MediaCache for instant delivery (never cache 18+ self-destructing items)
+            if job.media_id and not is_adult:
+                cached = await dl_repo.get_cached_media(
+                    job.platform,
+                    job.media_id,
+                    job.quality,
+                    job.target_format,
+                )
+                if cached is not None:
+                    await _deliver_reused_media(
+                        bot=bot,
+                        session=session,
+                        dl_repo=dl_repo,
+                        job=job,
+                        user_id=user_id,
+                        target_chat_id=target_chat_id,
+                        caption=caption,
+                        telegram_file_id=cached.telegram_file_id,
+                        media_type=cached.media_type,
+                        file_size_bytes=cached.file_size_bytes,
+                        title=cached.title,
+                        publish_cb=_publish,
+                        status_chat_id=status_chat_id,
+                        status_message_id=status_message_id,
+                    )
+                    return
+
+            # 1b. In-Flight Deduplication: share active concurrent identical download
+            from bot.services.dedup_service import (
+                DedupResult,
+                build_dedup_key,
+                is_dedup_eligible,
+                register_inflight_leader,
+                resolve_inflight_leader,
+                wait_for_inflight_leader,
+            )
+
+            if is_dedup_eligible(job.platform, opts):
+                dedup_key = build_dedup_key(job.platform, job.source_url, job.quality, job.target_format)
+                leader = await dl_repo.find_inflight_duplicate(
+                    job.platform,
+                    job.source_url,
+                    job.quality,
+                    job.target_format,
+                    exclude_uid=job_uid,
+                )
+                if leader is not None:
+                    await _publish(15, "dedup")
+                    shared = await wait_for_inflight_leader(session_factory, leader.job_uid, dedup_key)
+                    if shared is not None and shared.telegram_file_id:
+                        await _deliver_reused_media(
+                            bot=bot,
+                            session=session,
+                            dl_repo=dl_repo,
+                            job=job,
+                            user_id=user_id,
+                            target_chat_id=target_chat_id,
+                            caption=caption,
+                            telegram_file_id=shared.telegram_file_id,
+                            media_type=shared.media_type,
+                            file_size_bytes=shared.file_size_bytes,
+                            title=shared.title,
+                            publish_cb=_publish,
+                            status_chat_id=status_chat_id,
+                            status_message_id=status_message_id,
+                        )
+                        return
+                is_dedup_leader = register_inflight_leader(dedup_key)
+
+            provider = get_registry().get(job.platform)
+            if provider is None:
+                raise RuntimeError(f"پلاگین پلتفرم {job.platform} یافت نشد.")
+
+            ctx = DownloadContext(
+                work_dir=work_dir,
+                tg_api_id=settings.TG_API_ID,
+                tg_api_hash=settings.TG_API_HASH,
+            )
+
+            # Acquire IG session pool or personal IG cookie if Instagram
+            if job.platform == "instagram":
+                ig_mgr = InstagramSessionManager(session)
+                auth = await ig_mgr.acquire_for_job(
+                    work_dir,
+                    user_id,
+                    prefer_personal=ent.allow_private_ig,
+                )
+                if auth is not None:
+                    ig_session_id = auth.session_id
+                    ctx.cookies_file = auth.cookies_file
+                    ctx.proxy_url = auth.proxy_url
+
+            # Acquire MTProto userbot if Telegram
+            if job.platform == "telegram":
+                ub_pool = TelegramUserbotPool(session)
+                ctx.userbot_session_string = await ub_pool.acquire_session_string()
+
+            if not ctx.proxy_url:
+                ctx.proxy_url = await acquire_healthy_proxy(session)
+
+            await dl_repo.mark_status(job, "downloading", progress=10)
+            await session.commit()
+
+            req = DownloadRequest(
+                url=job.source_url,
+                quality=job.quality,
+                target_format=job.target_format,
+                trim_start=opts.get("trim_start"),
+                trim_end=opts.get("trim_end"),
+                compress_mb=opts.get("compress_mb"),
+                watermark_text=opts.get("watermark_text"),
+                burn_subtitles=bool(opts.get("burn_subtitles", False)),
+                subtitle_langs=str(opts.get("subtitle_langs") or "fa,en"),
+                audio_fx=opts.get("audio_fx"),
+                overlay_logo_path=opts.get("overlay_logo_path"),
+                intro_clip_path=opts.get("intro_clip_path"),
+                outro_clip_path=opts.get("outro_clip_path"),
+                live_duration_sec=opts.get("live_duration_sec"),
+                privacy_clean=bool(opts.get("privacy_clean", False)),
+                gif_caption=opts.get("gif_caption"),
+            )
+
+            async def _run_single_download(cur_provider: Any, cur_req: DownloadRequest, cur_ctx: DownloadContext) -> DownloadResult:
+                tried_proxies: set[str] = set()
+                while True:
+                    if cur_ctx.proxy_url:
+                        tried_proxies.add(cur_ctx.proxy_url)
+                    try:
+                        dl_res = await cur_provider.download(cur_req, cur_ctx, _publish)
+                        if cur_ctx.proxy_url:
+                            await report_proxy_outcome(session, cur_ctx.proxy_url, success=True)
+                        return dl_res
+                    except Exception as dl_exc:
+                        if not is_ip_block_error(str(dl_exc)):
+                            raise
+                        if cur_ctx.proxy_url:
+                            await report_proxy_outcome(
+                                session,
+                                cur_ctx.proxy_url,
+                                success=False,
+                                error_msg=str(dl_exc),
+                            )
+                        next_proxy = await acquire_healthy_proxy(session, exclude_urls=tried_proxies)
+                        if not next_proxy or next_proxy in tried_proxies:
+                            raise
+                        cur_ctx.proxy_url = next_proxy
+                        await _publish(15, "rotating_proxy")
+
+            batch_urls: list[str] = list(opts.get("batch_urls") or [])
+            if batch_urls and job.target_format == "zip":
+                bundled_paths: list[Path] = []
+                inner_fmt = str(opts.get("batch_inner_format") or "mp3")
+                for idx, item_url in enumerate(batch_urls[:15]):
+                    if idx > 0 and settings.YTDLP_SLEEP_REQUESTS > 0:
+                        await asyncio.sleep(min(settings.YTDLP_SLEEP_REQUESTS, 2.0))
+                    sub_dir = work_dir / f"item_{idx}"
+                    sub_dir.mkdir(parents=True, exist_ok=True)
+                    sub_prov = get_registry().match_url(item_url) or provider
+                    sub_proxy = await acquire_healthy_proxy(session) or ctx.proxy_url
+                    sub_ctx = DownloadContext(work_dir=sub_dir, cookies_file=ctx.cookies_file, proxy_url=sub_proxy)
+                    sub_req = DownloadRequest(
+                        url=item_url,
+                        quality=job.quality,
+                        target_format=inner_fmt,
+                        privacy_clean=req.privacy_clean,
+                    )
+                    sub_res = await _run_single_download(sub_prov, sub_req, sub_ctx)
+                    bundled_paths.append(sub_res.file_path)
+                zip_out = work_dir / "playlist_bundle.zip"
+                await asyncio.to_thread(bundle_files_zip, bundled_paths, zip_out)
+                result = DownloadResult(file_path=zip_out, media_type="document", title=job.title or "Playlist Bundle")
+            else:
+                result = await _run_single_download(provider, req, ctx)
+
+            # Handle multi-slide Carousel albums: either bundle as single .zip or send media group
+            if result.extra_files and job.target_format == "zip":
+                all_files = [result.file_path, *result.extra_files][:25]
+                zip_out = work_dir / "album_bundle.zip"
+                await asyncio.to_thread(bundle_files_zip, all_files, zip_out)
+                result = DownloadResult(file_path=zip_out, media_type="document", title=result.title)
+            elif result.extra_files:
+                all_files = [result.file_path, *result.extra_files][:10]
+                all_types = [result.media_type, *result.extra_media_types][:10]
+                media_group = []
+                total_size = 0
+                for idx, (fpath, mtype) in enumerate(zip(all_files, all_types, strict=False)):
+                    total_size += fpath.stat().st_size
+                    inp = FSInputFile(str(fpath))
+                    item_cap = caption if (idx == 0 and not strip_caption) else None
+                    if mtype == "photo":
+                        media_group.append(InputMediaPhoto(media=inp, caption=item_cap, parse_mode="HTML"))
+                    else:
+                        media_group.append(InputMediaVideo(media=inp, caption=item_cap, parse_mode="HTML"))
+                sent_msgs = await bot.send_media_group(target_chat_id, media=media_group)
+                first_msg = sent_msgs[0]
+                first_fid = (
+                    first_msg.video.file_id
+                    if first_msg.video
+                    else first_msg.photo[-1].file_id
+                    if first_msg.photo
+                    else None
+                )
+                await dl_repo.mark_status(
+                    job,
+                    "done",
+                    progress=100,
+                    telegram_file_id=first_fid,
+                    media_type=all_types[0],
+                    file_size_bytes=total_size,
+                )
+                await session.commit()
+                await _publish(100, "done")
+                await _maybe_push_export_webhook(
+                    session,
+                    user_id,
+                    job_uid,
+                    job.platform,
+                    result.title,
+                    all_types[0],
+                    total_size,
+                    first_fid,
+                )
+                if status_chat_id and status_message_id:
+                    try:
+                        await bot.delete_message(status_chat_id, status_message_id)
+                    except Exception:
+                        pass
+                return
+
+            size_bytes = result.file_path.stat().st_size
+            max_bytes = ent.max_file_mb * 1024 * 1024
+            if size_bytes > max_bytes:
+                auto_split = bool(opts.get("auto_split") or (user_presets.get("auto_split") if "user_presets" in locals() else False))
+                if auto_split and not is_adult:
+                    part_limit = max(max_bytes - 512 * 1024, 512 * 1024)
+                    parts = await asyncio.to_thread(split_oversized_file, result.file_path, work_dir, part_limit)
+                    first_fid: str | None = None
+                    for p_idx, p_path in enumerate(parts, 1):
+                        p_cap = f"{caption}\n📦 پارت {p_idx}/{len(parts)}" if not strip_caption else f"📦 Part {p_idx}/{len(parts)}"
+                        pfid, _ = await _send_media_with_id(
+                            bot,
+                            target_chat_id,
+                            "document",
+                            FSInputFile(str(p_path)),
+                            caption=p_cap,
+                            protect_content=is_adult,
+                        )
+                        if first_fid is None:
+                            first_fid = pfid
+                    await dl_repo.mark_status(
+                        job,
+                        "done",
+                        progress=100,
+                        telegram_file_id=first_fid,
+                        media_type="document",
+                        file_size_bytes=size_bytes,
+                    )
+                    await record_provider_success(session, job.platform)
+                    await session.commit()
+                    await _publish(100, "done")
+                    if status_chat_id and status_message_id:
+                        try:
+                            await bot.delete_message(status_chat_id, status_message_id)
+                        except Exception:
+                            pass
+                    return
+                raise RuntimeError(
+                    f"حجم فایل ({fmt_bytes(size_bytes)}) از سقف پلن شما ({ent.max_file_mb} MB) بیشتر است."
+                )
+
+            if result.media_type == "sticker_pack":
+                owner = await UserRepository(session).get_by_telegram_id(user_id)
+                owner_label = (owner.full_name or owner.username or "MediaPulse") if owner else "MediaPulse"
+                pack_url = await add_sticker_to_user_pack(
+                    bot, user_id, owner_label, result.file_path
+                )
+                result.media_type = "sticker"
+                await bot.send_message(
+                    target_chat_id,
+                    f"✨ <b>استیکر به پک اختصاصی شما اضافه شد!</b>\n📦 <a href=\"{pack_url}\">{pack_url}</a>",
+                    parse_mode="HTML",
+                )
+
+            thumb_input = FSInputFile(str(result.thumbnail_path)) if result.thumbnail_path and result.thumbnail_path.exists() else None
+            file_id, sent_msg_id = await _send_media_with_id(
+                bot,
+                target_chat_id,
+                result.media_type,
+                FSInputFile(str(result.file_path)),
+                caption=caption if (not strip_caption or is_adult) else "",
+                title=result.title,
+                performer=result.performer,
+                duration=result.duration_sec,
+                thumb=thumb_input,
+                protect_content=is_adult,
+            )
+
+            if is_adult:
+                schedule_auto_delete_message(
+                    bot, target_chat_id, sent_msg_id, settings.ADULT_AUTO_DELETE_SECONDS
+                )
+            elif file_id and job.media_id:
+                await dl_repo.upsert_cached_media(
+                    platform=job.platform,
+                    media_key=job.media_id,
+                    quality=job.quality,
+                    target_format=job.target_format,
+                    media_type=result.media_type,
+                    telegram_file_id=file_id,
+                    file_size_bytes=size_bytes,
+                    title=result.title,
+                )
+
+            await dl_repo.mark_status(
+                job,
+                "done",
+                progress=100,
+                telegram_file_id=None if is_adult else file_id,
+                media_type=result.media_type,
+                file_size_bytes=size_bytes,
+            )
+            await record_provider_success(session, job.platform)
+            await session.commit()
+            if is_dedup_leader and dedup_key and file_id and not is_adult:
+                resolve_inflight_leader(
+                    dedup_key,
+                    DedupResult(
+                        telegram_file_id=file_id,
+                        media_type=result.media_type,
+                        file_size_bytes=size_bytes,
+                        title=result.title,
+                    ),
+                )
+                is_dedup_leader = False
+            if not is_adult:
+                await mirror_to_archive_channel(
+                    bot,
+                    result.media_type,
+                    file_id,
+                    job.platform,
+                    user_id,
+                    result.title,
+                    size_bytes,
+                    job.source_url,
+                )
+            await _publish(100, "done")
+            if not is_adult:
+                await _maybe_push_export_webhook(
+                    session,
+                    user_id,
+                    job_uid,
+                    job.platform,
+                    result.title,
+                    result.media_type,
+                    size_bytes,
+                    file_id,
+                )
+            if status_chat_id and status_message_id:
+                try:
+                    await bot.delete_message(status_chat_id, status_message_id)
+                except Exception:
+                    pass
+
+    except Exception as exc:
+        logger.exception("Download job %s failed", job_uid)
+        async with session_factory() as err_session:
+            dl_repo = DownloadRepository(err_session)
+            job = await dl_repo.get_by_uid(job_uid)
+            if job is not None:
+                if job.platform == "instagram" and ig_session_id is not None:
+                    await InstagramSessionManager(err_session).report_failure(ig_session_id, str(exc))
+                    await notify_admin_topic(
+                        bot,
+                        "ADMIN_TOPIC_ALERTS",
+                        f"⚠️ <b>خطا در سشن اینستاگرام #{ig_session_id}</b>\n<code>{escape(str(exc)[:300])}</code>",
+                    )
+                if is_ip_block_error(str(exc)):
+                    await notify_admin_topic(
+                        bot,
+                        "ADMIN_TOPIC_ALERTS",
+                        f"🛡 <b>هشدار محدودیت IP / ضدربات در {escape(job.platform)}</b>\n<code>{escape(str(exc)[:300])}</code>",
+                    )
+                await dl_repo.mark_status(job, "failed", error_message=str(exc))
+                await refund_job_extra_quota_if_needed(err_session, job)
+                await record_provider_failure(err_session, job.platform, str(exc), bot=bot)
+                await err_session.commit()
+                if cache is not None:
+                    await cache.publish_progress(
+                        job.user_telegram_id,
+                        {"job_uid": job_uid, "progress": 0, "status": "failed", "error": str(exc)},
+                    )
+                try:
+                    from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+                    err_kb = InlineKeyboardBuilder()
+                    err_kb.button(text="🚨 گزارش خرابی سرویس به مدیریت", callback_data=f"outage:report:{job.platform}")
+                    await bot.send_message(
+                        job.user_telegram_id,
+                        f"❌ <b>خطا در دانلود:</b>\n<code>{escape(str(exc)[:250])}</code>",
+                        reply_markup=err_kb.as_markup(),
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    pass
+    finally:
+        if is_dedup_leader and dedup_key:
+            from bot.services.dedup_service import resolve_inflight_leader
+
+            resolve_inflight_leader(dedup_key, None)
+        shutil.rmtree(work_dir, ignore_errors=True)
