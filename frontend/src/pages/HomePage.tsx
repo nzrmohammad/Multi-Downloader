@@ -4,13 +4,10 @@ import {
   CheckSquare,
   ClipboardPaste,
   Download,
-  Film,
   Flame,
-  Image,
   ListMusic,
   Loader2,
   Lock,
-  Mic,
   Music2,
   Scissors,
   Search,
@@ -110,12 +107,6 @@ export function HomePage({
   const [useIntroOutro, setUseIntroOutro] = useState(false);
 
   const [selectedEntries, setSelectedEntries] = useState<Set<string>>(new Set());
-
-  const [showStudio, setShowStudio] = useState(false);
-  const [studioTab, setStudioTab] = useState<"podcast" | "cover" | null>(null);
-  const [podcastInput, setPodcastInput] = useState("");
-  const [coverTitle, setCoverTitle] = useState("");
-  const [studioBusy, setStudioBusy] = useState(false);
 
   const hint = detectPlatformHint(url);
   const detectedUrls = Array.from(new Set(url.match(/https?:\/\/[^\s<>"]+/gi) || [])).slice(0, 15);
@@ -323,16 +314,18 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-full px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
+              class="glass-card rounded-full px-2 py-1.5 flex items-center justify-between gap-1 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
-                <IosTile color="violet" icon={Sparkles} size={13} />
-                <span class="truncate">{t("dash_wheel_card")}</span>
+              <span class="flex items-center gap-1.5 text-[10.5px] font-bold min-w-0">
+                <span class="w-6 h-6 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                  <Sparkles size={12} />
+                </span>
+                <span class="whitespace-nowrap">{t("dash_wheel_card")}</span>
               </span>
               {wheelStatus?.can_spin ? (
-                <span class="w-2.5 h-2.5 rounded-full bg-status-success shrink-0" />
+                <span class="w-2 h-2 rounded-full bg-status-success shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9.5px] font-mono font-bold">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9px] font-mono font-bold">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -345,13 +338,15 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenAiTools();
               }}
-              class="glass-card rounded-full px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
+              class="glass-card rounded-full px-2 py-1.5 flex items-center justify-between gap-1 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
-                <IosTile color="blue" icon={Wand2} size={13} />
-                <span class="truncate">{t("dash_ai_card")}</span>
+              <span class="flex items-center gap-1.5 text-[10.5px] font-bold min-w-0">
+                <span class="w-6 h-6 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                  <Wand2 size={12} />
+                </span>
+                <span class="whitespace-nowrap">{t("dash_ai_card")}</span>
               </span>
-              <span class={`w-2.5 h-2.5 rounded-full shrink-0 ${me.entitlements.allow_ai_tools ? "bg-status-info" : "bg-status-warning"}`} />
+              <span class={`w-2 h-2 rounded-full shrink-0 ${me.entitlements.allow_ai_tools ? "bg-status-info" : "bg-status-warning"}`} />
             </button>
           )}
         </div>
@@ -574,153 +569,6 @@ export function HomePage({
                     {p.display_name}
                   </span>
                 ))}
-              </div>
-
-              {/* Creative Studio Accordion (3 side-by-side buttons) */}
-              <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setShowStudio(!showStudio)}
-                  class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5"
-                >
-                  <Sparkles size={13} />
-                  <span>{t("studio_title")}</span>
-                </button>
-                {showStudio && (
-                  <div class="inset-box p-2.5 space-y-2.5 anim-pop">
-                    <div class="grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          hapticImpact("light");
-                          setStudioTab(studioTab === "podcast" ? null : "podcast");
-                        }}
-                        class={`rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
-                          studioTab === "podcast" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-info"
-                        }`}
-                      >
-                        <Mic size={15} />
-                        <span class="truncate max-w-full">{t("studio_podcast_short")}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          hapticImpact("light");
-                          setStudioTab(studioTab === "cover" ? null : "cover");
-                        }}
-                        class={`rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
-                          studioTab === "cover" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-accent"
-                        }`}
-                      >
-                        <Image size={15} />
-                        <span class="truncate max-w-full">{t("studio_cover_short")}</span>
-                      </button>
-
-                      <label class="badge-music rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold cursor-pointer">
-                        <Film size={15} />
-                        <span class="truncate max-w-full">{t("studio_reel_short")}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          class="hidden"
-                          onChange={async (e) => {
-                            const files = (e.target as HTMLInputElement).files;
-                            if (!files || !files.length) return;
-                            setStudioBusy(true);
-                            try {
-                              const fd = new FormData();
-                              Array.from(files)
-                                .slice(0, 12)
-                                .forEach((f) => fd.append("images", f));
-                              await api.uploadBlob("/api/user/studio/reel", fd);
-                              onNotify("🎬 ریلز اسلایدشو آماده و ارسال شد!");
-                            } catch (err) {
-                              onNotify((err as Error).message, true);
-                            } finally {
-                              setStudioBusy(false);
-                            }
-                          }}
-                        />
-                      </label>
-                    </div>
-
-                    {studioTab === "podcast" && (
-                      <div class="flex gap-1.5 pt-1">
-                        <input
-                          type="text"
-                          value={podcastInput}
-                          onInput={(e) => setPodcastInput((e.target as HTMLInputElement).value)}
-                          placeholder={t("studio_podcast_ph")}
-                          class="input-base flex-1 py-1.5 text-[11px]"
-                        />
-                        <button
-                          type="button"
-                          disabled={studioBusy || !podcastInput.trim()}
-                          onClick={async () => {
-                            setStudioBusy(true);
-                            try {
-                              await api.post("/api/user/studio/article-podcast", { input: podcastInput.trim() });
-                              setPodcastInput("");
-                              hapticNotify("success");
-                              onNotify("✅ پادکست در تلگرام برایتان ارسال شد!");
-                            } catch (err) {
-                              onNotify((err as Error).message, true);
-                            } finally {
-                              setStudioBusy(false);
-                            }
-                          }}
-                          class="btn-primary w-auto px-3 py-1.5 text-[11px] shrink-0"
-                        >
-                          {t("submit_btn")}
-                        </button>
-                      </div>
-                    )}
-
-                    {studioTab === "cover" && (
-                      <div class="flex gap-1.5 pt-1">
-                        <input
-                          type="text"
-                          value={coverTitle}
-                          onInput={(e) => setCoverTitle((e.target as HTMLInputElement).value)}
-                          placeholder="تیتر کاور (اختیاری)"
-                          class="input-base flex-1 py-1.5 text-[11px]"
-                        />
-                        <label class="btn-primary w-auto px-3 py-1.5 text-[11px] shrink-0 cursor-pointer flex items-center">
-                          <span>{t("studio_cover_short")}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            class="hidden"
-                            onChange={async (e) => {
-                              const file = (e.target as HTMLInputElement).files?.[0];
-                              if (!file) return;
-                              setStudioBusy(true);
-                              try {
-                                const fd = new FormData();
-                                fd.append("file", file);
-                                fd.append("title", coverTitle.trim() || "MediaPulse Cover");
-                                const blob = await api.uploadBlob("/api/user/studio/cover", fd);
-                                const objUrl = URL.createObjectURL(blob);
-                                const a = document.createElement("a");
-                                a.href = objUrl;
-                                a.download = "cover_card.jpg";
-                                a.click();
-                                URL.revokeObjectURL(objUrl);
-                                onNotify("✅ کاور با موفقیت دانلود شد!");
-                              } catch (err) {
-                                onNotify((err as Error).message, true);
-                              } finally {
-                                setStudioBusy(false);
-                              }
-                            }}
-                          />
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </>
           ) : (
@@ -1271,22 +1119,6 @@ export function HomePage({
           </div>
         </div>
       )}
-
-      {/* Pro AI Tools Quick Guide */}
-      <div class="glass-card rounded-3xl p-3.5 flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="text-xs font-bold flex items-center gap-1.5">
-            <Sparkles size={14} class="text-status-warning" />
-            <span>{t("ai_tools_title")}</span>
-          </div>
-          <div class="text-[11px] text-[var(--text-secondary)] mt-0.5">
-            <code dir="ltr">/shazam</code> · <code dir="ltr">/transcript</code> · <code dir="ltr">/summary</code> · <code dir="ltr">/watermark</code>
-          </div>
-        </div>
-        <span class={`shrink-0 text-[10px] px-2 py-1 rounded-full font-bold ${me.entitlements.allow_ai_tools ? "badge-success" : "badge-warning"}`}>
-          {me.entitlements.allow_ai_tools ? t("ai_active") : "VIP Pro"}
-        </span>
-      </div>
 
       {/* Live Queue with Queue Position, VIP Priority & Cancel */}
       {activeJobs.length > 0 && (

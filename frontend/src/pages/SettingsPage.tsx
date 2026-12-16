@@ -9,10 +9,12 @@ import {
   Film,
   Flame,
   Globe,
+  Image,
   Key,
   KeyRound,
   LayoutGrid,
   LifeBuoy,
+  Mic,
   Moon,
   Palette,
   RotateCcw,
@@ -61,11 +63,12 @@ const PLATFORM_DEFAULT_OPTIONS = [
   { id: "soundcloud", label: "SoundCloud", formats: ["mp3", "m4a", "original"] },
 ];
 
-type SettingsSection = "account" | "appearance" | "automation" | "security";
+export type SettingsSection = "account" | "appearance" | "automation" | "security";
 
 interface Props {
   me: MePayload;
   lang: Lang;
+  initialSection?: SettingsSection;
   theme: "dark" | "light";
   accent: string;
   font: "vazirmatn" | "handwriting" | "display";
@@ -90,6 +93,7 @@ interface Props {
 export function SettingsPage({
   me,
   lang,
+  initialSection = "account",
   theme,
   accent,
   font,
@@ -111,8 +115,17 @@ export function SettingsPage({
   onNotify,
 }: Props) {
   const t = createT(lang);
-  const [section, setSection] = useState<SettingsSection>("account");
+  const [section, setSection] = useState<SettingsSection>(initialSection);
   const [openGroup, setOpenGroup] = useState<string>("");
+  const [studioTab, setStudioTab] = useState<"podcast" | "cover" | null>(null);
+  const [podcastInput, setPodcastInput] = useState("");
+  const [coverTitle, setCoverTitle] = useState("");
+  const [studioBusy, setStudioBusy] = useState(false);
+
+  useEffect(() => {
+    setSection(initialSection);
+    setOpenGroup("");
+  }, [initialSection]);
   const [referral, setReferral] = useState<ReferralSummary | null>(me.referral || null);
   const [leaderboard, setLeaderboard] = useState<ReferralLeaderboardItem[]>([]);
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
@@ -165,10 +178,10 @@ export function SettingsPage({
 
   const platformDefaults = me.user.presets?.platform_defaults || {};
 
-  function switchTab(next: SettingsSection, defaultGroup: string) {
+  function switchTab(next: SettingsSection) {
     hapticImpact("light");
     setSection(next);
-    setOpenGroup(defaultGroup);
+    setOpenGroup("");
   }
 
   function toggleGroup(id: string) {
@@ -497,17 +510,19 @@ export function SettingsPage({
       <div class="ios-segment-track">
         {(
           [
-            ["account", t("account_tab_profile"), "", User],
-            ["appearance", t("account_tab_appearance"), "colors", Sparkles],
-            ["automation", t("account_tab_automation"), "watchers", Sliders],
-            ["security", t("account_tab_security"), "imagetools", Shield],
+            ["account", t("account_tab_profile"), User],
+            ["appearance", t("account_tab_appearance"), Sparkles],
+            ["automation", t("account_tab_automation"), Sliders],
+            ["security", t("settings_tab_security"), Shield],
           ] as const
-        ).map(([id, label, defGroup, Icon]) => (
+        ).map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
-            onClick={() => switchTab(id, defGroup)}
-            class={`ios-segment-btn flex items-center justify-center gap-1 ${section === id ? "ios-segment-active" : ""}`}
+            onClick={() => switchTab(id)}
+            class={`ios-segment-btn text-[11px] flex items-center justify-center gap-1 whitespace-nowrap ${
+              section === id ? "ios-segment-active" : ""
+            }`}
           >
             <Icon size={12} />
             <span>{label}</span>
@@ -672,149 +687,26 @@ export function SettingsPage({
             </AccordionGroup>
           )}
 
-          {/* Support Button Card */}
+          {/* Support Button Card (Aligned cleanly with AccordionGroup rows) */}
           <button
             type="button"
             onClick={() => {
               hapticImpact("light");
               onOpenSupport();
             }}
-            class="w-full glass-card rounded-2xl p-3.5 flex items-center justify-between gap-2 text-start transition active:scale-[0.99]"
+            class="w-full glass-card rounded-2xl p-3.5 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
           >
-            <div class="flex items-center gap-2.5 min-w-0">
+            <div class="flex items-center gap-3 min-w-0">
               <IosTile color="green" icon={LifeBuoy} size={15} />
               <div class="min-w-0">
                 <div class="font-bold text-xs truncate">{t("support_title")}</div>
-                <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("account_support_sub")}</div>
+                <div class="text-[11px] text-[var(--text-secondary)] truncate">{t("account_support_sub")}</div>
               </div>
             </div>
-            <span class="px-2.5 py-1 rounded-full badge-accent text-[10px] font-bold shrink-0">
+            <span class="px-2.5 py-1 rounded-full badge-accent text-[10px] font-bold shrink-0 whitespace-nowrap">
               {t("ticket_submit")}
             </span>
           </button>
-
-          {/* Quick Download Presets */}
-          <AccordionGroup
-            title={t("presets_title")}
-            subtitle={`3 ${lang === "en" ? "settings" : "تنظیم"} · ${presetsOnCount} ${t("on")}`}
-            color="green"
-            icon={Zap}
-            open={openGroup === "presets"}
-            onToggle={() => toggleGroup("presets")}
-          >
-            {(
-              [
-                ["auto_best", t("preset_auto_best")],
-                ["strip_caption", t("preset_strip_caption")],
-                ["privacy_clean", t("preset_privacy_clean")],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => togglePreset(k)}
-                class="w-full inset-box flex items-center justify-between py-2.5 px-3 text-xs"
-              >
-                <span class="text-start">{label}</span>
-                <span class={`px-2 py-0.5 rounded-full font-bold ${me.user.presets?.[k] ? "badge-success" : "badge-muted"}`}>
-                  {me.user.presets?.[k] ? t("on") : t("off")}
-                </span>
-              </button>
-            ))}
-          </AccordionGroup>
-
-          <AccordionGroup
-            title={t("platform_defaults_title")}
-            subtitle={`${PLATFORM_DEFAULT_OPTIONS.length} ${lang === "en" ? "platforms" : "پلتفرم"}`}
-            color="blue"
-            icon={Sliders}
-            open={openGroup === "defaults"}
-            onToggle={() => toggleGroup("defaults")}
-          >
-            {PLATFORM_DEFAULT_OPTIONS.map((plat) => {
-              const current = platformDefaults[plat.id] || plat.formats[0];
-              return (
-                <div key={plat.id} class="inset-box px-3 py-2 flex items-center justify-between text-xs">
-                  <span class="font-bold">{plat.label}</span>
-                  <div class="flex gap-1.5">
-                    {plat.formats.map((fmt) => (
-                      <button
-                        key={fmt}
-                        type="button"
-                        onClick={() => savePlatformDefault(plat.id, fmt)}
-                        class={`px-2.5 py-1 rounded-lg uppercase text-[11px] font-bold ${
-                          current === fmt ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
-                        }`}
-                      >
-                        {fmt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </AccordionGroup>
-
-          <AccordionGroup
-            title={t("caption_engine_title")}
-            subtitle={captionTpl.trim() ? t("on") : t("off")}
-            color="indigo"
-            icon={Tag}
-            open={openGroup === "caption"}
-            onToggle={() => toggleGroup("caption")}
-          >
-            <textarea
-              rows={2}
-              value={captionTpl}
-              onInput={(e) => setCaptionTpl((e.target as HTMLTextAreaElement).value)}
-              placeholder={t("caption_template_ph")}
-              class="input-base"
-            />
-            <div class="flex flex-col gap-1.5 text-xs">
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={stripLinks}
-                  onChange={(e) => setStripLinks((e.target as HTMLInputElement).checked)}
-                />
-                <span>{t("strip_links_label")}</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoSplitPreset}
-                  onChange={(e) => setAutoSplitPreset((e.target as HTMLInputElement).checked)}
-                />
-                <span>{t("auto_split_preset_label")}</span>
-              </label>
-            </div>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={async () => {
-                setSaving(true);
-                try {
-                  await api.post("/api/user/settings", {
-                    presets: {
-                      caption_template: captionTpl.trim(),
-                      strip_source_links: stripLinks,
-                      auto_split: autoSplitPreset,
-                    },
-                  });
-                  hapticNotify("success");
-                  onNotify(t("saved_toast"));
-                  onReloadMe();
-                } catch (err) {
-                  onNotify((err as Error).message, true);
-                } finally {
-                  setSaving(false);
-                }
-              }}
-              class="btn-secondary"
-            >
-              {t("save_btn")}
-            </button>
-          </AccordionGroup>
         </div>
       )}
 
@@ -1058,6 +950,129 @@ export function SettingsPage({
 
       {section === "automation" && (
         <div class="space-y-2.5">
+          {/* Quick Download Presets */}
+          <AccordionGroup
+            title={t("presets_title")}
+            subtitle={`3 ${lang === "en" ? "settings" : "تنظیم"} · ${presetsOnCount} ${t("on")}`}
+            color="green"
+            icon={Zap}
+            open={openGroup === "presets"}
+            onToggle={() => toggleGroup("presets")}
+          >
+            {(
+              [
+                ["auto_best", t("preset_auto_best")],
+                ["strip_caption", t("preset_strip_caption")],
+                ["privacy_clean", t("preset_privacy_clean")],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => togglePreset(k)}
+                class="w-full inset-box flex items-center justify-between py-2.5 px-3 text-xs"
+              >
+                <span class="text-start">{label}</span>
+                <span class={`px-2 py-0.5 rounded-full font-bold ${me.user.presets?.[k] ? "badge-success" : "badge-muted"}`}>
+                  {me.user.presets?.[k] ? t("on") : t("off")}
+                </span>
+              </button>
+            ))}
+          </AccordionGroup>
+
+          <AccordionGroup
+            title={t("platform_defaults_title")}
+            subtitle={`${PLATFORM_DEFAULT_OPTIONS.length} ${lang === "en" ? "platforms" : "پلتفرم"}`}
+            color="blue"
+            icon={Sliders}
+            open={openGroup === "defaults"}
+            onToggle={() => toggleGroup("defaults")}
+          >
+            {PLATFORM_DEFAULT_OPTIONS.map((plat) => {
+              const current = platformDefaults[plat.id] || plat.formats[0];
+              return (
+                <div key={plat.id} class="inset-box px-3 py-2 flex items-center justify-between text-xs">
+                  <span class="font-bold">{plat.label}</span>
+                  <div class="flex gap-1.5">
+                    {plat.formats.map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => savePlatformDefault(plat.id, fmt)}
+                        class={`px-2.5 py-1 rounded-lg uppercase text-[11px] font-bold ${
+                          current === fmt ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </AccordionGroup>
+
+          <AccordionGroup
+            title={t("caption_engine_title")}
+            subtitle={captionTpl.trim() ? t("on") : t("off")}
+            color="indigo"
+            icon={Tag}
+            open={openGroup === "caption"}
+            onToggle={() => toggleGroup("caption")}
+          >
+            <textarea
+              rows={2}
+              value={captionTpl}
+              onInput={(e) => setCaptionTpl((e.target as HTMLTextAreaElement).value)}
+              placeholder={t("caption_template_ph")}
+              class="input-base"
+            />
+            <div class="flex flex-col gap-1.5 text-xs">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={stripLinks}
+                  onChange={(e) => setStripLinks((e.target as HTMLInputElement).checked)}
+                />
+                <span>{t("strip_links_label")}</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoSplitPreset}
+                  onChange={(e) => setAutoSplitPreset((e.target as HTMLInputElement).checked)}
+                />
+                <span>{t("auto_split_preset_label")}</span>
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  await api.post("/api/user/settings", {
+                    presets: {
+                      caption_template: captionTpl.trim(),
+                      strip_source_links: stripLinks,
+                      auto_split: autoSplitPreset,
+                    },
+                  });
+                  hapticNotify("success");
+                  onNotify(t("saved_toast"));
+                  onReloadMe();
+                } catch (err) {
+                  onNotify((err as Error).message, true);
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              class="btn-secondary"
+            >
+              {t("save_btn")}
+            </button>
+          </AccordionGroup>
+
           <AccordionGroup
             title={t("watchers_title")}
             subtitle={`${watchers.length} ${lang === "en" ? "active" : "فعال"}`}
@@ -1627,6 +1642,165 @@ export function SettingsPage({
 
       {section === "security" && (
         <div class="space-y-2.5">
+          {/* Creative Studio moved from Dashboard */}
+          <AccordionGroup
+            title={t("studio_title")}
+            subtitle={`${t("studio_podcast_short")} · ${t("studio_cover_short")} · ${t("studio_reel_short")}`}
+            color="violet"
+            icon={Sparkles}
+            open={openGroup === "studio"}
+            onToggle={() => toggleGroup("studio")}
+          >
+            <div class="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  setStudioTab(studioTab === "podcast" ? null : "podcast");
+                }}
+                class={`rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
+                  studioTab === "podcast" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-info"
+                }`}
+              >
+                <Mic size={15} />
+                <span class="truncate max-w-full">{t("studio_podcast_short")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  setStudioTab(studioTab === "cover" ? null : "cover");
+                }}
+                class={`rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
+                  studioTab === "cover" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-accent"
+                }`}
+              >
+                <Image size={15} />
+                <span class="truncate max-w-full">{t("studio_cover_short")}</span>
+              </button>
+
+              <label class="badge-music rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold cursor-pointer">
+                <Film size={15} />
+                <span class="truncate max-w-full">{t("studio_reel_short")}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  class="hidden"
+                  onChange={async (e) => {
+                    const files = (e.target as HTMLInputElement).files;
+                    if (!files || !files.length) return;
+                    setStudioBusy(true);
+                    try {
+                      const fd = new FormData();
+                      Array.from(files)
+                        .slice(0, 12)
+                        .forEach((f) => fd.append("images", f));
+                      await api.uploadBlob("/api/user/studio/reel", fd);
+                      onNotify("🎬 ریلز اسلایدشو آماده و ارسال شد!");
+                    } catch (err) {
+                      onNotify((err as Error).message, true);
+                    } finally {
+                      setStudioBusy(false);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            {studioTab === "podcast" && (
+              <div class="flex gap-1.5 pt-1">
+                <input
+                  type="text"
+                  value={podcastInput}
+                  onInput={(e) => setPodcastInput((e.target as HTMLInputElement).value)}
+                  placeholder={t("studio_podcast_ph")}
+                  class="input-base flex-1 py-1.5 text-[11px]"
+                />
+                <button
+                  type="button"
+                  disabled={studioBusy || !podcastInput.trim()}
+                  onClick={async () => {
+                    setStudioBusy(true);
+                    try {
+                      await api.post("/api/user/studio/article-podcast", { input: podcastInput.trim() });
+                      setPodcastInput("");
+                      hapticNotify("success");
+                      onNotify("✅ پادکست در تلگرام برایتان ارسال شد!");
+                    } catch (err) {
+                      onNotify((err as Error).message, true);
+                    } finally {
+                      setStudioBusy(false);
+                    }
+                  }}
+                  class="btn-primary w-auto px-3 py-1.5 text-[11px] shrink-0"
+                >
+                  {t("submit_btn")}
+                </button>
+              </div>
+            )}
+
+            {studioTab === "cover" && (
+              <div class="flex gap-1.5 pt-1">
+                <input
+                  type="text"
+                  value={coverTitle}
+                  onInput={(e) => setCoverTitle((e.target as HTMLInputElement).value)}
+                  placeholder="تیتر کاور (اختیاری)"
+                  class="input-base flex-1 py-1.5 text-[11px]"
+                />
+                <label class="btn-primary w-auto px-3 py-1.5 text-[11px] shrink-0 cursor-pointer flex items-center">
+                  <span>{t("studio_cover_short")}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    class="hidden"
+                    onChange={async (e) => {
+                      const file = (e.target as HTMLInputElement).files?.[0];
+                      if (!file) return;
+                      setStudioBusy(true);
+                      try {
+                        const fd = new FormData();
+                        fd.append("file", file);
+                        fd.append("title", coverTitle.trim() || "MediaPulse Cover");
+                        const blob = await api.uploadBlob("/api/user/studio/cover", fd);
+                        const objUrl = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = objUrl;
+                        a.download = "cover_card.jpg";
+                        a.click();
+                        URL.revokeObjectURL(objUrl);
+                        onNotify("✅ کاور با موفقیت دانلود شد!");
+                      } catch (err) {
+                        onNotify((err as Error).message, true);
+                      } finally {
+                        setStudioBusy(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+          </AccordionGroup>
+
+          {/* Pro AI Bot Commands Guide moved from Dashboard */}
+          <AccordionGroup
+            title={t("ai_tools_title")}
+            subtitle={me.entitlements.allow_ai_tools ? t("ai_active") : "VIP Pro"}
+            color="amber"
+            icon={Zap}
+            open={openGroup === "aiguide"}
+            onToggle={() => toggleGroup("aiguide")}
+          >
+            <div dir="ltr" class="grid grid-cols-2 gap-1.5 text-xs font-mono font-bold text-center">
+              <div class="inset-box py-2">/shazam</div>
+              <div class="inset-box py-2">/transcript</div>
+              <div class="inset-box py-2">/summary</div>
+              <div class="inset-box py-2">/watermark</div>
+            </div>
+          </AccordionGroup>
+
           <AccordionGroup
             title={t("image_tools_title")}
             subtitle="PNG Cutout · OCR"

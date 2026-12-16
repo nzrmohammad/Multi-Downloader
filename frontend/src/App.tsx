@@ -18,6 +18,7 @@ import {
 } from "./lib/telegram";
 import { ACCENT_SWATCHES } from "./lib/themePresets";
 import { HomePage } from "./pages/HomePage";
+import type { SettingsSection } from "./pages/SettingsPage";
 import type { DownloadJobItem, MePayload, WheelStatusPayload } from "./types";
 
 const LibraryPage = lazy(() => import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage })));
@@ -48,6 +49,7 @@ function writeCachedJson(key: string, val: unknown): void {
 
 export function App() {
   const [tab, setTab] = useState<TabId>("home");
+  const [accountSection, setAccountSection] = useState<SettingsSection>("account");
   const [me, setMe] = useState<MePayload | null>(() => readCachedJson<MePayload>(CACHE_ME_KEY));
   const [jobs, setJobs] = useState<DownloadJobItem[]>(() => readCachedJson<DownloadJobItem[]>(CACHE_JOBS_KEY) || []);
   const [wheelStatus, setWheelStatus] = useState<WheelStatusPayload | null>(null);
@@ -317,6 +319,7 @@ export function App() {
           type="button"
           onClick={() => {
             hapticImpact("light");
+            setAccountSection("account");
             setTab("account");
           }}
           class="ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
@@ -421,7 +424,10 @@ export function App() {
             initialUrl={initialUrl}
             wheelStatus={wheelStatus}
             onOpenWheel={() => setWheelModalOpen(true)}
-            onOpenAiTools={() => setTab("account")}
+            onOpenAiTools={() => {
+              setAccountSection("security");
+              setTab("account");
+            }}
             onRefreshJobs={loadJobs}
             onNotify={notify}
           />
@@ -452,6 +458,7 @@ export function App() {
             <SettingsPage
               me={me}
               lang={lang}
+              initialSection={accountSection}
               theme={theme}
               accent={accent}
               font={font}

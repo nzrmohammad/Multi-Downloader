@@ -246,12 +246,12 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
 
       {section === "reports" && (
         <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
-          <div class="flex items-center justify-between gap-2">
+          <div class="space-y-2.5">
             <div class="font-bold text-xs flex items-center gap-2">
               <IosTile color="amber" icon={BarChart3} size={14} />
               <span>{t("report_title")}</span>
             </div>
-            <div class="flex gap-1.5">
+            <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={async () => {
@@ -263,9 +263,9 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
                   a.click();
                   URL.revokeObjectURL(u);
                 }}
-                class="badge-info px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1"
+                class="badge-info py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                <Download size={11} />
+                <Download size={13} />
                 <span>{t("report_csv_btn")}</span>
               </button>
               <button
@@ -279,9 +279,9 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
                   a.click();
                   URL.revokeObjectURL(u);
                 }}
-                class="badge-accent px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1"
+                class="badge-accent py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                <Award size={11} />
+                <Award size={13} />
                 <span>{t("report_card_btn")}</span>
               </button>
             </div>
@@ -375,9 +375,9 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
                     const wPct = Math.max(12, Math.round((pl.count / maxP) * 100));
                     return (
                       <div key={pl.platform} class="space-y-1 text-[11px]">
-                        <div class="flex items-center justify-between font-bold">
+                        <div dir="ltr" class="flex items-center justify-between font-bold">
                           <span class="uppercase">{pl.platform}</span>
-                          <span dir="ltr" class="text-[var(--text-secondary)]">
+                          <span class="text-[var(--text-secondary)]">
                             {pl.count}× · {fmtBytes(pl.bytes)}
                           </span>
                         </div>
