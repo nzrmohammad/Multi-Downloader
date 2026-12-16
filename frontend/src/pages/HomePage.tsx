@@ -13,9 +13,11 @@ import {
   Search,
   Sparkles,
   Square,
+  Trophy,
   X,
   Zap,
 } from "lucide-preact";
+import { formatCountdown } from "../components/LuckyWheelModal";
 import { api } from "../lib/api";
 import { detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
@@ -27,6 +29,7 @@ import type {
   MePayload,
   MusicSearchHit,
   TrendingItem,
+  WheelStatusPayload,
 } from "../types";
 
 interface Props {
@@ -34,6 +37,9 @@ interface Props {
   jobs: DownloadJobItem[];
   lang: Lang;
   initialUrl?: string;
+  wheelStatus?: WheelStatusPayload | null;
+  onOpenWheel?: () => void;
+  onOpenRewards?: () => void;
   onRefreshJobs: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -45,7 +51,17 @@ const STATUS_KEYS = {
   uploading: "status_uploading",
 } as const;
 
-export function HomePage({ me, jobs, lang, initialUrl = "", onRefreshJobs, onNotify }: Props) {
+export function HomePage({
+  me,
+  jobs,
+  lang,
+  initialUrl = "",
+  wheelStatus,
+  onOpenWheel,
+  onOpenRewards,
+  onRefreshJobs,
+  onNotify,
+}: Props) {
   const t = createT(lang);
   const [mode, setMode] = useState<"link" | "music">("link");
   const [url, setUrl] = useState(initialUrl);
@@ -316,6 +332,56 @@ export function HomePage({ me, jobs, lang, initialUrl = "", onRefreshJobs, onNot
           </div>
         </div>
       </div>
+
+      {/* Quick Actions Strip (Inspired by Remnabot Dashboard) */}
+      {(onOpenWheel || onOpenRewards) && (
+        <div class="grid grid-cols-2 gap-2.5">
+          {onOpenWheel && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                onOpenWheel();
+              }}
+              class="glass-card rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 transition active:scale-[0.98]"
+            >
+              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
+                <Sparkles size={15} class="text-status-warning shrink-0" />
+                <span class="truncate">{t("dash_wheel_card")}</span>
+              </span>
+              {wheelStatus?.can_spin ? (
+                <span class="shrink-0 px-2 py-0.5 rounded-full badge-success text-[10px] font-bold">
+                  {t("wheel_ready_badge")}
+                </span>
+              ) : (
+                <span dir="ltr" class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-[10px] font-mono font-bold">
+                  {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
+                </span>
+              )}
+            </button>
+          )}
+          {onOpenRewards && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                onOpenRewards();
+              }}
+              class="glass-card rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 transition active:scale-[0.98]"
+            >
+              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
+                <Trophy size={15} class="text-[var(--accent)] shrink-0" />
+                <span class="truncate">{t("dash_club_card")}</span>
+              </span>
+              {me.loyalty && (
+                <span class="shrink-0 px-2 py-0.5 rounded-full badge-accent text-[10px] font-bold">
+                  {me.loyalty.points}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Hero Card: Link Downloader + Direct Music Search */}
       <div class="relative overflow-hidden glass-card rounded-3xl p-4 shadow-xl">

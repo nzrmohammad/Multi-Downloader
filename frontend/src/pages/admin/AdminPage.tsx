@@ -39,12 +39,14 @@ import type {
   AccessInviteItem,
 } from "../../types";
 
+import type { AdminSubTab } from "../../components/AdminBottomNav";
+
 interface Props {
   lang: Lang;
+  subTab: AdminSubTab;
+  onPendingCountChange?: (count: number) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
-
-type AdminSubTab = "overview" | "finance" | "plans" | "users" | "pools";
 
 interface AdminPlan {
   id: number;
@@ -76,9 +78,8 @@ interface AdminUser {
   plan_name: string;
 }
 
-export function AdminPage({ lang, onNotify }: Props) {
+export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Props) {
   const t = createT(lang);
-  const [subTab, setSubTab] = useState<AdminSubTab>("overview");
   const [data, setData] = useState<AdminOverview | null>(null);
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [detailedReport, setDetailedReport] = useState<AdminDetailedReport | null>(null);
@@ -187,6 +188,7 @@ export function AdminPage({ lang, onNotify }: Props) {
         }>("/api/admin/access-policy"),
       ]);
       setData(ov);
+      onPendingCountChange?.(ov.pending_topups.length);
       setPlans(pl.plans);
       setCoupons(cp.coupons);
       setUsers(us.users);
@@ -415,30 +417,6 @@ export function AdminPage({ lang, onNotify }: Props) {
         <button type="button" onClick={loadAll} class="p-2 rounded-xl glass-card">
           <RefreshCw size={15} />
         </button>
-      </div>
-
-      {/* Sub-navigation */}
-      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        {(
-          [
-            ["overview", t("admin_overview")],
-            ["finance", `${t("admin_finance")} (${data.pending_topups.length})`],
-            ["plans", t("admin_plans")],
-            ["users", t("admin_users")],
-            ["pools", t("admin_pools")],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSubTab(id)}
-            class={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold ${
-              subTab === id ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "glass-card text-[var(--text-secondary)]"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
       </div>
 
       {subTab === "overview" && (

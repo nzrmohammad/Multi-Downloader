@@ -6,7 +6,7 @@ from html import escape
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
-from aiogram.types import BufferedInputFile, CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +32,13 @@ def _is_admin(user_id: int) -> bool:
     return user_id in get_settings().ADMIN_IDS
 
 
+def _resolve_admin_tma_url() -> str:
+    raw = get_settings().WEB_APP_URL.strip()
+    if raw.lower().startswith("https://"):
+        return f"{raw.rstrip('/')}/admin"
+    return ""
+
+
 @router.callback_query(F.data == "menu:admin")
 async def admin_menu(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
     if not _is_admin(call.from_user.id):
@@ -52,7 +59,12 @@ async def admin_menu(call: CallbackQuery, bot: Bot, session: AsyncSession) -> No
     stats_line = ", ".join(f"{s['platform']}: {s['total']}" for s in stats) or "هنوز دانلودی ثبت نشده"
 
     kb = InlineKeyboardBuilder()
+    admin_tma_url = _resolve_admin_tma_url()
+    if admin_tma_url:
+        tma_label = "👑 Admin Web Panel" if user.language == "en" else "👑 باز کردن پنل مدیریت"
+        kb.button(text=tma_label, web_app=WebAppInfo(url=admin_tma_url))
     kb.button(text="🔙 منوی اصلی", callback_data="nav:main_menu")
+    kb.adjust(1)
     await render_menu(
         bot,
         user,
@@ -62,7 +74,7 @@ async def admin_menu(call: CallbackQuery, bot: Bot, session: AsyncSession) -> No
         f"💳 فیش‌های در انتظار تایید: <b>{len(pending_topups)}</b>\n"
         f"📸 اکانت‌های سالم اینستاگرام: <b>{healthy_ig} / {len(ig_sessions)}</b>\n"
         f"📊 آمار دانلودها: <code>{stats_line}</code>\n\n"
-        "💡 برای مدیریت کامل پلاگین‌ها، افزودن کوکی/پروکسی و صف‌ها از تب <b>Admin</b> در مینی‌اپ استفاده کنید.",
+        "💡 برای مدیریت کامل پلاگین‌ها، افزودن کوکی/پروکسی، مالی و صف‌ها از دکمه <b>پنل مدیریت</b> اختصاصی استفاده کنید.",
         kb.as_markup(),
     )
     await call.answer()

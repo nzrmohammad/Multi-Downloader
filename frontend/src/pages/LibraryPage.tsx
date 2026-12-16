@@ -33,6 +33,7 @@ const AUDIO_FORMATS = new Set(["mp3", "m4a", "flac", "voice"]);
 
 export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Props) {
   const t = createT(lang);
+  const [section, setSection] = useState<"archive" | "collections" | "scheduled">("archive");
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -183,23 +184,37 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
     <div class="space-y-3">
       <div class="flex items-center justify-between">
         <h2 class="font-extrabold text-base">{t("library_title")}</h2>
-        <div class="flex gap-1.5">
+        <button
+          type="button"
+          onClick={onRefresh}
+          class="p-2 rounded-xl glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+
+      {/* Segmented Control */}
+      <div class="ios-segment-track">
+        {(
+          [
+            ["archive", t("lib_tab_archive")],
+            ["collections", t("lib_tab_collections")],
+            ["scheduled", t("lib_tab_scheduled")],
+          ] as const
+        ).map(([id, label]) => (
           <button
+            key={id}
             type="button"
-            onClick={loadScheduled}
-            class="px-2.5 py-1.5 rounded-xl glass-card text-[11px] font-bold flex items-center gap-1 text-[var(--accent)]"
+            onClick={() => {
+              hapticImpact("light");
+              setSection(id);
+              if (id === "scheduled" && !loadedScheduled) loadScheduled();
+            }}
+            class={`ios-segment-btn ${section === id ? "ios-segment-active" : ""}`}
           >
-            <CalendarClock size={14} />
-            <span>{t("scheduled_list_title")}</span>
+            {label}
           </button>
-          <button
-            type="button"
-            onClick={onRefresh}
-            class="p-2 rounded-xl glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <RefreshCw size={16} />
-          </button>
-        </div>
+        ))}
       </div>
 
       {/* Scheduled Channel Publisher Box */}
@@ -234,24 +249,36 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
         </div>
       )}
 
-      {loadedScheduled && scheduledPosts.length > 0 && (
+      {section === "scheduled" && (
         <div class="glass-card rounded-3xl p-3 space-y-2">
-          <div class="text-xs font-bold text-[var(--accent)]">{t("scheduled_list_title")}</div>
-          {scheduledPosts.map((sp) => (
-            <div key={sp.id} class="inset-box px-3 py-2 flex items-center justify-between text-xs">
-              <div class="min-w-0">
-                <div class="font-bold truncate">{sp.target_chat_id}</div>
-                <div class="text-[10px] text-[var(--text-secondary)]">
-                  {sp.status} · {fmtJalaliDate(sp.publish_at, lang)}
-                </div>
-              </div>
-              {sp.status === "pending" && (
-                <button type="button" onClick={() => cancelSchedule(sp.id)} class="p-1.5 rounded-lg badge-danger">
-                  <Trash2 size={12} />
-                </button>
-              )}
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-[var(--accent)] flex items-center gap-1.5">
+              <CalendarClock size={14} />
+              <span>{t("scheduled_list_title")}</span>
             </div>
-          ))}
+            <button type="button" onClick={loadScheduled} class="p-1.5 rounded-lg badge-muted">
+              <RefreshCw size={12} />
+            </button>
+          </div>
+          {scheduledPosts.length === 0 ? (
+            <div class="text-xs text-[var(--text-secondary)] text-center py-4">{t("library_empty")}</div>
+          ) : (
+            scheduledPosts.map((sp) => (
+              <div key={sp.id} class="inset-box px-3 py-2 flex items-center justify-between text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold truncate">{sp.target_chat_id}</div>
+                  <div class="text-[10px] text-[var(--text-secondary)]">
+                    {sp.status} · {fmtJalaliDate(sp.publish_at, lang)}
+                  </div>
+                </div>
+                {sp.status === "pending" && (
+                  <button type="button" onClick={() => cancelSchedule(sp.id)} class="p-1.5 rounded-lg badge-danger">
+                    <Trash2 size={12} />
+                  </button>
+                )}
+              </div>
+            ))
+          )}
         </div>
       )}
 
@@ -315,7 +342,8 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
       )}
 
       {/* Personal Playlists / Collections */}
-      <div class="glass-card rounded-3xl p-3 space-y-2">
+      {section === "collections" && (
+        <div class="glass-card rounded-3xl p-3 space-y-2">
         <div class="flex items-center justify-between gap-2 text-xs font-bold">
           <span class="flex items-center gap-1.5">
             <ListMusic size={14} class="text-[var(--accent)]" />
@@ -405,10 +433,13 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
             ))}
           </div>
         )}
-      </div>
+        </div>
+      )}
 
-      {/* Search & Media Type Quick Filters */}
-      <div class="space-y-2">
+      {section !== "scheduled" && (
+        <>
+          {/* Search & Media Type Quick Filters */}
+          <div class="space-y-2">
         <div class="flex items-center gap-2 glass-card rounded-2xl px-3 py-1.5">
           <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
           <input
@@ -583,6 +614,8 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

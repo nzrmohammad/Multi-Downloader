@@ -44,9 +44,9 @@ from bot.services.cloud_export_service import (
 from bot.services.crypto_gateway import create_crypto_invoice, get_enabled_crypto_coins
 from bot.services.download_orchestrator import send_cached_or_file
 from bot.services.engagement_service import (
-    can_spin_wheel_today,
     create_shared_payment_link,
     create_support_ticket,
+    get_wheel_status,
     list_tickets,
     spin_lucky_wheel,
 )
@@ -1501,8 +1501,8 @@ async def handle_wheel_status(request: web.Request) -> web.Response:
     tg_id = int(tg_user["id"])
     sf = request.app["session_factory"]
     async with sf() as session:
-        can_spin = await can_spin_wheel_today(session, tg_id)
-    return web.json_response({"ok": True, "can_spin": can_spin})
+        status = await get_wheel_status(session, tg_id)
+    return web.json_response({"ok": True, **status})
 
 
 async def handle_wheel_spin(request: web.Request) -> web.Response:

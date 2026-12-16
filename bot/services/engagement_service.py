@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
@@ -23,11 +23,53 @@ WHEEL_PRIZES: tuple[tuple[str, int, str, int], ...] = (
     ("bonus_downloads", 1, "✨ +۱ دانلود هدیه", 10),
 )
 
+_WHEEL_PRIZE_DISPLAY: tuple[dict[str, str], ...] = (
+    {"id": "dl_2", "icon": "🎁", "short_fa": "+۲ دانلود", "short_en": "+2 DL", "label_en": "🎁 +2 Free Downloads Today"},
+    {"id": "dl_5", "icon": "🚀", "short_fa": "+۵ دانلود", "short_en": "+5 DL", "label_en": "🚀 +5 Free Downloads Today"},
+    {"id": "wallet_5k", "icon": "💰", "short_fa": "۵ هزار ت", "short_en": "5K T", "label_en": "💰 5,000 Toman Wallet Credit"},
+    {"id": "wallet_15k", "icon": "💎", "short_fa": "۱۵ هزار ت", "short_en": "15K T", "label_en": "💎 15,000 Toman Wallet Credit"},
+    {"id": "wallet_30k", "icon": "👑", "short_fa": "۳۰ هزار ت", "short_en": "30K T", "label_en": "👑 30,000 Toman Grand Prize"},
+    {"id": "dl_1", "icon": "✨", "short_fa": "+۱ دانلود", "short_en": "+1 DL", "label_en": "✨ +1 Bonus Download"},
+)
+
 
 def _today_utc_start(tz_name: str) -> datetime:
     tz = ZoneInfo(tz_name)
     now_local = datetime.now(tz)
     return now_local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+
+
+def _seconds_until_next_day(tz_name: str) -> int:
+    next_reset = _today_utc_start(tz_name) + timedelta(days=1)
+    now_utc = datetime.now(timezone.utc)
+    return max(1, int((next_reset - now_utc).total_seconds()))
+
+
+def serialize_wheel_prizes() -> list[dict]:
+    items: list[dict] = []
+    for idx, (reward_type, reward_value, label_fa, _weight) in enumerate(WHEEL_PRIZES):
+        meta = _WHEEL_PRIZE_DISPLAY[idx]
+        items.append(
+            {
+                "index": idx,
+                "id": meta["id"],
+                "icon": meta["icon"],
+                "reward_type": reward_type,
+                "reward_value": reward_value,
+                "short_fa": meta["short_fa"],
+                "short_en": meta["short_en"],
+                "label_fa": label_fa,
+                "label_en": meta["label_en"],
+            }
+        )
+    return items
+
+
+def _find_prize_index(reward_type: str, reward_value: int) -> int:
+    for idx, (r_type, r_val, _, _) in enumerate(WHEEL_PRIZES):
+        if r_type == reward_type and r_val == reward_value:
+            return idx
+    return 0
 
 
 async def can_spin_wheel_today(session: AsyncSession, telegram_id: int) -> bool:
@@ -41,6 +83,36 @@ async def can_spin_wheel_today(session: AsyncSession, telegram_id: int) -> bool:
     return res.scalar_one_or_none() is None
 
 
+async def get_wheel_status(session: AsyncSession, telegram_id: int) -> dict:
+    tz_name = get_settings().TIMEZONE
+    start = _today_utc_start(tz_name)
+    res = await session.execute(
+        select(LuckyWheelSpin)
+        .where(
+            LuckyWheelSpin.user_telegram_id == telegram_id,
+            LuckyWheelSpin.spun_at >= start,
+        )
+        .order_by(LuckyWheelSpin.spun_at.desc())
+        .limit(1)
+    )
+    today_spin = res.scalar_one_or_none()
+    can_spin = today_spin is None
+    today_win = None
+    if today_spin is not None:
+        today_win = {
+            "prize_index": _find_prize_index(today_spin.reward_type, today_spin.reward_value),
+            "reward_type": today_spin.reward_type,
+            "reward_value": today_spin.reward_value,
+            "label": today_spin.label,
+        }
+    return {
+        "can_spin": can_spin,
+        "next_spin_seconds": 0 if can_spin else _seconds_until_next_day(tz_name),
+        "prizes": serialize_wheel_prizes(),
+        "today_win": today_win,
+    }
+
+
 async def spin_lucky_wheel(session: AsyncSession, telegram_id: int) -> dict:
     if not await can_spin_wheel_today(session, telegram_id):
         return {"ok": False, "error": "شما امروز گردونه شانس را چرخانده‌اید! فردا دوباره سر بزنید."}
@@ -49,10 +121,12 @@ async def spin_lucky_wheel(session: AsyncSession, telegram_id: int) -> dict:
     total = sum(weights)
     pick = secrets.randbelow(total)
     cumulative = 0
+    chosen_index = 0
     chosen = WHEEL_PRIZES[0]
-    for prize in WHEEL_PRIZES:
+    for idx, prize in enumerate(WHEEL_PRIZES):
         cumulative += prize[3]
         if pick < cumulative:
+            chosen_index = idx
             chosen = prize
             break
 
@@ -79,9 +153,11 @@ async def spin_lucky_wheel(session: AsyncSession, telegram_id: int) -> dict:
     await session.flush()
     return {
         "ok": True,
+        "prize_index": chosen_index,
         "reward_type": reward_type,
         "reward_value": reward_value,
         "label": label,
+        "next_spin_seconds": _seconds_until_next_day(get_settings().TIMEZONE),
     }
 
 

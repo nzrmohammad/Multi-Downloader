@@ -118,6 +118,27 @@ async def test_admin_crud_tickets_and_userbots(db_session_factory, monkeypatch):
         )
         assert r_plan.status == 200
 
+        # Lucky wheel status & spin API contract (prizes list + winning slice index + today_win)
+        wheel_hdr = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 902, "username": "wheel_user"})}
+        assert (await client.get("/api/user/me", headers=wheel_hdr)).status == 200
+        r_w0 = await client.get("/api/user/wheel", headers=wheel_hdr)
+        assert r_w0.status == 200
+        w0 = await r_w0.json()
+        assert w0["can_spin"] is True
+        assert len(w0["prizes"]) == 6
+        assert w0["today_win"] is None
+
+        r_spin = await client.post("/api/user/wheel/spin", headers=wheel_hdr, json={})
+        assert r_spin.status == 200
+        spin_data = await r_spin.json()
+        assert 0 <= spin_data["prize_index"] < 6
+        assert spin_data["next_spin_seconds"] > 0
+
+        r_w1 = await client.get("/api/user/wheel", headers=wheel_hdr)
+        w1 = await r_w1.json()
+        assert w1["can_spin"] is False
+        assert w1["today_win"]["prize_index"] == spin_data["prize_index"]
+
         r_cp = await client.post(
             "/api/admin/coupons",
             headers=admin_hdr,
@@ -158,4 +179,17 @@ def test_alembic_upgrade_head_on_fresh_sqlite(tmp_path, monkeypatch):
         assert len(rev.revision) <= 32, f"Alembic revision ID exceeds VARCHAR(32): {rev.revision}"
     command.upgrade(cfg, "head")
     assert db_path.exists()
+    get_settings.cache_clear()
+
+
+def test_resolve_admin_tma_url_uses_separate_admin_path(monkeypatch):
+    from bot.handlers.admin import _resolve_admin_tma_url
+
+    monkeypatch.setenv("WEB_APP_URL", "https://dl.example.com/")
+    get_settings.cache_clear()
+    assert _resolve_admin_tma_url() == "https://dl.example.com/admin"
+
+    monkeypatch.setenv("WEB_APP_URL", "")
+    get_settings.cache_clear()
+    assert _resolve_admin_tma_url() == ""
     get_settings.cache_clear()

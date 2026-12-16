@@ -196,6 +196,32 @@ export interface StreakInfo {
   milestones: StreakMilestone[];
 }
 
+export interface WheelPrizeItem {
+  index: number;
+  id: string;
+  icon: string;
+  reward_type: "bonus_downloads" | "wallet_toman";
+  reward_value: number;
+  short_fa: string;
+  short_en: string;
+  label_fa: string;
+  label_en: string;
+}
+
+export interface WheelWinInfo {
+  prize_index: number;
+  reward_type: string;
+  reward_value: number;
+  label: string;
+}
+
+export interface WheelStatusPayload {
+  can_spin: boolean;
+  next_spin_seconds: number;
+  prizes: WheelPrizeItem[];
+  today_win: WheelWinInfo | null;
+}
+
 export interface MePayload {
   ok: boolean;
   app_name: string;
