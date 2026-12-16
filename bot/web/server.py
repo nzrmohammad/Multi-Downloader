@@ -62,6 +62,13 @@ async def handle_spa_index(_: web.Request) -> web.StreamResponse:
     )
 
 
+async def handle_spa_admin(request: web.Request) -> web.StreamResponse:
+    admin_file = DIST_DIR / "admin.html"
+    if admin_file.exists():
+        return web.FileResponse(admin_file)
+    return await handle_spa_index(request)
+
+
 async def handle_pwa_manifest(_: web.Request) -> web.StreamResponse:
     manifest = DIST_DIR / "manifest.webmanifest"
     if manifest.exists():
@@ -105,6 +112,8 @@ def create_web_app(session_factory, bot, cache=None) -> web.Application:
     if assets_dir.exists():
         app.router.add_static("/assets/", assets_dir, show_index=False)
 
+    app.router.add_get("/admin", handle_spa_admin)
+    app.router.add_get("/admin/{tail:.*}", handle_spa_admin)
     app.router.add_get("/", handle_spa_index)
     app.router.add_get("/{tail:(?!api/|webhook/|health).*}", handle_spa_index)
     return app

@@ -1,0 +1,195 @@
+import { useEffect, useState } from "preact/hooks";
+import { Globe, Moon, ShieldCheck, Sun } from "lucide-preact";
+import { AdminBottomNav, type AdminSubTab } from "./components/AdminBottomNav";
+import { IosTile } from "./components/IosTile";
+import { api } from "./lib/api";
+import { createT, type Lang } from "./lib/i18n";
+import { getTelegramTheme, hapticImpact, initTelegramApp, setWebSessionToken } from "./lib/telegram";
+import { AdminPage } from "./pages/admin/AdminPage";
+import type { MePayload } from "./types";
+
+const BOOT_KEY = "mp_ui_boot";
+
+export function AdminApp() {
+  const [adminTab, setAdminTab] = useState<AdminSubTab>("overview");
+  const [pendingTopups, setPendingTopups] = useState(0);
+  const [me, setMe] = useState<MePayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
+  const [webCodeInput, setWebCodeInput] = useState("");
+  const [webSigningIn, setWebSigningIn] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">(getTelegramTheme());
+
+  const lang: Lang = me?.user.language === "en" ? "en" : "fa";
+  const t = createT(lang);
+
+  function notify(msg: string, isError = false) {
+    setToast({ msg, isError });
+    window.setTimeout(() => setToast(null), 3500);
+  }
+
+  async function loadMe() {
+    try {
+      const res = await api.get<MePayload>("/api/user/me");
+      setMe(res);
+      setError(null);
+      const prefTheme = res.user.ui_preferences?.theme;
+      if (prefTheme === "light" || prefTheme === "dark") setTheme(prefTheme);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  useEffect(() => {
+    initTelegramApp();
+    loadMe();
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dir = lang === "en" ? "ltr" : "rtl";
+    root.lang = lang;
+    root.classList.remove("dark", "light");
+    root.classList.add(theme);
+    try {
+      const prev = JSON.parse(localStorage.getItem(BOOT_KEY) || "{}");
+      localStorage.setItem(BOOT_KEY, JSON.stringify({ ...prev, theme, lang }));
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme, lang]);
+
+  async function toggleLang() {
+    if (!me) return;
+    hapticImpact("light");
+    const next: Lang = lang === "fa" ? "en" : "fa";
+    try {
+      await api.post("/api/user/settings", { language: next });
+      await loadMe();
+    } catch {
+      // ignore
+    }
+  }
+
+  async function submitWebCode() {
+    if (!webCodeInput.trim()) return;
+    setWebSigningIn(true);
+    try {
+      const res = await api.post<{ token: string }>("/api/auth/webcode", { code: webCodeInput.trim() });
+      setWebSessionToken(res.token);
+      setError(null);
+      await loadMe();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setWebSigningIn(false);
+    }
+  }
+
+  if (error && !me) {
+    return (
+      <div class="min-h-screen flex items-center justify-center p-6 text-center">
+        <div class="glass-card rounded-3xl p-6 max-w-sm w-full space-y-3">
+          <div class="font-extrabold text-base">{t("webcode_title")}</div>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{t("webcode_desc")}</p>
+          <input
+            type="text"
+            dir="ltr"
+            value={webCodeInput}
+            onInput={(e) => setWebCodeInput((e.target as HTMLInputElement).value)}
+            placeholder={t("webcode_ph")}
+            class="input-base text-center font-mono tracking-widest"
+          />
+          <button type="button" disabled={webSigningIn} onClick={submitWebCode} class="btn-primary">
+            {webSigningIn ? "..." : t("webcode_btn")}
+          </button>
+          <div class="text-[11px] text-status-danger">{error}</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!me) {
+    return (
+      <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-4 space-y-4">
+        <div class="h-11 rounded-full anim-shimmer" />
+        <div class="h-44 rounded-3xl anim-shimmer" />
+        <div class="h-24 rounded-3xl anim-shimmer" />
+      </div>
+    );
+  }
+
+  return (
+    <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
+      <header class="flex items-center justify-between mb-3.5 px-0.5 gap-2">
+        <div class="ios-glass-pill px-3 py-1.5 flex items-center gap-2 min-w-0">
+          <IosTile color="amber" icon={ShieldCheck} size={15} />
+          <div class="min-w-0">
+            <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
+            <p class="text-[10px] text-[var(--text-secondary)] truncate">{me.app_name}</p>
+          </div>
+        </div>
+
+        <div class="ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              const next = theme === "dark" ? "light" : "dark";
+              setTheme(next);
+              api.post("/api/user/settings", { ui_preferences: { theme: next } }).catch(() => {});
+            }}
+            class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
+          >
+            {theme === "dark" ? <Sun size={15} class="text-status-warning" /> : <Moon size={15} class="text-[var(--accent)]" />}
+          </button>
+          <button
+            type="button"
+            onClick={toggleLang}
+            class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1 text-[var(--text-primary)]"
+          >
+            <Globe size={13} class="text-[var(--accent)]" />
+            <span class="uppercase">{lang}</span>
+          </button>
+        </div>
+      </header>
+
+      {toast && (
+        <div
+          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto px-4 py-2.5 rounded-2xl text-xs font-bold shadow-2xl ${
+            toast.isError ? "bg-status-danger text-[var(--text-on-accent)]" : "bg-status-success text-[var(--text-on-warning)]"
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+
+      {!me.is_admin ? (
+        <div class="glass-card rounded-3xl p-6 text-center space-y-3 mt-10">
+          <div class="w-12 h-12 rounded-2xl badge-danger mx-auto flex items-center justify-center">
+            <ShieldCheck size={24} />
+          </div>
+          <div class="font-extrabold text-base">{t("admin_unauthorized_title")}</div>
+          <p class="text-xs text-[var(--text-secondary)]">{t("admin_unauthorized_desc")}</p>
+        </div>
+      ) : (
+        <>
+          <main key={adminTab} class="anim-fade-up">
+            <AdminPage
+              lang={lang}
+              subTab={adminTab}
+              onPendingCountChange={setPendingTopups}
+              onNotify={notify}
+            />
+          </main>
+          <AdminBottomNav
+            active={adminTab}
+            lang={lang}
+            pendingTopupsCount={pendingTopups}
+            onSelect={setAdminTab}
+          />
+        </>
+      )}
+    </div>
+  );
+}

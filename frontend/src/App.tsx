@@ -1,16 +1,16 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ArrowLeft, Globe, Moon, ShieldCheck, Sparkles, Sun } from "lucide-preact";
-import { AdminBottomNav, type AdminSubTab } from "./components/AdminBottomNav";
+import { ChevronDown, Globe, Headphones, Moon, Sun } from "lucide-preact";
 import { BottomNav, type TabId } from "./components/BottomNav";
-import { IosTile } from "./components/IosTile";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
+import { SupportModal } from "./components/SupportModal";
 import { api } from "./lib/api";
 import { createT, type Lang } from "./lib/i18n";
 import {
   getInitData,
   getStartParam,
   getTelegramTheme,
+  getTelegramUserPhoto,
   getWebSessionToken,
   hapticImpact,
   initTelegramApp,
@@ -21,10 +21,9 @@ import { HomePage } from "./pages/HomePage";
 import type { DownloadJobItem, MePayload, WheelStatusPayload } from "./types";
 
 const LibraryPage = lazy(() => import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage })));
-const RewardsPage = lazy(() => import("./pages/RewardsPage").then((m) => ({ default: m.RewardsPage })));
+const ShopPage = lazy(() => import("./pages/ShopPage").then((m) => ({ default: m.ShopPage })));
 const WalletPage = lazy(() => import("./pages/WalletPage").then((m) => ({ default: m.WalletPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
-const AdminPage = lazy(() => import("./pages/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 
 const CACHE_ME_KEY = "mp_cache_me_v1";
 const CACHE_JOBS_KEY = "mp_cache_jobs_v1";
@@ -48,15 +47,12 @@ function writeCachedJson(key: string, val: unknown): void {
 }
 
 export function App() {
-  const isAdminRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
-
   const [tab, setTab] = useState<TabId>("home");
-  const [adminTab, setAdminTab] = useState<AdminSubTab>("overview");
-  const [pendingTopups, setPendingTopups] = useState(0);
   const [me, setMe] = useState<MePayload | null>(() => readCachedJson<MePayload>(CACHE_ME_KEY));
   const [jobs, setJobs] = useState<DownloadJobItem[]>(() => readCachedJson<DownloadJobItem[]>(CACHE_JOBS_KEY) || []);
   const [wheelStatus, setWheelStatus] = useState<WheelStatusPayload | null>(null);
   const [wheelModalOpen, setWheelModalOpen] = useState(false);
+  const [supportModalOpen, setSupportModalOpen] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
@@ -65,7 +61,7 @@ export function App() {
 
   const initialPrefs = me?.user.ui_preferences;
   const [theme, setTheme] = useState<"dark" | "light">(initialPrefs?.theme || getTelegramTheme());
-  const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#6366f1");
+  const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#0284c7");
   const [font, setFont] = useState<"vazirmatn" | "handwriting" | "display">(initialPrefs?.font || "vazirmatn");
   const [density, setDensity] = useState<"normal" | "compact">(initialPrefs?.density || "normal");
   const [skin, setSkin] = useState<"default" | "aurora" | "amoled" | "sunset">(initialPrefs?.skin || "default");
@@ -97,7 +93,7 @@ export function App() {
 
   function notify(msg: string, isError = false) {
     setToast({ msg, isError });
-    setTimeout(() => setToast(null), 3500);
+    window.setTimeout(() => setToast(null), 3500);
   }
 
   async function loadMe() {
@@ -166,10 +162,8 @@ export function App() {
     };
     window.addEventListener("unhandledrejection", onUnhandled);
     loadMe();
-    if (!isAdminRoute) {
-      loadJobs();
-      loadWheelStatus();
-    }
+    loadJobs();
+    loadWheelStatus();
     return () => window.removeEventListener("unhandledrejection", onUnhandled);
   }, []);
 
@@ -208,7 +202,6 @@ export function App() {
   }, [theme, accent, font, density, skin, cardStyle, textScale, reduceMotion, lang]);
 
   useEffect(() => {
-    if (isAdminRoute) return;
     const initData = getInitData();
     const webToken = getWebSessionToken();
     if (!initData && !webToken) return;
@@ -237,7 +230,7 @@ export function App() {
       es.close();
       clearInterval(timer);
     };
-  }, [isAdminRoute]);
+  }, []);
 
   function updateUiPref(patch: Record<string, string | boolean>) {
     api.post("/api/user/settings", { ui_preferences: patch }).catch(() => {});
@@ -263,10 +256,8 @@ export function App() {
       setWebSessionToken(res.token);
       setError(null);
       await loadMe();
-      if (!isAdminRoute) {
-        await loadJobs();
-        await loadWheelStatus();
-      }
+      await loadJobs();
+      await loadWheelStatus();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -315,126 +306,83 @@ export function App() {
     </div>
   );
 
-  const headerControls = (
-    <div class="ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">
-      <button
-        type="button"
-        onClick={() => {
-          hapticImpact("light");
-          const next = theme === "dark" ? "light" : "dark";
-          setTheme(next);
-          updateUiPref({ theme: next });
-        }}
-        class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
-      >
-        {theme === "dark" ? <Sun size={15} class="text-status-warning" /> : <Moon size={15} class="text-[var(--accent)]" />}
-      </button>
-      <button
-        type="button"
-        onClick={toggleQuickLanguage}
-        class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1 text-[var(--text-primary)]"
-      >
-        <Globe size={13} class="text-[var(--accent)]" />
-        <span class="uppercase">{lang}</span>
-      </button>
-    </div>
-  );
+  const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
+  const photoUrl = getTelegramUserPhoto();
 
-  const toastEl = toast && (
-    <div
-      class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto px-4 py-2.5 rounded-2xl text-xs font-bold shadow-2xl ${
-        toast.isError ? "bg-status-danger text-[var(--text-on-accent)]" : "bg-status-success text-[var(--text-on-warning)]"
-      }`}
-    >
-      {toast.msg}
-    </div>
-  );
-
-  // Completely Separate Standalone Admin Shell (/admin)
-  if (isAdminRoute) {
-    return (
-      <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
-        <header class="flex items-center justify-between mb-3.5 px-0.5 gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <IosTile color="amber" icon={ShieldCheck} size={17} />
-            <div class="min-w-0">
-              <h1 class="font-extrabold text-[15px] tracking-tight truncate">{t("admin_title")}</h1>
-              <p class="text-[11px] text-[var(--text-secondary)] truncate">{t("admin_subtitle")}</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <a
-              href="/"
-              title={t("admin_back_user")}
-              class="ios-glass-pill px-2.5 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1"
-            >
-              <ArrowLeft size={13} />
-            </a>
-            {headerControls}
-          </div>
-        </header>
-
-        {toastEl}
-
-        {!me.is_admin ? (
-          <div class="glass-card rounded-3xl p-6 text-center space-y-3 mt-8">
-            <div class="w-12 h-12 rounded-2xl badge-danger mx-auto flex items-center justify-center">
-              <ShieldCheck size={24} />
-            </div>
-            <div class="font-extrabold text-base">{t("admin_unauthorized_title")}</div>
-            <p class="text-xs text-[var(--text-secondary)]">{t("admin_unauthorized_desc")}</p>
-            <button
-              type="button"
-              onClick={() => window.location.assign("/")}
-              class="btn-primary"
-            >
-              {t("admin_back_user")}
-            </button>
-          </div>
-        ) : (
-          <>
-            <main key={adminTab} class="anim-fade-up">
-              <Suspense fallback={pageSkeleton}>
-                <AdminPage
-                  lang={lang}
-                  subTab={adminTab}
-                  onPendingCountChange={setPendingTopups}
-                  onNotify={notify}
-                />
-              </Suspense>
-            </main>
-            <AdminBottomNav
-              active={adminTab}
-              lang={lang}
-              pendingTopupsCount={pendingTopups}
-              onSelect={setAdminTab}
-            />
-          </>
-        )}
-      </div>
-    );
-  }
-
-  // Standard 5-Tab User Mini App Shell (/)
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
+      {/* Screenshot-style Clean Top Pill Header */}
       <header class="flex items-center justify-between mb-3.5 px-0.5 gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <IosTile color="indigo" icon={Sparkles} size={17} />
-          <div class="min-w-0">
-            <h1 class="font-extrabold text-[15px] tracking-tight truncate">{me.app_name}</h1>
-            <p class="text-[11px] text-[var(--text-secondary)] truncate">
-              {me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`}
-            </p>
-          </div>
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setTab("account");
+          }}
+          class="ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
+        >
+          {photoUrl ? (
+            <img src={photoUrl} alt={displayName} class="w-7 h-7 rounded-full object-cover shrink-0" />
+          ) : (
+            <div class="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center text-xs font-extrabold shrink-0">
+              {displayName.slice(0, 1).toUpperCase()}
+            </div>
+          )}
+          <span class="font-bold text-xs truncate max-w-[115px]">{displayName}</span>
+          {me.loyalty && (
+            <span class="px-1.5 py-0.5 rounded-md badge-warning text-[10px] font-extrabold shrink-0">
+              {me.loyalty.points}
+            </span>
+          )}
+          <ChevronDown size={13} class="text-[var(--text-secondary)] shrink-0" />
+        </button>
+
+        <div class="ios-glass-pill px-1.5 py-1 flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setSupportModalOpen(true);
+            }}
+            title={t("support_title")}
+            class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
+          >
+            <Headphones size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              const next = theme === "dark" ? "light" : "dark";
+              setTheme(next);
+              updateUiPref({ theme: next });
+            }}
+            class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
+          >
+            {theme === "dark" ? <Sun size={15} class="text-status-warning" /> : <Moon size={15} class="text-[var(--accent)]" />}
+          </button>
+          <button
+            type="button"
+            onClick={toggleQuickLanguage}
+            class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1 text-[var(--text-primary)]"
+          >
+            <Globe size={13} class="text-[var(--accent)]" />
+            <span class="uppercase">{lang}</span>
+          </button>
         </div>
-        {headerControls}
       </header>
 
-      {toastEl}
+      {toast && (
+        <div
+          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto px-4 py-2.5 rounded-2xl text-xs font-bold shadow-2xl ${
+            toast.isError ? "bg-status-danger text-[var(--text-on-accent)]" : "bg-status-success text-[var(--text-on-warning)]"
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
 
-      {!me.is_admin &&
-        me.system_status &&
+      {me.system_status &&
         (me.system_status.maintenance_mode ||
           me.system_status.drain_mode ||
           me.system_status.vip_only_mode ||
@@ -473,7 +421,7 @@ export function App() {
             initialUrl={initialUrl}
             wheelStatus={wheelStatus}
             onOpenWheel={() => setWheelModalOpen(true)}
-            onOpenRewards={() => setTab("rewards")}
+            onOpenAiTools={() => setTab("account")}
             onRefreshJobs={loadJobs}
             onNotify={notify}
           />
@@ -489,16 +437,9 @@ export function App() {
             />
           </Suspense>
         )}
-        {tab === "rewards" && (
+        {tab === "shop" && (
           <Suspense fallback={pageSkeleton}>
-            <RewardsPage
-              me={me}
-              lang={lang}
-              wheelStatus={wheelStatus}
-              onOpenWheel={() => setWheelModalOpen(true)}
-              onReloadMe={loadMe}
-              onNotify={notify}
-            />
+            <ShopPage me={me} lang={lang} onReloadMe={loadMe} onNotify={notify} />
           </Suspense>
         )}
         {tab === "wallet" && (
@@ -506,7 +447,7 @@ export function App() {
             <WalletPage me={me} lang={lang} onReloadMe={loadMe} onNotify={notify} />
           </Suspense>
         )}
-        {tab === "settings" && (
+        {tab === "account" && (
           <Suspense fallback={pageSkeleton}>
             <SettingsPage
               me={me}
@@ -553,6 +494,7 @@ export function App() {
                 setReduceMotion(next);
                 updateUiPref({ reduce_motion: next });
               }}
+              onOpenSupport={() => setSupportModalOpen(true)}
               onReloadMe={loadMe}
               onNotify={notify}
             />
@@ -577,6 +519,13 @@ export function App() {
           loadWheelStatus();
           loadMe();
         }}
+        onNotify={notify}
+      />
+
+      <SupportModal
+        open={supportModalOpen}
+        lang={lang}
+        onClose={() => setSupportModalOpen(false)}
         onNotify={notify}
       />
     </div>

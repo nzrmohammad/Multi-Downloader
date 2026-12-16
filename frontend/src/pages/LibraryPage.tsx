@@ -1,8 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
 import {
+  Award,
+  BarChart3,
   CalendarClock,
   CloudUpload,
   Download,
+  Flame,
+  FolderHeart,
   FolderPlus,
   ListMusic,
   Pause,
@@ -12,14 +16,22 @@ import {
   Send,
   SkipForward,
   Trash2,
+  TrendingUp,
   Volume2,
   X,
 } from "lucide-preact";
+import { IosTile } from "../components/IosTile";
 import { api } from "../lib/api";
 import { fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
-import type { DownloadJobItem, LibraryCollectionItem, ProviderItem, ScheduledPostItem } from "../types";
+import type {
+  DownloadJobItem,
+  LibraryCollectionItem,
+  ProviderItem,
+  ScheduledPostItem,
+  UserReportPayload,
+} from "../types";
 
 interface Props {
   jobs: DownloadJobItem[];
@@ -33,7 +45,8 @@ const AUDIO_FORMATS = new Set(["mp3", "m4a", "flac", "voice"]);
 
 export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Props) {
   const t = createT(lang);
-  const [section, setSection] = useState<"archive" | "collections" | "scheduled">("archive");
+  const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
+  const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -55,6 +68,15 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
     try {
       const res = await api.get<{ ok: boolean; collections: LibraryCollectionItem[] }>("/api/user/collections");
       setCollections(res.collections || []);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function loadReport() {
+    try {
+      const res = await api.get<{ ok: boolean } & UserReportPayload>("/api/user/reports");
+      setUserReport(res);
     } catch {
       // ignore
     }
@@ -193,15 +215,16 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
         </button>
       </div>
 
-      {/* Segmented Control */}
-      <div class="ios-segment-track">
+      {/* Icon Segmented Control (Screenshot 2 style) */}
+      <div class="glass-card rounded-2xl p-1.5 grid grid-cols-4 gap-1">
         {(
           [
-            ["archive", t("lib_tab_archive")],
-            ["collections", t("lib_tab_collections")],
-            ["scheduled", t("lib_tab_scheduled")],
+            ["archive", t("lib_tab_archive"), FolderHeart, "blue"],
+            ["collections", t("lib_tab_collections"), ListMusic, "violet"],
+            ["reports", t("lib_tab_reports"), BarChart3, "amber"],
+            ["scheduled", t("lib_tab_scheduled"), CalendarClock, "green"],
           ] as const
-        ).map(([id, label]) => (
+        ).map(([id, label, Icon, color]) => (
           <button
             key={id}
             type="button"
@@ -209,13 +232,133 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
               hapticImpact("light");
               setSection(id);
               if (id === "scheduled" && !loadedScheduled) loadScheduled();
+              if (id === "reports" && !userReport) loadReport();
             }}
-            class={`ios-segment-btn ${section === id ? "ios-segment-active" : ""}`}
+            class={`rounded-xl py-2 px-1 flex flex-col items-center gap-1 transition text-[10px] font-bold ${
+              section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+            }`}
           >
-            {label}
+            <IosTile color={color} icon={Icon} size={13} />
+            <span class="truncate max-w-full">{label}</span>
           </button>
         ))}
       </div>
+
+      {section === "reports" && (
+        <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-xs flex items-center gap-2">
+              <IosTile color="amber" icon={BarChart3} size={14} />
+              <span>{t("report_title")}</span>
+            </div>
+            <div class="flex gap-1.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  const blob = await api.downloadBlob("/api/user/reports/export.csv");
+                  const u = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = u;
+                  a.download = "mediapulse_history.csv";
+                  a.click();
+                  URL.revokeObjectURL(u);
+                }}
+                class="badge-info px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1"
+              >
+                <Download size={11} />
+                <span>{t("report_csv_btn")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const blob = await api.downloadBlob("/api/user/reports/card");
+                  const u = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = u;
+                  a.download = "mediapulse_wrapped.png";
+                  a.click();
+                  URL.revokeObjectURL(u);
+                }}
+                class="badge-accent px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1"
+              >
+                <Award size={11} />
+                <span>{t("report_card_btn")}</span>
+              </button>
+            </div>
+          </div>
+
+          {!userReport ? (
+            <div class="h-32 rounded-2xl anim-shimmer" />
+          ) : (
+            <>
+              <div class="space-y-1.5 text-xs">
+                <div class="inset-box px-3 py-2 flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
+                    <IosTile color="green" icon={Download} size={13} />
+                    <span>{lang === "en" ? "Successful Downloads" : "مجموع دانلودهای موفق"}</span>
+                  </span>
+                  <span class="font-extrabold">{userReport.completed_downloads}</span>
+                </div>
+                <div class="inset-box px-3 py-2 flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
+                    <IosTile color="blue" icon={TrendingUp} size={13} />
+                    <span>{lang === "en" ? "Total Traffic" : "ترافیک مصرفی"}</span>
+                  </span>
+                  <span dir="ltr" class="font-extrabold text-[var(--accent)]">{fmtBytes(userReport.total_bytes)}</span>
+                </div>
+                <div class="inset-box px-3 py-2 flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
+                    <IosTile color="amber" icon={Flame} size={13} />
+                    <span>{lang === "en" ? "Success Rate / Best Streak" : "نرخ موفقیت / بهترین زنجیره"}</span>
+                  </span>
+                  <span class="font-extrabold text-status-success">
+                    {userReport.success_rate_pct}% · {userReport.streak_best}d
+                  </span>
+                </div>
+              </div>
+
+              <div class="inset-box p-3 space-y-2">
+                <div class="text-[11px] font-bold text-[var(--text-secondary)]">
+                  {lang === "en" ? "Daily Activity Chart" : "نمودار فعالیت روزانه:"}
+                </div>
+                <div class="flex items-end gap-1.5 h-24 pt-1">
+                  {userReport.daily_series.map((pt) => {
+                    const maxV = Math.max(1, ...userReport.daily_series.map((d) => d.count));
+                    const hPct = Math.max(10, Math.round((pt.count / maxV) * 100));
+                    return (
+                      <div key={pt.date} class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                        <div
+                          class="w-full rounded-t-full transition-all"
+                          style={{ height: `${hPct}%`, backgroundColor: "var(--accent)" }}
+                          title={`${pt.date}: ${pt.count}`}
+                        />
+                        <span class="text-[9px] text-[var(--text-secondary)] truncate max-w-full">{pt.date.slice(5)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-1.5">
+                {userReport.badges.map((b) => (
+                  <div
+                    key={b.id}
+                    class={`inset-box p-2 flex items-center gap-2 text-[11px] ${b.earned ? "border border-[var(--accent)]" : "opacity-60"}`}
+                  >
+                    <span class="text-base">{b.icon}</span>
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold truncate">{lang === "en" ? b.title_en : b.title_fa}</div>
+                      <div class="text-[10px] text-[var(--text-secondary)]">
+                        {b.progress}/{b.target}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Scheduled Channel Publisher Box */}
       {schedulingUid && (
@@ -436,7 +579,7 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
         </div>
       )}
 
-      {section !== "scheduled" && (
+      {section !== "scheduled" && section !== "reports" && (
         <>
           {/* Search & Media Type Quick Filters */}
           <div class="space-y-2">

@@ -1,8 +1,8 @@
-import { Download, FolderHeart, Settings, Trophy, Wallet } from "lucide-preact";
+import { BarChart3, LayoutGrid, Store, User, Wallet } from "lucide-preact";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact } from "../lib/telegram";
 
-export type TabId = "home" | "library" | "rewards" | "wallet" | "settings";
+export type TabId = "home" | "library" | "shop" | "wallet" | "account";
 
 interface Props {
   active: TabId;
@@ -13,12 +13,12 @@ interface Props {
 
 export function BottomNav({ active, lang, wheelReady = false, onSelect }: Props) {
   const t = createT(lang);
-  const items: { id: TabId; label: string; icon: typeof Download; dot?: boolean }[] = [
-    { id: "home", label: t("nav_home"), icon: Download },
-    { id: "library", label: t("nav_library"), icon: FolderHeart },
-    { id: "rewards", label: t("nav_rewards"), icon: Trophy, dot: wheelReady },
+  const items: { id: TabId; label: string; icon: typeof LayoutGrid; dot?: boolean }[] = [
+    { id: "home", label: t("nav_home"), icon: LayoutGrid, dot: wheelReady },
+    { id: "library", label: t("nav_library"), icon: BarChart3 },
+    { id: "shop", label: t("nav_shop"), icon: Store },
     { id: "wallet", label: t("nav_wallet"), icon: Wallet },
-    { id: "settings", label: t("nav_settings"), icon: Settings },
+    { id: "account", label: t("nav_account"), icon: User },
   ];
 
   return (

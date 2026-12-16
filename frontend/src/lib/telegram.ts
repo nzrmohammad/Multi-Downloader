@@ -1,6 +1,9 @@
 interface TgWebApp {
   initData?: string;
-  initDataUnsafe?: { start_param?: string };
+  initDataUnsafe?: {
+    start_param?: string;
+    user?: { photo_url?: string };
+  };
   colorScheme?: "dark" | "light";
   ready?: () => void;
   expand?: () => void;
@@ -51,6 +54,10 @@ export function getStartParam(): string {
 
 export function getTelegramTheme(): "dark" | "light" {
   return getWebApp()?.colorScheme === "light" ? "light" : "dark";
+}
+
+export function getTelegramUserPhoto(): string {
+  return getWebApp()?.initDataUnsafe?.user?.photo_url || "";
 }
 
 export function hapticImpact(style: "light" | "medium" | "heavy" = "light"): void {

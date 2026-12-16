@@ -1,25 +1,33 @@
 import { useEffect, useState } from "preact/hooks";
 import {
+  Award,
   Bookmark,
+  Check,
   Clock,
   CloudUpload,
   Copy,
   Film,
+  Flame,
   Globe,
   Key,
   KeyRound,
   LayoutGrid,
+  LifeBuoy,
   Moon,
   Palette,
   RotateCcw,
   Scissors,
   Send,
+  Share2,
+  Shield,
   Sliders,
   Sparkles,
   Sun,
   Tag,
   Trash2,
+  Trophy,
   Type,
+  User,
   UserCheck,
   Users,
   Zap,
@@ -27,8 +35,9 @@ import {
 import { AccordionGroup } from "../components/AccordionGroup";
 import { IosTile } from "../components/IosTile";
 import { api } from "../lib/api";
+import { fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { hapticImpact, hapticNotify } from "../lib/telegram";
+import { getTelegramUserPhoto, hapticImpact, hapticNotify, openTelegramUrl } from "../lib/telegram";
 import { ACCENT_SWATCHES } from "../lib/themePresets";
 import type {
   AccessInviteItem,
@@ -37,6 +46,9 @@ import type {
   GroupConfigItem,
   MePayload,
   PendingModerationItem,
+  ReferralLeaderboardItem,
+  ReferralSummary,
+  UserReportPayload,
   WatchSubscriptionItem,
 } from "../types";
 
@@ -49,7 +61,7 @@ const PLATFORM_DEFAULT_OPTIONS = [
   { id: "soundcloud", label: "SoundCloud", formats: ["mp3", "m4a", "original"] },
 ];
 
-type SettingsSection = "general" | "appearance" | "automation" | "security";
+type SettingsSection = "account" | "appearance" | "automation" | "security";
 
 interface Props {
   me: MePayload;
@@ -70,6 +82,7 @@ interface Props {
   onChangeCardStyle: (style: "glass" | "solid" | "outline") => void;
   onChangeTextScale: (scale: "sm" | "md" | "lg") => void;
   onToggleReduceMotion: () => void;
+  onOpenSupport: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -93,12 +106,16 @@ export function SettingsPage({
   onChangeCardStyle,
   onChangeTextScale,
   onToggleReduceMotion,
+  onOpenSupport,
   onReloadMe,
   onNotify,
 }: Props) {
   const t = createT(lang);
-  const [section, setSection] = useState<SettingsSection>("general");
-  const [openGroup, setOpenGroup] = useState<string>("presets");
+  const [section, setSection] = useState<SettingsSection>("account");
+  const [openGroup, setOpenGroup] = useState<string>("");
+  const [referral, setReferral] = useState<ReferralSummary | null>(me.referral || null);
+  const [leaderboard, setLeaderboard] = useState<ReferralLeaderboardItem[]>([]);
+  const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
 
   const [igCookie, setIgCookie] = useState("");
   const [watermark, setWatermark] = useState(me.user.presets?.watermark_text || "");
@@ -160,13 +177,15 @@ export function SettingsPage({
 
   async function loadWatchers() {
     try {
-      const [wRes, bRes, gRes, bnRes, mRes, invRes] = await Promise.all([
+      const [wRes, bRes, gRes, bnRes, mRes, invRes, refRes, repRes] = await Promise.all([
         api.get<{ ok: boolean; watchers: WatchSubscriptionItem[] }>("/api/user/watchers"),
         api.get<{ ok: boolean; bridges: ChannelBridgeItem[] }>("/api/user/bridges"),
         api.get<{ ok: boolean; groups: GroupConfigItem[] }>("/api/user/groups"),
         api.get<{ ok: boolean; bundles: ChannelBundleItem[] }>("/api/user/watchers/bundles"),
         api.get<{ ok: boolean; items: PendingModerationItem[] }>("/api/user/moderation"),
         api.get<{ ok: boolean; codes: AccessInviteItem[] }>("/api/user/invites"),
+        api.get<{ ok: boolean; leaderboard: ReferralLeaderboardItem[] } & ReferralSummary>("/api/user/referral"),
+        api.get<{ ok: boolean } & UserReportPayload>("/api/user/reports"),
       ]);
       setWatchers(wRes.watchers || []);
       setBridges(bRes.bridges || []);
@@ -174,6 +193,9 @@ export function SettingsPage({
       setBundles(bnRes.bundles || []);
       setModItems(mRes.items || []);
       setMyInvites(invRes.codes || []);
+      setReferral(refRes);
+      setLeaderboard(refRes.leaderboard || []);
+      setUserReport(repRes);
     } catch {
       // ignore
     }
@@ -411,54 +433,267 @@ export function SettingsPage({
 
   const presetKeys = ["auto_best", "strip_caption", "privacy_clean"] as const;
   const presetsOnCount = presetKeys.filter((k) => Boolean(me.user.presets?.[k])).length;
+  const photoUrl = getTelegramUserPhoto();
+  const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
+  const earnedBadgesCount = userReport ? userReport.badges.filter((b) => b.earned).length : 0;
+  const totalBadgesCount = userReport ? userReport.badges.length : 6;
+
+  async function copyReferralLink() {
+    const link = referral?.invite_link || `ref_${me.user.telegram_id}`;
+    await navigator.clipboard.writeText(link);
+    hapticNotify("success");
+    onNotify(t("referral_copied"));
+  }
+
+  function shareReferralLink() {
+    const link = referral?.invite_link || `https://t.me/?start=ref_${me.user.telegram_id}`;
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(t("referral_share_text"))}`;
+    openTelegramUrl(shareUrl);
+  }
 
   return (
     <div class="space-y-3.5">
-      {/* Compact iOS Profile Card */}
-      <div class="glass-card rounded-[22px] px-4 py-3 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <IosTile color="indigo" icon={UserCheck} size={18} />
-          <div class="min-w-0">
-            <div class="font-extrabold text-sm truncate">
-              {me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`}
-            </div>
-            <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
-              <span dir="ltr">#{me.user.telegram_id}</span>
-              <span>·</span>
-              <span>{me.entitlements.plan_name}</span>
-            </div>
+      {/* Centered Profile Hero Card (Screenshot 4 style) */}
+      <div class="glass-card rounded-3xl p-4 text-center space-y-2.5">
+        <div class="relative w-16 h-16 mx-auto">
+          <div class="w-full h-full rounded-full p-0.5 bg-[var(--accent)] flex items-center justify-center overflow-hidden shadow-lg">
+            {photoUrl ? (
+              <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
+            ) : (
+              <div class="w-full h-full rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-xl font-extrabold text-[var(--accent)]">
+                {displayName.slice(0, 1).toUpperCase()}
+              </div>
+            )}
+          </div>
+          <span class="absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center">
+            <Check size={11} strokeWidth={3} />
+          </span>
+        </div>
+
+        <div>
+          <div class="font-extrabold text-sm flex items-center justify-center gap-1.5 flex-wrap">
+            <span>{displayName}</span>
+            {me.user.username && (
+              <span dir="ltr" class="text-xs font-medium text-[var(--accent)]">
+                @{me.user.username}
+              </span>
+            )}
           </div>
         </div>
-        {me.loyalty && (
-          <span class="shrink-0 text-[10px] px-2.5 py-1 rounded-full badge-accent font-bold">
-            {lang === "en" ? me.loyalty.label_en : me.loyalty.label_fa}
+
+        <div class="flex items-center justify-center gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-full inset-box text-[11px] font-bold text-status-success inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-status-success" />
+            <span>{t("account_active_user")}</span>
           </span>
-        )}
+          <span class="px-2.5 py-0.5 rounded-full inset-box text-[11px] font-bold text-[var(--accent)] inline-flex items-center gap-1">
+            <UserCheck size={12} />
+            <span>{me.entitlements.plan_name}</span>
+          </span>
+        </div>
       </div>
 
-      {/* iOS Liquid Glass 4-Tab Segmented Pill Control */}
+      {/* iOS Liquid Glass 4-Tab Segmented Pill Control with Icons */}
       <div class="ios-segment-track">
         {(
           [
-            ["general", t("settings_tab_general"), "presets"],
-            ["appearance", t("settings_tab_appearance"), "colors"],
-            ["automation", t("settings_tab_automation"), "watchers"],
-            ["security", t("settings_tab_security"), "imagetools"],
+            ["account", t("account_tab_profile"), "", User],
+            ["appearance", t("account_tab_appearance"), "colors", Sparkles],
+            ["automation", t("account_tab_automation"), "watchers", Sliders],
+            ["security", t("account_tab_security"), "imagetools", Shield],
           ] as const
-        ).map(([id, label, defGroup]) => (
+        ).map(([id, label, defGroup, Icon]) => (
           <button
             key={id}
             type="button"
             onClick={() => switchTab(id, defGroup)}
-            class={`ios-segment-btn ${section === id ? "ios-segment-active" : ""}`}
+            class={`ios-segment-btn flex items-center justify-center gap-1 ${section === id ? "ios-segment-active" : ""}`}
           >
-            {label}
+            <Icon size={12} />
+            <span>{label}</span>
           </button>
         ))}
       </div>
 
-      {section === "general" && (
+      {section === "account" && (
         <div class="space-y-2.5">
+          {/* Badges Accordion */}
+          <AccordionGroup
+            title={t("account_badges_title")}
+            subtitle={`${earnedBadgesCount} / ${totalBadgesCount}`}
+            color="amber"
+            icon={Award}
+            open={openGroup === "badges"}
+            onToggle={() => toggleGroup("badges")}
+          >
+            {userReport ? (
+              <div class="grid grid-cols-2 gap-1.5">
+                {userReport.badges.map((b) => (
+                  <div
+                    key={b.id}
+                    class={`inset-box p-2 flex items-center gap-2 text-[11px] ${b.earned ? "border border-[var(--accent)]" : "opacity-60"}`}
+                  >
+                    <span class="text-base">{b.icon}</span>
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold truncate">{lang === "en" ? b.title_en : b.title_fa}</div>
+                      <div class="text-[10px] text-[var(--text-secondary)]">
+                        {b.progress}/{b.target}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div class="h-16 rounded-2xl anim-shimmer" />
+            )}
+          </AccordionGroup>
+
+          {/* Identity & Daily Streak Accordion */}
+          <AccordionGroup
+            title={t("account_identity_title")}
+            subtitle={me.streak ? t("streak_badge", { days: me.streak.days }) : t("account_identity_sub")}
+            color="blue"
+            icon={Flame}
+            open={openGroup === "identity"}
+            onToggle={() => toggleGroup("identity")}
+          >
+            <div class="inset-box px-3 py-2 flex items-center justify-between text-xs">
+              <span class="text-[var(--text-secondary)]">Telegram ID</span>
+              <code dir="ltr" class="font-bold">#{me.user.telegram_id}</code>
+            </div>
+            <div class="inset-box px-3 py-2 flex items-center justify-between text-xs">
+              <span class="text-[var(--text-secondary)]">{me.user.phone_verified ? t("phone_verified") : t("phone_needed")}</span>
+              <span dir="ltr" class="font-bold">{me.user.phone_number || "—"}</span>
+            </div>
+            {me.streak && (
+              <div class="space-y-2 pt-1">
+                <p class="text-[11px] text-[var(--text-secondary)]">{t("streak_desc")}</p>
+                <div class="grid grid-cols-3 gap-2">
+                  {me.streak.milestones.map((m) => (
+                    <div key={m.days} class={`inset-box p-2 text-center ${m.reached ? "border border-[var(--accent)]" : ""}`}>
+                      <div class="text-[11px] font-bold">{m.days}d</div>
+                      <div class={`text-[10px] font-bold ${m.reached ? "text-status-success" : "text-[var(--text-secondary)]"}`}>
+                        +{m.downloads} {m.coupon_percent > 0 ? `+ ${m.coupon_percent}%` : ""}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {me.streak.latest_coupon && (
+                  <div class="inset-box px-3 py-2 flex items-center justify-between text-xs">
+                    <span class="text-[var(--text-secondary)]">{t("streak_coupon_label")}</span>
+                    <code class="font-bold text-status-success">{me.streak.latest_coupon}</code>
+                  </div>
+                )}
+              </div>
+            )}
+          </AccordionGroup>
+
+          {/* Loyalty Tier Accordion */}
+          {me.loyalty && (
+            <AccordionGroup
+              title={`${t("loyalty_title")} ${lang === "en" ? me.loyalty.label_en : me.loyalty.label_fa}`}
+              subtitle={me.loyalty.discount_percent > 0 ? t("loyalty_discount", { pct: me.loyalty.discount_percent }) : t("account_no_discount")}
+              color="amber"
+              icon={Trophy}
+              open={openGroup === "loyalty"}
+              onToggle={() => toggleGroup("loyalty")}
+            >
+              <div class="inset-box px-3 py-2 flex items-center justify-between text-xs font-bold">
+                <span>{t("account_loyalty_sub")}</span>
+                <span class="px-2.5 py-0.5 rounded-full badge-accent">
+                  {t("loyalty_points", { pts: me.loyalty.points })}
+                </span>
+              </div>
+            </AccordionGroup>
+          )}
+
+          {/* Referral Hub Accordion */}
+          {referral && (
+            <AccordionGroup
+              title={t("referral_title")}
+              subtitle={t("referral_invites_count", { count: referral.invited_count })}
+              color="cyan"
+              icon={Users}
+              open={openGroup === "referral"}
+              onToggle={() => toggleGroup("referral")}
+            >
+              <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                {t("referral_desc", {
+                  bonus: referral.bonus_downloads_per_invite,
+                  pct: referral.commission_percent,
+                })}
+              </p>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="inset-box p-2 text-center">
+                  <div class="text-[11px] text-[var(--text-secondary)]">{t("referral_invited")}</div>
+                  <div class="font-extrabold text-sm">{fmtToman(referral.invited_count, lang)}</div>
+                </div>
+                <div class="inset-box p-2 text-center">
+                  <div class="text-[11px] text-[var(--text-secondary)]">{t("referral_earned")}</div>
+                  <div class="font-extrabold text-sm text-status-success">
+                    {fmtToman(referral.commission_earned_toman, lang)} {t("toman_short")}
+                  </div>
+                </div>
+              </div>
+              <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
+                <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)]">
+                  {referral.invite_link}
+                </code>
+                <button type="button" onClick={copyReferralLink} class="shrink-0 p-1.5 rounded-lg badge-accent">
+                  <Copy size={13} />
+                </button>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onClick={copyReferralLink} class="btn-secondary flex-1 flex items-center justify-center gap-1.5">
+                  <Copy size={14} />
+                  <span>{t("referral_copy")}</span>
+                </button>
+                <button type="button" onClick={shareReferralLink} class="btn-primary flex-1 flex items-center justify-center gap-1.5">
+                  <Share2 size={14} />
+                  <span>{t("referral_share")}</span>
+                </button>
+              </div>
+              {leaderboard.length > 0 && (
+                <div class="pt-1.5 border-t border-[var(--border-subtle)] space-y-1">
+                  <div class="text-[11px] font-bold text-status-warning flex items-center gap-1">
+                    <Trophy size={12} />
+                    <span>{t("referral_leaderboard")}</span>
+                  </div>
+                  {leaderboard.slice(0, 3).map((item, idx) => (
+                    <div key={item.telegram_id} class="flex items-center justify-between text-[11px]">
+                      <span class="truncate">#{idx + 1} {item.name}</span>
+                      <span class="badge-muted px-2 py-0.5 rounded-full font-bold">
+                        {t("referral_invites_count", { count: item.invited_count })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </AccordionGroup>
+          )}
+
+          {/* Support Button Card */}
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              onOpenSupport();
+            }}
+            class="w-full glass-card rounded-2xl p-3.5 flex items-center justify-between gap-2 text-start transition active:scale-[0.99]"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <IosTile color="green" icon={LifeBuoy} size={15} />
+              <div class="min-w-0">
+                <div class="font-bold text-xs truncate">{t("support_title")}</div>
+                <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("account_support_sub")}</div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full badge-accent text-[10px] font-bold shrink-0">
+              {t("ticket_submit")}
+            </span>
+          </button>
+
+          {/* Quick Download Presets */}
           <AccordionGroup
             title={t("presets_title")}
             subtitle={`3 ${lang === "en" ? "settings" : "تنظیم"} · ${presetsOnCount} ${t("on")}`}

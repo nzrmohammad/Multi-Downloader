@@ -1,25 +1,25 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   CheckCircle2,
   Coins,
   Copy,
   CreditCard,
-  Crown,
   Gift,
   PhoneCall,
+  Plus,
+  RefreshCw,
   Share2,
-  Sparkles,
   Star,
-  Users,
+  Ticket,
   Wallet as WalletIcon,
+  Zap,
 } from "lucide-preact";
+import { IosTile } from "../components/IosTile";
 import { api } from "../lib/api";
 import { fmtJalaliDate, fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramInvoice, openVerifyPhoneInBot } from "../lib/telegram";
-import type { MePayload } from "../types";
-
-type WalletSection = "plans" | "topup";
+import type { GiftDropItem, MePayload } from "../types";
 
 interface Props {
   me: MePayload;
@@ -30,13 +30,15 @@ interface Props {
 
 export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
   const t = createT(lang);
-  const [section, setSection] = useState<WalletSection>("plans");
+  const [activePanel, setActivePanel] = useState<"topup" | "drop" | null>("topup");
   const [amount, setAmount] = useState(100_000);
   const [trackingCode, setTrackingCode] = useState("");
-  const [couponCode, setCouponCode] = useState("");
   const [giftCode, setGiftCode] = useState("");
-  const [teamMemberId, setTeamMemberId] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const [giftDrops, setGiftDrops] = useState<GiftDropItem[]>([]);
+  const [dropDownloads, setDropDownloads] = useState("5");
+  const [dropClaims, setDropClaims] = useState("3");
 
   const [cryptoInvoice, setCryptoInvoice] = useState<{
     code: string;
@@ -46,6 +48,19 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
     wallet_address: string;
     memo: string | null;
   } | null>(null);
+
+  async function loadDrops() {
+    try {
+      const res = await api.get<{ ok: boolean; drops: GiftDropItem[] }>("/api/user/gift-drops");
+      setGiftDrops(res.drops || []);
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    loadDrops();
+  }, []);
 
   async function redeemGift() {
     if (!giftCode.trim()) return;
@@ -62,31 +77,6 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
       onNotify((err as Error).message, true);
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function addTeamMember() {
-    if (!teamMemberId.trim()) return;
-    setBusy(true);
-    try {
-      await api.post("/api/user/team", { member_telegram_id: teamMemberId.trim() });
-      setTeamMemberId("");
-      hapticNotify("success");
-      onReloadMe();
-    } catch (err) {
-      hapticNotify("error");
-      onNotify((err as Error).message, true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeTeamMember(memberId: number) {
-    try {
-      await api.del(`/api/user/team/${memberId}`);
-      onReloadMe();
-    } catch (err) {
-      onNotify((err as Error).message, true);
     }
   }
 
@@ -113,53 +103,6 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
       onNotify((err as Error).message, true);
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function buyPlan(planId: number) {
-    setBusy(true);
-    hapticImpact("medium");
-    try {
-      const res = await api.post<{ message: string }>("/api/user/plans/buy", {
-        plan_id: planId,
-        coupon_code: couponCode.trim() || null,
-      });
-      hapticNotify("success");
-      onNotify(`🎉 ${res.message}`);
-      onReloadMe();
-    } catch (err) {
-      hapticNotify("error");
-      onNotify((err as Error).message, true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function buyAddon(packId: number) {
-    setBusy(true);
-    hapticImpact("medium");
-    try {
-      const res = await api.post<{ message: string }>("/api/user/addons/buy", { pack_id: packId });
-      hapticNotify("success");
-      onNotify(`⚡ ${res.message}`);
-      onReloadMe();
-    } catch (err) {
-      hapticNotify("error");
-      onNotify((err as Error).message, true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sharePaylink(planId: number) {
-    hapticImpact("light");
-    try {
-      const res = await api.post<{ share_url: string }>("/api/user/paylinks", { plan_id: planId });
-      await navigator.clipboard.writeText(res.share_url);
-      hapticNotify("success");
-      onNotify(t("paylink_copied"));
-    } catch (err) {
-      onNotify((err as Error).message, true);
     }
   }
 
@@ -205,34 +148,31 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
 
   return (
     <div class="space-y-3.5">
-      {/* Holographic Wallet Card */}
-      <div class="wallet-holo-card rounded-3xl p-4 space-y-3">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
-              <WalletIcon size={13} class="text-[var(--accent)]" />
-              <span>{t("wallet_balance")}</span>
-            </div>
-            <div class="text-2xl font-extrabold mt-0.5 tracking-tight">
-              {fmtToman(me.wallet.balance, lang)} <span class="text-xs font-semibold text-[var(--text-secondary)]">{t("toman")}</span>
-            </div>
+      {/* Clean Centered Glass Wallet Balance Card (Screenshot 5 style) */}
+      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-center">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-extrabold">
+            <IosTile color="green" icon={WalletIcon} size={14} />
+            <span>{t("wallet_card_title")}</span>
           </div>
-          <span class={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ${me.user.phone_verified ? "badge-success" : "badge-warning"}`}>
-            {me.user.phone_verified ? <CheckCircle2 size={13} /> : <PhoneCall size={13} />}
-            <span>{me.user.phone_verified ? t("phone_verified") : t("phone_needed")}</span>
+          <span class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 text-[var(--accent)]">
+            <RefreshCw size={11} />
+            <span>{t("toman")}</span>
           </span>
         </div>
 
-        <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
-          <div>
-            <span>{me.entitlements.plan_name}</span>
-            {me.entitlements.expires_at && (
-              <span> · {t("plan_expires")} {fmtJalaliDate(me.entitlements.expires_at, lang)}</span>
-            )}
-            {me.entitlements.is_team_member && (
-              <span class="mx-1.5 px-2 py-0.5 rounded-full badge-info text-[10px] font-bold">{t("team_inherited")}</span>
-            )}
+        <div class="py-1">
+          <div class="text-2xl sm:text-3xl font-black text-status-success tracking-tight">
+            {fmtToman(me.wallet.balance, lang)} <span class="text-base font-extrabold">{t("toman")}</span>
           </div>
+          <p class="text-[11px] text-[var(--text-secondary)] mt-1">{t("wallet_card_subtitle")}</p>
+        </div>
+
+        <div class="flex items-center justify-center gap-2 text-[11px]">
+          <span class={`px-2.5 py-0.5 rounded-full font-bold inline-flex items-center gap-1 ${me.user.phone_verified ? "badge-success" : "badge-warning"}`}>
+            {me.user.phone_verified ? <CheckCircle2 size={12} /> : <PhoneCall size={12} />}
+            <span>{me.user.phone_verified ? t("phone_verified") : t("phone_needed")}</span>
+          </span>
           <button
             type="button"
             onClick={async () => {
@@ -241,164 +181,155 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
               onNotify(t("copied_toast"));
             }}
             dir="ltr"
-            class="font-mono font-bold text-[var(--accent)] hover:underline"
+            class="px-2.5 py-0.5 rounded-full inset-box font-mono font-bold text-[var(--text-secondary)]"
           >
             #{me.user.telegram_id}
           </button>
         </div>
       </div>
 
-      {/* 2-Tab Segmented Switcher */}
-      <div class="ios-segment-track">
-        {(
-          [
-            ["plans", t("wallet_tab_plans")],
-            ["topup", t("wallet_tab_topup")],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => {
-              hapticImpact("light");
-              setSection(id);
-            }}
-            class={`ios-segment-btn ${section === id ? "ios-segment-active" : ""}`}
-          >
-            {label}
-          </button>
-        ))}
+      {/* 3 Quick Action Tiles (Screenshot 5 style) */}
+      <div class="grid grid-cols-3 gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setActivePanel(activePanel === "topup" ? null : "topup");
+          }}
+          class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
+        >
+          <IosTile color="blue" icon={Plus} size={17} />
+          <span class="text-[11px] font-bold">{t("wallet_act_topup")}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            document.getElementById("mp-gift-input")?.focus();
+          }}
+          class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
+        >
+          <IosTile color="amber" icon={Ticket} size={17} />
+          <span class="text-[11px] font-bold">{t("wallet_act_gift")}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setActivePanel(activePanel === "drop" ? null : "drop");
+          }}
+          class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
+        >
+          <IosTile color="pink" icon={Gift} size={17} />
+          <span class="text-[11px] font-bold">{t("wallet_act_drop")}</span>
+        </button>
       </div>
 
-      {section === "plans" && (
-        <div class="space-y-3.5">
-          {/* Subscription Plans */}
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h3 class="font-extrabold text-sm flex items-center gap-1.5">
-                <Crown size={16} class="text-status-warning" />
-                <span>{t("plans_title")}</span>
-              </h3>
-              <input
-                type="text"
-                dir="ltr"
-                value={couponCode}
-                onInput={(e) => setCouponCode((e.target as HTMLInputElement).value)}
-                placeholder={t("coupon_ph")}
-                class="input-base w-28 py-1"
-              />
-            </div>
+      {/* Gift Code / Card Redemption Pill Box */}
+      <div class="glass-card rounded-3xl p-4 space-y-2.5">
+        <div class="font-bold text-xs flex items-center gap-2">
+          <IosTile color="pink" icon={Ticket} size={14} />
+          <span>{t("wallet_gift_card_title")}</span>
+        </div>
+        <div class="flex gap-2">
+          <input
+            id="mp-gift-input"
+            type="text"
+            dir="ltr"
+            value={giftCode}
+            onInput={(e) => setGiftCode((e.target as HTMLInputElement).value)}
+            placeholder={t("gift_ph")}
+            class="input-base rounded-full flex-1 px-4"
+          />
+          <button
+            type="button"
+            disabled={busy || !giftCode.trim()}
+            onClick={redeemGift}
+            class="btn-primary rounded-full w-auto px-4 shrink-0 flex items-center gap-1"
+          >
+            <Zap size={13} />
+            <span>{t("wallet_apply_btn")}</span>
+          </button>
+        </div>
+      </div>
 
-            {me.plans.map((p) => (
-              <div key={p.id} class="glass-card rounded-3xl p-4 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <div class="font-extrabold text-sm flex items-center gap-1.5">
-                    <Sparkles size={15} class="text-[var(--accent)]" />
-                    <span>{lang === "en" ? p.name_en || p.name_fa : p.name_fa}</span>
-                  </div>
-                  <div class="font-extrabold text-sm text-[var(--accent)]">
-                    {fmtToman(p.price_toman, lang)} {t("toman")}
-                  </div>
-                </div>
-                <p class="text-xs text-[var(--text-secondary)]">
-                  {lang === "en" ? p.description_en || p.description_fa : p.description_fa}
-                </p>
-                <div class="flex flex-wrap gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                  <span class="px-2 py-0.5 rounded-lg badge-muted">
-                    {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
-                  </span>
-                  <span class="px-2 py-0.5 rounded-lg badge-muted">{t("max_quality_badge", { q: p.max_quality })}</span>
-                  <span class="px-2 py-0.5 rounded-lg badge-muted">{t("max_file_badge", { mb: p.max_file_mb })}</span>
-                  {p.allow_private_ig && <span class="px-2 py-0.5 rounded-lg badge-ig">IG Private</span>}
-                  {p.priority_queue && <span class="px-2 py-0.5 rounded-lg badge-warning">VIP Queue</span>}
-                </div>
-                <div class="flex gap-2">
-                  <button type="button" disabled={busy} onClick={() => buyPlan(p.id)} class="btn-primary flex-1">
-                    {t("activate_wallet_btn", { days: p.duration_days })}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sharePaylink(p.id)}
-                    title={t("pay_for_me_btn")}
-                    class="btn-secondary flex items-center gap-1"
-                  >
-                    <Share2 size={14} />
-                    <span>{t("pay_for_me_btn")}</span>
-                  </button>
-                </div>
-              </div>
-            ))}
+      {/* Viral Gift Drop Creator Panel */}
+      {activePanel === "drop" && (
+        <div class="glass-card rounded-3xl p-4 space-y-2.5 anim-pop">
+          <div class="font-bold text-xs flex items-center gap-2">
+            <IosTile color="pink" icon={Share2} size={14} />
+            <span>{t("gift_drop_title")}</span>
           </div>
-
-          {/* Add-on Extra Download Packs */}
-          {me.addon_packs && me.addon_packs.length > 0 && (
-            <div class="glass-card rounded-3xl p-4 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <div class="font-bold text-sm">{t("addons_title")}</div>
-                <span class="text-[11px] px-2 py-0.5 rounded-full badge-accent font-bold">
-                  {t("addons_remaining", { count: me.entitlements.extra_quota_balance || 0 })}
-                </span>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                {me.addon_packs.map((pack) => (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => buyAddon(pack.id)}
-                    class="inset-box p-3 text-start space-y-1 hover:border-[var(--accent)] transition"
-                  >
-                    <div class="font-bold text-xs">{lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa}</div>
-                    <div class="text-[11px] text-[var(--accent)] font-extrabold">
-                      {fmtToman(pack.price_toman, lang)} {t("toman")}
-                    </div>
-                  </button>
-                ))}
-              </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={dropDownloads}
+              onInput={(e) => setDropDownloads((e.target as HTMLInputElement).value)}
+              placeholder="تعداد دانلود"
+              class="input-base py-1.5"
+            />
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={dropClaims}
+              onInput={(e) => setDropClaims((e.target as HTMLInputElement).value)}
+              placeholder="ظرفیت نفر"
+              class="input-base py-1.5"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const res = await api.post<{ drop: GiftDropItem }>("/api/user/gift-drops", {
+                    downloads_per_claim: Number(dropDownloads || 5),
+                    max_claims: Number(dropClaims || 1),
+                  });
+                  await navigator.clipboard.writeText(res.drop.share_url).catch(() => {});
+                  hapticNotify("success");
+                  onNotify("🎁 لینک هدیه ساخته و کپی شد!");
+                  loadDrops();
+                  onReloadMe();
+                } catch (err) {
+                  onNotify((err as Error).message, true);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              class="btn-primary py-1.5"
+            >
+              {t("gift_drop_btn")}
+            </button>
+          </div>
+          {giftDrops.slice(0, 3).map((d) => (
+            <div key={d.id} class="inset-box px-3 py-1.5 flex items-center justify-between text-[11px]">
+              <span class="truncate">
+                <code>{d.code}</code> · +{d.downloads_per_claim} DL ({d.claimed_count}/{d.max_claims})
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(d.share_url).catch(() => {});
+                  onNotify(t("copied_toast"));
+                }}
+                class="badge-accent px-2 py-0.5 rounded-lg font-bold"
+              >
+                Copy
+              </button>
             </div>
-          )}
-
-          {/* Shared Team Plan */}
-          {me.entitlements.is_paid && !me.entitlements.is_team_member && (
-            <div class="glass-card rounded-3xl p-4 space-y-2.5">
-              <div class="font-bold text-xs flex items-center gap-1.5">
-                <Users size={15} class="text-[var(--accent)]" />
-                <span>{t("team_title")}</span>
-              </div>
-              <p class="text-[11px] text-[var(--text-secondary)]">{t("team_desc")}</p>
-              <div class="flex gap-2">
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={teamMemberId}
-                  onInput={(e) => setTeamMemberId((e.target as HTMLInputElement).value)}
-                  placeholder={t("team_add_ph")}
-                  class="input-base flex-1"
-                />
-                <button type="button" disabled={busy || !teamMemberId.trim()} onClick={addTeamMember} class="btn-secondary shrink-0">
-                  {t("team_add_btn")}
-                </button>
-              </div>
-              {me.team_members && me.team_members.length > 0 && (
-                <div class="space-y-1.5">
-                  {me.team_members.map((tm) => (
-                    <div key={tm.id} class="inset-box px-3 py-1.5 flex items-center justify-between text-xs">
-                      <span>{tm.name} ({tm.telegram_id})</span>
-                      <button type="button" onClick={() => removeTeamMember(tm.telegram_id)} class="text-status-danger font-bold">
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          ))}
         </div>
       )}
 
-      {section === "topup" && (
-        <div class="space-y-3.5">
-          {/* Card-to-Card / Phone Verification Gate */}
+      {/* Top-Up Methods Panel (Card-to-Card / Stars / Crypto) */}
+      {activePanel === "topup" && (
+        <div class="space-y-3 anim-pop">
           {!me.user.phone_verified ? (
             <div class="glass-card rounded-3xl p-4 border border-status-warning/40 space-y-3">
               <div class="font-bold text-sm text-status-warning">{t("phone_gate_title")}</div>
@@ -406,7 +337,7 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
               <button
                 type="button"
                 onClick={() => openVerifyPhoneInBot(me.bot_username)}
-                class="w-full py-2.5 rounded-2xl bg-status-warning text-[var(--text-on-warning)] font-bold text-xs"
+                class="w-full py-2.5 rounded-full bg-status-warning text-[var(--text-on-warning)] font-bold text-xs"
               >
                 {t("phone_gate_btn")}
               </button>
@@ -415,7 +346,7 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
             <div class="glass-card rounded-3xl p-4 space-y-3">
               <div class="flex items-center justify-between">
                 <div class="font-bold text-sm flex items-center gap-2">
-                  <CreditCard size={17} class="text-[var(--accent)]" />
+                  <IosTile color="blue" icon={CreditCard} size={15} />
                   <span>{t("card_topup_title")}</span>
                 </div>
                 {me.wallet.bank_name && (
@@ -440,7 +371,7 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
                     key={v}
                     type="button"
                     onClick={() => setAmount(v)}
-                    class={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                    class={`px-3 py-1.5 rounded-full text-xs font-bold ${
                       amount === v ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
                     }`}
                   >
@@ -457,13 +388,12 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
                 class="input-base"
               />
 
-              <button type="button" disabled={busy} onClick={submitTopup} class="btn-primary">
+              <button type="button" disabled={busy} onClick={submitTopup} class="btn-primary rounded-full">
                 {t("submit_topup", { amount: fmtToman(amount, lang) })}
               </button>
             </div>
           ) : null}
 
-          {/* Telegram Stars & Crypto */}
           {(me.wallet.stars_enabled || (me.wallet.crypto_coins && me.wallet.crypto_coins.length > 0)) && (
             <div class="glass-card rounded-3xl p-4 space-y-3">
               {me.wallet.stars_enabled && (
@@ -526,54 +456,43 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
               )}
             </div>
           )}
-
-          {/* Gift Code Redemption */}
-          <div class="glass-card rounded-3xl p-4 space-y-2.5">
-            <div class="font-bold text-xs flex items-center gap-1.5">
-              <Gift size={15} class="text-[var(--accent)]" />
-              <span>{t("gift_title")}</span>
-            </div>
-            <div class="flex gap-2">
-              <input
-                type="text"
-                dir="ltr"
-                value={giftCode}
-                onInput={(e) => setGiftCode((e.target as HTMLInputElement).value)}
-                placeholder={t("gift_ph")}
-                class="input-base flex-1"
-              />
-              <button type="button" disabled={busy || !giftCode.trim()} onClick={redeemGift} class="btn-secondary shrink-0">
-                {t("gift_apply")}
-              </button>
-            </div>
-          </div>
-
-          {/* Wallet Ledger History */}
-          <div class="glass-card rounded-3xl p-4 space-y-2.5">
-            <div class="font-bold text-xs flex items-center gap-1.5">
-              <WalletIcon size={14} class="text-[var(--accent)]" />
-              <span>{t("wallet_ledger_title")}</span>
-            </div>
-            {me.wallet.ledger.length === 0 ? (
-              <div class="text-xs text-[var(--text-secondary)] text-center py-2">{t("wallet_ledger_empty")}</div>
-            ) : (
-              <div class="space-y-1.5">
-                {me.wallet.ledger.map((item) => (
-                  <div key={item.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <div class="min-w-0">
-                      <div class="font-bold truncate">{item.note || item.kind}</div>
-                      <div class="text-[10px] text-[var(--text-secondary)]">{fmtJalaliDate(item.created_at, lang)}</div>
-                    </div>
-                    <span class={`shrink-0 font-extrabold ${item.delta >= 0 ? "text-status-success" : "text-status-danger"}`} dir="ltr">
-                      {item.delta >= 0 ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       )}
+
+      {/* Wallet Transactions Ledger */}
+      <div class="glass-card rounded-3xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-xs flex items-center gap-2">
+            <IosTile color="cyan" icon={WalletIcon} size={14} />
+            <span>{t("wallet_ledger_title")}</span>
+          </div>
+          <button type="button" onClick={onReloadMe} class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1">
+            <RefreshCw size={12} />
+          </button>
+        </div>
+        {me.wallet.ledger.length === 0 ? (
+          <div class="text-xs text-[var(--text-secondary)] text-center py-3">{t("wallet_ledger_empty")}</div>
+        ) : (
+          <div class="space-y-1.5">
+            {me.wallet.ledger.map((item) => (
+              <div key={item.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold truncate">{item.note || item.kind}</div>
+                  <div class="text-[10px] text-[var(--text-secondary)]">{fmtJalaliDate(item.created_at, lang)}</div>
+                </div>
+                <span
+                  dir="ltr"
+                  class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                    item.delta >= 0 ? "badge-success" : "badge-danger"
+                  }`}
+                >
+                  {item.delta >= 0 ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

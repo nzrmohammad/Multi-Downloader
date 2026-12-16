@@ -13,13 +13,14 @@ import {
   Search,
   Sparkles,
   Square,
-  Trophy,
+  Wand2,
   X,
   Zap,
 } from "lucide-preact";
+import { IosTile } from "../components/IosTile";
 import { formatCountdown } from "../components/LuckyWheelModal";
 import { api } from "../lib/api";
-import { detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
+import { detectPlatformHint, fmtDuration, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type {
@@ -39,7 +40,7 @@ interface Props {
   initialUrl?: string;
   wheelStatus?: WheelStatusPayload | null;
   onOpenWheel?: () => void;
-  onOpenRewards?: () => void;
+  onOpenAiTools?: () => void;
   onRefreshJobs: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -58,7 +59,7 @@ export function HomePage({
   initialUrl = "",
   wheelStatus,
   onOpenWheel,
-  onOpenRewards,
+  onOpenAiTools,
   onRefreshJobs,
   onNotify,
 }: Props) {
@@ -299,15 +300,67 @@ export function HomePage({
   }
 
   const remaining = me.entitlements.remaining_today;
+  const quotaPct =
+    remaining === null || me.entitlements.daily_quota <= 0
+      ? 100
+      : Math.max(0, Math.min(100, Math.round((remaining / me.entitlements.daily_quota) * 100)));
+  const ringCircumference = 2 * Math.PI * 36;
+  const ringOffset = ringCircumference * (1 - quotaPct / 100);
 
   return (
-    <div class="space-y-4">
-      <div class="flex items-center justify-between glass-card rounded-2xl px-4 py-3">
-        <div>
-          <div class="text-xs text-[var(--text-secondary)]">{t("active_plan")}</div>
-          <div class="font-bold text-sm flex items-center gap-1.5">
-            <Sparkles size={15} style={{ color: activeColor }} />
+    <div class="space-y-3.5">
+      {/* Quick Actions Pills (Screenshot 1 Top Strip) */}
+      {(onOpenWheel || onOpenAiTools) && (
+        <div class="grid grid-cols-2 gap-2.5">
+          {onOpenWheel && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                onOpenWheel();
+              }}
+              class="glass-card rounded-full px-3 py-2 flex items-center justify-between gap-2 transition active:scale-[0.98]"
+            >
+              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
+                <IosTile color="violet" icon={Sparkles} size={13} />
+                <span class="truncate">{t("dash_wheel_card")}</span>
+              </span>
+              {wheelStatus?.can_spin ? (
+                <span class="w-2.5 h-2.5 rounded-full bg-status-success shrink-0" />
+              ) : (
+                <span dir="ltr" class="shrink-0 px-2 py-0.5 rounded-full badge-warning text-[10px] font-mono font-bold">
+                  {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
+                </span>
+              )}
+            </button>
+          )}
+          {onOpenAiTools && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                onOpenAiTools();
+              }}
+              class="glass-card rounded-full px-3 py-2 flex items-center justify-between gap-2 transition active:scale-[0.98]"
+            >
+              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
+                <IosTile color="blue" icon={Wand2} size={13} />
+                <span class="truncate">{t("dash_ai_card")}</span>
+              </span>
+              <span class={`w-2.5 h-2.5 rounded-full shrink-0 ${me.entitlements.allow_ai_tools ? "bg-status-info" : "bg-status-warning"}`} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Clean Quota Ring Summary Card (Screenshot 1 Center Card) */}
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <div class="flex items-center gap-2">
+            <IosTile color="cyan" icon={Zap} size={14} />
             <span>{me.entitlements.plan_name}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
             {me.streak && me.streak.days > 0 && (
               <span class="text-[10px] px-2 py-0.5 rounded-full badge-warning font-bold">
                 {t("streak_badge", { days: me.streak.days })}
@@ -320,68 +373,66 @@ export function HomePage({
             )}
           </div>
         </div>
-        <div class={lang === "en" ? "text-right" : "text-left"}>
-          <div class="text-xs text-[var(--text-secondary)]">{t("today_quota")}</div>
-          <div class="font-bold text-sm">
-            {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
-            {me.entitlements.extra_quota_balance ? (
-              <span class="mx-1.5 text-[10px] px-1.5 py-0.5 rounded-full badge-accent">
-                +{me.entitlements.extra_quota_balance} {t("extra_suffix")}
+
+        <div class="flex items-center gap-4">
+          <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 88 88">
+              <circle
+                cx="44"
+                cy="44"
+                r="36"
+                fill="none"
+                stroke="var(--border-subtle)"
+                strokeWidth="7"
+              />
+              <circle
+                cx="44"
+                cy="44"
+                r="36"
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+              />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="text-sm font-black">
+                {remaining === null ? "♾" : `${quotaPct}%`}
               </span>
-            ) : null}
+              <span class="text-[9px] text-[var(--text-secondary)]">{t("quota_ring_remaining")}</span>
+            </div>
+          </div>
+
+          <div class="flex-1 grid grid-cols-2 gap-2 text-center">
+            <div class="inset-box p-2.5">
+              <div class="text-[10px] text-[var(--text-secondary)]">{t("quota_used_today")}</div>
+              <div class="font-extrabold text-xs mt-0.5 text-[var(--accent)]">
+                {me.entitlements.used_today}
+              </div>
+            </div>
+            <div class="inset-box p-2.5">
+              <div class="text-[10px] text-[var(--text-secondary)]">{t("today_quota")}</div>
+              <div class="font-extrabold text-xs mt-0.5">
+                {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
+              </div>
+            </div>
+            {(me.entitlements.expires_at || me.entitlements.extra_quota_balance) && (
+              <div class="col-span-2 inset-box px-3 py-1.5 flex items-center justify-between text-[10px] text-[var(--text-secondary)]">
+                <span>
+                  {me.entitlements.expires_at ? `${t("plan_expires")} ${fmtJalaliDate(me.entitlements.expires_at, lang)}` : t("active_plan")}
+                </span>
+                {me.entitlements.extra_quota_balance ? (
+                  <span class="badge-accent px-2 py-0.5 rounded-full font-bold">
+                    +{me.entitlements.extra_quota_balance} {t("extra_suffix")}
+                  </span>
+                ) : null}
+              </div>
+            )}
           </div>
         </div>
       </div>
-
-      {/* Quick Actions Strip (Inspired by Remnabot Dashboard) */}
-      {(onOpenWheel || onOpenRewards) && (
-        <div class="grid grid-cols-2 gap-2.5">
-          {onOpenWheel && (
-            <button
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                onOpenWheel();
-              }}
-              class="glass-card rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 transition active:scale-[0.98]"
-            >
-              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
-                <Sparkles size={15} class="text-status-warning shrink-0" />
-                <span class="truncate">{t("dash_wheel_card")}</span>
-              </span>
-              {wheelStatus?.can_spin ? (
-                <span class="shrink-0 px-2 py-0.5 rounded-full badge-success text-[10px] font-bold">
-                  {t("wheel_ready_badge")}
-                </span>
-              ) : (
-                <span dir="ltr" class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-[10px] font-mono font-bold">
-                  {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
-                </span>
-              )}
-            </button>
-          )}
-          {onOpenRewards && (
-            <button
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                onOpenRewards();
-              }}
-              class="glass-card rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 transition active:scale-[0.98]"
-            >
-              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
-                <Trophy size={15} class="text-[var(--accent)] shrink-0" />
-                <span class="truncate">{t("dash_club_card")}</span>
-              </span>
-              {me.loyalty && (
-                <span class="shrink-0 px-2 py-0.5 rounded-full badge-accent text-[10px] font-bold">
-                  {me.loyalty.points}
-                </span>
-              )}
-            </button>
-          )}
-        </div>
-      )}
 
       {/* Hero Card: Link Downloader + Direct Music Search */}
       <div class="relative overflow-hidden glass-card rounded-3xl p-4 shadow-xl">

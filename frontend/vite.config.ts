@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import preact from "@preact/preset-vite";
 
@@ -8,6 +9,10 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2020",
     rollupOptions: {
+      input: {
+        main: resolve(__dirname, "index.html"),
+        admin: resolve(__dirname, "admin.html"),
+      },
       output: {
         manualChunks(id) {
           if (id.includes("node_modules/preact") || id.includes("node_modules/lucide-preact")) {
