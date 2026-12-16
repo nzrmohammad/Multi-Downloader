@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, CheckCircle2, Shield, Sliders, Sparkles, User } from "lucide-preact";
+import { Check, CheckCircle2, Search, Shield, Sliders, Sparkles, User, X } from "lucide-preact";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { AccountSection } from "../components/settings/AccountSection";
 import { AppearanceSection } from "../components/settings/AppearanceSection";
@@ -34,6 +34,27 @@ import type {
 export { ACCENT_SWATCHES };
 
 export type SettingsSection = "account" | "appearance" | "automation" | "security";
+
+const SETTINGS_QUICK_INDEX: {
+  section: SettingsSection;
+  group: string;
+  fa: string;
+  en: string;
+  kw: string;
+}[] = [
+  { section: "account", group: "badges", fa: "مدال‌ها و دستاوردها", en: "Badges & Achievements", kw: "badge medal achievement جایزه مدال" },
+  { section: "account", group: "referral", fa: "دعوت و QR کد", en: "Referral & QR Code", kw: "referral invite qr دعوت رفرال کد" },
+  { section: "account", group: "loyalty", fa: "باشگاه وفاداری", en: "Loyalty Tier", kw: "loyalty points discount وفاداری امتیاز" },
+  { section: "appearance", group: "style", fa: "رنگ، پوسته و فونت", en: "Accent, Skin & Font", kw: "theme skin font accent glass 3d پوسته فونت رنگ شیشه کارت" },
+  { section: "appearance", group: "presets", fa: "پیش‌فرض دانلود", en: "Download Presets", kw: "preset quality privacy متادیتا کیفیت" },
+  { section: "automation", group: "caption", fa: "موتور کپشن و برش", en: "Caption & Auto-Split", kw: "caption strip split کپشن لینک" },
+  { section: "automation", group: "watchers", fa: "دیده‌بان‌ها", en: "Channel Watchers", kw: "watch monitor rss دیده‌بان کانال" },
+  { section: "automation", group: "brand", fa: "واترمارک و لوگو", en: "Watermark & Brand", kw: "watermark logo intro outro واترمارک لوگو" },
+  { section: "security", group: "studio", fa: "استودیو خلاقیت", en: "Creative Studio", kw: "podcast cover reel پادکست کاور ریلز" },
+  { section: "security", group: "imagetools", fa: "ابزار AI و OCR", en: "RemoveBG & OCR", kw: "ocr removebg ai متن حذف پس‌زمینه" },
+  { section: "security", group: "privacy", fa: "کوکی اینستاگرام و ۱۸+", en: "IG Cookie & 18+", kw: "cookie ig age verification کوکی اینستا" },
+  { section: "security", group: "reseller", fa: "کلید API", en: "Reseller API Keys", kw: "api key token کلید" },
+];
 
 interface Props {
   me: MePayload;
@@ -72,6 +93,7 @@ export function SettingsPage(props: Props) {
 
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const [openGroup, setOpenGroup] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [referral, setReferral] = useState<ReferralSummary | null>(me.referral || null);
   const [leaderboard, setLeaderboard] = useState<ReferralLeaderboardItem[]>([]);
@@ -138,6 +160,16 @@ export function SettingsPage(props: Props) {
     { id: "security", label: t("account_tab_security"), icon: Shield, tileClass: "ios-tile-green" },
   ];
 
+  const trimmedQ = searchQuery.trim().toLowerCase();
+  const matchedSettings = trimmedQ
+    ? SETTINGS_QUICK_INDEX.filter(
+        (item) =>
+          item.fa.toLowerCase().includes(trimmedQ) ||
+          item.en.toLowerCase().includes(trimmedQ) ||
+          item.kw.toLowerCase().includes(trimmedQ),
+      )
+    : [];
+
   return (
     <div class="space-y-3.5">
       {/* Remnabot Profile Hero Card */}
@@ -179,6 +211,53 @@ export function SettingsPage(props: Props) {
             <span>{me.user.phone_verified ? t("account_verified_badge") : me.entitlements.plan_name}</span>
           </span>
         </div>
+      </div>
+
+      {/* Quick Settings Jump Search */}
+      <div class="space-y-2">
+        <div class="flex items-center gap-2 glass-card rounded-2xl px-3 py-1.5">
+          <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
+            placeholder={t("settings_search_ph")}
+            class="w-full bg-transparent text-xs py-1 focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              class="w-6 h-6 rounded-full badge-muted flex items-center justify-center shrink-0"
+              aria-label="Clear"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+        {trimmedQ && (
+          <div class="glass-card rounded-2xl p-2 flex flex-wrap gap-1.5 anim-pop">
+            {matchedSettings.length === 0 ? (
+              <span class="text-[11px] text-[var(--text-secondary)] px-1">{t("settings_search_no_hit")}</span>
+            ) : (
+              matchedSettings.slice(0, 6).map((item) => (
+                <button
+                  key={`${item.section}-${item.group}`}
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setSection(item.section);
+                    setOpenGroup(item.group);
+                    setSearchQuery("");
+                  }}
+                  class="px-2.5 py-1 rounded-full badge-accent text-[11px] font-bold"
+                >
+                  {lang === "en" ? item.en : item.fa}
+                </button>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {/* Remnabot 4-Tab Segmented Navigation Bar with mini color tiles */}

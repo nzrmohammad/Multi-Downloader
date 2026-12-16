@@ -412,6 +412,12 @@ export function HomePage({
                   dir="ltr"
                   value={url}
                   onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && url.trim() && !analyzing) {
+                      e.preventDefault();
+                      analyzeUrl();
+                    }
+                  }}
                   placeholder="Instagram · @username · YouTube · TikTok · X"
                   class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
@@ -582,6 +588,12 @@ export function HomePage({
                   type="text"
                   value={musicQuery}
                   onInput={(e) => setMusicQuery((e.target as HTMLInputElement).value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !searchingMusic) {
+                      e.preventDefault();
+                      runMusicSearch();
+                    }
+                  }}
                   placeholder={t("music_placeholder")}
                   class="flex-1 bg-transparent px-2.5 py-2 text-xs focus:outline-none"
                 />

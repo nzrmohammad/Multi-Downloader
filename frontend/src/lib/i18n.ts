@@ -543,6 +543,24 @@ const FA = {
   ocr_copy_btn: "کپی متن",
   chart_selected_day: "{date}: {count} دانلود",
   automation_add_form: "افزودن مورد جدید",
+
+  // Batch 4: Skins, Settings Search, Auth Steps, Archive Ratio, Story Themes, Health Filters
+  settings_search_ph: "جستجو در تنظیمات (فونت، واترمارک، کوکی، QR...)",
+  settings_search_no_hit: "تنظیمی با این کلیدواژه پیدا نشد.",
+  webcode_step1: "۱. وارد ربات تلگرام شوید",
+  webcode_step2: "۲. دستور /webcode را ارسال کنید",
+  webcode_step3: "۳. کد ۶ رقمی را اینجا وارد نمایید",
+  lib_results_count: "{count} مورد",
+  lib_ratio_title: "نسبت نوع فایل‌ها",
+  lib_quick_col_add: "ذخیره در کلکسیون",
+  story_theme_classic: "کلاسیک",
+  story_theme_indigo: "نیلی",
+  story_theme_gold: "طلایی VIP",
+  story_share_btn: "اشتراک‌گذاری",
+  wallet_privacy_toggle: "مخفی‌سازی موجودی",
+  health_filter_all: "همه",
+  health_filter_ok: "سالم",
+  health_filter_issues: "دارای مشکل",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -1078,6 +1096,23 @@ const EN: Record<keyof typeof FA, string> = {
   ocr_copy_btn: "Copy Text",
   chart_selected_day: "{date}: {count} downloads",
   automation_add_form: "Add New Item",
+
+  settings_search_ph: "Search settings (font, watermark, cookie, QR...)",
+  settings_search_no_hit: "No matching setting found.",
+  webcode_step1: "1. Open the Telegram bot",
+  webcode_step2: "2. Send /webcode command",
+  webcode_step3: "3. Enter the 6-digit code below",
+  lib_results_count: "{count} items",
+  lib_ratio_title: "Media Type Ratio",
+  lib_quick_col_add: "Save to Collection",
+  story_theme_classic: "Classic",
+  story_theme_indigo: "Indigo",
+  story_theme_gold: "Gold VIP",
+  story_share_btn: "Share",
+  wallet_privacy_toggle: "Hide balance",
+  health_filter_all: "All",
+  health_filter_ok: "Healthy",
+  health_filter_issues: "Issues",
 };
 
 export type TranslationKey = keyof typeof FA;

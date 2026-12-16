@@ -417,6 +417,37 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                 </div>
               </div>
 
+              {/* Media Format Ratio Stacked Bar */}
+              {(() => {
+                const videoCount = jobs.filter(
+                  (j) => ["video", "video_note"].includes(j.media_type || "") || ["mp4", "original"].includes(j.target_format),
+                ).length;
+                const audioCount = jobs.filter(
+                  (j) => ["audio", "voice"].includes(j.media_type || "") || AUDIO_FORMATS.has(j.target_format),
+                ).length;
+                const imageCount = Math.max(0, jobs.length - videoCount - audioCount);
+                const total = Math.max(1, videoCount + audioCount + imageCount);
+                const vPct = Math.round((videoCount / total) * 100);
+                const aPct = Math.round((audioCount / total) * 100);
+                const iPct = Math.max(0, 100 - vPct - aPct);
+                if (jobs.length === 0) return null;
+                return (
+                  <div class="inset-box p-3 space-y-2 rounded-2xl">
+                    <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("lib_ratio_title")}</div>
+                    <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-elevated)]">
+                      {vPct > 0 && <div class="h-full bg-status-info" style={{ width: `${vPct}%` }} />}
+                      {aPct > 0 && <div class="h-full bg-brand-music" style={{ width: `${aPct}%` }} />}
+                      {iPct > 0 && <div class="h-full bg-status-warning" style={{ width: `${iPct}%` }} />}
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] font-bold tabular-nums">
+                      <span class="text-status-info">{t("lib_type_video")} {vPct}%</span>
+                      <span class="text-brand-music">{t("lib_type_audio")} {aPct}%</span>
+                      <span class="text-status-warning">{t("lib_type_image")} {iPct}%</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Top Platforms Breakdown */}
               {userReport.top_platforms && userReport.top_platforms.length > 0 && (
                 <div class="inset-box p-3 space-y-2">
@@ -628,8 +659,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
       {section !== "scheduled" && section !== "reports" && (
         <>
-          {/* Search & Media Type Quick Filters */}
-          <div class="space-y-2">
+          {/* Search + Live Result Counter & Media Type Quick Filters */}
+          <div class="space-y-1.5">
         <div class="flex items-center gap-2 glass-card rounded-2xl px-3 py-1.5">
           <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
           <input
@@ -639,6 +670,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             placeholder={t("lib_search_ph")}
             class="w-full bg-transparent text-xs py-1 focus:outline-none"
           />
+          <span class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
+            {t("lib_results_count", { count: visible.length })}
+          </span>
         </div>
         <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
           {(
@@ -808,13 +842,17 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                           <span>{t("player_play")}</span>
                         </button>
                       )}
-                      {job.has_file_id && activeCol && (
+                      {job.has_file_id && (activeCol || collections[0]) && (
                         <button
                           type="button"
                           onClick={async () => {
-                            await api.post(`/api/user/collections/${activeCol.id}/toggle`, { job_uid: job.job_uid });
+                            const targetCol = activeCol || collections[0];
+                            await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
+                            hapticNotify("success");
+                            onNotify(`${targetCol.name} ✓`);
                             loadCollections();
                           }}
+                          title={t("lib_quick_col_add")}
                           class="w-8 h-8 rounded-full badge-accent flex items-center justify-center"
                         >
                           <FolderPlus size={14} />

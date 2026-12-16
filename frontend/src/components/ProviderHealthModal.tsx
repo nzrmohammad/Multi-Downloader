@@ -1,10 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { Activity, AlertTriangle, CheckCircle2, Gauge, RefreshCw, ShieldCheck, Wifi } from "lucide-preact";
 import { SheetModal } from "./SheetModal";
+import { SegmentedBar } from "./settings/SettingControls";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { ProviderItem } from "../types";
+
+type HealthFilter = "all" | "ok" | "issues";
 
 interface Props {
   open: boolean;
@@ -19,12 +22,16 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
   const t = createT(lang);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [latencyHistory, setLatencyHistory] = useState<number[]>([]);
   const [probing, setProbing] = useState(false);
+  const [filter, setFilter] = useState<HealthFilter>("all");
 
   async function runLatencyCheck() {
     setProbing(true);
     const res = await api.measureLatency();
-    setLatencyMs(res.ok ? res.ms : -1);
+    const val = res.ok ? res.ms : -1;
+    setLatencyMs(val);
+    setLatencyHistory((prev) => [...prev.slice(-3), val]);
     setProbing(false);
   }
 
@@ -49,6 +56,13 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
   }
 
   const healthyCount = providers.filter((p) => p.is_enabled && (p.health_status || "healthy") === "healthy").length;
+  const visibleProviders = providers.filter((p) => {
+    const isOk = p.is_enabled && (p.health_status || "healthy") === "healthy";
+    if (filter === "ok") return isOk;
+    if (filter === "issues") return !isOk;
+    return true;
+  });
+
   const pingTier =
     latencyMs === null
       ? { badge: "badge-muted", label: "..." }
@@ -70,46 +84,78 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
       iconColor="cyan"
       maxWidthClass="max-w-[400px]"
     >
-      {/* Live API Latency & Engine Diagnostic Bar */}
-      <div class="inset-box p-3 rounded-2xl flex items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-7 h-7 rounded-xl ios-tile-blue flex items-center justify-center shrink-0">
-            <Gauge size={14} />
-          </span>
-          <div class="min-w-0">
-            <div class="font-bold flex items-center gap-1.5">
-              <span>{t("latency_label")}</span>
-              <span class="text-[10px] text-[var(--text-secondary)]">
-                ({healthyCount}/{providers.length})
-              </span>
-            </div>
-            <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1">
-              <ShieldCheck size={10} class="text-status-success" />
-              <span>Cloud Proxy &amp; Auto-Fallback</span>
+      {/* Live API Latency + Last 4 Samples Sparkline */}
+      <div class="inset-box p-3 rounded-2xl space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-xl ios-tile-blue flex items-center justify-center shrink-0">
+              <Gauge size={14} />
+            </span>
+            <div class="min-w-0">
+              <div class="font-bold flex items-center gap-1.5 tabular-nums">
+                <span>{t("latency_label")}</span>
+                <span class="text-[10px] text-[var(--text-secondary)]">
+                  ({healthyCount}/{providers.length})
+                </span>
+              </div>
+              <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1">
+                <ShieldCheck size={10} class="text-status-success" />
+                <span>Cloud Proxy &amp; Auto-Fallback</span>
+              </div>
             </div>
           </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span dir="ltr" class={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${pingTier.badge}`}>
+              {probing ? t("latency_checking") : pingTier.label}
+            </span>
+            <button
+              type="button"
+              disabled={probing}
+              onClick={() => {
+                hapticImpact("light");
+                runLatencyCheck();
+              }}
+              title={t("latency_check_btn")}
+              class="w-7 h-7 rounded-full badge-info flex items-center justify-center"
+            >
+              <Wifi size={12} />
+            </button>
+          </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span dir="ltr" class={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${pingTier.badge}`}>
-            {probing ? t("latency_checking") : pingTier.label}
-          </span>
-          <button
-            type="button"
-            disabled={probing}
-            onClick={() => {
-              hapticImpact("light");
-              runLatencyCheck();
-            }}
-            title={t("latency_check_btn")}
-            class="p-1.5 rounded-full badge-info"
-          >
-            <Wifi size={12} />
-          </button>
-        </div>
+
+        {latencyHistory.length > 1 && (
+          <div dir="ltr" class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[10px] text-[var(--text-secondary)]">
+            <span>Recent pings:</span>
+            <div class="flex items-center gap-1">
+              {latencyHistory.map((sample, idx) => (
+                <span
+                  key={`${sample}-${idx}`}
+                  class={`px-1.5 py-0.5 rounded-full font-mono text-[9.5px] tabular-nums ${
+                    sample < 0 ? "badge-danger" : sample < 280 ? "badge-success" : sample < 700 ? "badge-warning" : "badge-danger"
+                  }`}
+                >
+                  {sample < 0 ? "ERR" : `${sample}ms`}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div class="space-y-2 max-h-64 overflow-y-auto no-scrollbar">
-        {providers.map((p) => {
+      {/* Health Status Quick Filter */}
+      <SegmentedBar<HealthFilter>
+        compact
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { id: "all", label: t("health_filter_all") },
+          { id: "ok", label: t("health_filter_ok") },
+          { id: "issues", label: t("health_filter_issues") },
+        ]}
+      />
+
+      <div class="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
+        {visibleProviders.map((p) => {
           const st = p.health_status || "healthy";
           const isOk = st === "healthy" && p.is_enabled;
           const badgeClass = isOk ? "badge-success" : st === "degraded" ? "badge-warning" : "badge-danger";
@@ -171,3 +217,4 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
     </SheetModal>
   );
 }
+

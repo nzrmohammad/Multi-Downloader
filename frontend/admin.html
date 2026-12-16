@@ -9,8 +9,17 @@
       try {
         var b = JSON.parse(localStorage.getItem("mp_ui_boot") || "{}");
         var r = document.documentElement;
-        if (b.theme === "light") { r.classList.remove("dark"); r.classList.add("light"); }
+        if (b.theme === "light") {
+          r.classList.remove("dark");
+          r.classList.add("light");
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", "#d4e0f0");
+        }
         if (b.lang === "en") { r.dir = "ltr"; r.lang = "en"; }
+        if (b.skin && b.skin !== "default") r.classList.add("skin-" + b.skin);
+        if (b.cardStyle && b.cardStyle !== "glass") r.classList.add("card-" + b.cardStyle);
+        if (b.glassLevel === "clear") r.classList.add("glass-clear");
+        if (b.glassLevel === "frosted") r.classList.add("glass-frosted");
       } catch (e) {}
     </script>
     <script defer src="https://telegram.org/js/telegram-web-app.js"></script>

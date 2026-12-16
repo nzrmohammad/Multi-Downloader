@@ -212,10 +212,35 @@ export function AppearanceSection(props: Props) {
           </div>
         )}
 
-        {/* Background Skin (2x2 clean grid so zero clipping) */}
+        {/* Visual Skin Swatch Picker (2x3 real gradient previews) */}
         <div class="inset-box p-3 space-y-2 rounded-2xl">
           <div class="text-xs font-bold">{t("skin_label")}</div>
-          <SegmentedBar columns={2} value={skin} onChange={onChangeSkin} options={labelOf(THEME_SKINS)} />
+          <div class="grid grid-cols-3 gap-1.5">
+            {THEME_SKINS.map((s) => {
+              const active = skin === s.id;
+              const swatchCls = `skin-swatch-${s.id}`;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    onChangeSkin(s.id);
+                  }}
+                  class={`rounded-2xl p-1.5 space-y-1 text-center transition bg-[var(--bg-elevated)]/65 ${
+                    active ? "ring-2 ring-[var(--accent)]" : "opacity-85 hover:opacity-100"
+                  }`}
+                >
+                  <div class={`h-8 w-full rounded-xl ${swatchCls} border border-[var(--border-subtle)] flex items-end justify-end p-1`}>
+                    <span class="w-4 h-1.5 rounded-full bg-[var(--accent)]" />
+                  </div>
+                  <div class="text-[10px] font-bold truncate px-0.5">
+                    {lang === "en" ? s.label_en : s.label_fa}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* UI Font */}

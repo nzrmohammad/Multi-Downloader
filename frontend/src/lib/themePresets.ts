@@ -131,4 +131,9 @@ export function applyDocumentTheme(opts: {
   root.style.setProperty("--accent", swatch.hex);
   root.style.setProperty("--accent-soft", swatch.soft);
   syncTelegramChrome(opts.theme, opts.skin || "default");
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", opts.theme === "light" ? "#d4e0f0" : "#0c1220");
+  }
 }

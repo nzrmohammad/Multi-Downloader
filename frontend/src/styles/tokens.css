@@ -920,3 +920,52 @@ a:focus-visible,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Skin Visual Swatches & Story Themes */
+.skin-swatch-default {
+  background: linear-gradient(135deg, #0c1220 0%, #1e293b 50%, #38bdf8 140%);
+}
+html.light .skin-swatch-default {
+  background: linear-gradient(135deg, #d4e0f0 0%, #eef4ff 60%, #7dd3fc 130%);
+}
+.skin-swatch-aurora {
+  background: linear-gradient(135deg, #070918 0%, #312e81 55%, #06b6d4 125%);
+}
+html.light .skin-swatch-aurora {
+  background: linear-gradient(135deg, #e0e7ff 0%, #dbeafe 55%, #a5b4fc 120%);
+}
+.skin-swatch-paper {
+  background: linear-gradient(135deg, #1b1d24 0%, #2a2d36 60%, #d97706 130%);
+}
+html.light .skin-swatch-paper {
+  background: linear-gradient(135deg, #faf7f2 0%, #f1ebe0 60%, #e6dcc8 120%);
+}
+.skin-swatch-midnight {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #38bdf8 130%);
+}
+html.light .skin-swatch-midnight {
+  background: linear-gradient(135deg, #cbd5e1 0%, #e2e8f0 65%, #94a3b8 120%);
+}
+.skin-swatch-amoled {
+  background: linear-gradient(135deg, #000000 0%, #111116 70%, #38bdf8 140%);
+}
+.skin-swatch-sunset {
+  background: linear-gradient(135deg, #190c14 0%, #4c1d24 55%, #f43f5e 125%);
+}
+html.light .skin-swatch-sunset {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 55%, #fda4af 120%);
+}
+
+.story-theme-indigo {
+  background: linear-gradient(155deg, #1e1b4b 0%, #312e81 48%, #0284c7 100%);
+  color: #f8fafc;
+}
+
+.story-theme-gold {
+  background: linear-gradient(155deg, #1c1917 0%, #78350f 52%, #d97706 100%);
+  color: #fffbeb;
+}
+
+.scroll-fab-pos {
+  bottom: 5.5rem;
+}

@@ -5,7 +5,9 @@ import { BottomNav, type TabId } from "./components/BottomNav";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
 import { ProviderHealthModal } from "./components/ProviderHealthModal";
+import { ScrollTopButton } from "./components/ScrollTopButton";
 import { SupportModal } from "./components/SupportModal";
+import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
 import { createT, type Lang } from "./lib/i18n";
 import {
@@ -81,6 +83,7 @@ export function App() {
   );
   const [webCodeInput, setWebCodeInput] = useState("");
   const [webSigningIn, setWebSigningIn] = useState(false);
+  const [loginLang, setLoginLang] = useState<Lang>("fa");
 
   const initialPrefs = me?.user.ui_preferences;
   const [theme, setTheme] = useState<"dark" | "light">(initialPrefs?.theme || getTelegramTheme());
@@ -304,24 +307,15 @@ export function App() {
 
   if (error && !me) {
     return (
-      <div class="min-h-screen flex items-center justify-center p-6 text-center">
-        <div class="glass-card rounded-3xl p-6 max-w-sm w-full space-y-3">
-          <div class="font-extrabold text-base">{t("webcode_title")}</div>
-          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{t("webcode_desc")}</p>
-          <input
-            type="text"
-            dir="ltr"
-            value={webCodeInput}
-            onInput={(e) => setWebCodeInput((e.target as HTMLInputElement).value)}
-            placeholder={t("webcode_ph")}
-            class="input-base text-center font-mono tracking-widest"
-          />
-          <button type="button" disabled={webSigningIn} onClick={submitWebCode} class="btn-primary">
-            {webSigningIn ? "..." : t("webcode_btn")}
-          </button>
-          <div class="text-[11px] text-status-danger">{error}</div>
-        </div>
-      </div>
+      <WebLoginCard
+        lang={loginLang}
+        code={webCodeInput}
+        signingIn={webSigningIn}
+        error={error}
+        onToggleLang={() => setLoginLang((l) => (l === "fa" ? "en" : "fa"))}
+        onCodeChange={setWebCodeInput}
+        onSubmit={submitWebCode}
+      />
     );
   }
 
@@ -657,6 +651,7 @@ export function App() {
         onClose={() => setSupportModalOpen(false)}
         onNotify={notify}
       />
+      <ScrollTopButton />
     </div>
   );
 }

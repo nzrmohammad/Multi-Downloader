@@ -1,11 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
-import { Award, CheckCircle2, Copy, Download, Flame, Sparkles, Zap } from "lucide-preact";
+import { Award, CheckCircle2, Copy, Download, Flame, Share2, Sparkles, Zap } from "lucide-preact";
 import { SheetModal } from "./SheetModal";
+import { SegmentedBar } from "./settings/SettingControls";
 import { api } from "../lib/api";
 import { fmtBytes } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { getTelegramUserPhoto, hapticImpact, hapticNotify } from "../lib/telegram";
+import { getTelegramUserPhoto, hapticImpact, hapticNotify, openTelegramUrl } from "../lib/telegram";
 import type { MePayload, UserReportPayload } from "../types";
+
+type PosterTheme = "classic" | "indigo" | "gold";
 
 interface Props {
   open: boolean;
@@ -20,6 +23,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
   const t = createT(lang);
   const [qrUrl, setQrUrl] = useState<string>("");
   const [downloading, setDownloading] = useState(false);
+  const [posterTheme, setPosterTheme] = useState<PosterTheme>("classic");
 
   useEffect(() => {
     if (!open) return;
@@ -62,6 +66,30 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
     }
   }
 
+  async function sharePosterOrLink() {
+    hapticImpact("light");
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: me?.app_name || "MediaPulse",
+          text: t("referral_share_text"),
+          url: inviteLink,
+        });
+        return;
+      } catch {
+        // user cancelled or unsupported -> fall back to Telegram share
+      }
+    }
+    openTelegramUrl(`https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${encodeURIComponent(t("referral_share_text"))}`);
+  }
+
+  const posterClass =
+    posterTheme === "indigo"
+      ? "story-theme-indigo"
+      : posterTheme === "gold"
+        ? "story-theme-gold"
+        : "story-poster-card";
+
   return (
     <SheetModal
       open={open}
@@ -72,8 +100,19 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
       iconColor="violet"
       maxWidthClass="max-w-[370px]"
     >
-      {/* Glassmorphic Dark Story Poster */}
-      <div class="story-poster-card rounded-3xl p-4 text-center space-y-3 relative overflow-hidden">
+      <SegmentedBar<PosterTheme>
+        compact
+        value={posterTheme}
+        onChange={setPosterTheme}
+        options={[
+          { id: "classic", label: t("story_theme_classic") },
+          { id: "indigo", label: t("story_theme_indigo") },
+          { id: "gold", label: t("story_theme_gold") },
+        ]}
+      />
+
+      {/* Glassmorphic Story Poster */}
+      <div class={`${posterClass} rounded-3xl p-4 text-center space-y-3 relative overflow-hidden`}>
         {/* Header Bar */}
         <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
           <div class="flex items-center gap-1.5 font-black text-xs">
@@ -143,15 +182,23 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
       </div>
 
       {/* Bottom Action Buttons */}
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-3 gap-1.5">
         <button
           type="button"
           disabled={downloading}
           onClick={downloadPosterPng}
-          class="btn-teal-action py-2.5 px-2.5 rounded-full font-extrabold text-[11px] flex items-center justify-center gap-1.5 whitespace-nowrap"
+          class="btn-teal-action py-2.5 px-2 rounded-full font-extrabold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
         >
-          <Download size={13} />
+          <Download size={12} />
           <span class="truncate">{t("story_save_btn")}</span>
+        </button>
+        <button
+          type="button"
+          onClick={sharePosterOrLink}
+          class="badge-accent py-2.5 px-2 rounded-full font-bold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
+        >
+          <Share2 size={12} />
+          <span class="truncate">{t("story_share_btn")}</span>
         </button>
         <button
           type="button"
@@ -160,9 +207,9 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
             hapticNotify("success");
             onNotify(t("referral_copied"));
           }}
-          class="btn-secondary py-2.5 px-2.5 rounded-full text-[11px] flex items-center justify-center gap-1.5 whitespace-nowrap"
+          class="btn-secondary py-2.5 px-2 rounded-full text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
         >
-          <Copy size={13} />
+          <Copy size={12} />
           <span class="truncate">{t("story_copy_ref_btn")}</span>
         </button>
       </div>

@@ -3,6 +3,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CheckCircle2,
+  Eye,
+  EyeOff,
   FileText,
   Gift,
   PhoneCall,
@@ -51,7 +53,26 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>("all");
   const [ledgerQuery, setLedgerQuery] = useState("");
   const [giftCode, setGiftCode] = useState("");
+  const [hideBalance, setHideBalance] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("mp_hide_balance") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [busy, setBusy] = useState(false);
+
+  function togglePrivacy() {
+    setHideBalance((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("mp_hide_balance", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   async function redeemGift() {
     if (!giftCode.trim()) return;
@@ -93,7 +114,14 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
 
       {/* 3D Flipping Metallic Wallet Card (or classic fallback if disabled in Settings) */}
       {walletCard3d ? (
-        <WalletCard3d me={me} lang={lang} cardColor={walletCardColor} onNotify={onNotify} />
+        <WalletCard3d
+          me={me}
+          lang={lang}
+          cardColor={walletCardColor}
+          hideBalance={hideBalance}
+          onTogglePrivacy={togglePrivacy}
+          onNotify={onNotify}
+        />
       ) : (
         <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-center">
           <div class="flex items-center justify-between gap-2">
@@ -101,15 +129,29 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
               <IosTile color="green" icon={WalletIcon} size={14} />
               <span>{t("wallet_card_title")}</span>
             </div>
-            <span class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 text-[var(--accent)]">
-              <RefreshCw size={11} />
-              <span>{t("toman")}</span>
-            </span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  togglePrivacy();
+                }}
+                aria-label={t("wallet_privacy_toggle")}
+                class="p-1.5 rounded-full inset-box text-[var(--text-secondary)]"
+              >
+                {hideBalance ? <EyeOff size={12} /> : <Eye size={12} />}
+              </button>
+              <span class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 text-[var(--accent)]">
+                <RefreshCw size={11} />
+                <span>{t("toman")}</span>
+              </span>
+            </div>
           </div>
 
           <div class="py-1">
-            <div class="text-2xl sm:text-3xl font-black text-status-success tracking-tight">
-              {fmtToman(me.wallet.balance, lang)} <span class="text-base font-extrabold">{t("toman")}</span>
+            <div class="text-2xl sm:text-3xl font-black text-status-success tracking-tight tabular-nums">
+              {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
+              <span class="text-base font-extrabold">{t("toman")}</span>
             </div>
             <p class="text-[11px] text-[var(--text-secondary)] mt-1">{t("wallet_card_subtitle")}</p>
           </div>
@@ -292,7 +334,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
                       isCredit ? "badge-success" : "badge-danger"
                     }`}
                   >
-                    {isCredit ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
+                    {hideBalance ? "•••••" : isCredit ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
                   </span>
                 </div>
               );

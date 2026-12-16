@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { CheckCircle2, Copy, CreditCard, PhoneCall, RotateCw, Wallet as WalletIcon } from "lucide-preact";
+import { CheckCircle2, Copy, CreditCard, Eye, EyeOff, PhoneCall, RotateCw, Wallet as WalletIcon } from "lucide-preact";
 import { fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
@@ -10,10 +10,19 @@ interface Props {
   me: MePayload;
   lang: Lang;
   cardColor?: WalletCardColorId;
+  hideBalance?: boolean;
+  onTogglePrivacy?: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-export function WalletCard3d({ me, lang, cardColor = "indigo", onNotify }: Props) {
+export function WalletCard3d({
+  me,
+  lang,
+  cardColor = "indigo",
+  hideBalance = false,
+  onTogglePrivacy,
+  onNotify,
+}: Props) {
   const t = createT(lang);
   const [flipped, setFlipped] = useState(false);
 
@@ -53,15 +62,31 @@ export function WalletCard3d({ me, lang, cardColor = "indigo", onNotify }: Props
               <div class="wallet-card-chip" />
               <span class="text-[11px] font-extrabold tracking-wide opacity-90">{t("wallet_card_title")}</span>
             </div>
-            <div class="flex items-center gap-1.5 text-[10px] font-bold opacity-85">
-              <RotateCw size={11} />
-              <span>{t("wallet_card_flip_hint")}</span>
+            <div class="flex items-center gap-2 text-[10px] font-bold opacity-90">
+              {onTogglePrivacy && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    hapticImpact("light");
+                    onTogglePrivacy();
+                  }}
+                  aria-label={t("wallet_privacy_toggle")}
+                  class="p-1.5 rounded-full bg-[var(--overlay-chip)]"
+                >
+                  {hideBalance ? <EyeOff size={12} /> : <Eye size={12} />}
+                </button>
+              )}
+              <span class="flex items-center gap-1">
+                <RotateCw size={11} />
+                <span>{t("wallet_card_flip_hint")}</span>
+              </span>
             </div>
           </div>
 
           <div class="relative z-10 py-1 text-center">
-            <div class="text-2xl sm:text-3xl font-black tracking-tight">
-              {fmtToman(me.wallet.balance, lang)}{" "}
+            <div class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums">
+              {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
               <span class="text-sm font-extrabold opacity-90">{t("toman")}</span>
             </div>
             <div class="text-[10px] opacity-80 mt-0.5">{t("wallet_card_subtitle")}</div>
@@ -100,11 +125,15 @@ export function WalletCard3d({ me, lang, cardColor = "indigo", onNotify }: Props
           <div class="relative z-10 grid grid-cols-2 gap-2 text-center">
             <div class="rounded-xl bg-[var(--overlay-chip)] px-2.5 py-2">
               <div class="text-[9px] opacity-80">{t("wallet_card_total_deposits")}</div>
-              <div class="text-xs font-extrabold mt-0.5">{fmtToman(totalDeposits, lang)}</div>
+              <div class="text-xs font-extrabold mt-0.5 tabular-nums">
+                {hideBalance ? "•••••" : fmtToman(totalDeposits, lang)}
+              </div>
             </div>
             <div class="rounded-xl bg-[var(--overlay-chip)] px-2.5 py-2">
               <div class="text-[9px] opacity-80">{t("wallet_card_total_spent")}</div>
-              <div class="text-xs font-extrabold mt-0.5">{fmtToman(totalSpent, lang)}</div>
+              <div class="text-xs font-extrabold mt-0.5 tabular-nums">
+                {hideBalance ? "•••••" : fmtToman(totalSpent, lang)}
+              </div>
             </div>
           </div>
 

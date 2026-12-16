@@ -1,0 +1,86 @@
+import { KeyRound, ShieldCheck } from "lucide-preact";
+import { createT, type Lang } from "../lib/i18n";
+import { IosTile } from "./IosTile";
+
+interface Props {
+  lang: Lang;
+  code: string;
+  signingIn: boolean;
+  error: string | null;
+  isAdminShell?: boolean;
+  onToggleLang?: () => void;
+  onCodeChange: (v: string) => void;
+  onSubmit: () => void;
+}
+
+export function WebLoginCard({
+  lang,
+  code,
+  signingIn,
+  error,
+  isAdminShell = false,
+  onToggleLang,
+  onCodeChange,
+  onSubmit,
+}: Props) {
+  const t = createT(lang);
+
+  return (
+    <div class="min-h-screen flex items-center justify-center p-5">
+      <div class="glass-card rounded-3xl p-5 sm:p-6 max-w-sm w-full space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <IosTile color={isAdminShell ? "amber" : "blue"} icon={isAdminShell ? ShieldCheck : KeyRound} size={18} />
+            <div class="min-w-0">
+              <div class="font-extrabold text-sm truncate">
+                {isAdminShell ? t("admin_title") : t("webcode_title")}
+              </div>
+              <div class="text-[11px] text-[var(--text-secondary)] truncate">{t("webcode_desc")}</div>
+            </div>
+          </div>
+          {onToggleLang && (
+            <button
+              type="button"
+              onClick={onToggleLang}
+              class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 shrink-0"
+            >
+              <span>{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
+              <span class="uppercase">{lang}</span>
+            </button>
+          )}
+        </div>
+
+        <div class="inset-box p-3 rounded-2xl space-y-1 text-[11px] text-[var(--text-secondary)]">
+          <div>{t("webcode_step1")}</div>
+          <div>{t("webcode_step2")}</div>
+          <div>{t("webcode_step3")}</div>
+        </div>
+
+        <input
+          type="text"
+          dir="ltr"
+          inputMode="numeric"
+          maxLength={6}
+          value={code}
+          onInput={(e) => onCodeChange((e.target as HTMLInputElement).value.replace(/\D/g, "").slice(0, 6))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && code.trim().length >= 4 && !signingIn) onSubmit();
+          }}
+          placeholder="● ● ● ● ● ●"
+          class="input-base rounded-2xl text-center font-mono text-lg font-black tracking-[0.35em] py-3 tabular-nums"
+        />
+
+        <button
+          type="button"
+          disabled={signingIn || code.trim().length < 4}
+          onClick={onSubmit}
+          class="btn-primary rounded-full py-3 font-extrabold text-xs disabled:opacity-50"
+        >
+          {signingIn ? "..." : t("webcode_btn")}
+        </button>
+
+        {error && <div class="text-[11px] text-status-danger text-center font-bold">{error}</div>}
+      </div>
+    </div>
+  );
+}

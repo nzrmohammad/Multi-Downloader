@@ -1,7 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
-import { Globe, Moon, ShieldCheck, Sun } from "lucide-preact";
+import { AlertTriangle, CheckCircle2, Moon, ShieldCheck, Sun } from "lucide-preact";
 import { AdminBottomNav, type AdminSubTab } from "./components/AdminBottomNav";
 import { IosTile } from "./components/IosTile";
+import { ScrollTopButton } from "./components/ScrollTopButton";
+import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
 import { createT, type Lang } from "./lib/i18n";
 import { getTelegramTheme, hapticImpact, initTelegramApp, setWebSessionToken } from "./lib/telegram";
@@ -20,8 +22,9 @@ export function AdminApp() {
   const [webCodeInput, setWebCodeInput] = useState("");
   const [webSigningIn, setWebSigningIn] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">(getTelegramTheme());
+  const [loginLang, setLoginLang] = useState<Lang>("fa");
 
-  const lang: Lang = me?.user.language === "en" ? "en" : "fa";
+  const lang: Lang = me ? (me.user.language === "en" ? "en" : "fa") : loginLang;
   const t = createT(lang);
 
   function notify(msg: string, isError = false) {
@@ -97,24 +100,16 @@ export function AdminApp() {
 
   if (error && !me) {
     return (
-      <div class="min-h-screen flex items-center justify-center p-6 text-center">
-        <div class="glass-card rounded-3xl p-6 max-w-sm w-full space-y-3">
-          <div class="font-extrabold text-base">{t("webcode_title")}</div>
-          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{t("webcode_desc")}</p>
-          <input
-            type="text"
-            dir="ltr"
-            value={webCodeInput}
-            onInput={(e) => setWebCodeInput((e.target as HTMLInputElement).value)}
-            placeholder={t("webcode_ph")}
-            class="input-base text-center font-mono tracking-widest"
-          />
-          <button type="button" disabled={webSigningIn} onClick={submitWebCode} class="btn-primary">
-            {webSigningIn ? "..." : t("webcode_btn")}
-          </button>
-          <div class="text-[11px] text-status-danger">{error}</div>
-        </div>
-      </div>
+      <WebLoginCard
+        lang={lang}
+        code={webCodeInput}
+        signingIn={webSigningIn}
+        error={error}
+        isAdminShell
+        onToggleLang={() => setLoginLang((l) => (l === "fa" ? "en" : "fa"))}
+        onCodeChange={setWebCodeInput}
+        onSubmit={submitWebCode}
+      />
     );
   }
 
@@ -130,10 +125,10 @@ export function AdminApp() {
 
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
-      <header class="app-header flex items-center justify-between mb-3.5 px-0.5 gap-2">
+      <header dir="ltr" class="app-header app-header-sticky flex items-center justify-between mb-3.5 px-0.5 gap-2">
         <div class="app-header-profile ios-glass-pill px-3 py-1.5 flex items-center gap-2 min-w-0">
           <IosTile color="amber" icon={ShieldCheck} size={15} />
-          <div class="min-w-0">
+          <div dir="auto" class="min-w-0">
             <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
             <p class="text-[10px] text-[var(--text-secondary)] truncate">{me.app_name}</p>
           </div>
@@ -155,9 +150,9 @@ export function AdminApp() {
           <button
             type="button"
             onClick={toggleLang}
-            class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1 text-[var(--text-primary)]"
+            class="px-2.5 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1.5 text-[var(--text-primary)]"
           >
-            <Globe size={13} class="text-[var(--accent)]" />
+            <span class="text-sm leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
             <span class="uppercase">{lang}</span>
           </button>
         </div>
@@ -165,11 +160,12 @@ export function AdminApp() {
 
       {toast && (
         <div
-          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto px-4 py-2.5 rounded-2xl text-xs font-bold shadow-2xl ${
-            toast.isError ? "bg-status-danger text-[var(--text-on-accent)]" : "bg-status-success text-[var(--text-on-warning)]"
+          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto toast-island px-3.5 py-2.5 rounded-full text-xs font-extrabold flex items-center gap-2 ${
+            toast.isError ? "text-status-danger" : "text-status-success"
           }`}
         >
-          {toast.msg}
+          {toast.isError ? <AlertTriangle size={15} class="shrink-0" /> : <CheckCircle2 size={15} class="shrink-0" />}
+          <span class="truncate flex-1 text-[var(--text-primary)]">{toast.msg}</span>
         </div>
       )}
 
@@ -195,8 +191,12 @@ export function AdminApp() {
             active={adminTab}
             lang={lang}
             pendingTopupsCount={pendingTopups}
-            onSelect={setAdminTab}
+            onSelect={(next) => {
+              setAdminTab(next);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           />
+          <ScrollTopButton />
         </>
       )}
     </div>
