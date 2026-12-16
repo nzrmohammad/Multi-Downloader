@@ -8,15 +8,16 @@ export interface AccentSwatch {
 
 export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
   { id: "indigo", hex: "#6366f1", soft: "rgba(99, 102, 241, 0.16)", label_fa: "بنفش نیلی", label_en: "Indigo" },
-  { id: "ocean", hex: "#0284c7", soft: "rgba(2, 132, 199, 0.16)", label_fa: "آبی اقیانوسی", label_en: "Ocean Blue" },
-  { id: "emerald", hex: "#10b981", soft: "rgba(16, 185, 129, 0.16)", label_fa: "سبز زمردی", label_en: "Emerald" },
-  { id: "rose", hex: "#f43f5e", soft: "rgba(244, 63, 94, 0.16)", label_fa: "رز قرمز", label_en: "Rose" },
-  { id: "amber", hex: "#f59e0b", soft: "rgba(245, 158, 11, 0.16)", label_fa: "کهربایی طلایی", label_en: "Amber Gold" },
-  { id: "pink", hex: "#ec4899", soft: "rgba(236, 72, 153, 0.16)", label_fa: "صورتی نئون", label_en: "Neon Pink" },
+  { id: "ocean", hex: "#0369a1", soft: "rgba(3, 105, 161, 0.14)", label_fa: "آبی اقیانوسی", label_en: "Ocean Blue" },
+  { id: "emerald", hex: "#047857", soft: "rgba(4, 120, 87, 0.14)", label_fa: "سبز زمردی", label_en: "Emerald" },
+  { id: "rose", hex: "#e11d48", soft: "rgba(225, 29, 72, 0.14)", label_fa: "رز قرمز", label_en: "Rose" },
+  { id: "amber", hex: "#d97706", soft: "rgba(217, 119, 6, 0.14)", label_fa: "کهربایی طلایی", label_en: "Amber Gold" },
+  { id: "pink", hex: "#db2777", soft: "rgba(219, 39, 119, 0.14)", label_fa: "صورتی نئون", label_en: "Neon Pink" },
 ];
 
-export type SkinId = "default" | "aurora" | "amoled" | "sunset";
+export type SkinId = "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
 export type CardStyleId = "glass" | "solid" | "outline";
+export type GlassLevelId = "clear" | "balanced" | "frosted";
 export type FontId = "vazirmatn" | "handwriting" | "display";
 export type DensityId = "normal" | "compact";
 export type TextScaleId = "sm" | "md" | "lg";
@@ -32,6 +33,8 @@ export interface PresetOption<T extends string> {
 export const THEME_SKINS: readonly PresetOption<SkinId>[] = [
   { id: "default", label_fa: "پیش‌فرض", label_en: "Default" },
   { id: "aurora", className: "skin-aurora", label_fa: "شفق (Aurora)", label_en: "Aurora Mesh" },
+  { id: "paper", className: "skin-paper", label_fa: "کاغذی ملایم", label_en: "Warm Paper" },
+  { id: "midnight", className: "skin-midnight", label_fa: "نیمه‌شب", label_en: "Midnight Slate" },
   { id: "amoled", className: "skin-amoled", label_fa: "AMOLED خالص", label_en: "Pure AMOLED" },
   { id: "sunset", className: "skin-sunset", label_fa: "غروب", label_en: "Warm Sunset" },
 ];
@@ -40,6 +43,12 @@ export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [
   { id: "glass", label_fa: "شیشه‌ای (Glass)", label_en: "Liquid Glass" },
   { id: "solid", className: "card-solid", label_fa: "کلاسیک", label_en: "Classic" },
   { id: "outline", className: "card-outline", label_fa: "نئون", label_en: "Neon" },
+];
+
+export const GLASS_LEVELS: readonly PresetOption<GlassLevelId>[] = [
+  { id: "clear", className: "glass-clear", label_fa: "شفاف", label_en: "Clear" },
+  { id: "balanced", label_fa: "متعادل", label_en: "Balanced" },
+  { id: "frosted", className: "glass-frosted", label_fa: "مات خوانا", label_en: "Frosted" },
 ];
 
 export const FONT_OPTIONS: readonly PresetOption<FontId>[] = [
@@ -65,6 +74,7 @@ const MANAGED_CLASSES = [
   "reduce-motion",
   ...THEME_SKINS.map((s) => s.className).filter(Boolean),
   ...CARD_STYLES.map((c) => c.className).filter(Boolean),
+  ...GLASS_LEVELS.map((g) => g.className).filter(Boolean),
   ...FONT_OPTIONS.map((f) => f.className).filter(Boolean),
   ...DENSITY_OPTIONS.map((d) => d.className).filter(Boolean),
   ...TEXT_SCALES.map((t) => t.className).filter(Boolean),
@@ -72,13 +82,14 @@ const MANAGED_CLASSES = [
 
 export function applyDocumentTheme(opts: {
   theme: "dark" | "light";
-  accent: string;
-  font: FontId;
-  density: DensityId;
-  skin: SkinId;
-  cardStyle: CardStyleId;
-  textScale: TextScaleId;
-  reduceMotion: boolean;
+  accent?: string;
+  font?: FontId;
+  density?: DensityId;
+  skin?: SkinId;
+  cardStyle?: CardStyleId;
+  glassLevel?: GlassLevelId;
+  textScale?: TextScaleId;
+  reduceMotion?: boolean;
   lang: "fa" | "en";
 }): void {
   const root = document.documentElement;
@@ -92,6 +103,7 @@ export function applyDocumentTheme(opts: {
     DENSITY_OPTIONS.find((x) => x.id === opts.density)?.className,
     THEME_SKINS.find((x) => x.id === opts.skin)?.className,
     CARD_STYLES.find((x) => x.id === opts.cardStyle)?.className,
+    GLASS_LEVELS.find((x) => x.id === opts.glassLevel)?.className,
     TEXT_SCALES.find((x) => x.id === opts.textScale)?.className,
   ];
   for (const cls of selected) {
@@ -99,7 +111,7 @@ export function applyDocumentTheme(opts: {
   }
   if (opts.reduceMotion) root.classList.add("reduce-motion");
 
-  const swatch = ACCENT_SWATCHES.find((s) => s.hex === opts.accent) || ACCENT_SWATCHES[0];
+  const swatch = ACCENT_SWATCHES.find((s) => s.hex === opts.accent) || ACCENT_SWATCHES[1];
   root.style.setProperty("--accent", swatch.hex);
   root.style.setProperty("--accent-soft", swatch.soft);
 }

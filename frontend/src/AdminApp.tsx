@@ -5,6 +5,7 @@ import { IosTile } from "./components/IosTile";
 import { api } from "./lib/api";
 import { createT, type Lang } from "./lib/i18n";
 import { getTelegramTheme, hapticImpact, initTelegramApp, setWebSessionToken } from "./lib/telegram";
+import { applyDocumentTheme } from "./lib/themePresets";
 import { AdminPage } from "./pages/admin/AdminPage";
 import type { MePayload } from "./types";
 
@@ -46,18 +47,26 @@ export function AdminApp() {
   }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.dir = lang === "en" ? "ltr" : "rtl";
-    root.lang = lang;
-    root.classList.remove("dark", "light");
-    root.classList.add(theme);
+    const prefs = me?.user.ui_preferences;
+    applyDocumentTheme({
+      theme,
+      accent: prefs?.accent,
+      font: prefs?.font,
+      density: prefs?.density,
+      skin: prefs?.skin,
+      cardStyle: prefs?.card_style,
+      glassLevel: prefs?.glass_level,
+      textScale: prefs?.text_scale,
+      reduceMotion: prefs?.reduce_motion,
+      lang,
+    });
     try {
       const prev = JSON.parse(localStorage.getItem(BOOT_KEY) || "{}");
       localStorage.setItem(BOOT_KEY, JSON.stringify({ ...prev, theme, lang }));
     } catch {
       // ignore storage errors
     }
-  }, [theme, lang]);
+  }, [theme, lang, me]);
 
   async function toggleLang() {
     if (!me) return;
@@ -121,8 +130,8 @@ export function AdminApp() {
 
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
-      <header class="flex items-center justify-between mb-3.5 px-0.5 gap-2">
-        <div class="ios-glass-pill px-3 py-1.5 flex items-center gap-2 min-w-0">
+      <header class="app-header flex items-center justify-between mb-3.5 px-0.5 gap-2">
+        <div class="app-header-profile ios-glass-pill px-3 py-1.5 flex items-center gap-2 min-w-0">
           <IosTile color="amber" icon={ShieldCheck} size={15} />
           <div class="min-w-0">
             <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
@@ -130,7 +139,7 @@ export function AdminApp() {
           </div>
         </div>
 
-        <div class="ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">
+        <div class="app-header-actions ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => {

@@ -8,11 +8,13 @@ import {
   CARD_STYLES,
   DENSITY_OPTIONS,
   FONT_OPTIONS,
+  GLASS_LEVELS,
   TEXT_SCALES,
   THEME_SKINS,
   type CardStyleId,
   type DensityId,
   type FontId,
+  type GlassLevelId,
   type SkinId,
   type TextScaleId,
 } from "../../lib/themePresets";
@@ -30,6 +32,7 @@ interface Props {
   density: DensityId;
   skin: SkinId;
   cardStyle: CardStyleId;
+  glassLevel: GlassLevelId;
   textScale: TextScaleId;
   reduceMotion: boolean;
   onToggleTheme: () => void;
@@ -38,6 +41,7 @@ interface Props {
   onChangeDensity: (density: DensityId) => void;
   onChangeSkin: (skin: SkinId) => void;
   onChangeCardStyle: (style: CardStyleId) => void;
+  onChangeGlassLevel: (level: GlassLevelId) => void;
   onChangeTextScale: (scale: TextScaleId) => void;
   onToggleReduceMotion: () => void;
   onReloadMe: () => void;
@@ -56,6 +60,7 @@ export function AppearanceSection(props: Props) {
     density,
     skin,
     cardStyle,
+    glassLevel,
     textScale,
     reduceMotion,
     onToggleTheme,
@@ -64,6 +69,7 @@ export function AppearanceSection(props: Props) {
     onChangeDensity,
     onChangeSkin,
     onChangeCardStyle,
+    onChangeGlassLevel,
     onChangeTextScale,
     onToggleReduceMotion,
     onReloadMe,
@@ -104,6 +110,7 @@ export function AppearanceSection(props: Props) {
     onChangeDensity("normal");
     onChangeSkin("default");
     onChangeCardStyle("glass");
+    onChangeGlassLevel("balanced");
     onChangeTextScale("md");
     if (reduceMotion) onToggleReduceMotion();
     onNotify(t("settings_reset_ok"));
@@ -186,6 +193,14 @@ export function AppearanceSection(props: Props) {
           <div class="text-xs font-bold">{t("card_style_label")}</div>
           <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
         </div>
+
+        {/* Liquid Glass Transparency Level */}
+        {cardStyle !== "solid" && (
+          <div class="inset-box p-3 space-y-2 rounded-2xl">
+            <div class="text-xs font-bold">{t("glass_level_label")}</div>
+            <SegmentedBar value={glassLevel} onChange={onChangeGlassLevel} options={labelOf(GLASS_LEVELS)} />
+          </div>
+        )}
 
         {/* Background Skin (2x2 clean grid so zero clipping) */}
         <div class="inset-box p-3 space-y-2 rounded-2xl">

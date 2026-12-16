@@ -133,6 +133,9 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
     completed = 0
     failed = 0
     total_bytes = 0
+    period_downloads = 0
+    period_completed = 0
+    period_bytes = 0
     audio_dl = 0
     video_dl = 0
     podcast_dl = 0
@@ -159,6 +162,10 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
         d_str = dt.astimezone(tz).strftime("%m/%d")
         if d_str in daily_map:
             daily_map[d_str] += 1
+            period_downloads += 1
+            period_bytes += sz
+            if j.status == "done":
+                period_completed += 1
 
     presets = dict(user.presets_json or {}) if user else {}
     streak_best = max(int(presets.get("streak_days") or 0), int(presets.get("streak_best") or 0))
@@ -171,9 +178,13 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
     ]
 
     summary = {
+        "days": days,
         "total_downloads": total_count,
         "completed_downloads": completed,
         "failed_downloads": failed,
+        "period_downloads": period_downloads,
+        "period_completed": period_completed,
+        "period_bytes": period_bytes,
         "success_rate_pct": success_rate,
         "total_bytes": total_bytes,
         "audio_downloads": audio_dl,

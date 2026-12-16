@@ -1,4 +1,6 @@
+import { useState } from "preact/hooks";
 import {
+  Activity,
   Award,
   CheckCircle2,
   Copy,
@@ -14,6 +16,8 @@ import {
 } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { IosTile } from "../IosTile";
+import { ProviderHealthModal } from "../ProviderHealthModal";
+import { StoryCardModal } from "../StoryCardModal";
 import { fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
@@ -29,6 +33,7 @@ interface Props {
   referral: ReferralSummary | null;
   leaderboard: ReferralLeaderboardItem[];
   onOpenSupport: () => void;
+  onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -41,9 +46,12 @@ export function AccountSection({
   referral,
   leaderboard,
   onOpenSupport,
+  onReloadMe,
   onNotify,
 }: Props) {
   const t = createT(lang);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
   const earnedBadgesCount = userReport ? userReport.badges.filter((b) => b.earned).length : 0;
   const totalBadgesCount = userReport ? userReport.badges.length : 6;
 
@@ -268,7 +276,7 @@ export function AccountSection({
             </button>
           </div>
 
-          {/* Action Pair */}
+          {/* Action Pair + Story Card */}
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -287,6 +295,17 @@ export function AccountSection({
               <span class="truncate">{t("referral_share")}</span>
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setStoryOpen(true);
+            }}
+            class="w-full py-2 px-3 rounded-full badge-accent text-[11px] font-bold flex items-center justify-center gap-1.5"
+          >
+            <Award size={13} />
+            <span>{t("story_card_title")}</span>
+          </button>
 
           {/* Note banner */}
           <div class="notice-warning-box px-3 py-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">
@@ -312,7 +331,28 @@ export function AccountSection({
         </AccordionGroup>
       )}
 
-      {/* 5. Support & Tickets */}
+      {/* 5. Downloader & Proxy Live Health Status */}
+      <button
+        type="button"
+        onClick={() => {
+          hapticImpact("light");
+          setHealthOpen(true);
+        }}
+        class="w-full glass-card rounded-[22px] px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <IosTile color="cyan" icon={Activity} size={17} />
+          <div class="min-w-0">
+            <div class="font-bold text-[13px] truncate">{t("provider_status_title")}</div>
+            <div class="text-[11px] text-[var(--text-secondary)] truncate">{t("provider_status_sub")}</div>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
+          {me.providers.filter((p) => p.is_enabled).length} ✓
+        </span>
+      </button>
+
+      {/* 6. Support & Tickets */}
       <button
         type="button"
         onClick={() => {
@@ -332,6 +372,24 @@ export function AccountSection({
           {t("ticket_submit")}
         </span>
       </button>
+
+      <StoryCardModal
+        open={storyOpen}
+        me={me}
+        report={userReport}
+        lang={lang}
+        onClose={() => setStoryOpen(false)}
+        onNotify={onNotify}
+      />
+
+      <ProviderHealthModal
+        open={healthOpen}
+        providers={me.providers}
+        lang={lang}
+        onClose={() => setHealthOpen(false)}
+        onRefresh={onReloadMe}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

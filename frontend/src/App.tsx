@@ -16,7 +16,17 @@ import {
   initTelegramApp,
   setWebSessionToken,
 } from "./lib/telegram";
-import { ACCENT_SWATCHES, applyDocumentTheme } from "./lib/themePresets";
+import {
+  ACCENT_SWATCHES,
+  applyDocumentTheme,
+  THEME_SKINS,
+  type CardStyleId,
+  type DensityId,
+  type FontId,
+  type GlassLevelId,
+  type SkinId,
+  type TextScaleId,
+} from "./lib/themePresets";
 import { HomePage } from "./pages/HomePage";
 import type { SettingsSection } from "./pages/SettingsPage";
 import type { DownloadJobItem, MePayload, WheelStatusPayload } from "./types";
@@ -63,12 +73,13 @@ export function App() {
 
   const initialPrefs = me?.user.ui_preferences;
   const [theme, setTheme] = useState<"dark" | "light">(initialPrefs?.theme || getTelegramTheme());
-  const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#0284c7");
-  const [font, setFont] = useState<"vazirmatn" | "handwriting" | "display">(initialPrefs?.font || "vazirmatn");
-  const [density, setDensity] = useState<"normal" | "compact">(initialPrefs?.density || "normal");
-  const [skin, setSkin] = useState<"default" | "aurora" | "amoled" | "sunset">(initialPrefs?.skin || "default");
-  const [cardStyle, setCardStyle] = useState<"glass" | "solid" | "outline">(initialPrefs?.card_style || "glass");
-  const [textScale, setTextScale] = useState<"sm" | "md" | "lg">(initialPrefs?.text_scale || "md");
+  const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#0369a1");
+  const [font, setFont] = useState<FontId>(initialPrefs?.font || "vazirmatn");
+  const [density, setDensity] = useState<DensityId>(initialPrefs?.density || "normal");
+  const [skin, setSkin] = useState<SkinId>(initialPrefs?.skin || "default");
+  const [cardStyle, setCardStyle] = useState<CardStyleId>(initialPrefs?.card_style || "glass");
+  const [glassLevel, setGlassLevel] = useState<GlassLevelId>(initialPrefs?.glass_level || "balanced");
+  const [textScale, setTextScale] = useState<TextScaleId>(initialPrefs?.text_scale || "md");
   const [reduceMotion, setReduceMotion] = useState<boolean>(Boolean(initialPrefs?.reduce_motion));
 
   const [initialUrl] = useState<string>(() => {
@@ -111,11 +122,14 @@ export function App() {
         setFont(prefs.font);
       }
       if (prefs.density === "compact" || prefs.density === "normal") setDensity(prefs.density);
-      if (prefs.skin === "aurora" || prefs.skin === "amoled" || prefs.skin === "sunset" || prefs.skin === "default") {
+      if (prefs.skin && THEME_SKINS.some((s) => s.id === prefs.skin)) {
         setSkin(prefs.skin);
       }
       if (prefs.card_style === "glass" || prefs.card_style === "solid" || prefs.card_style === "outline") {
         setCardStyle(prefs.card_style);
+      }
+      if (prefs.glass_level === "clear" || prefs.glass_level === "balanced" || prefs.glass_level === "frosted") {
+        setGlassLevel(prefs.glass_level);
       }
       if (prefs.text_scale === "sm" || prefs.text_scale === "md" || prefs.text_scale === "lg") {
         setTextScale(prefs.text_scale);
@@ -144,6 +158,7 @@ export function App() {
         next_spin_seconds: res.next_spin_seconds || 0,
         prizes: res.prizes || [],
         today_win: res.today_win || null,
+        weekly_quests: res.weekly_quests || [],
       });
     } catch {
       // ignore transient error
@@ -170,9 +185,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    applyDocumentTheme({ theme, accent, font, density, skin, cardStyle, textScale, reduceMotion, lang });
-    writeCachedJson(BOOT_KEY, { theme, accent, font, density, skin, cardStyle, textScale, reduceMotion, lang });
-  }, [theme, accent, font, density, skin, cardStyle, textScale, reduceMotion, lang]);
+    applyDocumentTheme({ theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
+    writeCachedJson(BOOT_KEY, { theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
+  }, [theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang]);
 
   useEffect(() => {
     const initData = getInitData();
@@ -406,6 +421,7 @@ export function App() {
         {tab === "library" && (
           <Suspense fallback={pageSkeleton}>
             <LibraryPage
+              me={me}
               jobs={jobs}
               providers={me.providers}
               lang={lang}
@@ -436,6 +452,7 @@ export function App() {
               density={density}
               skin={skin}
               cardStyle={cardStyle}
+              glassLevel={glassLevel}
               textScale={textScale}
               reduceMotion={reduceMotion}
               onToggleTheme={() => {
@@ -462,6 +479,10 @@ export function App() {
               onChangeCardStyle={(c) => {
                 setCardStyle(c);
                 updateUiPref({ card_style: c });
+              }}
+              onChangeGlassLevel={(g) => {
+                setGlassLevel(g);
+                updateUiPref({ glass_level: g });
               }}
               onChangeTextScale={(ts) => {
                 setTextScale(ts);

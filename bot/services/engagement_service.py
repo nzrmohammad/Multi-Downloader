@@ -5,11 +5,18 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import get_settings
-from bot.db.models import LuckyWheelSpin, SharedPaymentLink, SupportTicket, utcnow
+from bot.db.models import (
+    DownloadJob,
+    LuckyWheelSpin,
+    SharedPaymentLink,
+    SupportTicket,
+    User,
+    utcnow,
+)
 from bot.db.repositories.subscription_repo import SubscriptionRepository
 from bot.db.repositories.user_repo import UserRepository
 from bot.db.repositories.wallet_repo import WalletRepository
@@ -105,11 +112,58 @@ async def get_wheel_status(session: AsyncSession, telegram_id: int) -> dict:
             "reward_value": today_spin.reward_value,
             "label": today_spin.label,
         }
+
+    week_start = start - timedelta(days=6)
+    weekly_downloads = int(
+        (
+            await session.execute(
+                select(func.count(DownloadJob.id)).where(
+                    DownloadJob.user_telegram_id == telegram_id,
+                    DownloadJob.status == "done",
+                    DownloadJob.created_at >= week_start,
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
+    invited_count = int(
+        (await session.execute(select(func.count(User.id)).where(User.referred_by_id == telegram_id))).scalar_one() or 0
+    )
+    user = (await session.execute(select(User).where(User.telegram_id == telegram_id))).scalar_one_or_none()
+    streak_days = int((user.presets_json or {}).get("streak_days") or 0) if user else 0
+    quests = [
+        {
+            "id": "weekly_downloads",
+            "title_fa": "۵ دانلود موفق هفتگی",
+            "title_en": "5 Weekly Downloads",
+            "progress": min(5, weekly_downloads),
+            "target": 5,
+            "done": weekly_downloads >= 5,
+        },
+        {
+            "id": "daily_streak",
+            "title_fa": "زنجیره حضور ۳ روزه",
+            "title_en": "3-Day Activity Streak",
+            "progress": min(3, streak_days),
+            "target": 3,
+            "done": streak_days >= 3,
+        },
+        {
+            "id": "invite_friend",
+            "title_fa": "دعوت حداقل ۱ دوست",
+            "title_en": "Invite 1 Friend",
+            "progress": min(1, invited_count),
+            "target": 1,
+            "done": invited_count >= 1,
+        },
+    ]
+
     return {
         "can_spin": can_spin,
         "next_spin_seconds": 0 if can_spin else _seconds_until_next_day(tz_name),
         "prizes": serialize_wheel_prizes(),
         "today_win": today_win,
+        "weekly_quests": quests,
     }
 
 

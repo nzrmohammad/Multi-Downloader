@@ -26,8 +26,9 @@ export interface UserInfo {
     accent?: string;
     font?: "vazirmatn" | "handwriting" | "display";
     density?: "normal" | "compact";
-    skin?: "default" | "aurora" | "amoled" | "sunset";
+    skin?: "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
     card_style?: "glass" | "solid" | "outline";
+    glass_level?: "clear" | "balanced" | "frosted";
     text_scale?: "sm" | "md" | "lg";
     reduce_motion?: boolean;
   };
@@ -215,11 +216,21 @@ export interface WheelWinInfo {
   label: string;
 }
 
+export interface WheelQuestItem {
+  id: string;
+  title_fa: string;
+  title_en: string;
+  progress: number;
+  target: number;
+  done: boolean;
+}
+
 export interface WheelStatusPayload {
   can_spin: boolean;
   next_spin_seconds: number;
   prizes: WheelPrizeItem[];
   today_win: WheelWinInfo | null;
+  weekly_quests?: WheelQuestItem[];
 }
 
 export interface MePayload {
@@ -482,9 +493,13 @@ export interface UserBadgeItem {
 }
 
 export interface UserReportPayload {
+  days?: number;
   total_downloads: number;
   completed_downloads: number;
   failed_downloads: number;
+  period_downloads?: number;
+  period_completed?: number;
+  period_bytes?: number;
   success_rate_pct: number;
   total_bytes: number;
   streak_days: number;

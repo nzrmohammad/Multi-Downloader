@@ -7,7 +7,15 @@ import { SecurityAiSection } from "../components/settings/SecurityAiSection";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
 import { getTelegramUserPhoto, hapticImpact } from "../lib/telegram";
-import { ACCENT_SWATCHES } from "../lib/themePresets";
+import {
+  ACCENT_SWATCHES,
+  type CardStyleId,
+  type DensityId,
+  type FontId,
+  type GlassLevelId,
+  type SkinId,
+  type TextScaleId,
+} from "../lib/themePresets";
 import type {
   AccessInviteItem,
   ChannelBridgeItem,
@@ -31,19 +39,21 @@ interface Props {
   initialSection?: SettingsSection;
   theme: "dark" | "light";
   accent: string;
-  font: "vazirmatn" | "handwriting" | "display";
-  density: "normal" | "compact";
-  skin: "default" | "aurora" | "amoled" | "sunset";
-  cardStyle: "glass" | "solid" | "outline";
-  textScale: "sm" | "md" | "lg";
+  font: FontId;
+  density: DensityId;
+  skin: SkinId;
+  cardStyle: CardStyleId;
+  glassLevel: GlassLevelId;
+  textScale: TextScaleId;
   reduceMotion: boolean;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
-  onChangeFont: (font: "vazirmatn" | "handwriting" | "display") => void;
-  onChangeDensity: (density: "normal" | "compact") => void;
-  onChangeSkin: (skin: "default" | "aurora" | "amoled" | "sunset") => void;
-  onChangeCardStyle: (style: "glass" | "solid" | "outline") => void;
-  onChangeTextScale: (scale: "sm" | "md" | "lg") => void;
+  onChangeFont: (font: FontId) => void;
+  onChangeDensity: (density: DensityId) => void;
+  onChangeSkin: (skin: SkinId) => void;
+  onChangeCardStyle: (style: CardStyleId) => void;
+  onChangeGlassLevel: (level: GlassLevelId) => void;
+  onChangeTextScale: (scale: TextScaleId) => void;
   onToggleReduceMotion: () => void;
   onOpenSupport: () => void;
   onReloadMe: () => void;
@@ -194,6 +204,7 @@ export function SettingsPage(props: Props) {
           referral={referral}
           leaderboard={leaderboard}
           onOpenSupport={onOpenSupport}
+          onReloadMe={onReloadMe}
           onNotify={onNotify}
         />
       )}

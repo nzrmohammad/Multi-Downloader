@@ -125,6 +125,7 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/invites/redeem", handle_redeem_user_invite)
     app.router.add_delete("/api/user/watchers/{watcher_id}", handle_delete_watcher)
     app.router.add_get("/api/user/referral", handle_referral_info)
+    app.router.add_get("/api/user/referral/qr", handle_referral_qr)
     app.router.add_post("/api/user/gifts/redeem", handle_redeem_gift)
     app.router.add_post("/api/user/gifts/send", handle_send_user_gift)
     app.router.add_get("/api/user/gifts/sent", handle_list_sent_user_gifts)
@@ -1898,6 +1899,22 @@ async def handle_user_report_csv(request: web.Request) -> web.Response:
         body=csv_bytes,
         content_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="mediapulse_my_history.csv"'},
+    )
+
+
+async def handle_referral_qr(request: web.Request) -> web.Response:
+    from bot.services.qr_encoder import render_qr_png
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    bot_uname = await _resolve_bot_username(request.app.get("bot"))
+    target_url = f"https://t.me/{bot_uname}?start=ref_{tg_id}" if bot_uname else f"ref_{tg_id}"
+
+    png_bytes = await asyncio.to_thread(render_qr_png, target_url)
+    return web.Response(
+        body=png_bytes,
+        content_type="image/png",
+        headers={"Cache-Control": "private, max-age=300"},
     )
 
 

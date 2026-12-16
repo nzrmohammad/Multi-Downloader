@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Clock, Flame, Lock, Sparkles, Trophy, X } from "lucide-preact";
+import { CheckCircle2, Clock, Flame, Lock, Sparkles, Trophy, X } from "lucide-preact";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
@@ -57,6 +57,7 @@ export function LuckyWheelModal({
   const [spinning, setSpinning] = useState(false);
   const [wonResult, setWonResult] = useState<{ index: number; label: string } | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
+  const [showQuests, setShowQuests] = useState(false);
   const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const spinTimerRef = useRef<number | null>(null);
 
@@ -218,7 +219,39 @@ export function LuckyWheelModal({
             <span class={canSpin ? "text-status-success" : "text-[var(--text-secondary)]"}>
               {canSpin ? t("wheel_ready_badge") : formatCountdown(cooldownSec)}
             </span>
+            {wheelStatus?.weekly_quests && wheelStatus.weekly_quests.length > 0 && (
+              <>
+                <span class="opacity-40">|</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setShowQuests((v) => !v);
+                  }}
+                  class="text-[var(--accent)] inline-flex items-center gap-1 hover:underline"
+                >
+                  <Sparkles size={11} />
+                  <span>{t("wheel_quests_btn")}</span>
+                </button>
+              </>
+            )}
           </div>
+
+          {showQuests && wheelStatus?.weekly_quests && (
+            <div class="inset-box p-2.5 rounded-2xl text-start space-y-1.5 anim-pop">
+              {wheelStatus.weekly_quests.map((q) => (
+                <div key={q.id} class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="font-bold flex items-center gap-1.5 truncate">
+                    <CheckCircle2 size={12} class={q.done ? "text-status-success" : "text-[var(--text-secondary)] opacity-45"} />
+                    <span class="truncate">{lang === "en" ? q.title_en : q.title_fa}</span>
+                  </span>
+                  <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${q.done ? "badge-success" : "badge-muted"}`}>
+                    {q.progress}/{q.target}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* SVG Wheel + 12 o'clock Pointer */}

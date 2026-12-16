@@ -286,3 +286,37 @@ async def test_peer_wallet_transfer_gifts_and_group_packet(db_session_factory, m
         r_dup = await client.post("/api/user/gifts/redeem", headers=h_friend, json={"code": pkt_code})
         assert r_dup.status == 400
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_referral_qr_wheel_quests_and_report_periods(db_session_factory, monkeypatch):
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    get_settings.cache_clear()
+
+    async with db_session_factory() as session:
+        await UserRepository(session).get_or_create(9055, username="qr_user", full_name="QR User")
+        await session.commit()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    hdr = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 9055, "username": "qr_user"})}
+
+    async with TestClient(TestServer(app)) as client:
+        r_qr = await client.get("/api/user/referral/qr", headers=hdr)
+        assert r_qr.status == 200
+        assert r_qr.content_type == "image/png"
+        qr_bytes = await r_qr.read()
+        assert qr_bytes.startswith(b"\x89PNG")
+
+        r_wheel = await client.get("/api/user/wheel", headers=hdr)
+        assert r_wheel.status == 200
+        wheel_data = await r_wheel.json()
+        assert len(wheel_data["weekly_quests"]) == 3
+
+        r_rep = await client.get("/api/user/reports?days=7", headers=hdr)
+        assert r_rep.status == 200
+        rep_data = await r_rep.json()
+        assert rep_data["days"] == 7
+        assert len(rep_data["daily_series"]) == 7
+        assert "period_downloads" in rep_data
+    get_settings.cache_clear()

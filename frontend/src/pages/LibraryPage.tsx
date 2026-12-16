@@ -21,6 +21,8 @@ import {
   X,
 } from "lucide-preact";
 import { IosTile } from "../components/IosTile";
+import { StoryCardModal } from "../components/StoryCardModal";
+import { SegmentedBar } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
 import { fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
@@ -28,12 +30,14 @@ import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../
 import type {
   DownloadJobItem,
   LibraryCollectionItem,
+  MePayload,
   ProviderItem,
   ScheduledPostItem,
   UserReportPayload,
 } from "../types";
 
 interface Props {
+  me?: MePayload | null;
   jobs: DownloadJobItem[];
   providers: ProviderItem[];
   lang: Lang;
@@ -43,10 +47,12 @@ interface Props {
 
 const AUDIO_FORMATS = new Set(["mp3", "m4a", "flac", "voice"]);
 
-export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Props) {
+export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNotify }: Props) {
   const t = createT(lang);
   const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
+  const [reportDays, setReportDays] = useState<"1" | "7" | "14" | "30">("14");
+  const [storyOpen, setStoryOpen] = useState(false);
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -73,9 +79,9 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
     }
   }
 
-  async function loadReport() {
+  async function loadReport(days = Number(reportDays)) {
     try {
-      const res = await api.get<{ ok: boolean } & UserReportPayload>("/api/user/reports");
+      const res = await api.get<{ ok: boolean } & UserReportPayload>(`/api/user/reports?days=${days}`);
       setUserReport(res);
     } catch {
       // ignore
@@ -270,22 +276,53 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  const blob = await api.downloadBlob("/api/user/reports/card");
-                  const u = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = u;
-                  a.download = "mediapulse_wrapped.png";
-                  a.click();
-                  URL.revokeObjectURL(u);
+                onClick={() => {
+                  hapticImpact("light");
+                  if (me) {
+                    setStoryOpen(true);
+                  } else {
+                    api.downloadBlob("/api/user/reports/card").then((blob) => {
+                      const u = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = u;
+                      a.download = "mediapulse_wrapped.png";
+                      a.click();
+                      URL.revokeObjectURL(u);
+                    });
+                  }
                 }}
                 class="badge-accent py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <Award size={13} />
-                <span>{t("report_card_btn")}</span>
+                <span>{t("story_card_btn")}</span>
               </button>
             </div>
+
+            {/* Period Switcher (Today | 7d | 14d | 30d) */}
+            <SegmentedBar<"1" | "7" | "14" | "30">
+              compact
+              value={reportDays}
+              onChange={(d) => {
+                setReportDays(d);
+                loadReport(Number(d));
+              }}
+              options={[
+                { id: "1", label: t("report_period_1") },
+                { id: "7", label: t("report_period_7") },
+                { id: "14", label: t("report_period_14") },
+                { id: "30", label: t("report_period_30") },
+              ]}
+            />
           </div>
+
+          <StoryCardModal
+            open={storyOpen}
+            me={me}
+            report={userReport}
+            lang={lang}
+            onClose={() => setStoryOpen(false)}
+            onNotify={onNotify}
+          />
 
           {!userReport ? (
             <div class="h-32 rounded-2xl anim-shimmer" />
@@ -297,7 +334,7 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
                   <div class="flex justify-center">
                     <IosTile color="green" icon={Download} size={13} />
                   </div>
-                  <div class="font-extrabold text-sm">{userReport.completed_downloads}</div>
+                  <div class="font-extrabold text-sm">{userReport.period_completed ?? userReport.completed_downloads}</div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_total_success")}</div>
                 </div>
                 <div class="inset-box p-2.5 space-y-1">
@@ -305,7 +342,7 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
                     <IosTile color="blue" icon={TrendingUp} size={13} />
                   </div>
                   <div dir="ltr" class="font-extrabold text-sm text-[var(--accent)]">
-                    {fmtBytes(userReport.total_bytes)}
+                    {fmtBytes(userReport.period_bytes ?? userReport.total_bytes)}
                   </div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_traffic")}</div>
                 </div>
@@ -324,10 +361,10 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
               <div class="inset-box p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between text-[11px]">
                   <span class="font-bold text-[var(--text-secondary)]">
-                    {lang === "en" ? "Daily Activity (14d)" : "نمودار فعالیت روزانه"}
+                    {lang === "en" ? `Daily Activity (${reportDays}d)` : `نمودار فعالیت (${reportDays} روزه)`}
                   </span>
                   <span class="px-2 py-0.5 rounded-full badge-accent font-bold text-[10px]">
-                    {userReport.total_downloads} {lang === "en" ? "total" : "درخواست"}
+                    {userReport.period_downloads ?? userReport.total_downloads} {lang === "en" ? "total" : "درخواست"}
                   </span>
                 </div>
                 <div class="relative h-28 pt-4">
