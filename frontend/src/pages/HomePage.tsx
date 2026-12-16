@@ -427,7 +427,7 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              <div dir="ltr" class="flex items-center gap-1.5 inset-box rounded-2xl p-1.5 focus-within:border-[var(--accent)] transition-colors">
+              <div dir="ltr" class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5">
                 <Link2 size={15} class="text-[var(--text-secondary)] ms-2 shrink-0" />
                 <input
                   ref={urlInputRef}
@@ -611,7 +611,7 @@ export function HomePage({
                   </button>
                 ))}
               </div>
-              <div dir="ltr" class="flex items-center gap-1.5 inset-box rounded-2xl p-1.5">
+              <div dir="ltr" class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5">
                 <input
                   type="text"
                   dir="auto"

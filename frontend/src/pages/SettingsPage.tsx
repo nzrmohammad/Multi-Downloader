@@ -213,7 +213,7 @@ export function SettingsPage(props: Props) {
           </span>
         </div>
 
-        <div class="font-extrabold text-sm flex items-center justify-center gap-1.5 flex-wrap">
+        <div dir="ltr" class="font-extrabold text-sm flex items-center justify-center gap-1.5 flex-wrap">
           <span>{displayName}</span>
           {me.user.username && (
             <>

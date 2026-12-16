@@ -20,7 +20,7 @@ import {
 import { BadgeCard } from "../components/BadgeCard";
 import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
-import { PlatformThumb } from "../components/PlatformThumb";
+import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SearchPillInput } from "../components/SearchPillInput";
 import { StoryCardModal } from "../components/StoryCardModal";
 import { SegmentedBar } from "../components/settings/SettingControls";
@@ -215,12 +215,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
   return (
     <div class="space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="font-extrabold text-base">{t("library_title")}</h2>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <IosTile color="blue" icon={FolderHeart} size={15} />
+          <h2 class="font-extrabold text-sm truncate">{t("library_title")}</h2>
+        </div>
         <button
           type="button"
           onClick={onRefresh}
-          class="w-9 h-9 rounded-full glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0"
+          class="w-9 h-9 rounded-2xl glass-card text-[var(--text-secondary)] hover:text-[var(--accent)] flex items-center justify-center shrink-0 transition"
           aria-label="Refresh"
         >
           <RefreshCw size={15} />
@@ -577,10 +580,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
       {/* Personal Playlists / Collections */}
       {section === "collections" && (
-        <div class="glass-card rounded-3xl p-3 space-y-2">
+        <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2 text-xs font-bold">
-          <span class="flex items-center gap-1.5">
-            <ListMusic size={14} class="text-[var(--accent)]" />
+          <span class="flex items-center gap-2">
+            <IosTile color="violet" icon={ListMusic} size={13} />
             <span>{t("collections_title")}</span>
           </span>
           {activeCol && (
@@ -617,13 +620,23 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             </div>
           )}
         </div>
-        <div class="flex gap-1.5">
+        <div class="flex gap-2">
           <input
             type="text"
             value={newColName}
             onInput={(e) => setNewColName((e.target as HTMLInputElement).value)}
+            onKeyDown={async (e) => {
+              if (e.key === "Enter" && newColName.trim()) {
+                const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
+                  name: newColName.trim(),
+                });
+                setNewColName("");
+                setActiveColId(res.collection.id);
+                loadCollections();
+              }
+            }}
             placeholder={t("collection_new_ph")}
-            class="input-base py-1.5 flex-1"
+            class="input-base rounded-2xl py-2 px-3 flex-1"
           />
           <button
             type="button"
@@ -636,7 +649,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               setActiveColId(res.collection.id);
               loadCollections();
             }}
-            class="btn-secondary py-1.5 shrink-0"
+            class="btn-teal-action rounded-2xl px-4 py-2 font-extrabold text-xs shrink-0 disabled:opacity-50"
           >
             {t("collection_create_btn")}
           </button>
@@ -725,30 +738,53 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             </div>
           </div>
 
-      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        <button
-          type="button"
-          onClick={() => setFilter("all")}
-          class={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-            filter === "all" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
-          }`}
-        >
-          {t("filter_all")} ({jobs.length})
-        </button>
-        {providers.map((p) => (
-          <button
-            key={p.platform_id}
-            type="button"
-            onClick={() => setFilter(p.platform_id)}
-            class={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-              filter === p.platform_id ? "text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
-            }`}
-            style={filter === p.platform_id ? { backgroundColor: p.accent_color } : undefined}
-          >
-            {p.display_name}
-          </button>
-        ))}
-      </div>
+      {(() => {
+        const platformCounts = new Map<string, number>();
+        for (const j of jobs) {
+          platformCounts.set(j.platform, (platformCounts.get(j.platform) || 0) + 1);
+        }
+        const activeProviders = providers
+          .filter((p) => (platformCounts.get(p.platform_id) || 0) > 0 || filter === p.platform_id)
+          .sort((a, b) => (platformCounts.get(b.platform_id) || 0) - (platformCounts.get(a.platform_id) || 0));
+        if (activeProviders.length === 0) return null;
+        return (
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              class={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition tabular-nums ${
+                filter === "all" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
+              }`}
+            >
+              {t("filter_all")} ({jobs.length})
+            </button>
+            {activeProviders.map((p) => {
+              const cnt = platformCounts.get(p.platform_id) || 0;
+              return (
+                <button
+                  key={p.platform_id}
+                  type="button"
+                  onClick={() => setFilter(p.platform_id)}
+                  class={`shrink-0 ps-1.5 pe-3 py-1 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 tabular-nums ${
+                    filter === p.platform_id ? "text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
+                  }`}
+                  style={filter === p.platform_id ? { backgroundColor: p.accent_color } : undefined}
+                >
+                  <PlatformBrandTile
+                    platform={p.platform_id}
+                    accentColor={p.accent_color}
+                    sizeClass="w-5 h-5"
+                    radiusClass="rounded-full"
+                    iconSize={11}
+                  />
+                  <span>{p.display_name}</span>
+                  {cnt > 0 && <span class="opacity-75 text-[10.5px]">({cnt})</span>}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {visible.length === 0 ? (
         <div class="glass-card rounded-3xl py-8 px-5 text-center space-y-2.5">
@@ -842,7 +878,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                       </div>
                     )}
                     {job.status === "failed" && (
-                      <div class="text-[11px] text-status-danger truncate">{job.error_message || t("error_label")}</div>
+                      <div class="text-[10.5px] badge-danger rounded-xl px-2.5 py-1 font-semibold truncate">
+                        {job.error_message || t("error_label")}
+                      </div>
                     )}
                     {job.status === "cancelled" && (
                       <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>

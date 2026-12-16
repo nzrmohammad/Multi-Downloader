@@ -21,7 +21,7 @@ export function SearchPillInput({
   surface = "inset",
   clearAriaLabel = "Clear",
 }: Props) {
-  const wrapCls = surface === "glass" ? "glass-card rounded-2xl px-3 py-1.5" : "inset-box rounded-2xl px-3 py-1.5";
+  const wrapCls = surface === "glass" ? "glass-card rounded-2xl px-3 py-1.5" : "input-shell rounded-2xl px-3 py-1.5";
   return (
     <div class={`flex items-center gap-2 ${wrapCls}`}>
       <Search size={14} class="text-[var(--text-secondary)] shrink-0" />

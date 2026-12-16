@@ -81,9 +81,9 @@ export function SheetModal({
               {badgeText && (
                 <div class="text-[11px] font-bold text-[var(--accent)] mb-0.5 truncate">{badgeText}</div>
               )}
-              <div class="font-extrabold text-sm leading-snug truncate">{title}</div>
+              <div dir="auto" class="font-extrabold text-sm leading-snug truncate">{title}</div>
               {subtitle && (
-                <div class="text-[11px] text-[var(--text-secondary)] truncate">{subtitle}</div>
+                <div dir="auto" class="text-[11px] text-[var(--text-secondary)] truncate">{subtitle}</div>
               )}
             </div>
           </div>

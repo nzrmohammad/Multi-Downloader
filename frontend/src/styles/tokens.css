@@ -479,10 +479,10 @@ body {
   }
 
   html.light .ios-segment-active {
-    background: linear-gradient(135deg, var(--accent-soft), var(--bg-elevated));
+    background: var(--bg-elevated);
     border: 1px solid var(--border-subtle);
     color: var(--accent);
-    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 4px 12px -4px rgba(15, 23, 42, 0.14);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px -2px rgba(15, 23, 42, 0.10);
   }
 
   .ios-tile {
@@ -520,11 +520,43 @@ body {
     font-size: 0.75rem;
     color: var(--text-primary);
     outline: none;
-    transition: border-color 150ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
 
   .input-base:focus {
     border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .input-shell {
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  .input-shell:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  html.light .input-base,
+  html.light .input-shell {
+    background: var(--bg-elevated);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+
+  html.light .input-base:focus,
+  html.light .input-shell:focus-within {
+    background: var(--bg-elevated);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  html[dir="rtl"] input:not([dir="ltr"])::placeholder,
+  html[dir="rtl"] textarea:not([dir="ltr"])::placeholder {
+    direction: rtl;
+    unicode-bidi: plaintext;
   }
 
   .btn-primary {

@@ -36,41 +36,53 @@ export function ProfileQuickModal({
     <SheetModal
       open={open}
       onClose={onClose}
-      title={displayName}
-      subtitle={me.user.username ? `@${me.user.username}` : `#${me.user.telegram_id}`}
-      badgeText={t("profile_quick_title")}
+      title={t("profile_quick_title")}
       icon={User}
       iconColor="blue"
       maxWidthClass="max-w-[390px]"
     >
-      <div class="inset-box p-3 rounded-2xl flex items-center gap-3">
-        <div class={`w-12 h-12 rounded-full p-0.5 shrink-0 ${ringCls}`}>
-          {photoUrl ? (
-            <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
-          ) : (
-            <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-black text-base text-[var(--accent)]">
-              {displayName.slice(0, 1).toUpperCase()}
-            </div>
-          )}
-        </div>
-        <div class="min-w-0 flex-1 space-y-1">
-          <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
-            <span class="truncate flex items-center gap-1">
-              <Zap size={12} class="text-[var(--accent)] shrink-0" />
-              <span>{me.entitlements.plan_name}</span>
-            </span>
-            {me.loyalty && (
-              <span class="px-2 py-0.5 rounded-full badge-warning text-[10px] shrink-0">
-                {me.loyalty.tier} · {me.loyalty.points}
-              </span>
+      <div class="inset-box p-3.5 rounded-2xl space-y-3">
+        <div dir="ltr" class="flex items-center gap-3">
+          <div class={`w-12 h-12 rounded-full p-0.5 shrink-0 shadow-sm ${ringCls}`}>
+            {photoUrl ? (
+              <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
+            ) : (
+              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-black text-base text-[var(--accent)]">
+                {displayName.slice(0, 1).toUpperCase()}
+              </div>
             )}
           </div>
-          <div class="text-[11px] text-[var(--text-secondary)] flex items-center justify-between gap-2 tabular-nums">
-            <span>{t("shop_balance_label")}</span>
-            <span class="font-extrabold text-status-success">
-              {fmtToman(me.wallet.balance, lang)} {t("toman")}
-            </span>
+          <div class="min-w-0 flex-1 space-y-1.5 text-left">
+            <div class="font-extrabold text-sm truncate">
+              <span>{displayName}</span>
+              {me.user.username ? (
+                <>
+                  <span class="text-[var(--text-secondary)]"> - </span>
+                  <span class="text-xs font-bold text-[var(--accent)]">@{me.user.username}</span>
+                </>
+              ) : (
+                <span class="text-xs font-mono font-bold text-[var(--text-secondary)]"> · #{me.user.telegram_id}</span>
+              )}
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-extrabold inline-flex items-center gap-1">
+                <Zap size={10} class="shrink-0" />
+                <span>{me.entitlements.plan_name}</span>
+              </span>
+              {me.loyalty && (
+                <span class="px-2 py-0.5 rounded-full badge-warning text-[10px] font-bold tabular-nums">
+                  {me.loyalty.tier} · {me.loyalty.points}
+                </span>
+              )}
+            </div>
           </div>
+        </div>
+
+        <div class="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs tabular-nums">
+          <span class="text-[var(--text-secondary)] font-bold">{t("shop_balance_label")}</span>
+          <span class="font-black text-sm text-status-success">
+            {fmtToman(me.wallet.balance, lang)} {t("toman")}
+          </span>
         </div>
       </div>
 
