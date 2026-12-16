@@ -1,5 +1,7 @@
+import { useState } from "preact/hooks";
 import { Activity, RefreshCw, Settings2, User, Wallet, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
+import { ProfileAvatarModal } from "./ProfileAvatarModal";
 import { SheetModal } from "./SheetModal";
 import { fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
@@ -28,6 +30,7 @@ export function ProfileQuickModal({
   onOpenSettings,
 }: Props) {
   const t = createT(lang);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const photoUrl = getTelegramUserPhoto();
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const ringCls = loyaltyRingClass(me.loyalty?.points || 0);
@@ -43,7 +46,15 @@ export function ProfileQuickModal({
     >
       <div class="inset-box p-3.5 rounded-2xl space-y-3">
         <div dir="ltr" class="flex items-center gap-3">
-          <div class={`w-12 h-12 rounded-full p-0.5 shrink-0 shadow-sm ${ringCls}`}>
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setAvatarOpen(true);
+            }}
+            aria-label="Zoom avatar"
+            class={`w-12 h-12 rounded-full p-0.5 shrink-0 shadow-sm transition active:scale-95 ${ringCls}`}
+          >
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (
@@ -51,7 +62,7 @@ export function ProfileQuickModal({
                 {displayName.slice(0, 1).toUpperCase()}
               </div>
             )}
-          </div>
+          </button>
           <div class="min-w-0 flex-1 space-y-1.5 text-left">
             <div class="font-extrabold text-sm truncate">
               <span>{displayName}</span>
@@ -136,6 +147,13 @@ export function ProfileQuickModal({
           <span>{t("profile_quick_full")}</span>
         </button>
       </div>
+      <ProfileAvatarModal
+        open={avatarOpen}
+        me={me}
+        lang={lang}
+        photoUrl={photoUrl}
+        onClose={() => setAvatarOpen(false)}
+      />
     </SheetModal>
   );
 }

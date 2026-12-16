@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   Activity,
+  Cake,
   CheckSquare,
   ClipboardPaste,
   Copy,
   Download,
   Film,
   Flame,
+  Gift,
   Instagram,
   Link2,
   ListMusic,
@@ -59,6 +61,7 @@ interface Props {
   onOpenReferral?: () => void;
   onOpenArchive?: () => void;
   onRefreshJobs: () => void;
+  onReloadMe?: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -76,6 +79,7 @@ export function HomePage({
   onOpenReferral,
   onOpenArchive,
   onRefreshJobs,
+  onReloadMe,
   onNotify,
 }: Props) {
   const t = createT(lang);
@@ -135,6 +139,23 @@ export function HomePage({
   const degradedProviders = me.providers.filter((p) => p.is_enabled && p.health_status && p.health_status !== "healthy");
   const hasDownProvider = degradedProviders.some((p) => p.health_status === "down");
   const [lastAnalyzeError, setLastAnalyzeError] = useState<string | null>(null);
+  const [claimingBday, setClaimingBday] = useState(false);
+
+  async function handleClaimBirthday() {
+    setClaimingBday(true);
+    hapticImpact("medium");
+    try {
+      const res = await api.post<{ message: string; coupon_code?: string | null }>("/api/user/birthday/claim");
+      hapticNotify("success");
+      onNotify(res.message);
+      onReloadMe?.();
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setClaimingBday(false);
+    }
+  }
 
   async function handlePaste() {
     hapticImpact("light");
@@ -373,6 +394,57 @@ export function HomePage({
       )}
 
       <HappyHourBanner entitlements={me.entitlements} lang={lang} />
+
+      {me.birthday?.is_today && me.birthday.reward_enabled && (
+        <div class="bday-banner-card rounded-3xl p-3.5 space-y-2 anim-pop">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-9 h-9 rounded-2xl ios-tile-pink inline-flex items-center justify-center shrink-0">
+                <Cake size={17} />
+              </span>
+              <div class="min-w-0">
+                <div class="font-extrabold text-xs">{t("bday_banner_title")}</div>
+                <div class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  {t("bday_banner_desc", {
+                    dl: me.birthday.bonus_downloads,
+                    pct: me.birthday.discount_percent,
+                    toman: me.birthday.wallet_bonus_toman.toLocaleString("en-US"),
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+          {!me.birthday.gift_claimed ? (
+            <button
+              type="button"
+              disabled={claimingBday}
+              onClick={handleClaimBirthday}
+              class="btn-teal-action w-full py-2 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <Gift size={14} />
+              <span>{t("bday_claim_btn")}</span>
+            </button>
+          ) : (
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-bold text-status-success">{t("bday_claimed_badge")}</span>
+              {me.birthday.today_coupon && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(me.birthday!.today_coupon!).catch(() => {});
+                    hapticNotify("success");
+                    onNotify(t("copied_toast"));
+                  }}
+                  class="px-2.5 py-1 rounded-full badge-accent font-mono font-bold inline-flex items-center gap-1"
+                >
+                  <span dir="ltr">{me.birthday.today_coupon}</span>
+                  <Copy size={11} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <DashboardQuotaCard me={me} lang={lang} quotaStyle={quotaStyle} quotaMode={quotaMode} onOpenShop={onOpenShop} />
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import random
 import re
 from pathlib import Path
@@ -53,6 +54,13 @@ def _build_ytdlp_base_opts(
         opts["cookiefile"] = str(cookies_file)
     if proxy_url:
         opts["proxy"] = proxy_url
+    if importlib.util.find_spec("curl_cffi") is not None:
+        try:
+            from yt_dlp.networking.impersonate import ImpersonateTarget
+
+            opts["impersonate"] = ImpersonateTarget("chrome")
+        except Exception:
+            pass
     return opts
 
 

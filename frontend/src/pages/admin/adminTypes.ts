@@ -7,6 +7,11 @@ export interface AdminPlan {
   daily_quota: number;
   max_quality: string;
   is_active: boolean;
+  max_purchases?: number | null;
+  purchases_count?: number;
+  badge_text?: string | null;
+  original_price_toman?: number | null;
+  sale_ends_at?: string | null;
 }
 
 export interface AdminCoupon {

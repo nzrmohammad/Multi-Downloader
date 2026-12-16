@@ -33,6 +33,11 @@ from bot.services.addons_and_reseller import (
 from bot.services.admin_notifier import notify_admin_topic
 from bot.services.age_gate import verify_jalali_age_18_plus
 from bot.services.bank_bins import lookup_bank_name
+from bot.services.birthday_service import (
+    claim_birthday_gift,
+    get_user_birthday_summary,
+    parse_and_validate_jalali_birthdate,
+)
 from bot.services.channel_publisher_service import (
     cancel_scheduled_post,
     list_scheduled_posts,
@@ -58,7 +63,7 @@ from bot.services.loyalty_service import get_user_loyalty_status
 from bot.services.music_search import search_music
 from bot.services.provider_health import report_user_outage
 from bot.services.proxy_service import acquire_healthy_proxy
-from bot.services.purchase_service import purchase_subscription
+from bot.services.purchase_service import compute_coupon_discount, purchase_subscription
 from bot.services.quota_service import resolve_entitlements
 from bot.services.referral_service import (
     get_referral_leaderboard,
@@ -136,6 +141,7 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/assets", handle_upload_asset)
     app.router.add_delete("/api/user/assets/{kind}", handle_delete_asset)
     app.router.add_post("/api/user/plans/buy", handle_buy_plan)
+    app.router.add_post("/api/user/coupons/preview", handle_preview_coupon)
     app.router.add_post("/api/user/addons/buy", handle_buy_addon)
     app.router.add_post("/api/user/reseller-keys", handle_create_reseller_key)
     app.router.add_delete("/api/user/reseller-keys/{key_id}", handle_delete_reseller_key)
@@ -146,6 +152,8 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/wallet/crypto-invoice", handle_crypto_invoice)
     app.router.add_post("/api/user/settings", handle_update_settings)
     app.router.add_post("/api/user/verify-age", handle_verify_age)
+    app.router.add_post("/api/user/birthday", handle_set_birthday)
+    app.router.add_post("/api/user/birthday/claim", handle_claim_birthday_gift)
     app.router.add_post("/api/user/providers/{platform_id}/report-outage", handle_report_outage)
     app.router.add_post("/api/user/ig-cookie", handle_save_ig_cookie)
     app.router.add_get("/api/user/wheel", handle_wheel_status)
@@ -200,6 +208,7 @@ async def handle_me(request: web.Request) -> web.Response:
         ref_summary = await get_referral_summary(session, tg_id, bot_uname)
         loyalty_info = await get_user_loyalty_status(session, tg_id)
         team_members = await list_team_members(session, tg_id)
+        birthday_info = await get_user_birthday_summary(session, user)
         from bot.services.access_policy_service import get_access_policy, is_user_invite_authorized
 
         access_policy = await get_access_policy(session)
@@ -227,8 +236,21 @@ async def handle_me(request: web.Request) -> web.Response:
                         "daily_quota": p.daily_quota,
                         "max_file_mb": p.max_file_mb,
                         "max_quality": p.max_quality,
+                        "allow_playlist": p.allow_playlist,
+                        "allow_format_convert": p.allow_format_convert,
                         "allow_private_ig": p.allow_private_ig,
+                        "allow_ai_tools": p.allow_ai_tools,
                         "priority_queue": p.priority_queue,
+                        "max_purchases": p.max_purchases,
+                        "purchases_count": p.purchases_count,
+                        "remaining_stock": (
+                            max(0, p.max_purchases - p.purchases_count)
+                            if p.max_purchases is not None
+                            else None
+                        ),
+                        "badge_text": p.badge_text,
+                        "original_price_toman": p.original_price_toman,
+                        "sale_ends_at": p.sale_ends_at.isoformat() if p.sale_ends_at else None,
                     }
                     for p in plans_rows
                 ],
@@ -317,6 +339,7 @@ async def handle_me(request: web.Request) -> web.Response:
             "referral": ref_summary,
             "loyalty": loyalty_info,
             "streak": streak_info,
+            "birthday": birthday_info,
             "system_status": {
                 "maintenance_mode": bool(access_policy.get("maintenance_mode")),
                 "maintenance_message": str(access_policy.get("maintenance_message") or ""),
@@ -1352,6 +1375,9 @@ async def handle_buy_plan(request: web.Request) -> web.Response:
         if not res.ok:
             return web.json_response({"ok": False, "error": res.message}, status=400)
         await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
     return web.json_response(
         {
             "ok": True,
@@ -1498,6 +1524,72 @@ async def handle_verify_age(request: web.Request) -> web.Response:
         user.is_age_verified = True
         await session.commit()
     return web.json_response({"ok": True, "message": msg, "birth_date": formatted})
+
+
+async def handle_set_birthday(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    raw_date = str(body.get("birth_date") or "")
+    ok, formatted, msg = parse_and_validate_jalali_birthdate(raw_date)
+    if not ok or formatted is None:
+        return web.json_response({"ok": False, "error": msg}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        if user.birth_date_jalali:
+            return web.json_response(
+                {"ok": False, "error": "تاریخ تولد قبلاً ثبت شده و فقط توسط پشتیبانی قابل تغییر است."},
+                status=400,
+            )
+        user.birth_date_jalali = formatted
+        await session.commit()
+        summary = await get_user_birthday_summary(session, user)
+    return web.json_response({"ok": True, "message": msg, "birth_date": formatted, "birthday": summary})
+
+
+async def handle_claim_birthday_gift(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    bot = request.app.get("bot")
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        outcome = await claim_birthday_gift(session, user, bot=bot)
+        if not outcome.get("ok"):
+            return web.json_response({"ok": False, **outcome}, status=400)
+        await session.commit()
+    return web.json_response(outcome)
+
+
+async def handle_preview_coupon(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    code = str(body.get("coupon_code") or "").strip().upper()
+    plan_id = int(body.get("plan_id") or 0)
+    if not code:
+        return web.json_response({"ok": False, "error": "کد تخفیف را وارد کنید."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        sub_repo = SubscriptionRepository(session)
+        coupon = await sub_repo.get_coupon(code)
+        if coupon is None:
+            return web.json_response({"ok": False, "error": "کد تخفیف معتبر نیست."}, status=400)
+        plan = await sub_repo.get_plan(plan_id) if plan_id > 0 else None
+        base_price = plan.price_toman if plan is not None else 100_000
+        discount_amount, err = compute_coupon_discount(base_price, coupon, telegram_id=tg_id)
+        if err:
+            return web.json_response({"ok": False, "error": err}, status=400)
+    return web.json_response(
+        {
+            "ok": True,
+            "code": coupon.code,
+            "discount_percent": coupon.discount_percent,
+            "discount_amount": coupon.discount_amount,
+            "computed_discount": discount_amount,
+        }
+    )
 
 
 async def handle_report_outage(request: web.Request) -> web.Response:

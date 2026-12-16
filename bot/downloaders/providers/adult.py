@@ -46,7 +46,7 @@ class AdultMediaDownloader(BaseDownloader):
     )
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
-        info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
+        info = await extract_ytdlp_info(url, cookies_file=ctx.cookies_file, proxy_url=ctx.proxy_url)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=str(info.get("id") or abs(hash(url))),
@@ -80,4 +80,5 @@ class AdultMediaDownloader(BaseDownloader):
             progress,
             format_spec=q_map.get(req.quality, "best[height<=720]/best"),
             default_title="18+ Video",
+            use_cookies=bool(ctx.cookies_file),
         )

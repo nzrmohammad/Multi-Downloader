@@ -250,6 +250,18 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                     <span class="font-bold truncate">{p.display_name}</span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
+                    {(p.platform_id === "instagram" || p.platform_id === "adult_18") && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setModalTab("access");
+                        }}
+                        class="px-2 py-0.5 rounded-full badge-info text-[9.5px] font-bold"
+                      >
+                        {p.platform_id === "adult_18" ? "18+" : t("health_needs_account")}
+                      </button>
+                    )}
                     <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${badgeClass}`}>
                       {isOk ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
                       <span>{statusLabel}</span>

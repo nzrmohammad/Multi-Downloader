@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 from html import escape
 
 from aiohttp import web
@@ -76,6 +77,9 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_get("/api/admin/plans", handle_list_plans)
     app.router.add_post("/api/admin/plans", handle_create_plan)
     app.router.add_post("/api/admin/plans/{plan_id}/toggle", handle_toggle_plan)
+    app.router.add_post("/api/admin/plans/{plan_id}/update", handle_update_plan)
+    app.router.add_get("/api/admin/birthday-config", handle_get_birthday_config)
+    app.router.add_post("/api/admin/birthday-config", handle_set_birthday_config)
     app.router.add_get("/api/admin/coupons", handle_list_coupons)
     app.router.add_post("/api/admin/coupons", handle_create_coupon)
     app.router.add_post("/api/admin/coupons/{coupon_id}/toggle", handle_toggle_coupon)
@@ -400,6 +404,11 @@ async def handle_list_plans(request: web.Request) -> web.Response:
                     "max_file_mb": p.max_file_mb,
                     "allow_private_ig": p.allow_private_ig,
                     "is_active": p.is_active,
+                    "max_purchases": p.max_purchases,
+                    "purchases_count": p.purchases_count,
+                    "badge_text": p.badge_text,
+                    "original_price_toman": p.original_price_toman,
+                    "sale_ends_at": p.sale_ends_at.isoformat() if p.sale_ends_at else None,
                 }
                 for p in plans
             ],
@@ -414,6 +423,14 @@ async def handle_create_plan(request: web.Request) -> web.Response:
     name_fa = str(body.get("name_fa") or "").strip()
     if not (slug and name_fa):
         return web.json_response({"ok": False, "error": "slug و نام فارسی الزامی است."}, status=400)
+
+    raw_max_p = body.get("max_purchases")
+    max_purchases = max(1, int(raw_max_p)) if raw_max_p not in (None, "", 0, "0") else None
+    raw_orig = body.get("original_price_toman")
+    original_price = max(0, int(raw_orig)) if raw_orig not in (None, "", 0, "0") else None
+    raw_hours = body.get("sale_hours")
+    sale_ends_at = utcnow() + timedelta(hours=max(1, int(raw_hours))) if raw_hours not in (None, "", 0, "0") else None
+    badge_text = str(body.get("badge_text") or "").strip()[:48] or None
 
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -433,6 +450,10 @@ async def handle_create_plan(request: web.Request) -> web.Response:
             allow_private_ig=bool(body.get("allow_private_ig", False)),
             priority_queue=bool(body.get("priority_queue", False)),
             remove_watermark_footer=bool(body.get("remove_watermark_footer", True)),
+            max_purchases=max_purchases,
+            badge_text=badge_text,
+            original_price_toman=original_price,
+            sale_ends_at=sale_ends_at,
         )
         session.add(plan)
         await session.commit()
@@ -457,6 +478,66 @@ async def handle_toggle_plan(request: web.Request) -> web.Response:
     if cache is not None:
         await cache.delete("catalog:v1")
     return web.json_response({"ok": True, "is_active": active})
+
+
+async def handle_update_plan(request: web.Request) -> web.Response:
+    require_admin(request)
+    plan_id = int(request.match_info["plan_id"])
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        plan = await SubscriptionRepository(session).get_plan(plan_id)
+        if plan is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        if "price_toman" in body:
+            plan.price_toman = max(0, int(body["price_toman"]))
+        if "original_price_toman" in body:
+            raw_orig = body["original_price_toman"]
+            plan.original_price_toman = max(0, int(raw_orig)) if raw_orig not in (None, "", 0, "0") else None
+        if "max_purchases" in body:
+            raw_max = body["max_purchases"]
+            plan.max_purchases = max(1, int(raw_max)) if raw_max not in (None, "", 0, "0") else None
+        if body.get("reset_purchases"):
+            plan.purchases_count = 0
+        if "badge_text" in body:
+            plan.badge_text = str(body.get("badge_text") or "").strip()[:48] or None
+        if "sale_hours" in body:
+            raw_h = body["sale_hours"]
+            plan.sale_ends_at = utcnow() + timedelta(hours=max(1, int(raw_h))) if raw_h not in (None, "", 0, "0") else None
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True})
+
+
+async def handle_get_birthday_config(request: web.Request) -> web.Response:
+    from bot.services.birthday_service import get_birthday_reward_config
+
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        cfg = await get_birthday_reward_config(session)
+    return web.json_response({"ok": True, "config": cfg})
+
+
+async def handle_set_birthday_config(request: web.Request) -> web.Response:
+    from bot.services.birthday_service import set_birthday_reward_config
+
+    require_admin(request)
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        cfg = await set_birthday_reward_config(
+            session,
+            enabled=body.get("enabled"),
+            bonus_downloads=body.get("bonus_downloads"),
+            discount_percent=body.get("discount_percent"),
+            wallet_bonus_toman=body.get("wallet_bonus_toman"),
+            require_paid_order=body.get("require_paid_order"),
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "config": cfg})
 
 
 async def handle_list_coupons(request: web.Request) -> web.Response:

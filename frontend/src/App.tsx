@@ -558,6 +558,7 @@ export function App() {
             }}
             onOpenArchive={() => selectTab("library")}
             onRefreshJobs={loadJobs}
+            onReloadMe={loadMe}
             onNotify={notify}
           />
         )}

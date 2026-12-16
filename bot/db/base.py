@@ -49,6 +49,23 @@ def _sync_additive_columns(sync_conn) -> None:
         if "email" not in cols:
             sync_conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(254)"))
             sync_conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users (email)"))
+    if insp.has_table("subscription_plans"):
+        plan_cols = {c["name"] for c in insp.get_columns("subscription_plans")}
+        if "max_purchases" not in plan_cols:
+            sync_conn.execute(text("ALTER TABLE subscription_plans ADD COLUMN max_purchases INTEGER"))
+        if "purchases_count" not in plan_cols:
+            sync_conn.execute(text("ALTER TABLE subscription_plans ADD COLUMN purchases_count INTEGER NOT NULL DEFAULT 0"))
+        if "badge_text" not in plan_cols:
+            sync_conn.execute(text("ALTER TABLE subscription_plans ADD COLUMN badge_text VARCHAR(48)"))
+        if "original_price_toman" not in plan_cols:
+            sync_conn.execute(text("ALTER TABLE subscription_plans ADD COLUMN original_price_toman INTEGER"))
+        if "sale_ends_at" not in plan_cols:
+            sync_conn.execute(text("ALTER TABLE subscription_plans ADD COLUMN sale_ends_at TIMESTAMP"))
+    if insp.has_table("coupons"):
+        coupon_cols = {c["name"] for c in insp.get_columns("coupons")}
+        if "bound_telegram_id" not in coupon_cols:
+            sync_conn.execute(text("ALTER TABLE coupons ADD COLUMN bound_telegram_id BIGINT"))
+            sync_conn.execute(text("CREATE INDEX IF NOT EXISTS ix_coupons_bound_telegram_id ON coupons (bound_telegram_id)"))
 
 
 async def init_db(engine: AsyncEngine) -> None:

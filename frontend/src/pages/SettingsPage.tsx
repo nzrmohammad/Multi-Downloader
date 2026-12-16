@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, CheckCircle2, Download, Search, Shield, Sliders, Sparkles, User, X } from "lucide-preact";
+import { Check, CheckCircle2, Download, Maximize2, Search, Shield, Sliders, Sparkles, User, X } from "lucide-preact";
 import { loyaltyRingClass } from "../components/BadgeCard";
+import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
 import { AccountSection } from "../components/settings/AccountSection";
 import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { AutomationSection } from "../components/settings/AutomationSection";
@@ -115,6 +116,7 @@ export function SettingsPage(props: Props) {
   const [myInvites, setMyInvites] = useState<AccessInviteItem[]>([]);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
 
   useEffect(() => {
     setSection(initialSection);
@@ -203,7 +205,15 @@ export function SettingsPage(props: Props) {
         >
           {searchOpen ? <X size={14} /> : <Search size={14} />}
         </button>
-        <div class="relative w-16 h-16 mx-auto">
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setAvatarOpen(true);
+          }}
+          aria-label="Zoom avatar"
+          class="group relative w-16 h-16 mx-auto block rounded-full transition active:scale-95"
+        >
           <div class={`w-full h-full rounded-full p-0.5 flex items-center justify-center overflow-hidden shadow-lg ${loyaltyRingClass(me.loyalty?.points || 0)}`}>
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
@@ -216,7 +226,10 @@ export function SettingsPage(props: Props) {
           <span class="avatar-check-pulse absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center">
             <Check size={11} strokeWidth={3} />
           </span>
-        </div>
+          <span class="absolute -top-0.5 -start-0.5 w-5 h-5 rounded-full glass-card border border-[var(--border-subtle)] text-[var(--text-secondary)] flex items-center justify-center opacity-85 group-hover:opacity-100">
+            <Maximize2 size={9} />
+          </span>
+        </button>
 
         <div dir="ltr" class="font-extrabold text-sm flex items-center justify-center gap-1.5 flex-wrap">
           <span>{displayName}</span>
@@ -373,6 +386,13 @@ export function SettingsPage(props: Props) {
           onNotify={onNotify}
         />
       )}
+      <ProfileAvatarModal
+        open={avatarOpen}
+        me={me}
+        lang={lang}
+        photoUrl={photoUrl}
+        onClose={() => setAvatarOpen(false)}
+      />
     </div>
   );
 }

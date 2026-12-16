@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import {
   Activity,
   Award,
+  Cake,
   CheckCircle2,
   Copy,
   Flame,
@@ -58,6 +59,8 @@ export function AccountSection({
   const [qrUrl, setQrUrl] = useState("");
   const [emailInput, setEmailInput] = useState(me.user.email || "");
   const [savingEmail, setSavingEmail] = useState(false);
+  const [bdayInput, setBdayInput] = useState("");
+  const [savingBday, setSavingBday] = useState(false);
   const earnedBadgesCount = userReport ? userReport.badges.filter((b) => b.earned).length : 0;
 
   useEffect(() => {
@@ -78,7 +81,25 @@ export function AccountSection({
       setSavingEmail(false);
     }
   }
+  async function saveBirthday() {
+    if (!bdayInput.trim()) return;
+    setSavingBday(true);
+    try {
+      const res = await api.post<{ message: string }>("/api/user/birthday", { birth_date: bdayInput.trim() });
+      setBdayInput("");
+      hapticNotify("success");
+      onNotify(res.message);
+      onReloadMe();
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setSavingBday(false);
+    }
+  }
+
   const totalBadgesCount = userReport ? userReport.badges.length : 6;
+  const bday = me.birthday;
 
   useEffect(() => {
     if (!showQr) {
@@ -216,6 +237,62 @@ export function AccountSection({
             </div>
             <p class="text-[10.5px] text-[var(--text-secondary)]">{t("setting_email_hint")}</p>
           </form>
+
+          {/* One-Time Jalali Birthday Registration & Countdown */}
+          <div class="px-3 py-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <IosTile color="pink" icon={Cake} size={14} />
+                <span class="font-bold truncate">{t("bday_label")}</span>
+              </div>
+              {bday?.birth_date ? (
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span dir="ltr" class="font-mono font-bold text-[var(--text-primary)]">
+                    {bday.birth_date}
+                  </span>
+                  {bday.is_today ? (
+                    <span class="px-2 py-0.5 rounded-full badge-ig text-[10px] font-extrabold">
+                      {t("bday_today_badge")}
+                    </span>
+                  ) : bday.days_until !== null ? (
+                    <span class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold">
+                      {t("bday_days_left", { days: bday.days_until })}
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <span class="text-[11px] text-[var(--text-secondary)]">{t("bday_not_set")}</span>
+              )}
+            </div>
+            {!bday?.birth_date && (
+              <form
+                class="space-y-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!savingBday) saveBirthday();
+                }}
+              >
+                <div class="flex items-center gap-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={bdayInput}
+                    onInput={(e) => setBdayInput((e.target as HTMLInputElement).value)}
+                    placeholder={t("bday_ph")}
+                    class="input-base rounded-2xl flex-1 py-1.5 px-3 text-left text-xs font-mono"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingBday || !bdayInput.trim()}
+                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 disabled:opacity-50"
+                  >
+                    {t("save_btn")}
+                  </button>
+                </div>
+                <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">{t("bday_save_hint")}</p>
+              </form>
+            )}
+          </div>
         </div>
 
         {me.streak && (

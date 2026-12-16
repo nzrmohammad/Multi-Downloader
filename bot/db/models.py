@@ -75,6 +75,11 @@ class SubscriptionPlan(Base):
     allow_ai_tools: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     priority_queue: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     remove_watermark_footer: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    max_purchases: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    purchases_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    badge_text: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    original_price_toman: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sale_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -153,6 +158,7 @@ class Coupon(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String(48), unique=True, index=True, nullable=False)
+    bound_telegram_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
     discount_percent: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     discount_amount: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_uses: Mapped[int] = mapped_column(Integer, default=100, nullable=False)

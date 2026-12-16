@@ -238,6 +238,24 @@ async def canary_health_loop(session_factory: async_sessionmaker[AsyncSession], 
             logger.warning("canary_health_loop error: %s", exc)
 
 
+async def birthday_sweep_loop(session_factory: async_sessionmaker[AsyncSession], bot: Bot) -> None:
+    """Hourly sweep: award annual Jalali birthday gifts once per user per year."""
+    from bot.services.birthday_service import run_birthday_sweep_once
+
+    while True:
+        try:
+            async with session_factory() as session:
+                rewarded = await run_birthday_sweep_once(session, bot=bot)
+                if rewarded:
+                    await session.commit()
+                    logger.info("birthday_sweep_loop rewarded %d user(s)", rewarded)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("birthday_sweep_loop error: %s", exc)
+        await asyncio.sleep(3600)
+
+
 async def auto_proxy_sync_loop(session_factory: async_sessionmaker[AsyncSession]) -> None:
     """Periodically harvest & health-check free rotating proxies when auto-fetch is enabled."""
     from bot.services.proxy_service import auto_fetch_and_verify_proxies, get_auto_proxy_config

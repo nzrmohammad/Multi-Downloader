@@ -31,6 +31,7 @@ from bot.services.download_orchestrator import build_bot_instance
 from bot.services.scheduler import (
     auto_backup_loop,
     auto_proxy_sync_loop,
+    birthday_sweep_loop,
     canary_health_loop,
     crypto_watcher_loop,
     expiry_loop,
@@ -146,6 +147,7 @@ async def main() -> None:
         asyncio.create_task(scheduled_publisher_loop(session_factory, bot)),
         asyncio.create_task(canary_health_loop(session_factory, bot)),
         asyncio.create_task(auto_proxy_sync_loop(session_factory)),
+        asyncio.create_task(birthday_sweep_loop(session_factory, bot)),
     ]
     try:
         if settings.BOT_UPDATE_MODE == "webhook":

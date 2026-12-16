@@ -54,7 +54,10 @@ export function AccordionGroup({
         </div>
         <div class="flex items-center gap-2 shrink-0">
           {badge && (
-            <span class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${BADGE_CLASS[badgeTone]}`}>
+            <span
+              dir={badge.includes("/") ? "ltr" : undefined}
+              class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${BADGE_CLASS[badgeTone]}`}
+            >
               {badge}
             </span>
           )}

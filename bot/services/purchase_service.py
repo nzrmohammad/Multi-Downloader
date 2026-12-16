@@ -23,11 +23,18 @@ class PurchaseResult:
     expires_at: str | None = None
 
 
-def compute_coupon_discount(plan_price: int, coupon: Coupon | None) -> tuple[int, str | None]:
+def compute_coupon_discount(
+    plan_price: int,
+    coupon: Coupon | None,
+    *,
+    telegram_id: int | None = None,
+) -> tuple[int, str | None]:
     if coupon is None:
         return 0, None
     if not coupon.is_active:
         return 0, "کد تخفیف غیرفعال است."
+    if coupon.bound_telegram_id and telegram_id is not None and coupon.bound_telegram_id != telegram_id:
+        return 0, "این کد تخفیف اختصاصی کاربر دیگری است."
     if coupon.expires_at:
         now = utcnow()
         exp = coupon.expires_at if coupon.expires_at.tzinfo else coupon.expires_at.replace(tzinfo=now.tzinfo)
@@ -56,13 +63,22 @@ async def purchase_subscription(
     if plan is None or not plan.is_active:
         return PurchaseResult(ok=False, message="پلن انتخاب‌شده یافت نشد یا غیرفعال است.")
 
+    if plan.sale_ends_at is not None:
+        now = utcnow()
+        ends = plan.sale_ends_at if plan.sale_ends_at.tzinfo else plan.sale_ends_at.replace(tzinfo=now.tzinfo)
+        if ends <= now:
+            return PurchaseResult(ok=False, message="مهلت فروش این بسته ویژه به پایان رسیده است.")
+
+    if plan.max_purchases is not None and plan.purchases_count >= plan.max_purchases:
+        return PurchaseResult(ok=False, message="ظرفیت فروش این بسته محدود به اتمام رسیده است.")
+
     discount = 0
     applied_coupon: Coupon | None = None
     if coupon_code and coupon_code.strip():
         applied_coupon = await sub_repo.get_coupon(coupon_code)
         if applied_coupon is None:
             return PurchaseResult(ok=False, message="کد تخفیف معتبر نیست.")
-        discount, err = compute_coupon_discount(plan.price_toman, applied_coupon)
+        discount, err = compute_coupon_discount(plan.price_toman, applied_coupon, telegram_id=telegram_id)
         if err:
             return PurchaseResult(ok=False, message=err)
 
@@ -83,6 +99,18 @@ async def purchase_subscription(
             final_amount=final_amount,
             new_balance=wallet.balance,
         )
+
+    if plan.max_purchases is not None:
+        stock_upd = await session.execute(
+            update(SubscriptionPlan)
+            .where(
+                SubscriptionPlan.id == plan.id,
+                SubscriptionPlan.purchases_count < SubscriptionPlan.max_purchases,
+            )
+            .values(purchases_count=SubscriptionPlan.purchases_count + 1)
+        )
+        if stock_upd.rowcount != 1:
+            return PurchaseResult(ok=False, message="ظرفیت فروش این بسته محدود به اتمام رسیده است.")
 
     if applied_coupon is not None:
         cp_upd = await session.execute(

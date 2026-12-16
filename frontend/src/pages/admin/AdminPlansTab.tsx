@@ -1,5 +1,5 @@
-import { useState } from "preact/hooks";
-import { Gift } from "lucide-preact";
+import { useEffect, useState } from "preact/hooks";
+import { Cake, Gift } from "lucide-preact";
 import { IosToggleRow } from "../../components/settings/SettingControls";
 import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
@@ -47,6 +47,24 @@ export function AdminPlansTab({
   const [planSlug, setPlanSlug] = useState("");
   const [planName, setPlanName] = useState("");
   const [planPrice, setPlanPrice] = useState("149000");
+  const [planMaxPurchases, setPlanMaxPurchases] = useState("");
+  const [planBadge, setPlanBadge] = useState("");
+  const [planSaleHours, setPlanSaleHours] = useState("");
+  const [bdayCfg, setBdayCfg] = useState({
+    enabled: true,
+    bonus_downloads: 10,
+    discount_percent: 25,
+    wallet_bonus_toman: 15000,
+  });
+
+  useEffect(() => {
+    api
+      .get<{ ok: boolean; config: typeof bdayCfg }>("/api/admin/birthday-config")
+      .then((res) => {
+        if (res.config) setBdayCfg(res.config);
+      })
+      .catch(() => {});
+  }, []);
 
   const [couponCode, setCouponCode] = useState("");
   const [couponPct, setCouponPct] = useState("20");
@@ -66,9 +84,15 @@ export function AdminPlansTab({
         daily_quota: 0,
         max_quality: "4k",
         max_file_mb: 2000,
+        max_purchases: planMaxPurchases.trim() ? Number(planMaxPurchases) : null,
+        badge_text: planBadge.trim() || null,
+        sale_hours: planSaleHours.trim() ? Number(planSaleHours) : null,
       });
       setPlanSlug("");
       setPlanName("");
+      setPlanMaxPurchases("");
+      setPlanBadge("");
+      setPlanSaleHours("");
       hapticNotify("success");
       onNotify("✅ پلن جدید ساخته شد.");
       await onReload();
@@ -99,20 +123,44 @@ export function AdminPlansTab({
       <div class="glass-card rounded-3xl p-4 space-y-2.5">
         <div class="font-bold text-xs">{t("admin_plans_title")}</div>
         {plans.map((p) => (
-          <div key={p.id} class="inset-box p-2.5 rounded-2xl flex items-center justify-between text-xs">
-            <div>
-              <span class="font-bold">{lang === "en" ? p.slug : p.name_fa}</span> · {fmtToman(p.price_toman, lang)} {t("toman_short")}
+          <div key={p.id} class="inset-box p-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold truncate">
+                {lang === "en" ? p.slug : p.name_fa} · {fmtToman(p.price_toman, lang)} {t("toman_short")}
+              </div>
+              {p.max_purchases != null && (
+                <div class="text-[10.5px] text-[var(--accent)] tabular-nums">
+                  {p.badge_text ? `${p.badge_text} · ` : ""}فروش: {p.purchases_count || 0}/{p.max_purchases}
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await api.post(`/api/admin/plans/${p.id}/toggle`);
-                onReload();
-              }}
-              class={`px-3 py-1 rounded-full font-bold ${p.is_active ? "badge-success" : "badge-danger"}`}
-            >
-              {p.is_active ? (lang === "en" ? "Active" : "فعال") : lang === "en" ? "Off" : "غیرفعال"}
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              {p.max_purchases != null && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.post(`/api/admin/plans/${p.id}/update`, {
+                      max_purchases: (p.max_purchases || 0) + 10,
+                    });
+                    onNotify("✅ ظرفیت +۱۰ افزایش یافت.");
+                    onReload();
+                  }}
+                  class="px-2 py-1 rounded-full badge-accent font-bold text-[10.5px]"
+                >
+                  +۱۰ ظرفیت
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  await api.post(`/api/admin/plans/${p.id}/toggle`);
+                  onReload();
+                }}
+                class={`px-3 py-1 rounded-full font-bold ${p.is_active ? "badge-success" : "badge-danger"}`}
+              >
+                {p.is_active ? (lang === "en" ? "Active" : "فعال") : lang === "en" ? "Off" : "غیرفعال"}
+              </button>
+            </div>
           </div>
         ))}
         <div class="grid grid-cols-3 gap-2 pt-2">
@@ -138,9 +186,77 @@ export function AdminPlansTab({
             placeholder="قیمت ت"
             class="input-base py-2"
           />
+          <input
+            type="number"
+            value={planMaxPurchases}
+            onInput={(e) => setPlanMaxPurchases((e.target as HTMLInputElement).value)}
+            placeholder="سقف تعداد (خالی=نامحدود)"
+            class="input-base py-2 text-[11px]"
+          />
+          <input
+            type="text"
+            value={planBadge}
+            onInput={(e) => setPlanBadge((e.target as HTMLInputElement).value)}
+            placeholder="برچسب (فروش ویژه)"
+            class="input-base py-2 text-[11px]"
+          />
+          <input
+            type="number"
+            value={planSaleHours}
+            onInput={(e) => setPlanSaleHours((e.target as HTMLInputElement).value)}
+            placeholder="مهلت (ساعت)"
+            class="input-base py-2 text-[11px]"
+          />
         </div>
         <button type="button" onClick={createPlan} class="btn-primary py-2">
-          + افزودن پلن
+          + افزودن پلن / بسته محدود
+        </button>
+      </div>
+
+      {/* Birthday Reward Configuration */}
+      <div class="glass-card rounded-3xl p-4 space-y-2.5">
+        <div class="font-bold text-xs flex items-center gap-1.5">
+          <Cake size={14} class="text-[var(--accent)]" />
+          <span>تنظیمات خودکار هدیه تولد</span>
+        </div>
+        <IosToggleRow
+          title="فعال‌سازی هدیه سالروز تولد"
+          checked={bdayCfg.enabled}
+          onToggle={() => setBdayCfg({ ...bdayCfg, enabled: !bdayCfg.enabled })}
+        />
+        <div class="grid grid-cols-3 gap-2">
+          <input
+            type="number"
+            value={bdayCfg.bonus_downloads}
+            onInput={(e) => setBdayCfg({ ...bdayCfg, bonus_downloads: Number((e.target as HTMLInputElement).value || 0) })}
+            placeholder="دانلود هدیه"
+            class="input-base py-1.5 text-xs"
+          />
+          <input
+            type="number"
+            value={bdayCfg.discount_percent}
+            onInput={(e) => setBdayCfg({ ...bdayCfg, discount_percent: Number((e.target as HTMLInputElement).value || 0) })}
+            placeholder="% تخفیف"
+            class="input-base py-1.5 text-xs"
+          />
+          <input
+            type="number"
+            value={bdayCfg.wallet_bonus_toman}
+            onInput={(e) => setBdayCfg({ ...bdayCfg, wallet_bonus_toman: Number((e.target as HTMLInputElement).value || 0) })}
+            placeholder="شارژ هدیه ت"
+            class="input-base py-1.5 text-xs"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            await api.post("/api/admin/birthday-config", bdayCfg);
+            hapticNotify("success");
+            onNotify("🎂 تنظیمات هدیه تولد ذخیره شد.");
+          }}
+          class="btn-secondary w-full py-1.5 text-xs"
+        >
+          ذخیره تنظیمات هدیه تولد
         </button>
       </div>
 

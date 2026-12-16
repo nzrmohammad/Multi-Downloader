@@ -5,20 +5,18 @@
 @font-face {
   font-family: "Vazirmatn";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("../assets/fonts/vazirmatn-arabic.woff2") format("woff2-variations"),
-       url("../assets/fonts/vazirmatn-arabic.woff2") format("woff2");
+  src: url("../assets/fonts/vazirmatn-arabic.woff2") format("woff2");
   unicode-range: U+0600-06FF, U+FB50-FDFF, U+FE70-FEFF, U+0750-077F, U+08A0-08FF, U+200C-200D;
 }
 
 @font-face {
   font-family: "Vazirmatn";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("../assets/fonts/vazirmatn-latin.woff2") format("woff2-variations"),
-       url("../assets/fonts/vazirmatn-latin.woff2") format("woff2");
+  src: url("../assets/fonts/vazirmatn-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -412,6 +410,8 @@ html.reduce-motion .anim-wheel-spin,
 html.reduce-motion .status-dot-pulse,
 html.reduce-motion .status-dot-pulse::after,
 html.reduce-motion .avatar-check-pulse,
+html.reduce-motion .avatar-lightbox-halo,
+html.reduce-motion .avatar-lightbox-ring,
 html.reduce-motion .shop-ribbon-left::after,
 html.reduce-motion .progress-shimmer::after {
   animation: none;
@@ -441,15 +441,23 @@ html.compact .btn-primary {
 html,
 body {
   font-family: var(--app-font, "Vazirmatn"), system-ui, -apple-system, sans-serif;
+  font-synthesis: weight style;
 }
 
 button,
 input,
 select,
 textarea,
+span,
+div,
+p,
+h1,
+h2,
+h3,
+h4,
 input::placeholder,
 textarea::placeholder {
-  font-family: var(--app-font, "Vazirmatn"), system-ui, -apple-system, sans-serif;
+  font-family: inherit;
 }
 
 body {
@@ -488,9 +496,7 @@ body {
     border-radius: 9999px;
     padding: 0.25rem;
     width: 100%;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    display: flex;
     align-items: center;
     gap: 0.2rem;
     overflow: hidden;
@@ -509,16 +515,15 @@ body {
   }
 
   .ios-segment-btn {
+    flex: 1 1 auto;
     min-width: 0;
     border-radius: 9999px;
-    padding: 0.45rem 0.45rem;
-    font-size: 0.72rem;
+    padding: 0.45rem 0.4rem;
+    font-size: 0.71rem;
     font-weight: 700;
     color: var(--text-secondary);
     transition: background-color 180ms ease, color 180ms ease, transform 120ms ease;
     text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -1332,4 +1337,41 @@ html.has-mini-player .scroll-fab-pos {
   background: linear-gradient(90deg, var(--bg-inset) 25%, var(--border-subtle) 50%, var(--bg-inset) 75%);
   background-size: 200% 100%;
   animation: mpShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes mpAvatarHalo {
+  0% {
+    transform: rotate(0deg) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+    opacity: 0.72;
+  }
+}
+
+.avatar-lightbox-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, var(--accent), var(--status-info), var(--status-success), var(--accent));
+  filter: blur(18px);
+  animation: mpAvatarHalo 6s linear infinite;
+}
+
+.avatar-lightbox-ring {
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.avatar-lightbox-ring:active {
+  transform: scale(0.97);
+}
+
+.bday-banner-card {
+  background: linear-gradient(135deg, var(--accent-soft), var(--status-warning-soft));
+  border: 1px solid var(--border-subtle);
 }

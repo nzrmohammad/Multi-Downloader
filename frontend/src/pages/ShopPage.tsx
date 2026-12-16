@@ -2,7 +2,10 @@ import { useState } from "preact/hooks";
 import {
   AlertTriangle,
   Award,
+  CheckCircle2,
+  Clock,
   Crown,
+  Flame,
   Lightbulb,
   Send,
   Sparkles,
@@ -37,12 +40,31 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
   const [tab, setTab] = useState<ShopTab>("plans");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponPreview, setCouponPreview] = useState<{ discount_percent: number; discount_amount: number } | null>(null);
   const [teamMemberId, setTeamMemberId] = useState("");
   const [suggestPlan, setSuggestPlan] = useState<PlanItem | null>(null);
   const [checkoutPlan, setCheckoutPlan] = useState<PlanItem | null>(null);
   const [confirmAddon, setConfirmAddon] = useState<AddonPackItem | null>(null);
   const [topupOpen, setTopupOpen] = useState(false);
+  const [topupPrefill, setTopupPrefill] = useState<number | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+
+  function calcFinalPrice(plan: PlanItem): number {
+    let disc = 0;
+    if (couponPreview) {
+      disc = couponPreview.discount_amount || 0;
+      if (couponPreview.discount_percent > 0) {
+        disc = Math.max(disc, Math.floor((plan.price_toman * couponPreview.discount_percent) / 100));
+      }
+      disc = Math.min(plan.price_toman, Math.max(0, disc));
+    }
+    const loyaltyPct = me.loyalty?.discount_percent || 0;
+    if (loyaltyPct > 0 && plan.price_toman > disc) {
+      const loyDisc = Math.floor(((plan.price_toman - disc) * loyaltyPct) / 100);
+      disc = Math.min(plan.price_toman, disc + loyDisc);
+    }
+    return Math.max(0, plan.price_toman - disc);
+  }
 
   function handleSelectPlan(plan: PlanItem) {
     hapticImpact("light");
@@ -53,13 +75,34 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
     }
   }
 
-  function applyCouponCode(codeRaw: string) {
+  async function applyCouponCode(codeRaw: string) {
     const clean = codeRaw.trim().toUpperCase();
     if (!clean) return;
-    setCouponInput(clean);
-    setAppliedCoupon(clean);
-    hapticNotify("success");
-    onNotify(t("shop_coupon_applied_toast", { code: clean }));
+    setBusy(true);
+    try {
+      const res = await api.post<{
+        code: string;
+        discount_percent: number;
+        discount_amount: number;
+      }>("/api/user/coupons/preview", { coupon_code: clean });
+      setCouponInput(res.code);
+      setAppliedCoupon(res.code);
+      setCouponPreview({
+        discount_percent: res.discount_percent,
+        discount_amount: res.discount_amount,
+      });
+      hapticNotify("success");
+      onNotify(
+        res.discount_percent > 0
+          ? t("shop_coupon_verified", { pct: res.discount_percent })
+          : t("shop_coupon_applied_toast", { code: res.code }),
+      );
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function buyPlan(planId: number) {
@@ -140,7 +183,9 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
     }
   }
 
-  const shortfall = checkoutPlan ? Math.max(0, checkoutPlan.price_toman - me.wallet.balance) : 0;
+  const checkoutPayable = checkoutPlan ? calcFinalPrice(checkoutPlan) : 0;
+  const shortfall = checkoutPlan ? Math.max(0, checkoutPayable - me.wallet.balance) : 0;
+  const quickSavedCoupon = me.birthday?.today_coupon || me.streak?.latest_coupon || null;
 
   return (
     <div class="space-y-3.5">
@@ -154,6 +199,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
           type="button"
           onClick={() => {
             hapticImpact("light");
+            setTopupPrefill(undefined);
             setTopupOpen(true);
           }}
           class="text-xs font-bold text-[var(--text-secondary)] hover:opacity-80"
@@ -196,15 +242,91 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
 
       {tab === "plans" && (
         <div class="space-y-3">
+          {/* Coupon Input Row + Apply Pill (above plans for instant live discount preview) */}
+          <div class="glass-card rounded-3xl p-3 space-y-2">
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                dir={couponInput ? "ltr" : undefined}
+                value={couponInput}
+                onInput={(e) => setCouponInput((e.target as HTMLInputElement).value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && couponInput.trim()) {
+                    applyCouponCode(couponInput);
+                  }
+                }}
+                placeholder={t("shop_coupon_ph")}
+                class={`input-base rounded-2xl flex-1 text-xs text-start ${couponInput ? "font-mono" : ""}`}
+              />
+              {appliedCoupon ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedCoupon("");
+                    setCouponInput("");
+                    setCouponPreview(null);
+                  }}
+                  class="px-3 py-2.5 rounded-full badge-danger font-bold text-xs flex items-center gap-1 shrink-0"
+                >
+                  <X size={13} />
+                  <span>{appliedCoupon}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!couponInput.trim() || busy}
+                  onClick={() => applyCouponCode(couponInput)}
+                  class="btn-teal-action px-4 py-2.5 rounded-full font-extrabold text-xs flex items-center gap-1 shrink-0 disabled:opacity-50"
+                >
+                  <Zap size={13} />
+                  <span>{t("shop_coupon_apply")}</span>
+                </button>
+              )}
+            </div>
+
+            {quickSavedCoupon && !appliedCoupon && (
+              <div class="inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                <span class="flex items-center gap-1.5 font-bold truncate">
+                  <Ticket size={13} class="text-status-danger shrink-0" />
+                  <code dir="ltr" class="font-mono truncate">{quickSavedCoupon}</code>
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => applyCouponCode(quickSavedCoupon)}
+                  class="px-3 py-1 rounded-full badge-accent font-extrabold shrink-0"
+                >
+                  {t("shop_coupon_use")}
+                </button>
+              </div>
+            )}
+          </div>
+
           {me.plans.map((p, idx) => {
-            const ribbon = idx === 0 ? t("shop_badge_value") : idx === 1 ? t("shop_badge_popular") : null;
+            const isCurrent = me.entitlements.is_paid && (me.entitlements.plan_name === p.name_fa || me.entitlements.plan_name === p.name_en);
+            const hasLimit = typeof p.max_purchases === "number" && p.max_purchases > 0;
+            const remaining = hasLimit ? Math.max(0, (p.max_purchases || 0) - (p.purchases_count || 0)) : null;
+            const soldOut = hasLimit && remaining === 0;
+            const saleLeftMs = p.sale_ends_at ? new Date(p.sale_ends_at).getTime() - Date.now() : null;
+            const saleExpired = saleLeftMs !== null && saleLeftMs <= 0;
+            const isUnavailable = soldOut || saleExpired;
+            const saleHours = saleLeftMs && saleLeftMs > 0 ? Math.ceil(saleLeftMs / 3600000) : null;
+            const finalPrice = calcFinalPrice(p);
+            const compareAt = p.original_price_toman && p.original_price_toman > finalPrice
+              ? p.original_price_toman
+              : finalPrice < p.price_toman
+                ? p.price_toman
+                : null;
+            const ribbon = p.badge_text || (hasLimit ? t("shop_limited_badge") : idx === 0 ? t("shop_badge_value") : idx === 1 ? t("shop_badge_popular") : null);
             const englishTitle = p.name_en || p.name_fa;
+            const stockPct = hasLimit ? Math.min(100, Math.round(((p.purchases_count || 0) / (p.max_purchases || 1)) * 100)) : 0;
+
             return (
               <div key={p.id} class={`relative overflow-hidden glass-card rounded-3xl p-4 space-y-3 ${ribbon ? "pt-6" : ""}`}>
                 {/* Top-Left Corner Ribbon Badge */}
                 {ribbon && (
-                  <div class={`shop-ribbon-left ${idx === 0 ? "shop-ribbon-value" : "shop-ribbon-popular"}`}>
-                    <Sparkles size={10} />
+                  <div class={`shop-ribbon-left ${hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"}`}>
+                    {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
                     <span>{ribbon}</span>
                   </div>
                 )}
@@ -214,18 +336,63 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   <div class="font-extrabold text-sm flex items-center gap-1.5 min-w-0">
                     <Award size={16} class="text-status-warning shrink-0" />
                     <span class="truncate">{englishTitle}</span>
+                    {isCurrent && (
+                      <span dir="auto" class="px-2 py-0.5 rounded-full badge-success text-[9.5px] font-extrabold shrink-0 inline-flex items-center gap-0.5">
+                        <CheckCircle2 size={10} />
+                        <span>{t("shop_current_plan")}</span>
+                      </span>
+                    )}
                   </div>
-                  <div dir="rtl" class="shrink-0">
-                    <span class="font-extrabold text-base text-[var(--accent)]">
-                      {fmtToman(p.price_toman, lang)}
-                    </span>{" "}
-                    <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
+                  <div dir="rtl" class="shrink-0 text-end">
+                    {compareAt && (
+                      <div class="text-[10px] text-[var(--text-secondary)] line-through tabular-nums">
+                        {fmtToman(compareAt, lang)}
+                      </div>
+                    )}
+                    <div>
+                      <span class="font-extrabold text-base text-[var(--accent)] tabular-nums">
+                        {fmtToman(finalPrice, lang)}
+                      </span>{" "}
+                      <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
+                    </div>
                   </div>
                 </div>
 
                 <p class="text-[11px] text-[var(--text-secondary)]">
                   {lang === "en" ? p.description_en || p.description_fa : p.description_fa}
                 </p>
+
+                {(hasLimit || saleHours !== null) && (
+                  <div class="inset-box rounded-2xl px-3 py-2 space-y-1.5 text-[10.5px]">
+                    <div class="flex items-center justify-between gap-2 font-bold">
+                      {hasLimit && (
+                        <span class={soldOut ? "text-status-danger" : (remaining || 0) <= 3 ? "text-status-warning" : "text-[var(--accent)]"}>
+                          {soldOut
+                            ? t("shop_sold_out")
+                            : t("shop_stock_left", { left: remaining || 0, total: p.max_purchases || 0 })}
+                        </span>
+                      )}
+                      {saleHours !== null && (
+                        <span class="text-status-warning inline-flex items-center gap-1 tabular-nums">
+                          <Clock size={11} />
+                          <span>
+                            {saleHours >= 48
+                              ? t("shop_days_left", { days: Math.ceil(saleHours / 24) })
+                              : t("shop_time_left", { hours: saleHours })}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    {hasLimit && (
+                      <div class="h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                        <div
+                          class="h-full rounded-full bg-[var(--accent)] transition-all"
+                          style={{ width: `${stockPct}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div class="soft-grid-2 text-[11px]">
                   <div>
@@ -250,85 +417,35 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   </div>
                 </div>
 
-                {(p.allow_private_ig || p.priority_queue) && (
-                  <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
+                {(p.allow_private_ig || p.priority_queue || p.allow_ai_tools || p.allow_playlist) && (
+                  <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
                     {p.allow_private_ig && (
-                      <span class="px-2.5 py-1 rounded-xl badge-ig text-center truncate">
-                        IG Private
-                      </span>
+                      <span class="px-2.5 py-1 rounded-xl badge-ig">IG Private</span>
                     )}
                     {p.priority_queue && (
-                      <span class="px-2.5 py-1 rounded-xl badge-warning text-center truncate">
-                        VIP Queue
-                      </span>
+                      <span class="px-2.5 py-1 rounded-xl badge-warning">VIP Queue</span>
+                    )}
+                    {p.allow_ai_tools && (
+                      <span class="px-2.5 py-1 rounded-xl badge-accent">AI Tools</span>
+                    )}
+                    {p.allow_playlist && (
+                      <span class="px-2.5 py-1 rounded-xl badge-info">Playlist + Convert</span>
                     )}
                   </div>
                 )}
 
                 <button
                   type="button"
+                  disabled={isUnavailable}
                   onClick={() => handleSelectPlan(p)}
-                  class="btn-teal-action py-2.5 rounded-full w-full font-extrabold text-xs flex items-center justify-center gap-1.5"
+                  class="btn-teal-action py-2.5 rounded-full w-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45"
                 >
                   <Store size={14} />
-                  <span>{t("shop_buy_now")}</span>
+                  <span>{isUnavailable ? t("shop_sold_out") : t("shop_buy_now")}</span>
                 </button>
               </div>
             );
           })}
-
-          {/* Coupon Input Row + Apply Pill */}
-          <div class="glass-card rounded-3xl p-3 flex items-center gap-2">
-            <input
-              type="text"
-              dir={couponInput ? "ltr" : undefined}
-              value={couponInput}
-              onInput={(e) => setCouponInput((e.target as HTMLInputElement).value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && couponInput.trim()) {
-                  applyCouponCode(couponInput);
-                }
-              }}
-              placeholder={t("shop_coupon_ph")}
-              class={`input-base rounded-2xl flex-1 text-xs text-start ${couponInput ? "font-mono" : ""}`}
-            />
-            <button
-              type="button"
-              disabled={!couponInput.trim()}
-              onClick={() => applyCouponCode(couponInput)}
-              class="btn-teal-action px-4 py-2.5 rounded-full font-extrabold text-xs flex items-center gap-1 shrink-0 disabled:opacity-50"
-            >
-              <Zap size={13} />
-              <span>{t("shop_coupon_apply")}</span>
-            </button>
-          </div>
-
-          {/* Saved Streak / Lucky Coupon Quick-Use Card */}
-          {me.streak?.latest_coupon && (
-            <div class="space-y-1.5 pt-0.5">
-              <div class="text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1.5 px-1">
-                <Ticket size={13} class="text-status-danger" />
-                <span>{t("shop_lucky_coupons_title")}</span>
-              </div>
-              <div class="glass-card rounded-3xl p-3 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div dir="ltr" class="font-mono font-extrabold text-xs flex items-center gap-1.5 truncate">
-                    <Ticket size={13} class="text-status-danger shrink-0" />
-                    <span class="truncate">{me.streak.latest_coupon}</span>
-                  </div>
-                  <div class="text-[11px] font-bold text-status-success mt-0.5">30% {lang === "en" ? "OFF" : "تخفیف"}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => applyCouponCode(me.streak!.latest_coupon!)}
-                  class="btn-teal-action px-4 py-2 rounded-full font-extrabold text-xs flex items-center gap-1 shrink-0"
-                >
-                  <Zap size={12} />
-                  <span>{t("shop_coupon_use")}</span>
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -539,9 +656,16 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               )}
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-[var(--text-secondary)]">{t("invoice_payable_row")}</span>
-                <span class="font-extrabold text-sm text-status-success tabular-nums">
-                  {fmtToman(checkoutPlan.price_toman, lang)} {t("toman")}
-                </span>
+                <div class="text-end">
+                  {checkoutPayable < checkoutPlan.price_toman && (
+                    <span class="text-[10.5px] text-[var(--text-secondary)] line-through me-1.5 tabular-nums">
+                      {fmtToman(checkoutPlan.price_toman, lang)}
+                    </span>
+                  )}
+                  <span class="font-extrabold text-sm text-status-success tabular-nums">
+                    {fmtToman(checkoutPayable, lang)} {t("toman")}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -572,13 +696,14 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 <button
                   type="button"
                   onClick={() => {
+                    setTopupPrefill(shortfall);
                     setCheckoutPlan(null);
                     setTopupOpen(true);
                   }}
                   class="btn-emerald-instant w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5"
                 >
                   <Wallet size={14} />
-                  <span>{t("invoice_topup_cta")}</span>
+                  <span>{t("shop_topup_shortfall", { amount: `${fmtToman(shortfall, lang)} ${t("toman")}` })}</span>
                 </button>
               ) : (
                 <button
@@ -651,6 +776,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               <button
                 type="button"
                 onClick={() => {
+                  setTopupPrefill(Math.max(0, confirmAddon.price_toman - me.wallet.balance));
                   setConfirmAddon(null);
                   setTopupOpen(true);
                 }}
@@ -678,6 +804,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
         open={topupOpen}
         me={me}
         lang={lang}
+        initialAmount={topupPrefill}
         onClose={() => setTopupOpen(false)}
         onReloadMe={onReloadMe}
         onNotify={onNotify}

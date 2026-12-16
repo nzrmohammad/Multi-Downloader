@@ -93,8 +93,29 @@ export interface PlanItem {
   daily_quota: number;
   max_file_mb: number;
   max_quality: string;
+  allow_playlist?: boolean;
+  allow_format_convert?: boolean;
   allow_private_ig: boolean;
+  allow_ai_tools?: boolean;
   priority_queue: boolean;
+  max_purchases?: number | null;
+  purchases_count?: number;
+  remaining_stock?: number | null;
+  badge_text?: string | null;
+  original_price_toman?: number | null;
+  sale_ends_at?: string | null;
+}
+
+export interface BirthdayInfo {
+  birth_date: string | null;
+  days_until: number | null;
+  is_today: boolean;
+  reward_enabled: boolean;
+  gift_claimed: boolean;
+  bonus_downloads: number;
+  discount_percent: number;
+  wallet_bonus_toman: number;
+  today_coupon: string | null;
 }
 
 export interface ProviderItem {
@@ -254,6 +275,7 @@ export interface MePayload {
   referral?: ReferralSummary;
   loyalty?: LoyaltyInfo;
   streak?: StreakInfo;
+  birthday?: BirthdayInfo;
   team_members?: TeamMemberItem[];
   system_status?: {
     maintenance_mode: boolean;
