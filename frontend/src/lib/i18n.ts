@@ -510,7 +510,7 @@ const FA = {
   profile_quick_topup: "شارژ سریع کیف پول",
   dash_recent_title: "آخرین دانلودهای شما",
   dash_services_all: "همه سرویس‌ها",
-  dash_shortcut_story: "@استوری اینستاگرام",
+  dash_shortcut_story: "استوری اینستاگرام",
   dash_shortcut_music: "جستجوی موزیک",
   dash_low_quota_cta: "سهمیه امروز رو به اتمام است · ارتقای سریع",
   lib_clear_filters: "پاک کردن فیلترها",
@@ -613,6 +613,9 @@ const FA = {
   setting_email_ph: "name@example.com",
   setting_email_saved: "✅ ایمیل با موفقیت ذخیره شد.",
   setting_email_hint: "برای ورود خارج از تلگرام و بازیابی حساب کاربرد دارد.",
+  dash_quota_header: "وضعیت اشتراک و سهمیه",
+  dash_ai_badge: "۴ ابزار",
+  dash_view_all: "مشاهده همه",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -1116,7 +1119,7 @@ const EN: Record<keyof typeof FA, string> = {
   profile_quick_topup: "Quick Top Up",
   dash_recent_title: "Recent Downloads",
   dash_services_all: "All Services",
-  dash_shortcut_story: "@IG Story",
+  dash_shortcut_story: "IG Story",
   dash_shortcut_music: "Music Search",
   dash_low_quota_cta: "Daily quota running low · Upgrade",
   lib_clear_filters: "Reset Filters",
@@ -1216,6 +1219,9 @@ const EN: Record<keyof typeof FA, string> = {
   setting_email_ph: "name@example.com",
   setting_email_saved: "✅ Email saved successfully.",
   setting_email_hint: "Used for standalone login & account recovery.",
+  dash_quota_header: "Subscription & Quota",
+  dash_ai_badge: "4 Tools",
+  dash_view_all: "View All",
 };
 
 export type TranslationKey = keyof typeof FA;

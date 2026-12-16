@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import {
   Activity,
   AlertTriangle,
+  AtSign,
   CheckSquare,
   ClipboardPaste,
   Download,
@@ -49,6 +50,7 @@ interface Props {
   onOpenShop?: () => void;
   onOpenHealth?: () => void;
   onOpenReferral?: () => void;
+  onOpenArchive?: () => void;
   onRefreshJobs: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -64,6 +66,7 @@ export function HomePage({
   onOpenShop,
   onOpenHealth,
   onOpenReferral,
+  onOpenArchive,
   onRefreshJobs,
   onNotify,
 }: Props) {
@@ -344,7 +347,9 @@ export function HomePage({
                 </span>
                 <span class="whitespace-nowrap">{t("dash_ai_card")}</span>
               </span>
-              <span class={`w-2 h-2 rounded-full shrink-0 ${me.entitlements.allow_ai_tools ? "bg-status-info" : "bg-status-warning"}`} />
+              <span class={`shrink-0 px-2 py-0.5 rounded-full text-[9.5px] font-bold ${me.entitlements.allow_ai_tools ? "badge-info" : "badge-warning"}`}>
+                {t("dash_ai_badge")}
+              </span>
             </button>
           )}
         </div>
@@ -368,11 +373,13 @@ export function HomePage({
       />
 
       {/* Hero Card: Link Downloader + Direct Music Search */}
-      <div class="relative overflow-hidden glass-card rounded-3xl p-4 shadow-xl">
-        <div
-          class="ambient-orb pointer-events-none absolute -top-16 -left-16 h-44 w-44 rounded-full blur-3xl transition-colors duration-500"
-          style={{ background: activeColor }}
-        />
+      <div class="relative overflow-hidden glass-card rounded-3xl p-4">
+        {hint && (
+          <div
+            class="ambient-orb pointer-events-none absolute -top-16 -left-16 h-40 w-40 rounded-full blur-3xl transition-colors duration-500"
+            style={{ background: activeColor }}
+          />
+        )}
 
         <div class="relative space-y-3">
           <div class="ios-segment-track">
@@ -452,31 +459,6 @@ export function HomePage({
                 </button>
               </div>
 
-              {/* Quick Format Shortcuts Strip */}
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setUrl("@");
-                    urlInputRef.current?.focus();
-                  }}
-                  class="px-2.5 py-1 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"
-                >
-                  {t("dash_shortcut_story")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setMode("music");
-                  }}
-                  class="px-2.5 py-1 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"
-                >
-                  🎵 {t("dash_shortcut_music")}
-                </button>
-              </div>
-
               {isIgHandle && (
                 <button
                   type="button"
@@ -527,7 +509,7 @@ export function HomePage({
                 onClick={() => analyzeUrl()}
                 class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                   !url.trim()
-                    ? "inset-box text-[var(--text-secondary)]"
+                    ? "badge-accent border border-[var(--accent)]/25 opacity-85"
                     : "text-[var(--text-on-accent)] shadow-lg"
                 }`}
                 style={url.trim() ? { backgroundColor: activeColor } : undefined}
@@ -536,23 +518,20 @@ export function HomePage({
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
               </button>
 
-              <div class="flex items-center gap-1.5 pt-1">
-                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5">
-                  {me.providers.slice(0, 6).map((p) => (
-                    <span
-                      key={p.platform_id}
-                      class={`shrink-0 text-[10.5px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-inset)]/60 ${
-                        p.is_enabled ? "opacity-95" : "opacity-40 line-through"
-                      }`}
-                    >
-                      <span
-                        class="inline-block w-1.5 h-1.5 rounded-full me-1.5"
-                        style={{ backgroundColor: p.accent_color }}
-                      />
-                      {p.display_name}
-                    </span>
-                  ))}
-                </div>
+              {/* Clean 2-Col Quick Shortcut & Service Health Row */}
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setUrl("@");
+                    urlInputRef.current?.focus();
+                  }}
+                  class="py-2 px-2.5 rounded-full inset-box text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)] flex items-center justify-center gap-1.5 min-w-0 transition"
+                >
+                  <AtSign size={13} class="text-brand-ig shrink-0" />
+                  <span class="truncate">{t("dash_shortcut_story")}</span>
+                </button>
                 {onOpenHealth && (
                   <button
                     type="button"
@@ -560,10 +539,13 @@ export function HomePage({
                       hapticImpact("light");
                       onOpenHealth();
                     }}
-                    class="shrink-0 text-[10.5px] px-2.5 py-1 rounded-full badge-info font-bold flex items-center gap-1 shadow-sm"
+                    class="py-2 px-2.5 rounded-full badge-info text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0 transition"
                   >
-                    <Activity size={11} />
-                    <span>{t("dash_services_all")}</span>
+                    <Activity size={13} class="shrink-0" />
+                    <span class="truncate">{t("dash_services_all")}</span>
+                    <span class="px-1.5 py-0.5 rounded-full bg-[var(--bg-card)] text-[9.5px] font-extrabold tabular-nums shrink-0">
+                      {me.providers.filter((p) => p.is_enabled).length}
+                    </span>
                   </button>
                 )}
               </div>
@@ -946,6 +928,7 @@ export function HomePage({
         cancellingUid={cancellingUid}
         activeColor={activeColor}
         onCancelJob={cancelQueuedJob}
+        onOpenArchive={onOpenArchive}
         onNotify={onNotify}
       />
     </div>

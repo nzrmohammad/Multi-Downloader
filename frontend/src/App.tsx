@@ -505,6 +505,7 @@ export function App() {
               setAccountSection("account");
               selectTab("account");
             }}
+            onOpenArchive={() => selectTab("library")}
             onRefreshJobs={loadJobs}
             onNotify={notify}
           />

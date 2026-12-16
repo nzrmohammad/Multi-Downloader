@@ -50,12 +50,14 @@ async def main() -> None:
     )
     logger = logging.getLogger("bot.main")
 
-    if settings.DATABASE_URL.startswith("sqlite"):
+    if ":memory:" in settings.DATABASE_URL:
         engine, session_factory = create_engine_and_session(settings.DATABASE_URL)
         await init_db(engine)
     else:
         await upgrade_head()
         engine, session_factory = create_engine_and_session(settings.DATABASE_URL)
+        # Ensure any newly added columns on legacy pre-squash DBs also exist
+        await init_db(engine)
 
     # Sync discovered downloader plugins & default plans
     registry = get_registry()

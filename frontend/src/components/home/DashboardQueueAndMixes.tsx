@@ -1,10 +1,11 @@
 import { useState } from "preact/hooks";
-import { Send, X } from "lucide-preact";
+import { History, Send, X } from "lucide-preact";
 import { api } from "../../lib/api";
 import { cleanMediaTitle, fmtBytes } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { CommunityMixItem, DownloadJobItem } from "../../types";
+import { IosTile } from "../IosTile";
 
 const STATUS_KEYS = {
   queued: "status_queued",
@@ -23,6 +24,7 @@ interface Props {
   cancellingUid: string | null;
   activeColor: string;
   onCancelJob: (jobUid: string) => void;
+  onOpenArchive?: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -36,6 +38,7 @@ export function DashboardQueueAndMixes({
   cancellingUid,
   activeColor,
   onCancelJob,
+  onOpenArchive,
   onNotify,
 }: Props) {
   const t = createT(lang);
@@ -143,7 +146,24 @@ export function DashboardQueueAndMixes({
         </div>
       ) : recentJobs.length > 0 && (
         <div class="glass-card rounded-3xl p-4 space-y-2.5">
-          <div class="font-bold text-xs text-[var(--text-secondary)]">{t("dash_recent_title")}</div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-xs flex items-center gap-2">
+              <IosTile color="blue" icon={History} size={13} />
+              <span>{t("dash_recent_title")}</span>
+            </div>
+            {onOpenArchive && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  onOpenArchive();
+                }}
+                class="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full badge-accent"
+              >
+                {t("dash_view_all")}
+              </button>
+            )}
+          </div>
           <div class="space-y-1.5">
             {recentJobs.slice(0, 3).map((job) => (
               <div key={job.job_uid} dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2.5 text-xs">

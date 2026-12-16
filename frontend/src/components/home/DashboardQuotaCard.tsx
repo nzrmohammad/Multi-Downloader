@@ -28,7 +28,7 @@ export function DashboardQuotaCard({ me, lang, onOpenShop }: Props) {
       <div class="flex items-center justify-between text-xs font-bold">
         <div class="flex items-center gap-2">
           <IosTile color="cyan" icon={Zap} size={14} />
-          <span>{me.entitlements.plan_name}</span>
+          <span>{t("dash_quota_header")}</span>
         </div>
         <div class="flex items-center gap-1.5">
           {me.streak && me.streak.days > 0 && (

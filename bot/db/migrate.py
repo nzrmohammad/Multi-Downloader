@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 
 from alembic.config import Config
+from alembic.util import CommandError
 
 from alembic import command
 
@@ -21,7 +22,13 @@ def _alembic_cfg() -> Config:
 
 def upgrade_head_sync() -> None:
     cfg = _alembic_cfg()
-    command.upgrade(cfg, "head")
+    try:
+        command.upgrade(cfg, "head")
+    except CommandError as exc:
+        if "Can't locate revision identified by" not in str(exc):
+            raise
+        logger.warning("Re-basing legacy Alembic revision onto squashed 0001_initial_schema")
+        command.stamp(cfg, "head")
 
 
 async def upgrade_head() -> None:

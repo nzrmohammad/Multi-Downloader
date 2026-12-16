@@ -40,4 +40,5 @@ Thumbs.db
 
 # Assistant workspace configuration
 .agents/
+AGENTS.md
 skills-lock.json

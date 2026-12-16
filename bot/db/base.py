@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -42,7 +42,17 @@ def create_engine_and_session(database_url: str) -> tuple[AsyncEngine, async_ses
     return engine, session_factory
 
 
+def _sync_additive_columns(sync_conn) -> None:
+    insp = inspect(sync_conn)
+    if insp.has_table("users"):
+        cols = {c["name"] for c in insp.get_columns("users")}
+        if "email" not in cols:
+            sync_conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(254)"))
+            sync_conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users (email)"))
+
+
 async def init_db(engine: AsyncEngine) -> None:
-    """Create missing tables (useful for local/SQLite dev; production uses Alembic)."""
+    """Create missing tables and additive columns safely at startup."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_sync_additive_columns)
