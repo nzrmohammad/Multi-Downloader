@@ -1,8 +1,105 @@
-export const ACCENT_SWATCHES = [
+export interface AccentSwatch {
+  id: string;
+  hex: string;
+  soft: string;
+  label_fa: string;
+  label_en: string;
+}
+
+export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
   { id: "indigo", hex: "#6366f1", soft: "rgba(99, 102, 241, 0.16)", label_fa: "بنفش نیلی", label_en: "Indigo" },
   { id: "ocean", hex: "#0284c7", soft: "rgba(2, 132, 199, 0.16)", label_fa: "آبی اقیانوسی", label_en: "Ocean Blue" },
   { id: "emerald", hex: "#10b981", soft: "rgba(16, 185, 129, 0.16)", label_fa: "سبز زمردی", label_en: "Emerald" },
   { id: "rose", hex: "#f43f5e", soft: "rgba(244, 63, 94, 0.16)", label_fa: "رز قرمز", label_en: "Rose" },
   { id: "amber", hex: "#f59e0b", soft: "rgba(245, 158, 11, 0.16)", label_fa: "کهربایی طلایی", label_en: "Amber Gold" },
   { id: "pink", hex: "#ec4899", soft: "rgba(236, 72, 153, 0.16)", label_fa: "صورتی نئون", label_en: "Neon Pink" },
-] as const;
+];
+
+export type SkinId = "default" | "aurora" | "amoled" | "sunset";
+export type CardStyleId = "glass" | "solid" | "outline";
+export type FontId = "vazirmatn" | "handwriting" | "display";
+export type DensityId = "normal" | "compact";
+export type TextScaleId = "sm" | "md" | "lg";
+
+export interface PresetOption<T extends string> {
+  id: T;
+  className?: string;
+  label_fa: string;
+  label_en: string;
+}
+
+/** Add new background theme skins here + corresponding `.skin-<id>` block in tokens.css */
+export const THEME_SKINS: readonly PresetOption<SkinId>[] = [
+  { id: "default", label_fa: "پیش‌فرض", label_en: "Default" },
+  { id: "aurora", className: "skin-aurora", label_fa: "شفق (Aurora)", label_en: "Aurora Mesh" },
+  { id: "amoled", className: "skin-amoled", label_fa: "AMOLED خالص", label_en: "Pure AMOLED" },
+  { id: "sunset", className: "skin-sunset", label_fa: "غروب", label_en: "Warm Sunset" },
+];
+
+export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [
+  { id: "glass", label_fa: "شیشه‌ای", label_en: "Glass Blur" },
+  { id: "solid", className: "card-solid", label_fa: "تخت سریع", label_en: "Crisp Solid" },
+  { id: "outline", className: "card-outline", label_fa: "حاشیه نئون", label_en: "Neon Border" },
+];
+
+export const FONT_OPTIONS: readonly PresetOption<FontId>[] = [
+  { id: "vazirmatn", label_fa: "وزیرمتن", label_en: "Vazirmatn" },
+  { id: "handwriting", className: "font-handwriting", label_fa: "دستخط", label_en: "Handwriting" },
+  { id: "display", className: "font-display", label_fa: "نمایشی", label_en: "Display" },
+];
+
+export const DENSITY_OPTIONS: readonly PresetOption<DensityId>[] = [
+  { id: "normal", label_fa: "استاندارد", label_en: "Standard" },
+  { id: "compact", className: "compact", label_fa: "فشرده", label_en: "Compact" },
+];
+
+export const TEXT_SCALES: readonly PresetOption<TextScaleId>[] = [
+  { id: "sm", className: "scale-sm", label_fa: "کوچک", label_en: "Small" },
+  { id: "md", label_fa: "معمولی", label_en: "Medium" },
+  { id: "lg", className: "scale-lg", label_fa: "بزرگ", label_en: "Large" },
+];
+
+const MANAGED_CLASSES = [
+  "dark",
+  "light",
+  "reduce-motion",
+  ...THEME_SKINS.map((s) => s.className).filter(Boolean),
+  ...CARD_STYLES.map((c) => c.className).filter(Boolean),
+  ...FONT_OPTIONS.map((f) => f.className).filter(Boolean),
+  ...DENSITY_OPTIONS.map((d) => d.className).filter(Boolean),
+  ...TEXT_SCALES.map((t) => t.className).filter(Boolean),
+] as string[];
+
+export function applyDocumentTheme(opts: {
+  theme: "dark" | "light";
+  accent: string;
+  font: FontId;
+  density: DensityId;
+  skin: SkinId;
+  cardStyle: CardStyleId;
+  textScale: TextScaleId;
+  reduceMotion: boolean;
+  lang: "fa" | "en";
+}): void {
+  const root = document.documentElement;
+  root.dir = opts.lang === "en" ? "ltr" : "rtl";
+  root.lang = opts.lang;
+  root.classList.remove(...MANAGED_CLASSES);
+  root.classList.add(opts.theme);
+
+  const selected = [
+    FONT_OPTIONS.find((x) => x.id === opts.font)?.className,
+    DENSITY_OPTIONS.find((x) => x.id === opts.density)?.className,
+    THEME_SKINS.find((x) => x.id === opts.skin)?.className,
+    CARD_STYLES.find((x) => x.id === opts.cardStyle)?.className,
+    TEXT_SCALES.find((x) => x.id === opts.textScale)?.className,
+  ];
+  for (const cls of selected) {
+    if (cls) root.classList.add(cls);
+  }
+  if (opts.reduceMotion) root.classList.add("reduce-motion");
+
+  const swatch = ACCENT_SWATCHES.find((s) => s.hex === opts.accent) || ACCENT_SWATCHES[0];
+  root.style.setProperty("--accent", swatch.hex);
+  root.style.setProperty("--accent-soft", swatch.soft);
+}

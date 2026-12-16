@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import {
   CheckCircle2,
+  FileText,
   Gift,
   PhoneCall,
   Plus,
@@ -11,6 +12,7 @@ import {
   Zap,
 } from "lucide-preact";
 import { IosTile } from "../components/IosTile";
+import { SegmentedBar } from "../components/settings/SettingControls";
 import { GiftModal } from "../components/wallet/GiftModal";
 import { TopupModal } from "../components/wallet/TopupModal";
 import { TransferModal } from "../components/wallet/TransferModal";
@@ -20,6 +22,8 @@ import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { MePayload } from "../types";
 
+type LedgerFilter = "all" | "topup" | "purchase" | "transfer";
+
 interface Props {
   me: MePayload;
   lang: Lang;
@@ -27,12 +31,17 @@ interface Props {
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
+const TOPUP_KINDS = new Set(["topup", "crypto", "stars", "wheel", "referral", "gift_received"]);
+const TRANSFER_KINDS = new Set(["transfer_in", "transfer_out", "gift_sent", "gift_drop"]);
+
 export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
   const t = createT(lang);
   const [topupOpen, setTopupOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
 
+  const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>("all");
+  const [ledgerQuery, setLedgerQuery] = useState("");
   const [giftCode, setGiftCode] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -53,6 +62,22 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
       setBusy(false);
     }
   }
+
+  const q = ledgerQuery.trim().toLowerCase();
+  const filteredLedger = me.wallet.ledger.filter((item) => {
+    const kind = (item.kind || "").toLowerCase();
+    if (ledgerFilter === "topup" && !(TOPUP_KINDS.has(kind) || item.delta > 0 && !TRANSFER_KINDS.has(kind))) return false;
+    if (ledgerFilter === "purchase" && !(kind.includes("plan") || kind.includes("addon") || kind.includes("paylink") || (item.delta < 0 && !TRANSFER_KINDS.has(kind)))) {
+      return false;
+    }
+    if (ledgerFilter === "transfer" && !TRANSFER_KINDS.has(kind)) return false;
+    if (!q) return true;
+    return (
+      (item.note || "").toLowerCase().includes(q) ||
+      kind.includes(q) ||
+      String(Math.abs(item.delta)).includes(q)
+    );
+  });
 
   return (
     <div class="space-y-3.5">
@@ -163,23 +188,55 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
         </div>
       </div>
 
-      {/* Wallet Transactions Ledger */}
-      <div class="glass-card rounded-3xl p-4 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <div class="font-bold text-xs flex items-center gap-2">
-            <IosTile color="cyan" icon={WalletIcon} size={14} />
+      {/* Wallet Transactions & Order History (Screenshot 4 filter/search/empty state) */}
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-extrabold text-xs flex items-center gap-2">
+            <IosTile color="green" icon={FileText} size={14} />
             <span>{t("wallet_ledger_title")}</span>
           </div>
-          <button type="button" onClick={onReloadMe} class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1">
-            <RefreshCw size={12} />
+          <button
+            type="button"
+            onClick={onReloadMe}
+            class="text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1 hover:text-[var(--accent)]"
+          >
+            <span>{t("wallet_ledger_sub")}</span>
+            <RefreshCw size={11} />
           </button>
         </div>
-        {me.wallet.ledger.length === 0 ? (
-          <div class="text-xs text-[var(--text-secondary)] text-center py-3">{t("wallet_ledger_empty")}</div>
+
+        <SegmentedBar<LedgerFilter>
+          compact
+          value={ledgerFilter}
+          onChange={setLedgerFilter}
+          options={[
+            { id: "all", label: t("wallet_filter_all") },
+            { id: "topup", label: t("wallet_filter_topup") },
+            { id: "purchase", label: t("wallet_filter_buy") },
+            { id: "transfer", label: t("wallet_filter_transfer") },
+          ]}
+        />
+
+        <input
+          type="search"
+          value={ledgerQuery}
+          onInput={(e) => setLedgerQuery((e.target as HTMLInputElement).value)}
+          placeholder={t("wallet_search_ph")}
+          class="input-base rounded-2xl px-3.5 py-2 text-xs"
+        />
+
+        {filteredLedger.length === 0 ? (
+          <div class="inset-box rounded-2xl py-6 px-4 text-center space-y-2">
+            <div class="flex justify-center">
+              <IosTile color="green" icon={FileText} size={20} />
+            </div>
+            <div class="font-extrabold text-xs">{t("wallet_ledger_empty")}</div>
+            <p class="text-[11px] text-[var(--text-secondary)]">{t("wallet_ledger_empty_sub")}</p>
+          </div>
         ) : (
           <div class="space-y-1.5">
-            {me.wallet.ledger.map((item) => (
-              <div key={item.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            {filteredLedger.map((item) => (
+              <div key={item.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-bold truncate">{item.note || item.kind}</div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{fmtJalaliDate(item.created_at, lang)}</div>

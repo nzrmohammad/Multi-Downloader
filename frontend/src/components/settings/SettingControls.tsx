@@ -56,11 +56,12 @@ interface SegmentedBarProps<T extends string> {
   value: T;
   onChange: (next: T) => void;
   compact?: boolean;
+  columns?: 2;
 }
 
-export function SegmentedBar<T extends string>({ options, value, onChange, compact }: SegmentedBarProps<T>) {
+export function SegmentedBar<T extends string>({ options, value, onChange, compact, columns }: SegmentedBarProps<T>) {
   return (
-    <div class="ios-segment-track">
+    <div class={columns === 2 ? "ios-segment-grid-2" : "ios-segment-track"}>
       {options.map((opt) => (
         <button
           key={opt.id}
@@ -69,7 +70,7 @@ export function SegmentedBar<T extends string>({ options, value, onChange, compa
             hapticImpact("light");
             onChange(opt.id);
           }}
-          class={`ios-segment-btn whitespace-nowrap ${compact ? "py-1 px-2.5 text-[11px]" : "text-[11px]"} ${
+          class={`ios-segment-btn ${compact ? "py-1 px-2 text-[11px]" : "text-[11px]"} ${
             value === opt.id ? "ios-segment-active" : ""
           }`}
         >

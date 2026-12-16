@@ -16,7 +16,7 @@ import {
   initTelegramApp,
   setWebSessionToken,
 } from "./lib/telegram";
-import { ACCENT_SWATCHES } from "./lib/themePresets";
+import { ACCENT_SWATCHES, applyDocumentTheme } from "./lib/themePresets";
 import { HomePage } from "./pages/HomePage";
 import type { SettingsSection } from "./pages/SettingsPage";
 import type { DownloadJobItem, MePayload, WheelStatusPayload } from "./types";
@@ -170,36 +170,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.dir = lang === "en" ? "ltr" : "rtl";
-    root.lang = lang;
-    root.classList.remove(
-      "dark",
-      "light",
-      "font-display",
-      "font-handwriting",
-      "compact",
-      "skin-aurora",
-      "skin-amoled",
-      "skin-sunset",
-      "card-solid",
-      "card-outline",
-      "scale-sm",
-      "scale-lg",
-      "reduce-motion",
-    );
-    root.classList.add(theme);
-    if (font === "display") root.classList.add("font-display");
-    if (font === "handwriting") root.classList.add("font-handwriting");
-    if (density === "compact") root.classList.add("compact");
-    if (skin !== "default") root.classList.add(`skin-${skin}`);
-    if (cardStyle !== "glass") root.classList.add(`card-${cardStyle}`);
-    if (textScale !== "md") root.classList.add(`scale-${textScale}`);
-    if (reduceMotion) root.classList.add("reduce-motion");
-    const swatch = ACCENT_SWATCHES.find((s) => s.hex === accent) || ACCENT_SWATCHES[0];
-    root.style.setProperty("--accent", swatch.hex);
-    root.style.setProperty("--accent-soft", swatch.soft);
-
+    applyDocumentTheme({ theme, accent, font, density, skin, cardStyle, textScale, reduceMotion, lang });
     writeCachedJson(BOOT_KEY, { theme, accent, font, density, skin, cardStyle, textScale, reduceMotion, lang });
   }, [theme, accent, font, density, skin, cardStyle, textScale, reduceMotion, lang]);
 
