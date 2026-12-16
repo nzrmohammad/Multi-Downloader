@@ -194,7 +194,8 @@ export function LuckyWheelModal({
         if (e.target === e.currentTarget && !spinning) onClose();
       }}
     >
-      <div class="relative w-full max-w-[400px] glass-card rounded-3xl p-4 sm:p-5 shadow-2xl border border-[var(--border-subtle)] my-auto space-y-3.5 overflow-hidden">
+      <div class="relative w-full max-w-[400px] remna-sheet p-4 sm:p-5 my-auto space-y-3.5 overflow-hidden">
+        <div class="remna-sheet-handle" />
         <canvas ref={confettiCanvasRef} class="pointer-events-none absolute inset-0 w-full h-full z-40" />
 
         {/* Standard Top Header Row (no overlapping close button) */}

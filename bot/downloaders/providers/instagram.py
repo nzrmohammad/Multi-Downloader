@@ -69,7 +69,7 @@ class InstagramDownloader(BaseDownloader):
             media_id = str(info.get("id") or self._extract_id(url))
         except Exception:
             requires_auth = True
-            title = "Instagram Media (نیازمند سشن لاگین)"
+            title = "Instagram Media"
             thumb = None
             duration = None
             author = ""

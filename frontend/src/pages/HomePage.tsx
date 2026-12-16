@@ -6,16 +6,20 @@ import {
   CheckSquare,
   ClipboardPaste,
   Download,
+  Film,
   Flame,
+  Instagram,
   ListMusic,
   Loader2,
   Lock,
   Music2,
   Search,
+  Send,
   Sparkles,
   Square,
   Wand2,
   X,
+  Youtube,
   Zap,
 } from "lucide-preact";
 import { DashboardMediaOptions } from "../components/home/DashboardMediaOptions";
@@ -26,7 +30,7 @@ import { HappyHourBanner } from "../components/HappyHourBanner";
 import { formatCountdown } from "../components/LuckyWheelModal";
 import { IosToggleRow } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
-import { detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
+import { cleanMediaTitle, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type {
@@ -510,9 +514,8 @@ export function HomePage({
                 class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                   !url.trim()
                     ? "badge-accent border border-[var(--accent)]/25 opacity-85"
-                    : "text-[var(--text-on-accent)] shadow-lg"
+                    : "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-lg"
                 }`}
-                style={url.trim() ? { backgroundColor: activeColor } : undefined}
               >
                 {analyzing ? <Loader2 size={18} class="animate-spin" /> : <Zap size={18} />}
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
@@ -713,27 +716,41 @@ export function HomePage({
               style={{ backgroundImage: `url(${preview.thumbnail_url})` }}
             />
           )}
-          <div class="relative flex gap-3 items-center">
+          <div dir="ltr" class="relative flex gap-3 items-center">
             {preview.thumbnail_url ? (
               <img
                 src={preview.thumbnail_url}
-                alt={preview.title}
-                class="w-16 h-16 rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow"
+                alt={cleanMediaTitle(preview.title)}
+                class="w-14 h-14 rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow"
               />
+            ) : preview.platform === "instagram" ? (
+              <div class="w-14 h-14 rounded-2xl ig-logo-tile shrink-0 flex items-center justify-center shadow-md">
+                <Instagram size={28} strokeWidth={2.1} />
+              </div>
             ) : (
               <div
-                class="w-16 h-16 rounded-2xl shrink-0 flex items-center justify-center text-[var(--text-on-accent)] font-bold"
-                style={{ backgroundColor: preview.accent_color }}
+                class="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center text-[var(--text-on-accent)] shadow-md"
+                style={{ backgroundColor: preview.accent_color || "var(--accent)" }}
               >
-                {preview.display_name.slice(0, 2)}
+                {preview.platform === "youtube" || preview.platform === "ytmusic" ? (
+                  <Youtube size={26} />
+                ) : preview.platform === "telegram" ? (
+                  <Send size={22} />
+                ) : ["spotify", "soundcloud", "apple_music", "radiojavan"].includes(preview.platform) ? (
+                  <Music2 size={24} />
+                ) : (
+                  <Film size={24} />
+                )}
               </div>
             )}
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 text-left">
               <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
-                <span>{preview.display_name}</span>
+                <span class="font-bold text-[var(--accent)]">{preview.display_name}</span>
                 {preview.duration_sec && <span class="tabular-nums">• {fmtDuration(preview.duration_sec)}</span>}
               </div>
-              <h3 class="font-bold text-sm truncate mt-0.5">{preview.title}</h3>
+              <h3 dir="auto" class="font-bold text-sm truncate mt-0.5 text-left">
+                {cleanMediaTitle(preview.title)}
+              </h3>
               {preview.author && <p class="text-xs text-[var(--text-secondary)] truncate">{preview.author}</p>}
             </div>
             <button
@@ -800,12 +817,13 @@ export function HomePage({
             </div>
           )}
 
-          {/* Quality Selection: Ordered 2-Column Grid */}
+          {/* Quality Selection: Single Row for <=3 Options */}
           <div class="space-y-1.5">
             <div class="text-xs font-semibold text-[var(--text-secondary)]">{t("select_quality")}</div>
-            <div class="grid grid-cols-2 gap-1.5">
+            <div class={`grid gap-1.5 ${preview.qualities.length <= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
               {preview.qualities.map((q) => {
                 const active = selectedQuality === q.id;
+                const singleRow = preview.qualities.length <= 3;
                 return (
                   <button
                     key={q.id}
@@ -815,16 +833,19 @@ export function HomePage({
                       hapticImpact("light");
                       setSelectedQuality(q.id);
                     }}
-                    class={`px-3 py-2 rounded-2xl text-xs font-bold flex items-center justify-between gap-1.5 transition ${
-                      active ? "text-[var(--text-on-accent)] shadow" : "inset-box text-[var(--text-primary)]"
+                    class={`rounded-2xl font-bold flex items-center transition ${
+                      singleRow ? "flex-col justify-center text-center px-1.5 py-2 text-[10.5px] gap-0.5 leading-tight" : "justify-between gap-1.5 px-3 py-2 text-xs"
+                    } ${
+                      active ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow" : "inset-box text-[var(--text-primary)]"
                     } ${!q.allowed ? "opacity-45 cursor-not-allowed" : ""}`}
-                    style={active ? { backgroundColor: preview.accent_color } : undefined}
                   >
-                    <span class="truncate">{q.label}</span>
-                    <span class="text-[10px] opacity-85 shrink-0 tabular-nums flex items-center gap-1">
-                      {!q.allowed && <Lock size={11} />}
-                      {q.filesize_mb ? `${q.filesize_mb}MB` : !q.allowed ? "VIP" : ""}
-                    </span>
+                    <span class={singleRow ? "line-clamp-1 w-full" : "truncate"}>{q.label}</span>
+                    {(q.filesize_mb || !q.allowed) && (
+                      <span class="text-[9.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
+                        {!q.allowed && <Lock size={10} />}
+                        {q.filesize_mb ? `${q.filesize_mb}MB` : !q.allowed ? "VIP" : ""}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -834,7 +855,7 @@ export function HomePage({
           {/* Format Conversion */}
           <div class="space-y-1.5">
             <div class="text-xs font-semibold text-[var(--text-secondary)]">{t("select_format")}</div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-1.5">
               {preview.formats.map((f) => {
                 const active = selectedFormat === f;
                 return (
@@ -845,9 +866,9 @@ export function HomePage({
                       hapticImpact("light");
                       setSelectedFormat(f);
                     }}
-                    class={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+                    class={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
                       active
-                        ? "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]"
+                        ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm"
                         : "inset-box text-[var(--text-secondary)]"
                     }`}
                   >
@@ -897,8 +918,7 @@ export function HomePage({
               type="button"
               disabled={submitting || selectedEntries.size === 0}
               onClick={startBatchDownload}
-              class="w-full py-3 rounded-2xl font-bold text-sm text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
-              style={{ backgroundColor: preview.accent_color }}
+              class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
             >
               {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
               <span>{t("download_batch_btn", { count: selectedEntries.size })}</span>
@@ -908,8 +928,7 @@ export function HomePage({
               type="button"
               disabled={submitting}
               onClick={startDownload}
-              class="w-full py-3 rounded-2xl font-bold text-sm text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
-              style={{ backgroundColor: preview.accent_color }}
+              class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
             >
               {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
               <span>{t("download_start_btn")}</span>

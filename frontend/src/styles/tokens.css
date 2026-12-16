@@ -14,6 +14,7 @@
   --bg-surface: #0c1220;
   --bg-card: rgba(24, 34, 54, 0.82);
   --bg-elevated: rgba(30, 41, 63, 0.94);
+  --bg-modal: rgba(18, 26, 44, 0.96);
   --bg-inset: rgba(16, 24, 40, 0.78);
   --border-subtle: rgba(148, 163, 184, 0.14);
 
@@ -66,6 +67,7 @@ html.light {
   --bg-surface: #d4e0f0;
   --bg-card: rgba(244, 248, 255, 0.58);
   --bg-elevated: rgba(226, 236, 250, 0.78);
+  --bg-modal: rgba(242, 247, 255, 0.97);
   --bg-inset: rgba(212, 224, 242, 0.62);
   --border-subtle: rgba(15, 23, 42, 0.14);
 
@@ -102,6 +104,7 @@ html.skin-aurora {
   --bg-surface: #070918;
   --bg-card: rgba(18, 22, 46, 0.72);
   --bg-elevated: rgba(28, 34, 68, 0.9);
+  --bg-modal: rgba(16, 20, 42, 0.96);
   --bg-inset: rgba(9, 12, 28, 0.78);
 }
 
@@ -116,6 +119,7 @@ html.light.skin-aurora {
   --bg-surface: #eef2ff;
   --bg-card: rgba(255, 255, 255, 0.84);
   --bg-elevated: #ffffff;
+  --bg-modal: rgba(248, 250, 255, 0.97);
   --bg-inset: rgba(224, 231, 255, 0.65);
 }
 
@@ -123,6 +127,7 @@ html.skin-amoled {
   --bg-surface: #000000;
   --bg-card: rgba(12, 12, 16, 0.92);
   --bg-elevated: #141419;
+  --bg-modal: #111116;
   --bg-inset: #08080b;
   --border-subtle: rgba(255, 255, 255, 0.12);
 }
@@ -131,6 +136,7 @@ html.light.skin-amoled {
   --bg-surface: #ffffff;
   --bg-card: #f8fafc;
   --bg-elevated: #ffffff;
+  --bg-modal: #ffffff;
   --bg-inset: #f1f5f9;
 }
 
@@ -138,6 +144,7 @@ html.skin-sunset {
   --bg-surface: #140b14;
   --bg-card: rgba(34, 18, 32, 0.78);
   --bg-elevated: rgba(50, 26, 46, 0.92);
+  --bg-modal: rgba(30, 16, 28, 0.96);
   --bg-inset: rgba(18, 9, 18, 0.75);
 }
 
@@ -152,6 +159,7 @@ html.light.skin-sunset {
   --bg-surface: #fdf3e7;
   --bg-card: rgba(255, 250, 244, 0.86);
   --bg-elevated: #fffaf3;
+  --bg-modal: rgba(255, 250, 244, 0.97);
   --bg-inset: rgba(254, 240, 215, 0.55);
 }
 
@@ -159,6 +167,7 @@ html.skin-paper {
   --bg-surface: #171412;
   --bg-card: rgba(34, 29, 25, 0.86);
   --bg-elevated: #28221d;
+  --bg-modal: rgba(30, 25, 22, 0.96);
   --bg-inset: rgba(21, 18, 15, 0.8);
   --border-subtle: rgba(214, 198, 180, 0.14);
 }
@@ -167,6 +176,7 @@ html.light.skin-paper {
   --bg-surface: #eee9de;
   --bg-card: rgba(248, 244, 236, 0.88);
   --bg-elevated: #f9f6ef;
+  --bg-modal: rgba(250, 247, 240, 0.97);
   --bg-inset: rgba(232, 225, 211, 0.66);
   --border-subtle: rgba(84, 70, 52, 0.12);
 }
@@ -175,6 +185,7 @@ html.skin-midnight {
   --bg-surface: #070b14;
   --bg-card: rgba(15, 23, 42, 0.86);
   --bg-elevated: #141e33;
+  --bg-modal: rgba(15, 23, 42, 0.96);
   --bg-inset: rgba(9, 14, 26, 0.84);
 }
 
@@ -182,6 +193,7 @@ html.light.skin-midnight {
   --bg-surface: #dfe6f0;
   --bg-card: rgba(242, 246, 252, 0.82);
   --bg-elevated: #f5f8fc;
+  --bg-modal: rgba(244, 248, 254, 0.97);
   --bg-inset: rgba(220, 229, 242, 0.7);
 }
 
@@ -221,6 +233,7 @@ html.card-solid {
   --bg-surface: #0c1220;
   --bg-card: #162036;
   --bg-elevated: #1c273c;
+  --bg-modal: #162036;
   --bg-inset: #111a2d;
   --border-subtle: rgba(51, 65, 85, 0.82);
 }
@@ -229,6 +242,7 @@ html.light.card-solid {
   --bg-surface: #edf2f7;
   --bg-card: #f9fbfd;
   --bg-elevated: #fcfdff;
+  --bg-modal: #fcfdff;
   --bg-inset: #edf2f7;
   --border-subtle: #cbd5e1;
 }
@@ -534,9 +548,15 @@ body {
   }
 
   .modal-backdrop-blur {
-    background: rgba(5, 8, 15, 0.72);
+    background: rgba(5, 8, 15, 0.62);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+  }
+
+  html.light .modal-backdrop-blur {
+    background: rgba(15, 23, 42, 0.34);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   .wallet-holo-card {
@@ -608,12 +628,26 @@ body {
   }
 
   .remna-sheet {
-    background: var(--bg-elevated);
+    background: var(--bg-modal);
     backdrop-filter: blur(22px) saturate(165%);
     -webkit-backdrop-filter: blur(22px) saturate(165%);
     border: 1px solid var(--border-subtle);
     border-radius: 1.75rem;
-    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 54px -12px rgba(0, 0, 0, 0.55);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 54px -12px rgba(0, 0, 0, 0.48);
+  }
+
+  html.light .remna-sheet {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 22px 48px -12px rgba(15, 23, 42, 0.2);
+  }
+
+  html.card-solid .remna-sheet {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .ig-logo-tile {
+    background: linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 55%, #cc2366 80%, #bc1888 100%);
+    color: #ffffff;
   }
 
   .remna-sheet-handle {

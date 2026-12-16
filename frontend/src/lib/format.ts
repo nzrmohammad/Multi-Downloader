@@ -36,7 +36,7 @@ function summarizeRawUrl(rawUrl: string): string {
 }
 
 export function cleanMediaTitle(raw: string | null | undefined): string {
-  const s = (raw || "").trim();
+  const s = (raw || "").replace(/\s*\(نیازمند سشن لاگین\)\s*/g, "").trim();
   if (!s) return "";
   const cleaned = s.replace(/\s*-\s*https?:\/\/\S+$/i, "").trim();
   const candidate = cleaned || s;
