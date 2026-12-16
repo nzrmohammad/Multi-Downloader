@@ -55,8 +55,27 @@ export const THEME_SKINS: readonly PresetOption<SkinId>[] = [
   { id: "sunset", className: "skin-sunset", label_fa: "غروب", label_en: "Warm Sunset" },
 ];
 
+export const SKIN_SURFACE_HEX: Record<"dark" | "light", Record<SkinId, string>> = {
+  dark: {
+    default: "#0c1220",
+    aurora: "#070918",
+    amoled: "#000000",
+    sunset: "#140b14",
+    paper: "#171412",
+    midnight: "#070b14",
+  },
+  light: {
+    default: "#d4e0f0",
+    aurora: "#eef2ff",
+    amoled: "#ffffff",
+    sunset: "#fdf3e7",
+    paper: "#eee9de",
+    midnight: "#dfe6f0",
+  },
+};
+
 export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [
-  { id: "glass", label_fa: "شیشه‌ای (Glass)", label_en: "Liquid Glass" },
+  { id: "glass", label_fa: "شیشه‌ای", label_en: "Liquid Glass" },
   { id: "solid", className: "card-solid", label_fa: "کلاسیک", label_en: "Classic" },
 ];
 
@@ -126,13 +145,18 @@ export function applyDocumentTheme(opts: {
   }
   if (opts.reduceMotion) root.classList.add("reduce-motion");
 
+  const skinKey: SkinId = opts.skin || "default";
   const swatch = ACCENT_SWATCHES.find((s) => s.hex === opts.accent) || ACCENT_SWATCHES[0];
   root.style.setProperty("--accent", swatch.hex);
   root.style.setProperty("--accent-soft", swatch.soft);
-  syncTelegramChrome(opts.theme, opts.skin || "default");
+  const surfaceHex =
+    opts.theme === "light" && opts.cardStyle === "solid" && skinKey === "default"
+      ? "#edf2f7"
+      : SKIN_SURFACE_HEX[opts.theme][skinKey] || SKIN_SURFACE_HEX[opts.theme].default;
+  syncTelegramChrome(opts.theme, skinKey, surfaceHex);
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", opts.theme === "light" ? "#d4e0f0" : "#0c1220");
+    meta.setAttribute("content", surfaceHex);
   }
 }

@@ -218,38 +218,17 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
         </button>
       </div>
 
-      {/* Quick Top Up Amount Grid */}
-      <div class="glass-card rounded-3xl p-3.5 space-y-2">
-        <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("wallet_quick_topup_label")}</div>
-        <div class="grid grid-cols-4 gap-1.5">
-          {[50_000, 100_000, 200_000, 500_000].map((amt) => (
-            <button
-              key={amt}
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                setTopupPreset(amt);
-                setTopupOpen(true);
-              }}
-              class="py-1.5 px-1 rounded-full badge-accent text-[10.5px] font-extrabold tabular-nums text-center transition active:scale-[0.97]"
-            >
-              {fmtToman(amt, lang)}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Gift Code / Gift Link Redemption Pill Box */}
       <div class="glass-card rounded-3xl p-4 space-y-2.5">
         <div class="font-bold text-xs flex items-center gap-2">
           <IosTile color="amber" icon={Ticket} size={14} />
           <span>{t("wallet_gift_card_title")}</span>
         </div>
-        <div class="flex gap-2">
+        <div dir="ltr" class="flex gap-2">
           <input
             id="mp-gift-input"
             type="text"
-            dir="ltr"
+            dir={giftCode ? "ltr" : (lang === "en" ? "ltr" : "rtl")}
             value={giftCode}
             onInput={(e) => setGiftCode((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => {
@@ -258,7 +237,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
               }
             }}
             placeholder={t("gift_ph")}
-            class="input-base rounded-full flex-1 px-4"
+            class="input-base rounded-full flex-1 px-4 text-start"
           />
           <button
             type="button"

@@ -504,9 +504,15 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 </span>
               </div>
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <span class="text-[var(--text-secondary)]">{t("invoice_limits_row")}</span>
+                <span class="text-[var(--text-secondary)]">{t("invoice_quality_row")}</span>
                 <span class="font-bold">
-                  {t("max_quality_badge", { q: checkoutPlan.max_quality })} · {checkoutPlan.max_file_mb}MB
+                  {t("max_quality_badge", { q: checkoutPlan.max_quality })}
+                </span>
+              </div>
+              <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span class="text-[var(--text-secondary)]">{t("invoice_file_limit_row")}</span>
+                <span class="font-bold tabular-nums">
+                  {t("max_file_badge", { mb: checkoutPlan.max_file_mb })}
                 </span>
               </div>
               {(appliedCoupon || couponInput.trim()) && (

@@ -83,6 +83,7 @@ interface Props {
   onToggleReduceMotion: () => void;
   onToggleWalletCard3d: () => void;
   onChangeWalletCardColor: (color: WalletCardColorId) => void;
+  onResetAppearance?: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }

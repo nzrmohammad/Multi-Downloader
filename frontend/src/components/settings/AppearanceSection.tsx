@@ -46,6 +46,7 @@ interface Props {
   onToggleReduceMotion: () => void;
   onToggleWalletCard3d: () => void;
   onChangeWalletCardColor: (color: WalletCardColorId) => void;
+  onResetAppearance?: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -76,6 +77,7 @@ export function AppearanceSection(props: Props) {
     onToggleReduceMotion,
     onToggleWalletCard3d,
     onChangeWalletCardColor,
+    onResetAppearance,
     onNotify,
   } = props;
 
@@ -84,14 +86,18 @@ export function AppearanceSection(props: Props) {
 
   function resetAppearance() {
     hapticImpact("medium");
-    if (theme !== "dark") onToggleTheme();
-    onChangeAccent(ACCENT_SWATCHES[0].hex);
-    onChangeFont("vazirmatn");
-    onChangeSkin("default");
-    onChangeCardStyle("glass");
-    onChangeGlassLevel("balanced");
-    onChangeTextScale("md");
-    if (reduceMotion) onToggleReduceMotion();
+    if (onResetAppearance) {
+      onResetAppearance();
+    } else {
+      if (theme !== "dark") onToggleTheme();
+      onChangeAccent(ACCENT_SWATCHES[0].hex);
+      onChangeFont("vazirmatn");
+      onChangeSkin("default");
+      onChangeCardStyle("glass");
+      onChangeGlassLevel("balanced");
+      onChangeTextScale("md");
+      if (reduceMotion) onToggleReduceMotion();
+    }
     onNotify(t("settings_reset_ok"));
   }
 

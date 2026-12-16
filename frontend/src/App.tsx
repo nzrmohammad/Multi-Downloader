@@ -242,7 +242,8 @@ export function App() {
 
   useEffect(() => {
     applyDocumentTheme({ theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
-    writeCachedJson(BOOT_KEY, { theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
+    const accentSoft = ACCENT_SWATCHES.find((s) => s.hex === accent)?.soft;
+    writeCachedJson(BOOT_KEY, { theme, accent, accentSoft, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
   }, [theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang]);
 
   useEffect(() => {
@@ -277,7 +278,41 @@ export function App() {
   }, []);
 
   function updateUiPref(patch: Record<string, string | boolean>) {
+    setMe((prev) => {
+      if (!prev) return prev;
+      const nextMe: MePayload = {
+        ...prev,
+        user: {
+          ...prev.user,
+          ui_preferences: { ...(prev.user.ui_preferences || {}), ...patch },
+        },
+      };
+      writeCachedJson(CACHE_ME_KEY, nextMe);
+      return nextMe;
+    });
     api.post("/api/user/settings", { ui_preferences: patch }).catch(() => {});
+  }
+
+  function resetAllAppearance() {
+    const defaultAccent = ACCENT_SWATCHES[0].hex;
+    setTheme("dark");
+    setAccent(defaultAccent);
+    setFont("vazirmatn");
+    setSkin("default");
+    setCardStyle("glass");
+    setGlassLevel("balanced");
+    setTextScale("md");
+    setReduceMotion(false);
+    updateUiPref({
+      theme: "dark",
+      accent: defaultAccent,
+      font: "vazirmatn",
+      skin: "default",
+      card_style: "glass",
+      glass_level: "balanced",
+      text_scale: "md",
+      reduce_motion: false,
+    });
   }
 
   function changeLanguage(next: Lang) {
@@ -599,6 +634,7 @@ export function App() {
                 setWalletCardColor(color);
                 updateUiPref({ wallet_card_color: color });
               }}
+              onResetAppearance={resetAllAppearance}
               onReloadMe={loadMe}
               onNotify={notify}
             />

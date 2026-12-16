@@ -680,28 +680,29 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               placeholder={t("lib_search_ph")}
               countLabel={t("lib_results_count", { count: visible.length })}
             />
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0">
-                {(
-                  [
-                    ["all", t("lib_type_all")],
-                    ["video", t("lib_type_video")],
-                    ["audio", t("lib_type_audio")],
-                    ["image", t("lib_type_image")],
-                  ] as const
-                ).map(([mId, mLabel]) => (
-                  <button
-                    key={mId}
-                    type="button"
-                    onClick={() => setMediaFilter(mId)}
-                    class={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                      mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {mLabel}
-                  </button>
-                ))}
-              </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              {(
+                [
+                  ["all", t("lib_type_all")],
+                  ["video", t("lib_type_video")],
+                  ["audio", t("lib_type_audio")],
+                  ["image", t("lib_type_image")],
+                ] as const
+              ).map(([mId, mLabel]) => (
+                <button
+                  key={mId}
+                  type="button"
+                  onClick={() => setMediaFilter(mId)}
+                  class={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                    mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {mLabel}
+                </button>
+              ))}
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <span class="text-[11px] font-bold text-[var(--text-secondary)]">{t("lib_sort_label")}</span>
               <div class="flex items-center gap-1 shrink-0 inset-box p-0.5 rounded-full">
                 {(
                   [
@@ -713,7 +714,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     key={sId}
                     type="button"
                     onClick={() => setSortBy(sId)}
-                    class={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                    class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold transition ${
                       sortBy === sId ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"
                     }`}
                   >
