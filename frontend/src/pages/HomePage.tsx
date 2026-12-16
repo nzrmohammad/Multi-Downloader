@@ -570,7 +570,7 @@ export function HomePage({
             </>
           ) : (
             <div class="space-y-2.5">
-              <div class="flex gap-1.5">
+              <div class="grid grid-cols-4 gap-1 inset-box p-1 rounded-full">
                 {(
                   [
                     ["music", t("search_kind_music")],
@@ -583,8 +583,8 @@ export function HomePage({
                     key={k}
                     type="button"
                     onClick={() => setSearchKind(k)}
-                    class={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition ${
-                      searchKind === k ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
+                    class={`py-1.5 px-1 rounded-full text-[11px] font-bold transition truncate ${
+                      searchKind === k ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)]"
                     }`}
                   >
                     {lbl}
@@ -609,7 +609,7 @@ export function HomePage({
                   type="button"
                   disabled={searchingMusic}
                   onClick={runMusicSearch}
-                  class="px-3 py-2 rounded-xl bg-brand-music text-[var(--text-on-accent)] text-xs font-bold flex items-center gap-1"
+                  class="px-3.5 py-2 rounded-2xl bg-brand-music text-[var(--text-on-accent)] text-xs font-bold flex items-center gap-1"
                 >
                   {searchingMusic ? <Loader2 size={14} class="animate-spin" /> : <Search size={14} />}
                   <span>{t("search_btn")}</span>

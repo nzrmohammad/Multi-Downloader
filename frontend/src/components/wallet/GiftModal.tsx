@@ -153,14 +153,14 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
     >
 
         {/* New Gift / History 2-pill bar */}
-        <div class="inset-box p-1 rounded-2xl grid grid-cols-2 gap-1.5">
+        <div class="ios-segment-track p-1 grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={() => {
               hapticImpact("light");
               setTab("new");
             }}
-            class={`py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+            class={`py-2 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
               tab === "new" ? "btn-gift-pink" : "text-[var(--text-secondary)]"
             }`}
           >
@@ -173,8 +173,8 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
               hapticImpact("light");
               setTab("history");
             }}
-            class={`py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
-              tab === "history" ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm" : "text-[var(--text-secondary)]"
+            class={`py-2 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+              tab === "history" ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
             <FileText size={14} class="text-status-success" />

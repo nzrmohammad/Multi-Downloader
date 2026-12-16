@@ -214,12 +214,12 @@ export function AppearanceSection(props: Props) {
                     hapticImpact("light");
                     onChangeSkin(s.id);
                   }}
-                  class={`rounded-2xl p-1.5 space-y-1 text-center transition bg-[var(--bg-elevated)]/65 ${
+                  class={`inset-box rounded-2xl p-1.5 space-y-1 text-center transition ${
                     active ? "ring-2 ring-[var(--accent)]" : "opacity-85 hover:opacity-100"
                   }`}
                 >
                   <div class={`h-8 w-full rounded-xl ${swatchCls} border border-[var(--border-subtle)] flex items-end justify-end p-1`}>
-                    <span class="w-4 h-1.5 rounded-full bg-[var(--accent)]" />
+                    <span class={`w-4 h-1.5 rounded-full ${active ? "bg-[var(--accent)]" : "bg-[var(--text-secondary)]/40"}`} />
                   </div>
                   <div class="text-[10px] font-bold truncate px-0.5">
                     {lang === "en" ? s.label_en : s.label_fa}

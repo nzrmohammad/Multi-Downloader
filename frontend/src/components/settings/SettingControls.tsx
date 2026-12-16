@@ -24,7 +24,7 @@ export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color =
       </div>
       <div class="flex items-center gap-2 shrink-0">
         {badge && (
-          <span class="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[10px] font-bold text-[var(--text-secondary)]">
+          <span class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold">
             {badge}
           </span>
         )}

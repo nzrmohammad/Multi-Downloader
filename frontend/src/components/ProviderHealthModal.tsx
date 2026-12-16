@@ -88,7 +88,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
       <div class="inset-box p-3 rounded-2xl space-y-2 text-xs">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-7 h-7 rounded-xl ios-tile-blue flex items-center justify-center shrink-0">
+            <span class="w-7 h-7 rounded-2xl ios-tile-blue flex items-center justify-center shrink-0">
               <Gauge size={14} />
             </span>
             <div class="min-w-0">
@@ -100,7 +100,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
               </div>
               <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1">
                 <ShieldCheck size={10} class="text-status-success" />
-                <span>Cloud Proxy &amp; Auto-Fallback</span>
+                <span>{t("provider_health_proxy_sub")}</span>
               </div>
             </div>
           </div>
@@ -125,7 +125,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
 
         {latencyHistory.length > 1 && (
           <div dir="ltr" class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[10px] text-[var(--text-secondary)]">
-            <span>Recent pings:</span>
+            <span>{t("provider_recent_pings")}</span>
             <div class="flex items-center gap-1">
               {latencyHistory.map((sample, idx) => (
                 <span

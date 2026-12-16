@@ -2,10 +2,12 @@ import { useState } from "preact/hooks";
 import { Plus, RotateCcw, Trash2 } from "lucide-preact";
 import { IosToggleRow } from "../../components/settings/SettingControls";
 import { api } from "../../lib/api";
+import { createT, type Lang } from "../../lib/i18n";
 import { hapticNotify } from "../../lib/telegram";
 import type { AdminOverview, ProxyItem, ProxyLatencySample } from "../../types";
 
 interface Props {
+  lang: Lang;
   data: AdminOverview;
   proxies: ProxyItem[];
   proxyHistory: ProxyLatencySample[];
@@ -16,6 +18,7 @@ interface Props {
 }
 
 export function AdminPoolsTab({
+  lang,
   data,
   proxies,
   proxyHistory,
@@ -24,6 +27,7 @@ export function AdminPoolsTab({
   onReload,
   onNotify,
 }: Props) {
+  const t = createT(lang);
   const [warpInfo, setWarpInfo] = useState<{ configured: boolean; active: boolean; ip?: string; colo?: string; warp?: string } | null>(null);
   const [proxyBusy, setProxyBusy] = useState(false);
 
@@ -101,7 +105,7 @@ export function AdminPoolsTab({
   return (
     <div class="space-y-3">
       <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="font-bold text-xs text-brand-ig">استخر اکانت‌های لاگین اینستاگرام + پروکسی</div>
+        <div class="font-bold text-xs text-brand-ig">{t("admin_ig_pool")}</div>
         {data.ig_sessions.map((s) => (
           <div key={s.id} class="inset-box p-2.5 flex items-center justify-between">
             <div class="min-w-0">
@@ -113,7 +117,7 @@ export function AdminPoolsTab({
               </div>
             </div>
             {s.status !== "healthy" && (
-              <button type="button" onClick={() => resetIG(s.id)} class="p-2 rounded-xl badge-accent">
+              <button type="button" onClick={() => resetIG(s.id)} class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0">
                 <RotateCcw size={14} />
               </button>
             )}

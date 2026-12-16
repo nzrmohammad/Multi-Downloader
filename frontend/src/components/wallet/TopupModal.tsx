@@ -269,7 +269,13 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
               </button>
             </div>
           ) : me.wallet.card_number ? (
-            <div class="space-y-2.5 anim-pop">
+            <form
+              class="space-y-2.5 anim-pop"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!busy) submitTopup();
+              }}
+            >
               <div
                 onClick={copyCard}
                 class="inset-box p-3 rounded-2xl flex items-center justify-between cursor-pointer active:scale-[0.99]"
@@ -298,19 +304,18 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   onClick={() => setCardStep("amount")}
                   class="btn-secondary rounded-full text-xs"
                 >
-                  {lang === "fa" ? "بازگشت" : "Back"}
+                  {t("common_back")}
                 </button>
                 <button
-                  type="button"
+                  type="submit"
                   disabled={busy}
-                  onClick={submitTopup}
                   class="col-span-2 py-2.5 rounded-full btn-emerald-instant font-extrabold text-xs flex items-center justify-center gap-1.5"
                 >
                   <CreditCard size={14} />
                   <span>{t("submit_topup", { amount: fmtToman(amount, lang) })}</span>
                 </button>
               </div>
-            </div>
+            </form>
           ) : (
             <div class="inset-box p-3 text-xs text-center text-[var(--text-secondary)]">—</div>
           )

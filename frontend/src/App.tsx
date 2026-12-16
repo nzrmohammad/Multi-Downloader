@@ -1,7 +1,8 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { AlertTriangle, CheckCircle2, ChevronDown, Headphones, Moon, RefreshCw, Sun, WifiOff } from "lucide-preact";
+import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Crown, Headphones, Lock, Moon, RefreshCw, Sun, WifiOff, Wrench } from "lucide-preact";
 import { BottomNav, type TabId } from "./components/BottomNav";
+import { IosTile } from "./components/IosTile";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
 import { ProviderHealthModal } from "./components/ProviderHealthModal";
@@ -454,26 +455,32 @@ export function App() {
           me.system_status.drain_mode ||
           me.system_status.vip_only_mode ||
           (me.system_status.invite_only && !me.system_status.invite_authorized)) && (
-          <div class="mb-3 glass-card rounded-2xl px-3.5 py-2.5 text-xs border border-[var(--border-subtle)] space-y-1">
+          <div class="mb-3 glass-card rounded-3xl p-3 text-xs space-y-2">
             {me.system_status.maintenance_mode && (
-              <div class="font-bold text-status-warning">
-                🛠 {me.system_status.maintenance_message || "حالت تعمیرات فعال است."}
-                {me.system_status.maintenance_eta ? ` (${me.system_status.maintenance_eta})` : ""}
+              <div class="flex items-center gap-2 font-bold text-status-warning">
+                <IosTile color="amber" icon={Wrench} size={13} />
+                <span class="min-w-0">
+                  {me.system_status.maintenance_message || t("sys_maintenance_fallback")}
+                  {me.system_status.maintenance_eta ? ` (${me.system_status.maintenance_eta})` : ""}
+                </span>
               </div>
             )}
             {me.system_status.drain_mode && (
-              <div class="font-bold text-status-warning">
-                ⏳ سرور در حال تکمیل صف و بروزرسانی است؛ لینک جدید موقتاً متوقف است.
+              <div class="flex items-center gap-2 font-bold text-status-warning">
+                <IosTile color="amber" icon={Clock} size={13} />
+                <span class="min-w-0">{t("sys_drain_msg")}</span>
               </div>
             )}
             {me.system_status.vip_only_mode && !me.entitlements.is_paid && (
-              <div class="font-bold text-status-info">
-                💎 سرویس در حال حاضر فقط برای کاربران اشتراکی (VIP) باز است.
+              <div class="flex items-center gap-2 font-bold text-status-info">
+                <IosTile color="cyan" icon={Crown} size={13} />
+                <span class="min-w-0">{t("sys_vip_only_msg")}</span>
               </div>
             )}
             {me.system_status.invite_only && !me.system_status.invite_authorized && (
-              <div class="font-bold text-status-danger">
-                🔐 ربات در حالت Invite-Only است؛ از بخش تنظیمات کد دعوت ثبت کنید یا منتظر تایید بمانید.
+              <div class="flex items-center gap-2 font-bold text-status-danger">
+                <IosTile color="pink" icon={Lock} size={13} />
+                <span class="min-w-0">{t("sys_invite_only_msg")}</span>
               </div>
             )}
           </div>

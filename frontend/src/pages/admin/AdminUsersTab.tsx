@@ -1,12 +1,15 @@
 import { useState } from "preact/hooks";
 import { Ban, Gift, Megaphone, Search, Shield, Trash2 } from "lucide-preact";
+import { SearchPillInput } from "../../components/SearchPillInput";
 import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
+import { createT, type Lang } from "../../lib/i18n";
 import { hapticNotify } from "../../lib/telegram";
 import type { SponsorItem } from "../../types";
 import type { AdminPlan, AdminUser } from "./adminTypes";
 
 interface Props {
+  lang: Lang;
   sponsors: SponsorItem[];
   users: AdminUser[];
   plans: AdminPlan[];
@@ -17,6 +20,7 @@ interface Props {
 }
 
 export function AdminUsersTab({
+  lang,
   sponsors,
   users,
   plans,
@@ -25,6 +29,7 @@ export function AdminUsersTab({
   onReload,
   onNotify,
 }: Props) {
+  const t = createT(lang);
   const [broadcastText, setBroadcastText] = useState("");
   const [sponsorTitle, setSponsorTitle] = useState("");
   const [sponsorChat, setSponsorChat] = useState("");
@@ -80,10 +85,10 @@ export function AdminUsersTab({
       <div class="glass-card rounded-3xl p-4 space-y-2.5">
         <div class="font-bold text-xs flex items-center gap-1.5">
           <Shield size={14} class="text-[var(--accent)]" />
-          <span>اسپانسری و عضویت اجباری چندکاناله</span>
+          <span>{t("admin_sponsors_title")}</span>
         </div>
         {sponsors.map((sp) => (
-          <div key={sp.id} class="inset-box p-2.5 flex items-center justify-between text-xs">
+          <div key={sp.id} class="inset-box p-2.5 rounded-2xl flex items-center justify-between text-xs">
             <div>
               <span class="font-bold">{sp.title}</span> · <code dir="ltr">{sp.chat_id}</code>
             </div>
@@ -93,7 +98,7 @@ export function AdminUsersTab({
                 await api.del(`/api/admin/sponsors/${sp.id}`);
                 onReload();
               }}
-              class="p-1.5 rounded-lg badge-danger"
+              class="w-8 h-8 rounded-full badge-danger flex items-center justify-center shrink-0"
             >
               <Trash2 size={13} />
             </button>
@@ -157,30 +162,30 @@ export function AdminUsersTab({
       <div class="glass-card rounded-3xl p-4 space-y-2.5">
         <div class="font-bold text-xs flex items-center gap-1.5">
           <Megaphone size={14} class="text-[var(--accent)]" />
-          <span>ارسال پیام همگانی (Broadcast)</span>
+          <span>{t("admin_broadcast_title")}</span>
         </div>
         <textarea
           rows={2}
           value={broadcastText}
           onInput={(e) => setBroadcastText((e.target as HTMLTextAreaElement).value)}
-          placeholder="متن پیام همگانی (HTML پشتیبانی می‌شود)..."
-          class="input-base"
+          placeholder={t("admin_broadcast_ph")}
+          class="input-base rounded-2xl"
         />
-        <button type="button" onClick={sendBroadcast} class="btn-primary py-2">
-          ارسال به تمام کاربران
+        <button type="button" onClick={sendBroadcast} class="btn-primary rounded-full py-2">
+          {t("admin_broadcast_btn")}
         </button>
       </div>
 
       <div class="glass-card rounded-3xl p-4 space-y-2.5">
-        <div class="flex gap-2">
-          <input
-            type="text"
-            value={userSearch}
-            onInput={(e) => onUserSearchChange((e.target as HTMLInputElement).value)}
-            placeholder="جستجوی نام، یوزرنیم یا موبایل..."
-            class="input-base flex-1 py-2"
-          />
-          <button type="button" onClick={onReload} class="px-3 py-2 rounded-xl badge-accent">
+        <div class="flex items-center gap-2">
+          <div class="flex-1 min-w-0">
+            <SearchPillInput
+              value={userSearch}
+              onInput={onUserSearchChange}
+              placeholder={t("admin_user_search_ph")}
+            />
+          </div>
+          <button type="button" onClick={onReload} class="w-9 h-9 rounded-full badge-accent flex items-center justify-center shrink-0" aria-label="Search">
             <Search size={15} />
           </button>
         </div>

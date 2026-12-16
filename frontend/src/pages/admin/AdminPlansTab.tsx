@@ -3,6 +3,7 @@ import { Gift } from "lucide-preact";
 import { IosToggleRow } from "../../components/settings/SettingControls";
 import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
+import { createT, type Lang } from "../../lib/i18n";
 import { hapticNotify } from "../../lib/telegram";
 import type {
   AccessInviteItem,
@@ -14,6 +15,7 @@ import type {
 import type { AdminCoupon, AdminPlan } from "./adminTypes";
 
 interface Props {
+  lang: Lang;
   plans: AdminPlan[];
   coupons: AdminCoupon[];
   gifts: GiftCodeItem[];
@@ -28,6 +30,7 @@ interface Props {
 }
 
 export function AdminPlansTab({
+  lang,
   plans,
   coupons,
   gifts,
@@ -40,6 +43,7 @@ export function AdminPlansTab({
   onReload,
   onNotify,
 }: Props) {
+  const t = createT(lang);
   const [planSlug, setPlanSlug] = useState("");
   const [planName, setPlanName] = useState("");
   const [planPrice, setPlanPrice] = useState("149000");
@@ -93,11 +97,11 @@ export function AdminPlansTab({
   return (
     <div class="space-y-3">
       <div class="glass-card rounded-3xl p-4 space-y-2.5">
-        <div class="font-bold text-xs">مدیریت پلن‌های اشتراک</div>
+        <div class="font-bold text-xs">{t("admin_plans_title")}</div>
         {plans.map((p) => (
-          <div key={p.id} class="inset-box p-2.5 flex items-center justify-between text-xs">
+          <div key={p.id} class="inset-box p-2.5 rounded-2xl flex items-center justify-between text-xs">
             <div>
-              <span class="font-bold">{p.name_fa}</span> · {fmtToman(p.price_toman)} ت
+              <span class="font-bold">{lang === "en" ? p.slug : p.name_fa}</span> · {fmtToman(p.price_toman, lang)} {t("toman_short")}
             </div>
             <button
               type="button"
@@ -105,9 +109,9 @@ export function AdminPlansTab({
                 await api.post(`/api/admin/plans/${p.id}/toggle`);
                 onReload();
               }}
-              class={`px-2.5 py-1 rounded-xl font-bold ${p.is_active ? "badge-success" : "badge-danger"}`}
+              class={`px-3 py-1 rounded-full font-bold ${p.is_active ? "badge-success" : "badge-danger"}`}
             >
-              {p.is_active ? "فعال" : "غیرفعال"}
+              {p.is_active ? (lang === "en" ? "Active" : "فعال") : lang === "en" ? "Off" : "غیرفعال"}
             </button>
           </div>
         ))}

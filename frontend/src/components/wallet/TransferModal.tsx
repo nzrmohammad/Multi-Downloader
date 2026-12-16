@@ -27,7 +27,7 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
   if (!open) return null;
 
   const presetLabel = (val: number) =>
-    lang === "fa" ? `${Math.round(val / 1000)} هزار` : `${Math.round(val / 1000)}K`;
+    t("transfer_preset_k", { num: Math.round(val / 1000) });
 
   async function submitTransfer() {
     if (!recipient.trim() || amount < 5_000) return;
@@ -41,9 +41,10 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
       });
       hapticNotify("success");
       onNotify(
-        lang === "fa"
-          ? `✅ ${fmtToman(res.amount, lang)} تومان به ${res.recipient_label} منتقل شد.`
-          : `✅ Transferred ${fmtToman(res.amount, lang)} Toman to ${res.recipient_label}.`,
+        t("transfer_ok_toast", {
+          amount: fmtToman(res.amount, lang),
+          recipient: res.recipient_label,
+        }),
       );
       setRecipient("");
       setNote("");
@@ -68,7 +69,15 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
       busy={busy}
       maxWidthClass="max-w-[410px]"
     >
-
+      <form
+        class="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy && recipient.trim() && amount >= 5_000 && amount <= balance) {
+            submitTransfer();
+          }
+        }}
+      >
         {/* Recipient */}
         <div class="space-y-1.5">
           <label class="text-[11px] font-bold text-[var(--text-secondary)] block">{t("recipient_label")}</label>
@@ -154,14 +163,14 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
 
         {/* Submit */}
         <button
-          type="button"
+          type="submit"
           disabled={busy || !recipient.trim() || amount < 5_000 || amount > balance}
-          onClick={submitTransfer}
           class="w-full py-3 rounded-full btn-teal-action font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
         >
           <ArrowLeft size={15} />
           <span>{t("transfer_submit_btn")}</span>
         </button>
+      </form>
     </SheetModal>
   );
 }

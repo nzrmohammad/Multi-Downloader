@@ -97,7 +97,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                         key={fmt}
                         type="button"
                         onClick={() => savePlatformDefault(plat.id, fmt)}
-                        class={`px-2 py-1 rounded-xl text-[10px] font-extrabold uppercase transition ${
+                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10px] font-extrabold uppercase text-center transition ${
                           active
                             ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm"
                             : "badge-muted"

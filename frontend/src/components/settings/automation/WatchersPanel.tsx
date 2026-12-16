@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { Clock, Sliders, Trash2 } from "lucide-preact";
+import { Check, Clock, Minus, Sliders, Trash2 } from "lucide-preact";
 import { AccordionGroup } from "../../AccordionGroup";
 import { api } from "../../../lib/api";
 import { createT, type Lang } from "../../../lib/i18n";
@@ -167,7 +167,7 @@ export function WatchersPanel({
           dir="ltr"
           value={watchTargetChat}
           onInput={(e) => setWatchTargetChat((e.target as HTMLInputElement).value)}
-          placeholder={lang === "en" ? "Target Channel (@mychannel) - optional" : "کانال مقصد (@mychannel) - اختیاری"}
+          placeholder={t("watcher_target_ph")}
           class="input-base rounded-2xl"
         />
         <div class="grid grid-cols-2 gap-1.5">
@@ -179,17 +179,17 @@ export function WatchersPanel({
                 hapticImpact("light");
                 setter(!val);
               }}
-              class={`px-2.5 py-2 rounded-2xl text-[11px] font-bold flex items-center justify-between transition ${
-                val ? "badge-accent border border-[var(--accent)]" : "bg-[var(--bg-elevated)]/60 text-[var(--text-secondary)]"
+              class={`px-2.5 py-2 rounded-2xl text-[11px] font-bold flex items-center justify-between gap-1.5 transition ${
+                val ? "badge-accent border border-[var(--accent)]" : "inset-box text-[var(--text-secondary)]"
               }`}
             >
               <span class="truncate">{label}</span>
-              <span>{val ? "✓" : "—"}</span>
+              {val ? <Check size={12} class="shrink-0" /> : <Minus size={12} class="shrink-0 opacity-60" />}
             </button>
           ))}
         </div>
         <IosToggleRow
-          title={lang === "en" ? "Notify Only (No auto-download)" : "🔔 فقط ارسال اعلان (بدون دانلود خودکار)"}
+          title={t("watcher_notify_only")}
           checked={watchIgNotifyOnly}
           onToggle={() => setWatchIgNotifyOnly((v) => !v)}
         />
@@ -197,7 +197,7 @@ export function WatchersPanel({
           type="text"
           value={watchCustomAlert}
           onInput={(e) => setWatchCustomAlert((e.target as HTMLInputElement).value)}
-          placeholder={lang === "en" ? "Custom alert header per username..." : "متن اعلان اختصاصی (اختیاری)..."}
+          placeholder={t("watcher_custom_alert_ph")}
           class="input-base rounded-2xl text-xs"
         />
         <button

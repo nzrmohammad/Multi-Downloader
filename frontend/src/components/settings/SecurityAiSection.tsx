@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { Copy, Film, Image, Key, KeyRound, Loader2, Mic, Scissors, Sparkles, Trash2, Zap } from "lucide-preact";
+import { Copy, Download, Film, Image, Key, KeyRound, Loader2, Mic, Scissors, Sparkles, Trash2, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
@@ -247,10 +247,20 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
         onToggle={() => onToggleGroup("aiguide")}
       >
         <div dir="ltr" class="grid grid-cols-2 gap-1.5 text-xs font-mono font-bold text-center">
-          <div class="inset-box py-2 rounded-2xl">/shazam</div>
-          <div class="inset-box py-2 rounded-2xl">/transcript</div>
-          <div class="inset-box py-2 rounded-2xl">/summary</div>
-          <div class="inset-box py-2 rounded-2xl">/watermark</div>
+          {["/shazam", "/transcript", "/summary", "/watermark"].map((cmd) => (
+            <button
+              key={cmd}
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(cmd).catch(() => {});
+                hapticNotify("success");
+                onNotify(t("ai_cmd_copied", { cmd }));
+              }}
+              class="inset-box py-2 rounded-2xl hover:opacity-85 active:scale-[0.97] transition"
+            >
+              {cmd}
+            </button>
+          ))}
         </div>
       </AccordionGroup>
 
@@ -285,13 +295,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           </label>
         </div>
 
-        {studioBusy && (
-          <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
-            <Loader2 size={14} class="animate-spin shrink-0" />
-            <span>{t("ai_processing_label")}</span>
-          </div>
-        )}
-        {saving && (
+        {(studioBusy || saving) && (
           <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
             <Loader2 size={14} class="animate-spin shrink-0" />
             <span>{t("ai_processing_label")}</span>
@@ -299,9 +303,10 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
         )}
         {cutoutUrl && (
           <div class="inset-box p-2.5 rounded-2xl flex items-center justify-between gap-2">
-            <img src={cutoutUrl} alt="PNG Cutout" class="w-14 h-14 object-contain rounded-xl bg-[var(--bg-elevated)]" />
-            <a href={cutoutUrl} download="transparent.png" class="btn-secondary rounded-full text-xs">
-              Download PNG ⬇️
+            <img src={cutoutUrl} alt="PNG Cutout" class="w-14 h-14 object-contain rounded-2xl checkerboard-bg border border-[var(--border-subtle)]" />
+            <a href={cutoutUrl} download="transparent.png" class="btn-secondary rounded-full text-xs inline-flex items-center gap-1.5">
+              <Download size={13} />
+              <span>{t("ai_cutout_download")}</span>
             </a>
           </div>
         )}

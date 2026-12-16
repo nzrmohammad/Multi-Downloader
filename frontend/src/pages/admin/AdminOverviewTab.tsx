@@ -1,7 +1,9 @@
 import { useState } from "preact/hooks";
-import { BarChart3, Power, RotateCcw, Send, Shield } from "lucide-preact";
+import { BarChart3, Power, Receipt, RotateCcw, Send, Server, Shield, Users } from "lucide-preact";
+import { IosTile } from "../../components/IosTile";
 import { api } from "../../lib/api";
 import { fmtBytes, fmtToman } from "../../lib/format";
+import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type {
   AdminAnalytics,
@@ -14,6 +16,7 @@ import type {
 } from "../../types";
 
 interface Props {
+  lang: Lang;
   data: AdminOverview;
   telemetry: ServerTelemetry | null;
   analytics: AdminAnalytics | null;
@@ -26,6 +29,7 @@ interface Props {
 }
 
 export function AdminOverviewTab({
+  lang,
   data,
   telemetry,
   analytics,
@@ -36,6 +40,11 @@ export function AdminOverviewTab({
   onReload,
   onNotify,
 }: Props) {
+  const t = createT(lang);
+  const ramPct =
+    telemetry && telemetry.ram_total_mb > 0
+      ? Math.min(100, Math.round((telemetry.ram_used_mb / telemetry.ram_total_mb) * 100))
+      : 0;
   const [backupFile, setBackupFile] = useState<File | null>(null);
   const [backupPassword, setBackupPassword] = useState("");
   const [backupPreview, setBackupPreview] = useState<BackupPreviewInfo | null>(null);
@@ -78,17 +87,26 @@ export function AdminOverviewTab({
   return (
     <>
       <div class="grid grid-cols-3 gap-2">
-        <div class="glass-card rounded-2xl p-3 text-center">
-          <div class="text-[11px] text-[var(--text-secondary)]">کاربران</div>
-          <div class="font-extrabold text-base mt-0.5">{data.total_users}</div>
+        <div class="glass-card rounded-3xl p-3 text-center space-y-1">
+          <div class="flex justify-center">
+            <IosTile color="blue" icon={Users} size={13} />
+          </div>
+          <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("admin_kpi_users")}</div>
+          <div class="font-extrabold text-base tabular-nums">{data.total_users}</div>
         </div>
-        <div class="glass-card rounded-2xl p-3 text-center">
-          <div class="text-[11px] text-[var(--text-secondary)]">فیش منتظر</div>
-          <div class="font-extrabold text-base mt-0.5 text-status-warning">{data.pending_topups.length}</div>
+        <div class="glass-card rounded-3xl p-3 text-center space-y-1">
+          <div class="flex justify-center">
+            <IosTile color="amber" icon={Receipt} size={13} />
+          </div>
+          <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("admin_kpi_pending_topups")}</div>
+          <div class="font-extrabold text-base text-status-warning tabular-nums">{data.pending_topups.length}</div>
         </div>
-        <div class="glass-card rounded-2xl p-3 text-center">
-          <div class="text-[11px] text-[var(--text-secondary)]">IG / Userbot</div>
-          <div class="font-extrabold text-base mt-0.5 text-brand-ig">
+        <div class="glass-card rounded-3xl p-3 text-center space-y-1">
+          <div class="flex justify-center">
+            <IosTile color="pink" icon={Server} size={13} />
+          </div>
+          <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("admin_kpi_pools")}</div>
+          <div class="font-extrabold text-base text-brand-ig tabular-nums">
             {data.ig_sessions.length} / {data.tg_userbots.length}
           </div>
         </div>
@@ -96,35 +114,47 @@ export function AdminOverviewTab({
 
       {telemetry && (
         <div class="glass-card rounded-3xl p-4 space-y-2.5">
-          <div class="flex items-center justify-between text-xs font-bold">
-            <span>مانیتور زنده سرور ({telemetry.cpu_cores} هسته CPU)</span>
+          <div class="flex items-center justify-between gap-2 text-xs font-bold">
+            <span class="truncate">{t("admin_telemetry_title", { cores: telemetry.cpu_cores })}</span>
             <button
               type="button"
               onClick={async () => {
                 const res = await api.post<{ removed: number }>("/api/admin/telemetry/cleanup");
-                onNotify(`🧹 ${res.removed} پوشه موقت پاک‌سازی شد.`);
+                onNotify(t("admin_temp_cleaned", { count: res.removed }));
                 onReload();
               }}
-              class="px-2.5 py-1 rounded-xl badge-danger text-[11px]"
+              class="px-3 py-1 rounded-full badge-danger text-[10.5px] font-bold tabular-nums shrink-0"
             >
-              پاک‌سازی Temp ({telemetry.temp_dir_mb} MB)
+              {t("admin_telemetry_cleanup", { mb: telemetry.temp_dir_mb })}
             </button>
           </div>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[10.5px] font-bold tabular-nums">
+              <span class="text-[var(--text-secondary)]">{t("admin_ram_label")}</span>
+              <span>{telemetry.ram_used_mb}/{telemetry.ram_total_mb} MB ({ramPct}%)</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
+              <div
+                class={`h-full rounded-full transition-all duration-300 ${ramPct >= 85 ? "bg-status-danger" : ramPct >= 65 ? "bg-status-warning" : "bg-[var(--accent)]"}`}
+                style={{ width: `${ramPct}%` }}
+              />
+            </div>
+          </div>
           <div class="grid grid-cols-3 gap-2 text-[11px] text-center">
-            <div class="inset-box p-2">
-              <div class="text-[var(--text-secondary)]">RAM</div>
-              <div class="font-extrabold">
-                {telemetry.ram_used_mb}/{telemetry.ram_total_mb}MB
+            <div class="inset-box p-2 rounded-2xl">
+              <div class="text-[var(--text-secondary)]">{t("admin_ram_label")}</div>
+              <div class="font-extrabold tabular-nums">
+                {ramPct}%
               </div>
             </div>
-            <div class="inset-box p-2">
-              <div class="text-[var(--text-secondary)]">دیسک آزاد</div>
-              <div class="font-extrabold">{telemetry.disk_free_gb} GB</div>
+            <div class="inset-box p-2 rounded-2xl">
+              <div class="text-[var(--text-secondary)]">{t("admin_disk_label")}</div>
+              <div class="font-extrabold tabular-nums">{telemetry.disk_free_gb} GB</div>
             </div>
-            <div class="inset-box p-2">
-              <div class="text-[var(--text-secondary)]">Redis</div>
+            <div class="inset-box p-2 rounded-2xl">
+              <div class="text-[var(--text-secondary)]">{t("admin_redis_label")}</div>
               <div class={`font-extrabold ${telemetry.redis_connected ? "text-status-success" : "text-status-warning"}`}>
-                {telemetry.redis_connected ? "متصل" : "محلی"}
+                {telemetry.redis_connected ? t("admin_redis_ok") : t("admin_redis_local")}
               </div>
             </div>
           </div>

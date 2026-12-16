@@ -140,13 +140,14 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
           <Shield size={18} class="text-[var(--accent)]" />
           <span>{t("admin_title")}</span>
         </h2>
-        <button type="button" onClick={loadAll} class="p-2 rounded-xl glass-card">
+        <button type="button" onClick={loadAll} class="w-9 h-9 rounded-full glass-card flex items-center justify-center shrink-0" aria-label="Refresh">
           <RefreshCw size={15} />
         </button>
       </div>
 
       {subTab === "overview" && (
         <AdminOverviewTab
+          lang={lang}
           data={data}
           telemetry={telemetry}
           analytics={analytics}
@@ -165,6 +166,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
 
       {subTab === "plans" && (
         <AdminPlansTab
+          lang={lang}
           plans={plans}
           coupons={coupons}
           gifts={gifts}
@@ -181,6 +183,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
 
       {subTab === "users" && (
         <AdminUsersTab
+          lang={lang}
           sponsors={sponsors}
           users={users}
           plans={plans}
@@ -193,6 +196,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
 
       {subTab === "pools" && (
         <AdminPoolsTab
+          lang={lang}
           data={data}
           proxies={proxies}
           proxyHistory={proxyHistory}

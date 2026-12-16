@@ -17,6 +17,7 @@ import {
 } from "lucide-preact";
 import { HappyHourBanner } from "../components/HappyHourBanner";
 import { IosTile } from "../components/IosTile";
+import { SearchPillInput } from "../components/SearchPillInput";
 import { SegmentedBar } from "../components/settings/SettingControls";
 import { GiftModal } from "../components/wallet/GiftModal";
 import { TopupModal } from "../components/wallet/TopupModal";
@@ -300,12 +301,11 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
           ]}
         />
 
-        <input
-          type="search"
+        <SearchPillInput
           value={ledgerQuery}
-          onInput={(e) => setLedgerQuery((e.target as HTMLInputElement).value)}
+          onInput={setLedgerQuery}
           placeholder={t("wallet_search_ph")}
-          class="input-base rounded-2xl px-3.5 py-2 text-xs"
+          count={filteredLedger.length}
         />
 
         {filteredLedger.length === 0 ? (

@@ -79,14 +79,15 @@ export function DashboardQuotaCard({ me, lang, onOpenShop }: Props) {
               strokeLinecap="round"
               strokeDasharray={ringCircumference}
               strokeDashoffset={ringOffset}
+              style={{ transition: "stroke-dashoffset 0.5s ease" }}
             />
           </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
             <span class="text-base font-black leading-none tabular-nums">
               {remaining === null ? "♾" : `${quotaPct}%`}
             </span>
-            <span class="text-[9px] text-[var(--text-secondary)] mt-1 leading-none">
-              {t("quota_ring_remaining")}
+            <span class="text-[8.5px] text-[var(--text-secondary)] mt-1 leading-none">
+              {t("quota_ring_short")}
             </span>
           </div>
         </div>

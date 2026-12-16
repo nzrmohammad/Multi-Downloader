@@ -12,7 +12,6 @@ import {
   Pause,
   Play,
   RefreshCw,
-  Search,
   Send,
   Trash2,
   TrendingUp,
@@ -21,10 +20,11 @@ import {
 import { BadgeCard } from "../components/BadgeCard";
 import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
+import { SearchPillInput } from "../components/SearchPillInput";
 import { StoryCardModal } from "../components/StoryCardModal";
 import { SegmentedBar } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
-import { fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
+import { cleanMediaTitle, fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
 import type {
@@ -56,6 +56,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
   const [storyOpen, setStoryOpen] = useState(false);
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
+  const [sortBy, setSortBy] = useState<"recent" | "size">("recent");
   const [searchQuery, setSearchQuery] = useState("");
   const [sendingUid, setSendingUid] = useState<string | null>(null);
   const [playingJob, setPlayingJob] = useState<DownloadJobItem | null>(null);
@@ -95,25 +96,27 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
   const activeCol = collections.find((c) => c.id === activeColId) || null;
 
-  const visible = jobs.filter((j) => {
-    if (activeCol && !activeCol.job_uids.includes(j.job_uid)) return false;
-    if (filter !== "all" && j.platform !== filter) return false;
-    if (mediaFilter === "audio" && !["audio", "voice"].includes(j.media_type || "") && !AUDIO_FORMATS.has(j.target_format)) {
-      return false;
-    }
-    if (mediaFilter === "video" && !["video", "video_note"].includes(j.media_type || "") && !["mp4", "original"].includes(j.target_format)) {
-      return false;
-    }
-    if (mediaFilter === "image" && !["photo", "animation", "sticker"].includes(j.media_type || "") && !["thumbnail", "storyboard", "gif"].includes(j.target_format)) {
-      return false;
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const tagHit = (j.tags || []).some((tg) => tg.toLowerCase().includes(q));
-      return tagHit || (j.title || "").toLowerCase().includes(q) || (j.source_url || "").toLowerCase().includes(q);
-    }
-    return true;
-  });
+  const visible = jobs
+    .filter((j) => {
+      if (activeCol && !activeCol.job_uids.includes(j.job_uid)) return false;
+      if (filter !== "all" && j.platform !== filter) return false;
+      if (mediaFilter === "audio" && !["audio", "voice"].includes(j.media_type || "") && !AUDIO_FORMATS.has(j.target_format)) {
+        return false;
+      }
+      if (mediaFilter === "video" && !["video", "video_note"].includes(j.media_type || "") && !["mp4", "original"].includes(j.target_format)) {
+        return false;
+      }
+      if (mediaFilter === "image" && !["photo", "animation", "sticker"].includes(j.media_type || "") && !["thumbnail", "storyboard", "gif"].includes(j.target_format)) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const tagHit = (j.tags || []).some((tg) => tg.toLowerCase().includes(q));
+        return tagHit || (j.title || "").toLowerCase().includes(q) || (j.source_url || "").toLowerCase().includes(q);
+      }
+      return true;
+    })
+    .sort((a, b) => (sortBy === "size" ? (b.file_size_bytes || 0) - (a.file_size_bytes || 0) : 0));
 
   function playNextInQueue() {
     if (!playingJob || queueUids.length === 0) return;
@@ -216,9 +219,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
         <button
           type="button"
           onClick={onRefresh}
-          class="p-2 rounded-xl glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          class="w-9 h-9 rounded-full glass-card text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0"
+          aria-label="Refresh"
         >
-          <RefreshCw size={16} />
+          <RefreshCw size={15} />
         </button>
       </div>
 
@@ -327,7 +331,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
           />
 
           {!userReport ? (
-            <div class="h-32 rounded-2xl anim-shimmer" />
+            <div class="space-y-2.5">
+              <div class="h-24 rounded-2xl skeleton-pulse" />
+              <div class="h-16 rounded-2xl skeleton-pulse" />
+            </div>
           ) : (
             <>
               {/* 3 KPI Summary Cards */}
@@ -659,50 +666,64 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
       {section !== "scheduled" && section !== "reports" && (
         <>
-          {/* Cohesive Search + Result Counter & Media Type Quick Filters Card */}
+          {/* Cohesive Search + Result Counter, Sort & Media Type Quick Filters Card */}
           <div class="glass-card rounded-3xl p-3 space-y-2.5">
-            <div class="flex items-center gap-2 inset-box rounded-2xl px-3 py-1.5">
-              <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
-              <input
-                type="search"
-                value={searchQuery}
-                onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
-                placeholder={t("lib_search_ph")}
-                class="w-full bg-transparent text-xs py-1 focus:outline-none"
-              />
-              <span class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
-                {t("lib_results_count", { count: visible.length })}
-              </span>
-            </div>
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {(
-                [
-                  ["all", t("lib_type_all")],
-                  ["video", t("lib_type_video")],
-                  ["audio", t("lib_type_audio")],
-                  ["image", t("lib_type_image")],
-                ] as const
-              ).map(([mId, mLabel]) => (
-                <button
-                  key={mId}
-                  type="button"
-                  onClick={() => setMediaFilter(mId)}
-                  class={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                    mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {mLabel}
-                </button>
-              ))}
+            <SearchPillInput
+              value={searchQuery}
+              onInput={setSearchQuery}
+              placeholder={t("lib_search_ph")}
+              countLabel={t("lib_results_count", { count: visible.length })}
+            />
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0">
+                {(
+                  [
+                    ["all", t("lib_type_all")],
+                    ["video", t("lib_type_video")],
+                    ["audio", t("lib_type_audio")],
+                    ["image", t("lib_type_image")],
+                  ] as const
+                ).map(([mId, mLabel]) => (
+                  <button
+                    key={mId}
+                    type="button"
+                    onClick={() => setMediaFilter(mId)}
+                    class={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                      mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {mLabel}
+                  </button>
+                ))}
+              </div>
+              <div class="flex items-center gap-1 shrink-0 inset-box p-0.5 rounded-full">
+                {(
+                  [
+                    ["recent", t("lib_sort_recent")],
+                    ["size", t("lib_sort_size")],
+                  ] as const
+                ).map(([sId, sLbl]) => (
+                  <button
+                    key={sId}
+                    type="button"
+                    onClick={() => setSortBy(sId)}
+                    class={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                      sortBy === sId ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {sLbl}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
         <button
           type="button"
           onClick={() => setFilter("all")}
-          class={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold ${
-            filter === "all" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "glass-card text-[var(--text-secondary)]"
+          class={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+            filter === "all" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
           }`}
         >
           {t("filter_all")} ({jobs.length})
@@ -712,8 +733,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             key={p.platform_id}
             type="button"
             onClick={() => setFilter(p.platform_id)}
-            class={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold ${
-              filter === p.platform_id ? "text-[var(--text-on-accent)]" : "glass-card text-[var(--text-secondary)]"
+            class={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+              filter === p.platform_id ? "text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
             }`}
             style={filter === p.platform_id ? { backgroundColor: p.accent_color } : undefined}
           >
@@ -749,7 +770,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
           {visible.map((job) => {
             const isPlayingThis = playingJob?.job_uid === job.job_uid;
             const playable = isPlayableMedia(job);
-            const cleanTitle = (job.title || "").replace(/\s*-\s*https?:\/\/\S+$/i, "").trim() || job.title;
+            const cleanTitle = cleanMediaTitle(job.title);
             return (
               <div key={job.job_uid} class="glass-card rounded-3xl p-3.5 space-y-2.5">
                 {/* Top Row: 56px Thumbnail with Play Overlay + Clean Title + Metadata */}

@@ -126,11 +126,13 @@ export function AdminApp() {
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
       <header dir="ltr" class="app-header app-header-sticky flex items-center justify-between mb-3.5 px-0.5 gap-2">
-        <div class="app-header-profile ios-glass-pill px-3 py-1.5 flex items-center gap-2 min-w-0">
-          <IosTile color="amber" icon={ShieldCheck} size={15} />
-          <div dir="auto" class="min-w-0">
+        <div class="app-header-profile ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0">
+          <IosTile color="amber" icon={ShieldCheck} size={14} />
+          <div dir="auto" class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
-            <p class="text-[10px] text-[var(--text-secondary)] truncate">{me.app_name}</p>
+            <span class="px-1.5 py-0.5 rounded-md badge-warning text-[9.5px] font-bold truncate max-w-[85px] shrink-0">
+              {me.app_name}
+            </span>
           </div>
         </div>
 

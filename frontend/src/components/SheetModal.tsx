@@ -46,7 +46,8 @@ export function SheetModal({
     <div
       role="dialog"
       aria-modal="true"
-      class="fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto anim-pop"
+      class="fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto anim-pop transition-opacity duration-150"
+      style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}

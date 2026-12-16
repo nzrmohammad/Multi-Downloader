@@ -51,7 +51,7 @@ export function DashboardMediaOptions(props: Props) {
       </button>
 
       {props.showTools && (
-        <div class="mt-2 bg-[var(--bg-surface)]/70 p-3 rounded-2xl space-y-2.5">
+        <div class="mt-2 inset-box p-3 rounded-2xl space-y-2.5">
           <div class="grid grid-cols-2 gap-2">
             <input
               type="number"
@@ -59,7 +59,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.trimStart}
               onInput={(e) => props.onTrimStart((e.target as HTMLInputElement).value)}
               placeholder={t("trim_start_ph")}
-              class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
             />
             <input
               type="number"
@@ -67,7 +67,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.trimEnd}
               onInput={(e) => props.onTrimEnd((e.target as HTMLInputElement).value)}
               placeholder={t("trim_end_ph")}
-              class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
             />
             <input
               type="number"
@@ -75,7 +75,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.compressMb}
               onInput={(e) => props.onCompressMb((e.target as HTMLInputElement).value)}
               placeholder={t("compress_ph")}
-              class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
             />
             <input
               type="number"
@@ -84,7 +84,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.liveDurationSec}
               onInput={(e) => props.onLiveDurationSec((e.target as HTMLInputElement).value)}
               placeholder={t("live_dvr_ph")}
-              class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
             />
           </div>
 
