@@ -2,7 +2,7 @@ import { ArrowUpRight, BarChart3, Clock, Crown, Sparkles, Zap } from "lucide-pre
 import { fmtJalaliDate } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
-import type { QuotaStyleId } from "../../lib/themePresets";
+import type { QuotaModeId, QuotaStyleId } from "../../lib/themePresets";
 import type { MePayload } from "../../types";
 import { IosTile } from "../IosTile";
 
@@ -10,17 +10,35 @@ interface Props {
   me: MePayload;
   lang: Lang;
   quotaStyle?: QuotaStyleId;
+  quotaMode?: QuotaModeId;
   onOpenShop?: () => void;
 }
 
-export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }: Props) {
+export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = "remaining", onOpenShop }: Props) {
   const t = createT(lang);
   const remaining = me.entitlements.remaining_today;
-  const quotaPct =
-    remaining === null || me.entitlements.daily_quota <= 0
+  const total = me.entitlements.daily_quota;
+  const used = me.entitlements.used_today;
+  const remainingPct =
+    remaining === null || total <= 0
       ? 100
-      : Math.max(0, Math.min(100, Math.round((remaining / me.entitlements.daily_quota) * 100)));
-  const lowQuota = remaining !== null && quotaPct <= 25;
+      : Math.max(0, Math.min(100, Math.round((remaining / total) * 100)));
+  const usedPct =
+    remaining === null || total <= 0
+      ? 0
+      : Math.max(0, Math.min(100, Math.round((used / total) * 100)));
+
+  const displayPct = quotaMode === "used" ? usedPct : remainingPct;
+  const displayRatio =
+    remaining === null
+      ? quotaMode === "used"
+        ? String(used)
+        : "∞"
+      : quotaMode === "used"
+        ? `${used} / ${total}`
+        : `${remaining} / ${total}`;
+  const displayLabel = quotaMode === "used" ? t("quota_used_short") : t("quota_ring_short");
+  const lowQuota = remaining !== null && remainingPct <= 25;
 
   const headerBadges = (
     <div class="flex items-center gap-1.5 flex-wrap">
@@ -55,8 +73,10 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-[11px] font-bold">
             <span class="text-[var(--text-secondary)]">
-              {t("quota_used_today")}:{" "}
-              <span class="text-[var(--text-primary)] tabular-nums">{me.entitlements.used_today}</span>
+              {quotaMode === "used" ? t("quota_used_today") : t("quota_ring_remaining")}:{" "}
+              <span class="text-[var(--text-primary)] tabular-nums">
+                {remaining === null ? t("unlimited") : `${displayPct}%`}
+              </span>
               {(me.entitlements.extra_quota_balance || 0) > 0 && (
                 <span dir="ltr" class="inline-block text-[var(--accent)] tabular-nums">
                   {" "}
@@ -65,14 +85,14 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }
               )}
             </span>
             <span dir="ltr" class="font-extrabold text-[var(--accent)] tabular-nums">
-              {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
+              {remaining === null ? t("unlimited") : displayRatio}
             </span>
           </div>
           <div class="h-2 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
             <div
               class="h-full rounded-full transition-all duration-500"
               style={{
-                width: `${Math.max(4, quotaPct)}%`,
+                width: `${displayPct > 0 ? Math.max(4, displayPct) : 0}%`,
                 background: lowQuota
                   ? "var(--status-warning)"
                   : "linear-gradient(90deg, var(--accent) 0%, var(--status-info) 100%)",
@@ -101,7 +121,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }
   /* Remna Hub Style: Clean Header + Centered Large Ring + 2 Crisp Bottom Sub-Cards */
   const radius = 52;
   const ringCircumference = 2 * Math.PI * radius;
-  const ringOffset = ringCircumference * (1 - quotaPct / 100);
+  const ringOffset = ringCircumference * (1 - displayPct / 100);
 
   return (
     <div class="glass-card rounded-3xl p-4 space-y-3.5">
@@ -138,13 +158,13 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }
           </svg>
           <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
             <span class="text-xl font-black leading-none tabular-nums">
-              {remaining === null ? "♾" : `${quotaPct}%`}
+              {remaining === null ? "♾" : `${displayPct}%`}
             </span>
             <span class="text-[10px] text-[var(--text-secondary)] mt-1 leading-none">
-              {t("quota_ring_short")}
+              {displayLabel}
             </span>
             <span dir="ltr" class="mt-1.5 px-2 py-0.5 rounded-full inset-box text-[10px] font-extrabold text-[var(--accent)] tabular-nums">
-              {remaining === null ? "∞" : `${remaining} / ${me.entitlements.daily_quota}`}
+              {displayRatio}
             </span>
           </div>
         </div>
@@ -155,7 +175,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }
           <div class="min-w-0">
             <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("quota_used_today")}</div>
             <div class="font-extrabold text-sm text-[var(--accent)] tabular-nums mt-0.5">
-              {me.entitlements.used_today}
+              {used}
             </div>
           </div>
           <IosTile color="green" icon={BarChart3} size={14} />

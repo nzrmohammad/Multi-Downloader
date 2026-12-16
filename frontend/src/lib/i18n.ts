@@ -618,8 +618,21 @@ const FA = {
   dash_ai_badge: "۴ ابزار",
   dash_view_all: "مشاهده همه",
   quota_style_label: "ظاهر کارت سهمیه داشبورد",
+  quota_mode_label: "مبنای نمایش درصد سهمیه",
+  quota_used_short: "مصرف‌شده",
+  dash_services_short: "سرویس‌ها",
   dash_paste_btn: "جای‌گذاری",
   dash_services_issues: "{count} اختلال",
+  analyze_friendly_err: "دریافت اطلاعات این لینک با خطا مواجه شد.",
+  analyze_friendly_err_sub: "امکان پردازش این لینک وجود ندارد؛ می‌توانید مشکل را گزارش دهید.",
+  copy_error_btn: "کپی خطا",
+  lib_job_failed_friendly: "پردازش یا دانلود این مورد ناموفق بود.",
+  reports_avg_size: "میانگین حجم",
+  reports_peak_day: "اوج فعالیت",
+  reports_daily_avg: "میانگین روزانه",
+  reports_formats_title: "فرمت‌های پرتکرار و زمان اوج",
+  reports_peak_hour: "ساعت اوج",
+  reports_largest_file: "بزرگ‌ترین فایل",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -1228,8 +1241,21 @@ const EN: Record<keyof typeof FA, string> = {
   dash_ai_badge: "4 Tools",
   dash_view_all: "View All",
   quota_style_label: "Dashboard Quota Style",
+  quota_mode_label: "Quota Progress Basis",
+  quota_used_short: "used",
+  dash_services_short: "Services",
   dash_paste_btn: "Paste",
   dash_services_issues: "{count} issue",
+  analyze_friendly_err: "Could not process this link right now.",
+  analyze_friendly_err_sub: "Unable to extract media from this link; you can report the issue.",
+  copy_error_btn: "Copy Error",
+  lib_job_failed_friendly: "Download failed or could not be processed.",
+  reports_avg_size: "Avg Size",
+  reports_peak_day: "Peak Day",
+  reports_daily_avg: "Daily Avg",
+  reports_formats_title: "Top Formats & Peak Hour",
+  reports_peak_hour: "Peak Hour",
+  reports_largest_file: "Largest File",
 };
 
 export type TranslationKey = keyof typeof FA;

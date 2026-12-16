@@ -25,6 +25,7 @@ export type DensityId = "normal" | "compact";
 export type TextScaleId = "sm" | "md" | "lg";
 export type WalletCardColorId = "indigo" | "obsidian" | "emerald" | "ocean" | "amber" | "crimson";
 export type QuotaStyleId = "ring" | "compact";
+export type QuotaModeId = "remaining" | "used";
 
 export interface PresetOption<T extends string> {
   id: T;
@@ -78,6 +79,11 @@ export const SKIN_SURFACE_HEX: Record<"dark" | "light", Record<SkinId, string>> 
 export const QUOTA_STYLES: readonly PresetOption<QuotaStyleId>[] = [
   { id: "ring", label_fa: "حلقه کامل", label_en: "Full Ring" },
   { id: "compact", label_fa: "نوار فشرده", label_en: "Compact Bar" },
+];
+
+export const QUOTA_MODES: readonly PresetOption<QuotaModeId>[] = [
+  { id: "remaining", label_fa: "باقی‌مانده", label_en: "Remaining" },
+  { id: "used", label_fa: "مصرف‌شده", label_en: "Used" },
 ];
 
 export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [

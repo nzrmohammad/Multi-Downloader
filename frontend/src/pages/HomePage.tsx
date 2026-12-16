@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
-  AtSign,
+  Activity,
   CheckSquare,
   ClipboardPaste,
+  Copy,
   Download,
   Film,
   Flame,
@@ -16,7 +17,6 @@ import {
   Send,
   Sparkles,
   Square,
-  Wand2,
   X,
   Youtube,
   Zap,
@@ -34,7 +34,7 @@ import { api } from "../lib/api";
 import { cleanMediaTitle, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
-import type { QuotaStyleId } from "../lib/themePresets";
+import type { QuotaModeId, QuotaStyleId } from "../lib/themePresets";
 import type {
   AnalyzedMedia,
   CommunityMixItem,
@@ -51,9 +51,9 @@ interface Props {
   lang: Lang;
   initialUrl?: string;
   quotaStyle?: QuotaStyleId;
+  quotaMode?: QuotaModeId;
   wheelStatus?: WheelStatusPayload | null;
   onOpenWheel?: () => void;
-  onOpenAiTools?: () => void;
   onOpenShop?: () => void;
   onOpenHealth?: () => void;
   onOpenReferral?: () => void;
@@ -68,9 +68,9 @@ export function HomePage({
   lang,
   initialUrl = "",
   quotaStyle = "ring",
+  quotaMode = "remaining",
   wheelStatus,
   onOpenWheel,
-  onOpenAiTools,
   onOpenShop,
   onOpenHealth,
   onOpenReferral,
@@ -174,7 +174,7 @@ export function HomePage({
       hapticNotify("error");
       const msg = (err as Error).message;
       setLastAnalyzeError(msg);
-      onNotify(msg, true);
+      onNotify(me.is_admin ? msg : t("analyze_friendly_err"), true);
     } finally {
       setAnalyzing(false);
     }
@@ -314,9 +314,9 @@ export function HomePage({
 
   return (
     <div class="space-y-3.5">
-      {/* Quick Actions Pills (Remna Hub clean top row) */}
-      {(onOpenWheel || onOpenAiTools) && (
-        <div class="grid grid-cols-2 gap-2.5">
+      {/* Quick Actions Pills (Wheel + Services with live pulsing LED) */}
+      {(onOpenWheel || onOpenHealth) && (
+        <div class="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
           {onOpenWheel && (
             <button
               type="button"
@@ -324,40 +324,48 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-2 text-[11px] font-bold min-w-0">
-                <span class="w-6 h-6 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
-                  <Sparkles size={12} />
+              <span class="flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap">
+                <span class="w-5 h-5 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                  <Sparkles size={11} />
                 </span>
-                <span class="truncate">{t("dash_wheel_card")}</span>
+                <span>{t("dash_wheel_card")}</span>
               </span>
               {wheelStatus?.can_spin ? (
-                <span class="w-2 h-2 rounded-full bg-status-success shrink-0" />
+                <span class="status-dot-pulse status-dot-ok" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9.5px] font-mono font-bold tabular-nums">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9px] font-mono font-bold tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
             </button>
           )}
-          {onOpenAiTools && (
+          {onOpenHealth && (
             <button
               type="button"
               onClick={() => {
                 hapticImpact("light");
-                onOpenAiTools();
+                onOpenHealth();
               }}
-              class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-2 text-[11px] font-bold min-w-0">
-                <span class="w-6 h-6 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
-                  <Wand2 size={12} />
+              <span class="flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap">
+                <span class="w-5 h-5 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                  <Activity size={11} />
                 </span>
-                <span class="truncate">{t("dash_ai_card")}</span>
+                <span>{t("dash_services_short")}</span>
               </span>
-              <span class={`shrink-0 px-2 py-0.5 rounded-full text-[9.5px] font-bold ${me.entitlements.allow_ai_tools ? "badge-info" : "badge-warning"}`}>
-                {t("dash_ai_badge")}
+              <span class="px-2 py-1 rounded-full inset-box flex items-center justify-center shrink-0">
+                <span
+                  class={`status-dot-pulse ${
+                    hasDownProvider
+                      ? "status-dot-down"
+                      : degradedProviders.length > 0
+                        ? "status-dot-warn"
+                        : "status-dot-ok"
+                  }`}
+                />
               </span>
             </button>
           )}
@@ -366,7 +374,7 @@ export function HomePage({
 
       <HappyHourBanner entitlements={me.entitlements} lang={lang} />
 
-      <DashboardQuotaCard me={me} lang={lang} quotaStyle={quotaStyle} onOpenShop={onOpenShop} />
+      <DashboardQuotaCard me={me} lang={lang} quotaStyle={quotaStyle} quotaMode={quotaMode} onOpenShop={onOpenShop} />
 
       <DashboardOnboardingCard
         lang={lang}
@@ -414,7 +422,7 @@ export function HomePage({
             </button>
           </div>
           {hint && mode === "link" && (
-            <div class="flex items-center justify-start px-0.5">
+            <div dir="ltr" class="flex items-center justify-start px-0.5">
               <span
                 class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full text-[var(--text-on-accent)] shadow-sm"
                 style={{ backgroundColor: hint.color }}
@@ -551,46 +559,6 @@ export function HomePage({
                 )}
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
               </button>
-
-              {/* Clean 2-Col Quick Shortcut & Service Health Row */}
-              <div class="grid grid-cols-2 gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setUrl("@");
-                    urlInputRef.current?.focus();
-                  }}
-                  class="py-2 px-2.5 rounded-2xl inset-box text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)] flex items-center justify-center gap-1.5 min-w-0 transition"
-                >
-                  <AtSign size={13} class="text-brand-ig shrink-0" />
-                  <span class="truncate">{t("dash_shortcut_story")}</span>
-                </button>
-                {onOpenHealth && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticImpact("light");
-                      onOpenHealth();
-                    }}
-                    class="py-2 px-2.5 rounded-2xl inset-box text-[11px] font-bold text-[var(--text-primary)] hover:border-[var(--accent)] flex items-center justify-center gap-1.5 min-w-0 transition"
-                  >
-                    <span
-                      class={`status-dot-pulse ${
-                        hasDownProvider
-                          ? "status-dot-down"
-                          : degradedProviders.length > 0
-                            ? "status-dot-warn"
-                            : "status-dot-ok"
-                      }`}
-                    />
-                    <span class="truncate">{t("dash_services_all")}</span>
-                    <span class="px-1.5 py-0.5 rounded-full badge-accent text-[9.5px] font-extrabold tabular-nums shrink-0">
-                      {me.providers.filter((p) => p.is_enabled).length}
-                    </span>
-                  </button>
-                )}
-              </div>
             </>
           ) : (
             <div class="space-y-2.5">
@@ -710,21 +678,44 @@ export function HomePage({
       </div>
 
       {lastAnalyzeError && (
-        <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2 text-xs anim-pop">
-          <span class="text-status-danger truncate">{lastAnalyzeError}</span>
-          {hint && (
-            <button
-              type="button"
-              onClick={async () => {
-                await api.post(`/api/user/providers/${hint.id}/report-outage`, { note: lastAnalyzeError });
-                setLastAnalyzeError(null);
-                onNotify(t("report_outage_sent"));
-              }}
-              class="shrink-0 px-2.5 py-1 rounded-xl badge-danger font-bold"
+        <div class="glass-card rounded-2xl p-3 space-y-2 text-xs anim-pop">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 shrink-0">
+              {hint && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.post(`/api/user/providers/${hint.id}/report-outage`, { note: lastAnalyzeError });
+                    setLastAnalyzeError(null);
+                    onNotify(t("report_outage_sent"));
+                  }}
+                  class="px-2.5 py-1 rounded-xl badge-danger font-bold text-[11px]"
+                >
+                  {t("report_outage_btn")}
+                </button>
+              )}
+              {me.is_admin && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(lastAnalyzeError).catch(() => {});
+                    hapticImpact("light");
+                    onNotify(t("copied_toast"));
+                  }}
+                  class="px-2.5 py-1 rounded-xl badge-muted font-bold text-[11px] inline-flex items-center gap-1"
+                >
+                  <Copy size={11} />
+                  <span>{t("copy_error_btn")}</span>
+                </button>
+              )}
+            </div>
+            <span
+              dir={me.is_admin ? "ltr" : undefined}
+              class="text-status-danger truncate min-w-0 flex-1 text-end"
             >
-              {t("report_outage_btn")}
-            </button>
-          )}
+              {me.is_admin ? lastAnalyzeError : t("analyze_friendly_err_sub")}
+            </span>
+          </div>
         </div>
       )}
 

@@ -31,6 +31,7 @@ import {
   type CardStyleId,
   type FontId,
   type GlassLevelId,
+  type QuotaModeId,
   type QuotaStyleId,
   type SkinId,
   type TextScaleId,
@@ -103,6 +104,9 @@ export function App() {
   );
   const [quotaStyle, setQuotaStyle] = useState<QuotaStyleId>(
     initialPrefs?.quota_style === "compact" ? "compact" : "ring",
+  );
+  const [quotaMode, setQuotaMode] = useState<QuotaModeId>(
+    initialPrefs?.quota_mode === "used" ? "used" : "remaining",
   );
 
   const [initialUrl] = useState<string>(() => {
@@ -185,6 +189,9 @@ export function App() {
       }
       if (prefs.quota_style === "compact" || prefs.quota_style === "ring") {
         setQuotaStyle(prefs.quota_style);
+      }
+      if (prefs.quota_mode === "used" || prefs.quota_mode === "remaining") {
+        setQuotaMode(prefs.quota_mode);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -311,6 +318,7 @@ export function App() {
     setTextScale("md");
     setReduceMotion(false);
     setQuotaStyle("ring");
+    setQuotaMode("remaining");
     updateUiPref({
       theme: "dark",
       accent: defaultAccent,
@@ -321,6 +329,7 @@ export function App() {
       text_scale: "md",
       reduce_motion: false,
       quota_style: "ring",
+      quota_mode: "remaining",
     });
   }
 
@@ -538,12 +547,9 @@ export function App() {
             lang={lang}
             initialUrl={initialUrl}
             quotaStyle={quotaStyle}
+            quotaMode={quotaMode}
             wheelStatus={wheelStatus}
             onOpenWheel={() => setWheelModalOpen(true)}
-            onOpenAiTools={() => {
-              setAccountSection("security");
-              selectTab("account");
-            }}
             onOpenShop={() => selectTab("shop")}
             onOpenHealth={() => setHealthModalOpen(true)}
             onOpenReferral={() => {
@@ -601,6 +607,7 @@ export function App() {
               walletCard3d={walletCard3d}
               walletCardColor={walletCardColor}
               quotaStyle={quotaStyle}
+              quotaMode={quotaMode}
               onChangeLanguage={changeLanguage}
               onToggleTheme={() => {
                 const next = theme === "dark" ? "light" : "dark";
@@ -648,6 +655,10 @@ export function App() {
               onChangeQuotaStyle={(qs) => {
                 setQuotaStyle(qs);
                 updateUiPref({ quota_style: qs });
+              }}
+              onChangeQuotaMode={(qm) => {
+                setQuotaMode(qm);
+                updateUiPref({ quota_mode: qm });
               }}
               onResetAppearance={resetAllAppearance}
               onReloadMe={loadMe}
