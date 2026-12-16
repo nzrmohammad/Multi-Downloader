@@ -419,6 +419,28 @@ body {
     gap: 0.15rem;
     align-items: center;
   }
+
+  .shop-ribbon-left {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0.25rem 0.75rem;
+    border-bottom-right-radius: 1rem;
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: var(--text-on-accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .shop-ribbon-value {
+    background: linear-gradient(135deg, var(--tile-green), var(--status-success));
+  }
+
+  .shop-ribbon-popular {
+    background: linear-gradient(135deg, var(--tile-violet), var(--accent));
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

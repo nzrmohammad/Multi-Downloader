@@ -291,69 +291,131 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
             <div class="h-32 rounded-2xl anim-shimmer" />
           ) : (
             <>
-              <div class="space-y-1.5 text-xs">
-                <div class="inset-box px-3 py-2 flex items-center justify-between">
-                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
+              {/* 3 KPI Summary Cards */}
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="inset-box p-2.5 space-y-1">
+                  <div class="flex justify-center">
                     <IosTile color="green" icon={Download} size={13} />
-                    <span>{lang === "en" ? "Successful Downloads" : "مجموع دانلودهای موفق"}</span>
-                  </span>
-                  <span class="font-extrabold">{userReport.completed_downloads}</span>
+                  </div>
+                  <div class="font-extrabold text-sm">{userReport.completed_downloads}</div>
+                  <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_total_success")}</div>
                 </div>
-                <div class="inset-box px-3 py-2 flex items-center justify-between">
-                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
+                <div class="inset-box p-2.5 space-y-1">
+                  <div class="flex justify-center">
                     <IosTile color="blue" icon={TrendingUp} size={13} />
-                    <span>{lang === "en" ? "Total Traffic" : "ترافیک مصرفی"}</span>
-                  </span>
-                  <span dir="ltr" class="font-extrabold text-[var(--accent)]">{fmtBytes(userReport.total_bytes)}</span>
+                  </div>
+                  <div dir="ltr" class="font-extrabold text-sm text-[var(--accent)]">
+                    {fmtBytes(userReport.total_bytes)}
+                  </div>
+                  <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_traffic")}</div>
                 </div>
-                <div class="inset-box px-3 py-2 flex items-center justify-between">
-                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
+                <div class="inset-box p-2.5 space-y-1">
+                  <div class="flex justify-center">
                     <IosTile color="amber" icon={Flame} size={13} />
-                    <span>{lang === "en" ? "Success Rate / Best Streak" : "نرخ موفقیت / بهترین زنجیره"}</span>
-                  </span>
-                  <span class="font-extrabold text-status-success">
-                    {userReport.success_rate_pct}% · {userReport.streak_best}d
-                  </span>
+                  </div>
+                  <div class="font-extrabold text-sm text-status-success">{userReport.success_rate_pct}%</div>
+                  <div class="text-[10px] text-[var(--text-secondary)]">
+                    {t("reports_rate")} · {userReport.streak_best}d
+                  </div>
                 </div>
               </div>
 
-              <div class="inset-box p-3 space-y-2">
-                <div class="text-[11px] font-bold text-[var(--text-secondary)]">
-                  {lang === "en" ? "Daily Activity Chart" : "نمودار فعالیت روزانه:"}
+              {/* Upgraded Daily Activity Bar Chart */}
+              <div class="inset-box p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-[var(--text-secondary)]">
+                    {lang === "en" ? "Daily Activity (14d)" : "نمودار فعالیت روزانه"}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full badge-accent font-bold text-[10px]">
+                    {userReport.total_downloads} {lang === "en" ? "total" : "درخواست"}
+                  </span>
                 </div>
-                <div class="flex items-end gap-1.5 h-24 pt-1">
-                  {userReport.daily_series.map((pt) => {
-                    const maxV = Math.max(1, ...userReport.daily_series.map((d) => d.count));
-                    const hPct = Math.max(10, Math.round((pt.count / maxV) * 100));
+                <div class="relative h-28 pt-4">
+                  <div class="absolute inset-x-0 top-4 bottom-5 flex flex-col justify-between pointer-events-none">
+                    <div class="border-t border-dashed border-[var(--border-subtle)]" />
+                    <div class="border-t border-dashed border-[var(--border-subtle)]" />
+                    <div class="border-t border-[var(--border-subtle)]" />
+                  </div>
+                  <div class="relative flex items-end gap-1.5 h-full">
+                    {userReport.daily_series.map((pt) => {
+                      const maxV = Math.max(1, ...userReport.daily_series.map((d) => d.count));
+                      const hPct = pt.count > 0 ? Math.max(16, Math.round((pt.count / maxV) * 100)) : 6;
+                      return (
+                        <div key={pt.date} class="flex-1 flex flex-col items-center justify-end h-full gap-1">
+                          <div class="flex-1 w-full flex flex-col items-center justify-end">
+                            {pt.count > 0 && (
+                              <span class="text-[9px] font-extrabold text-[var(--accent)] leading-none mb-0.5">
+                                {pt.count}
+                              </span>
+                            )}
+                            <div
+                              class={`w-full rounded-t-full transition-all ${pt.count === 0 ? "opacity-25" : ""}`}
+                              style={{ height: `${hPct}%`, backgroundColor: "var(--accent)" }}
+                              title={`${pt.date}: ${pt.count}`}
+                            />
+                          </div>
+                          <span class="text-[8.5px] text-[var(--text-secondary)] truncate max-w-full">
+                            {pt.date.slice(8)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Top Platforms Breakdown */}
+              {userReport.top_platforms && userReport.top_platforms.length > 0 && (
+                <div class="inset-box p-3 space-y-2">
+                  <div class="text-[11px] font-bold text-[var(--text-secondary)]">
+                    {t("reports_platforms_title")}
+                  </div>
+                  {userReport.top_platforms.slice(0, 4).map((pl) => {
+                    const maxP = Math.max(1, ...userReport.top_platforms.map((x) => x.count));
+                    const wPct = Math.max(12, Math.round((pl.count / maxP) * 100));
                     return (
-                      <div key={pt.date} class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                        <div
-                          class="w-full rounded-t-full transition-all"
-                          style={{ height: `${hPct}%`, backgroundColor: "var(--accent)" }}
-                          title={`${pt.date}: ${pt.count}`}
-                        />
-                        <span class="text-[9px] text-[var(--text-secondary)] truncate max-w-full">{pt.date.slice(5)}</span>
+                      <div key={pl.platform} class="space-y-1 text-[11px]">
+                        <div class="flex items-center justify-between font-bold">
+                          <span class="uppercase">{pl.platform}</span>
+                          <span dir="ltr" class="text-[var(--text-secondary)]">
+                            {pl.count}× · {fmtBytes(pl.bytes)}
+                          </span>
+                        </div>
+                        <div class="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                          <div class="h-full rounded-full" style={{ width: `${wPct}%`, backgroundColor: "var(--accent)" }} />
+                        </div>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              )}
 
-              <div class="grid grid-cols-2 gap-1.5">
-                {userReport.badges.map((b) => (
-                  <div
-                    key={b.id}
-                    class={`inset-box p-2 flex items-center gap-2 text-[11px] ${b.earned ? "border border-[var(--accent)]" : "opacity-60"}`}
-                  >
-                    <span class="text-base">{b.icon}</span>
-                    <div class="min-w-0 flex-1">
-                      <div class="font-bold truncate">{lang === "en" ? b.title_en : b.title_fa}</div>
-                      <div class="text-[10px] text-[var(--text-secondary)]">
-                        {b.progress}/{b.target}
+              {/* Badges Grid with Progress Bars */}
+              <div class="grid grid-cols-2 gap-2">
+                {userReport.badges.map((b) => {
+                  const pct = Math.min(100, Math.round((b.progress / Math.max(1, b.target)) * 100));
+                  return (
+                    <div
+                      key={b.id}
+                      class={`inset-box p-2.5 space-y-1.5 text-[11px] ${
+                        b.earned ? "border border-[var(--accent)]" : "opacity-80"
+                      }`}
+                    >
+                      <div class="flex items-center gap-2">
+                        <span class="text-lg shrink-0">{b.icon}</span>
+                        <div class="min-w-0 flex-1">
+                          <div class="font-bold truncate">{lang === "en" ? b.title_en : b.title_fa}</div>
+                          <div class="text-[10px] text-[var(--text-secondary)]">
+                            {b.progress}/{b.target}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="h-1 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                        <div class="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }} />
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
@@ -661,33 +723,40 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
                     </div>
                   )}
 
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="font-bold text-xs truncate">{job.title}</div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
-                      <span class="font-semibold text-[var(--text-primary)]">{job.platform}</span>
-                      <span>·</span>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    {/* Line 1: Title starting from Left */}
+                    <div dir="ltr" class="font-bold text-xs truncate text-left">
+                      {job.title}
+                    </div>
+                    {/* Line 2: Format, Size, Date without duplicate platform name, aligned Left */}
+                    <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] flex items-center justify-start gap-1.5 flex-wrap">
                       <span>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
                       {job.file_size_bytes > 0 && (
                         <>
                           <span>·</span>
-                          <span dir="ltr">{fmtBytes(job.file_size_bytes)}</span>
+                          <span>{fmtBytes(job.file_size_bytes)}</span>
                         </>
                       )}
                       <span>·</span>
                       <span>{fmtJalaliDate(job.created_at, lang)}</span>
                     </div>
+                    {/* Line 3: Hashtags aligned Left with # on the Left */}
                     {job.tags && job.tags.length > 0 && (
-                      <div class="flex flex-wrap gap-1 pt-0.5">
-                        {job.tags.slice(0, 3).map((tg) => (
-                          <button
-                            key={tg}
-                            type="button"
-                            onClick={() => setSearchQuery(tg)}
-                            class="text-[9.5px] px-2 py-0.5 rounded-full badge-muted font-bold"
-                          >
-                            {tg}
-                          </button>
-                        ))}
+                      <div dir="ltr" class="flex flex-wrap justify-start gap-1 pt-0.5">
+                        {job.tags.slice(0, 3).map((tg) => {
+                          const label = tg.startsWith("#") ? tg : `#${tg}`;
+                          return (
+                            <button
+                              key={tg}
+                              type="button"
+                              dir="ltr"
+                              onClick={() => setSearchQuery(tg)}
+                              class="text-[9.5px] px-2 py-0.5 rounded-full badge-muted font-bold"
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                     {job.status === "failed" && (
@@ -699,9 +768,9 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
                   </div>
                 </div>
 
-                {/* Bottom Row: Cleanly Spaced Action Buttons */}
+                {/* Bottom Row: 3 Action Icons on Left, Resend on Right */}
                 {(isPlayableMedia(job) || job.has_file_id) && (
-                  <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                  <div dir="ltr" class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
                     <div class="flex items-center gap-1.5">
                       {isPlayableMedia(job) && (
                         <button

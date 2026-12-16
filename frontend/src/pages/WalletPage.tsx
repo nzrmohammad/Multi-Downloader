@@ -12,6 +12,7 @@ import {
   Star,
   Ticket,
   Wallet as WalletIcon,
+  X,
   Zap,
 } from "lucide-preact";
 import { IosTile } from "../components/IosTile";
@@ -20,6 +21,8 @@ import { fmtJalaliDate, fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramInvoice, openVerifyPhoneInBot } from "../lib/telegram";
 import type { GiftDropItem, MePayload } from "../types";
+
+type TopupMethod = "card" | "stars" | "crypto";
 
 interface Props {
   me: MePayload;
@@ -30,7 +33,13 @@ interface Props {
 
 export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
   const t = createT(lang);
-  const [activePanel, setActivePanel] = useState<"topup" | "drop" | null>("topup");
+  const [topupOpen, setTopupOpen] = useState(false);
+  const [showDropPanel, setShowDropPanel] = useState(false);
+
+  const hasStars = Boolean(me.wallet.stars_enabled);
+  const hasCrypto = Boolean(me.wallet.crypto_coins && me.wallet.crypto_coins.length > 0);
+  const [topupMethod, setTopupMethod] = useState<TopupMethod>("card");
+
   const [amount, setAmount] = useState(100_000);
   const [trackingCode, setTrackingCode] = useState("");
   const [giftCode, setGiftCode] = useState("");
@@ -97,6 +106,7 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
       });
       hapticNotify("success");
       setTrackingCode("");
+      setTopupOpen(false);
       onNotify(t("topup_ok"));
     } catch (err) {
       hapticNotify("error");
@@ -115,6 +125,7 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
         if (status === "paid") {
           hapticNotify("success");
           onNotify(t("stars_ok"));
+          setTopupOpen(false);
           onReloadMe();
         }
       });
@@ -148,7 +159,7 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
 
   return (
     <div class="space-y-3.5">
-      {/* Clean Centered Glass Wallet Balance Card (Screenshot 5 style) */}
+      {/* Clean Centered Glass Wallet Balance Card */}
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-center">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 text-xs font-extrabold">
@@ -188,13 +199,13 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
         </div>
       </div>
 
-      {/* 3 Quick Action Tiles (Screenshot 5 style) */}
+      {/* 3 Quick Action Tiles */}
       <div class="grid grid-cols-3 gap-2.5">
         <button
           type="button"
           onClick={() => {
             hapticImpact("light");
-            setActivePanel(activePanel === "topup" ? null : "topup");
+            setTopupOpen(true);
           }}
           class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
         >
@@ -218,7 +229,7 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
           type="button"
           onClick={() => {
             hapticImpact("light");
-            setActivePanel(activePanel === "drop" ? null : "drop");
+            setShowDropPanel(!showDropPanel);
           }}
           class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
         >
@@ -255,8 +266,8 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
         </div>
       </div>
 
-      {/* Viral Gift Drop Creator Panel */}
-      {activePanel === "drop" && (
+      {/* Viral Gift Drop Creator Panel (Collapsible) */}
+      {showDropPanel && (
         <div class="glass-card rounded-3xl p-4 space-y-2.5 anim-pop">
           <div class="font-bold text-xs flex items-center gap-2">
             <IosTile color="pink" icon={Share2} size={14} />
@@ -327,138 +338,6 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
         </div>
       )}
 
-      {/* Top-Up Methods Panel (Card-to-Card / Stars / Crypto) */}
-      {activePanel === "topup" && (
-        <div class="space-y-3 anim-pop">
-          {!me.user.phone_verified ? (
-            <div class="glass-card rounded-3xl p-4 border border-status-warning/40 space-y-3">
-              <div class="font-bold text-sm text-status-warning">{t("phone_gate_title")}</div>
-              <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{t("phone_gate_desc")}</p>
-              <button
-                type="button"
-                onClick={() => openVerifyPhoneInBot(me.bot_username)}
-                class="w-full py-2.5 rounded-full bg-status-warning text-[var(--text-on-warning)] font-bold text-xs"
-              >
-                {t("phone_gate_btn")}
-              </button>
-            </div>
-          ) : me.wallet.card_number ? (
-            <div class="glass-card rounded-3xl p-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="font-bold text-sm flex items-center gap-2">
-                  <IosTile color="blue" icon={CreditCard} size={15} />
-                  <span>{t("card_topup_title")}</span>
-                </div>
-                {me.wallet.bank_name && (
-                  <span class="text-[11px] px-2 py-0.5 rounded-full badge-muted">{me.wallet.bank_name}</span>
-                )}
-              </div>
-
-              <div
-                onClick={copyCard}
-                class="inset-box p-3 flex items-center justify-between cursor-pointer active:scale-[0.99]"
-              >
-                <div>
-                  <div dir="ltr" class="font-mono font-bold text-sm tracking-wider">{me.wallet.card_number}</div>
-                  <div class="text-xs text-[var(--text-secondary)] mt-0.5">{me.wallet.card_holder}</div>
-                </div>
-                <Copy size={16} class="text-[var(--accent)]" />
-              </div>
-
-              <div class="flex flex-wrap gap-2">
-                {[50_000, 100_000, 200_000, 500_000].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setAmount(v)}
-                    class={`px-3 py-1.5 rounded-full text-xs font-bold ${
-                      amount === v ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
-                    }`}
-                  >
-                    {fmtToman(v, lang)} {t("toman_short")}
-                  </button>
-                ))}
-              </div>
-
-              <input
-                type="text"
-                value={trackingCode}
-                onInput={(e) => setTrackingCode((e.target as HTMLInputElement).value)}
-                placeholder={t("tracking_ph")}
-                class="input-base"
-              />
-
-              <button type="button" disabled={busy} onClick={submitTopup} class="btn-primary rounded-full">
-                {t("submit_topup", { amount: fmtToman(amount, lang) })}
-              </button>
-            </div>
-          ) : null}
-
-          {(me.wallet.stars_enabled || (me.wallet.crypto_coins && me.wallet.crypto_coins.length > 0)) && (
-            <div class="glass-card rounded-3xl p-4 space-y-3">
-              {me.wallet.stars_enabled && (
-                <div class="space-y-2">
-                  <div class="font-bold text-xs flex items-center gap-1.5 text-status-warning">
-                    <Star size={15} />
-                    <span>{t("stars_title")}</span>
-                  </div>
-                  <div class="grid grid-cols-4 gap-1.5">
-                    {[50, 100, 250, 500].map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => payWithStars(s)}
-                        class="py-2 rounded-xl badge-warning text-xs font-bold"
-                      >
-                        ⭐ {s}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {me.wallet.crypto_coins && me.wallet.crypto_coins.length > 0 && (
-                <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-                  <div class="font-bold text-xs flex items-center gap-1.5 text-status-info">
-                    <Coins size={15} />
-                    <span>{t("crypto_title", { amount: fmtToman(amount, lang) })}</span>
-                  </div>
-                  <div class="flex gap-2">
-                    {me.wallet.crypto_coins.map((c) => (
-                      <button
-                        key={c.coin}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => createCrypto(c.coin)}
-                        class="flex-1 py-2 rounded-xl badge-info text-xs font-bold"
-                      >
-                        {t("pay_coin", { coin: c.coin })}
-                      </button>
-                    ))}
-                  </div>
-                  {cryptoInvoice && (
-                    <div class="inset-box p-3 text-xs space-y-1.5">
-                      <div class="font-bold text-status-info">
-                        {t("exact_amount")} <code dir="ltr">{cryptoInvoice.expected_coin_amount} {cryptoInvoice.coin}</code>
-                      </div>
-                      <div class="text-[11px] break-all text-[var(--text-secondary)]">
-                        {t("wallet_addr")} {cryptoInvoice.wallet_address}
-                      </div>
-                      {cryptoInvoice.memo && (
-                        <div class="text-[11px] text-status-warning">
-                          {t("memo_required")} <code dir="ltr">{cryptoInvoice.memo}</code>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Wallet Transactions Ledger */}
       <div class="glass-card rounded-3xl p-4 space-y-2.5">
         <div class="flex items-center justify-between">
@@ -493,6 +372,192 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
           </div>
         )}
       </div>
+
+      {/* Top-Up Modal (All Payment Methods cleanly inside Modal like Remnabot) */}
+      {topupOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          class="fixed inset-0 z-50 modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto anim-pop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setTopupOpen(false);
+          }}
+        >
+          <div class="relative w-full max-w-[400px] glass-card rounded-3xl p-4 sm:p-5 shadow-2xl border border-[var(--border-subtle)] my-auto space-y-3.5">
+            <div class="flex items-center justify-between">
+              <div class="font-extrabold text-sm flex items-center gap-2">
+                <IosTile color="blue" icon={WalletIcon} size={14} />
+                <span>{t("topup_modal_title")}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTopupOpen(false)}
+                class="p-1.5 rounded-full badge-muted"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Payment Method Tabs */}
+            <div class="ios-segment-track">
+              <button
+                type="button"
+                onClick={() => setTopupMethod("card")}
+                class={`ios-segment-btn ${topupMethod === "card" ? "ios-segment-active" : ""}`}
+              >
+                {t("topup_method_card")}
+              </button>
+              {hasStars && (
+                <button
+                  type="button"
+                  onClick={() => setTopupMethod("stars")}
+                  class={`ios-segment-btn ${topupMethod === "stars" ? "ios-segment-active" : ""}`}
+                >
+                  ⭐ {t("topup_method_stars")}
+                </button>
+              )}
+              {hasCrypto && (
+                <button
+                  type="button"
+                  onClick={() => setTopupMethod("crypto")}
+                  class={`ios-segment-btn ${topupMethod === "crypto" ? "ios-segment-active" : ""}`}
+                >
+                  {t("topup_method_crypto")}
+                </button>
+              )}
+            </div>
+
+            {/* Amount Selector (for Card & Crypto) */}
+            {topupMethod !== "stars" && (
+              <div class="space-y-2">
+                <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("topup_amount_label")}</div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  {[50_000, 100_000, 200_000, 500_000].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setAmount(v)}
+                      class={`py-1.5 rounded-xl text-[11px] font-bold ${
+                        amount === v ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
+                      }`}
+                    >
+                      {fmtToman(v, lang)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Card-to-Card Flow */}
+            {topupMethod === "card" && (
+              !me.user.phone_verified ? (
+                <div class="inset-box p-3.5 border border-status-warning/40 space-y-2.5">
+                  <div class="font-bold text-xs text-status-warning">{t("phone_gate_title")}</div>
+                  <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("phone_gate_desc")}</p>
+                  <button
+                    type="button"
+                    onClick={() => openVerifyPhoneInBot(me.bot_username)}
+                    class="w-full py-2.5 rounded-full bg-status-warning text-[var(--text-on-warning)] font-bold text-xs"
+                  >
+                    {t("phone_gate_btn")}
+                  </button>
+                </div>
+              ) : me.wallet.card_number ? (
+                <div class="space-y-2.5">
+                  <div
+                    onClick={copyCard}
+                    class="inset-box p-3 flex items-center justify-between cursor-pointer active:scale-[0.99]"
+                  >
+                    <div>
+                      <div dir="ltr" class="font-mono font-bold text-sm tracking-wider">{me.wallet.card_number}</div>
+                      <div class="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                        {me.wallet.card_holder} {me.wallet.bank_name ? `· ${me.wallet.bank_name}` : ""}
+                      </div>
+                    </div>
+                    <Copy size={16} class="text-[var(--accent)]" />
+                  </div>
+
+                  <input
+                    type="text"
+                    value={trackingCode}
+                    onInput={(e) => setTrackingCode((e.target as HTMLInputElement).value)}
+                    placeholder={t("tracking_ph")}
+                    class="input-base"
+                  />
+
+                  <button type="button" disabled={busy} onClick={submitTopup} class="btn-primary rounded-full flex items-center justify-center gap-1.5">
+                    <CreditCard size={14} />
+                    <span>{t("submit_topup", { amount: fmtToman(amount, lang) })}</span>
+                  </button>
+                </div>
+              ) : (
+                <div class="inset-box p-3 text-xs text-center text-[var(--text-secondary)]">—</div>
+              )
+            )}
+
+            {/* Telegram Stars Flow */}
+            {topupMethod === "stars" && hasStars && (
+              <div class="space-y-2.5">
+                <div class="font-bold text-xs flex items-center gap-1.5 text-status-warning">
+                  <Star size={14} />
+                  <span>{t("stars_title")}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  {[50, 100, 250, 500].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => payWithStars(s)}
+                      class="py-2.5 rounded-2xl badge-warning text-xs font-extrabold"
+                    >
+                      ⭐ {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Crypto Flow */}
+            {topupMethod === "crypto" && hasCrypto && (
+              <div class="space-y-2.5">
+                <div class="font-bold text-xs flex items-center gap-1.5 text-status-info">
+                  <Coins size={14} />
+                  <span>{t("crypto_title", { amount: fmtToman(amount, lang) })}</span>
+                </div>
+                <div class="flex gap-2">
+                  {me.wallet.crypto_coins!.map((c) => (
+                    <button
+                      key={c.coin}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => createCrypto(c.coin)}
+                      class="flex-1 py-2.5 rounded-2xl badge-info text-xs font-bold"
+                    >
+                      {t("pay_coin", { coin: c.coin })}
+                    </button>
+                  ))}
+                </div>
+                {cryptoInvoice && (
+                  <div class="inset-box p-3 text-xs space-y-1.5">
+                    <div class="font-bold text-status-info">
+                      {t("exact_amount")} <code dir="ltr">{cryptoInvoice.expected_coin_amount} {cryptoInvoice.coin}</code>
+                    </div>
+                    <div class="text-[11px] break-all text-[var(--text-secondary)]">
+                      {t("wallet_addr")} {cryptoInvoice.wallet_address}
+                    </div>
+                    {cryptoInvoice.memo && (
+                      <div class="text-[11px] text-status-warning">
+                        {t("memo_required")} <code dir="ltr">{cryptoInvoice.memo}</code>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
