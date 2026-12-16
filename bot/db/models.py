@@ -531,4 +531,26 @@ class PendingModerationItem(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class UserGift(Base):
+    __tablename__ = "user_gifts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(48), unique=True, index=True, nullable=False)
+    sender_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
+    gift_type: Mapped[str] = mapped_column(String(24), nullable=False)  # wallet_credit | plan | group_packet
+    delivery_mode: Mapped[str] = mapped_column(String(16), nullable=False)  # direct | link | packet
+    recipient_telegram_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    plan_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    amount_toman: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    remaining_toman: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_claims: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    claimed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    split_mode: Mapped[str] = mapped_column(String(16), default="equal", nullable=False)  # equal | random
+    claimers_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="active", index=True, nullable=False)  # sent | active | claimed | expired
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 Index("ix_download_jobs_user_created", DownloadJob.user_telegram_id, DownloadJob.created_at)

@@ -41,6 +41,14 @@
   --tile-amber: #f59e0b;
   --tile-violet: #8b5cf6;
 
+  --gift-accent: #e11d74;
+  --gift-accent-end: #db2777;
+  --gift-soft: rgba(236, 72, 153, 0.16);
+  --teal-action: #0284c7;
+  --teal-action-end: #0369a1;
+  --emerald-action: #059669;
+  --emerald-action-end: #10b981;
+
   --radius-card: 1.5rem;
   --radius-control: 1rem;
   --glass-highlight: rgba(255, 255, 255, 0.14);
@@ -440,6 +448,52 @@ body {
 
   .shop-ribbon-popular {
     background: linear-gradient(135deg, var(--tile-violet), var(--accent));
+  }
+
+  .remna-sheet {
+    background: var(--bg-elevated);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1.75rem;
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 54px -12px rgba(0, 0, 0, 0.55);
+  }
+
+  .remna-sheet-handle {
+    width: 2.5rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background: var(--border-subtle);
+    margin: 0 auto 0.5rem auto;
+  }
+
+  .btn-gift-pink {
+    background: linear-gradient(135deg, var(--gift-accent), var(--gift-accent-end));
+    color: var(--text-on-accent);
+    box-shadow: 0 8px 20px -6px var(--gift-soft);
+  }
+
+  .badge-gift-soft {
+    background: var(--gift-soft);
+    color: var(--gift-accent);
+  }
+
+  .btn-teal-action {
+    background: linear-gradient(135deg, var(--teal-action), var(--teal-action-end));
+    color: var(--text-on-accent);
+    box-shadow: 0 8px 20px -6px var(--status-info-soft);
+  }
+
+  .btn-emerald-instant {
+    background: linear-gradient(135deg, var(--emerald-action), var(--emerald-action-end));
+    color: var(--text-on-accent);
+    box-shadow: 0 8px 20px -6px var(--status-success-soft);
+  }
+
+  .notice-warning-box {
+    background: var(--status-warning-soft);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 1rem;
   }
 }
 

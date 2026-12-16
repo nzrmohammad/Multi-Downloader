@@ -14,7 +14,7 @@ from alembic.config import Config
 from alembic import command
 from bot.common.security import decrypt_secret
 from bot.config import get_settings
-from bot.db.models import utcnow
+from bot.db.models import SubscriptionPlan, utcnow
 from bot.db.repositories.subscription_repo import SubscriptionRepository
 from bot.db.repositories.user_repo import UserRepository
 from bot.db.repositories.wallet_repo import WalletRepository
@@ -192,4 +192,97 @@ def test_resolve_admin_tma_url_uses_separate_admin_path(monkeypatch):
     monkeypatch.setenv("WEB_APP_URL", "")
     get_settings.cache_clear()
     assert _resolve_admin_tma_url() == ""
+    get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_peer_wallet_transfer_gifts_and_group_packet(db_session_factory, monkeypatch):
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[900]")
+    get_settings.cache_clear()
+
+    async with db_session_factory() as session:
+        u_repo = UserRepository(session)
+        await u_repo.get_or_create(9001, username="sender_user", full_name="Sender")
+        await u_repo.get_or_create(9002, username="friend_user", full_name="Friend")
+        await WalletRepository(session).adjust_balance(9001, 300_000, kind="topup", note="seed")
+        plan = SubscriptionPlan(
+            slug="extra_gift_test",
+            name_fa="اکسترا",
+            name_en="Extra",
+            price_toman=65_000,
+            duration_days=15,
+            daily_quota=30,
+        )
+        session.add(plan)
+        await session.flush()
+        plan_id = plan.id
+        await session.commit()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    h_sender = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 9001, "username": "sender_user"})}
+    h_friend = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 9002, "username": "friend_user"})}
+
+    async with TestClient(TestServer(app)) as client:
+        # 1) Direct Wallet Transfer (rejected if self, succeeds to @friend_user)
+        r_self = await client.post("/api/user/wallet/transfer", headers=h_sender, json={"recipient": "@sender_user", "amount": 20_000})
+        assert r_self.status == 400
+
+        r_tx = await client.post(
+            "/api/user/wallet/transfer",
+            headers=h_sender,
+            json={"recipient": "@friend_user", "amount": 50_000, "note": "تسویه"},
+        )
+        assert r_tx.status == 200
+        tx_data = await r_tx.json()
+        assert tx_data["new_balance"] == 250_000
+
+        # 2) Direct Subscription Plan Gift -> activates Extra on friend_user
+        r_plan_gift = await client.post(
+            "/api/user/gifts/send",
+            headers=h_sender,
+            json={
+                "gift_type": "plan",
+                "delivery_mode": "direct",
+                "plan_id": plan_id,
+                "recipient": "9002",
+                "note": "نوش جان!",
+            },
+        )
+        assert r_plan_gift.status == 200
+        assert (await r_plan_gift.json())["new_balance"] == 185_000
+
+        me_friend = await (await client.get("/api/user/me", headers=h_friend)).json()
+        assert me_friend["wallet"]["balance"] == 50_000
+        assert me_friend["entitlements"]["is_paid"] is True
+
+        # 3) Group Lucky Packet -> create with 2 people, equal split (20k total -> 10k claim)
+        r_pkt = await client.post(
+            "/api/user/gifts/send",
+            headers=h_sender,
+            json={
+                "gift_type": "group_packet",
+                "amount_toman": 20_000,
+                "max_claims": 2,
+                "split_mode": "equal",
+                "note": "عیدی گروه",
+            },
+        )
+        assert r_pkt.status == 200
+        pkt_code = (await r_pkt.json())["code"]
+
+        # Sent gifts history lists both
+        r_hist = await client.get("/api/user/gifts/sent", headers=h_sender)
+        assert r_hist.status == 200
+        assert len((await r_hist.json())["gifts"]) >= 2
+
+        # Friend claims packet code via unified /api/user/gifts/redeem endpoint -> +10k
+        r_claim = await client.post("/api/user/gifts/redeem", headers=h_friend, json={"code": pkt_code})
+        assert r_claim.status == 200
+        assert (await r_claim.json())["amount_toman"] == 10_000
+
+        # Double claim rejected
+        r_dup = await client.post("/api/user/gifts/redeem", headers=h_friend, json={"code": pkt_code})
+        assert r_dup.status == 400
     get_settings.cache_clear()

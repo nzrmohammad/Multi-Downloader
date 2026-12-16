@@ -42,6 +42,7 @@ from bot.db.models import (
     TGUserbotSession,
     TopupRequest,
     User,
+    UserGift,
     UserIGSession,
     UserSubscription,
     WaitlistRequest,
@@ -83,6 +84,7 @@ _BACKUP_TABLES: tuple[tuple[str, type[Any], tuple[str, ...]], ...] = (
     ("channel_bridges", ChannelBridgeRule, ("id",)),
     ("group_configs", GroupConfig, ("chat_id",)),
     ("gift_drop_links", GiftDropLink, ("code",)),
+    ("user_gifts", UserGift, ("code",)),
     ("admin_logs", AdminLog, ("id",)),
 )
 

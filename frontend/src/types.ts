@@ -591,3 +591,20 @@ export interface SystemAccessPolicy {
   antispam_cooldown_sec: number;
   global_webhook_url: string;
 }
+
+export interface UserGiftItem {
+  id: number;
+  code: string;
+  gift_type: "wallet_credit" | "plan" | "group_packet";
+  delivery_mode: "direct" | "link" | "packet";
+  recipient_telegram_id: number | null;
+  plan_id: number | null;
+  amount_toman: number;
+  max_claims: number;
+  claimed_count: number;
+  split_mode: "equal" | "random";
+  status: string;
+  note: string;
+  share_url: string;
+  created_at: string;
+}

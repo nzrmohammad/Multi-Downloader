@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import html
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandStart
@@ -88,6 +89,21 @@ async def cmd_start(
                 reply_markup=kb_pay.as_markup(),
                 parse_mode="HTML",
             )
+            return
+        elif param.startswith("gift_"):
+            gift_code = param.removeprefix("gift_").strip().upper()
+            from bot.services.user_gift_service import claim_user_gift
+
+            claim_res = await claim_user_gift(session, user, gift_code)
+            await session.commit()
+            if claim_res.get("ok"):
+                note_part = f"\n💌 پیام: <i>{html.escape(str(claim_res['note']))}</i>" if claim_res.get("note") else ""
+                await message.answer(
+                    f"<b>{claim_res.get('message', '🎁 هدیه دریافت شد!')}</b>{note_part}",
+                    parse_mode="HTML",
+                )
+            else:
+                await message.answer(f"⚠️ {claim_res.get('error')}")
             return
         elif param.startswith("drop_"):
             drop_code = param.removeprefix("drop_").strip().upper()

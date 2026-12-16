@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import html
 import io
 import shutil
 import uuid
@@ -124,6 +126,8 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_delete("/api/user/watchers/{watcher_id}", handle_delete_watcher)
     app.router.add_get("/api/user/referral", handle_referral_info)
     app.router.add_post("/api/user/gifts/redeem", handle_redeem_gift)
+    app.router.add_post("/api/user/gifts/send", handle_send_user_gift)
+    app.router.add_get("/api/user/gifts/sent", handle_list_sent_user_gifts)
     app.router.add_get("/api/user/team", handle_list_team)
     app.router.add_post("/api/user/team", handle_add_team_member)
     app.router.add_delete("/api/user/team/{member_id}", handle_remove_team_member)
@@ -135,6 +139,7 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_delete("/api/user/reseller-keys/{key_id}", handle_delete_reseller_key)
     app.router.add_post("/api/user/paylinks", handle_create_paylink)
     app.router.add_post("/api/user/wallet/topup", handle_create_topup)
+    app.router.add_post("/api/user/wallet/transfer", handle_wallet_transfer)
     app.router.add_post("/api/user/wallet/stars-invoice", handle_stars_invoice)
     app.router.add_post("/api/user/wallet/crypto-invoice", handle_crypto_invoice)
     app.router.add_post("/api/user/settings", handle_update_settings)
@@ -980,14 +985,92 @@ async def handle_redeem_gift(request: web.Request) -> web.Response:
     tg_user = require_user(request)
     tg_id = int(tg_user["id"])
     body = await request.json()
-    code = str(body.get("code") or "").strip()
+    raw_code = str(body.get("code") or "").strip()
+    clean = raw_code.upper()
+    if "START=GIFT_" in clean:
+        clean = clean.split("START=GIFT_", 1)[1].strip()
+    elif "START=DROP_" in clean:
+        clean = clean.split("START=DROP_", 1)[1].strip()
+
     sf = request.app["session_factory"]
     async with sf() as session:
-        res = await redeem_gift_code(session, tg_id, code)
+        if clean.startswith(("GFT-", "PKT-", "GIFT_")):
+            from bot.services.user_gift_service import claim_user_gift
+
+            user = await UserRepository(session).get_or_create(tg_id)
+            res = await claim_user_gift(session, user, clean)
+        elif clean.startswith(("DROP-", "DROP_")):
+            from bot.services.gift_drop_service import claim_gift_drop
+
+            user = await UserRepository(session).get_or_create(tg_id)
+            res = await claim_gift_drop(session, user, clean.removeprefix("DROP_"))
+            if res.get("ok"):
+                res["message"] = f"🎁 +{res['downloads_added']} دانلود به سهمیه اضافه شد!"
+        else:
+            res = await redeem_gift_code(session, tg_id, raw_code)
         if not res.get("ok"):
             return web.json_response({"ok": False, "error": res.get("error")}, status=400)
         await session.commit()
     return web.json_response(res)
+
+
+async def handle_send_user_gift(request: web.Request) -> web.Response:
+    from bot.services.user_gift_service import send_user_gift
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    bot = request.app["bot"]
+    sf = request.app["session_factory"]
+    bot_uname = await _resolve_bot_username(bot)
+
+    async with sf() as session:
+        try:
+            res = await send_user_gift(
+                session,
+                tg_id,
+                gift_type=str(body.get("gift_type") or "wallet_credit"),
+                delivery_mode=str(body.get("delivery_mode") or "direct"),
+                amount_toman=int(body.get("amount_toman") or 0),
+                plan_id=int(body["plan_id"]) if body.get("plan_id") else None,
+                recipient_query=str(body.get("recipient") or ""),
+                max_claims=int(body.get("max_claims") or 1),
+                split_mode=str(body.get("split_mode") or "equal"),
+                note=str(body.get("note") or ""),
+            )
+        except ValueError as err:
+            return web.json_response({"ok": False, "error": str(err)}, status=400)
+        await session.commit()
+
+    if res.get("delivery_mode") in {"link", "packet"}:
+        res["share_url"] = f"https://t.me/{bot_uname}?start=gift_{res['code']}" if bot_uname else res["code"]
+    elif res.get("recipient_telegram_id") and bot is not None:
+        sender_name = html.escape(str(tg_user.get("first_name") or tg_user.get("username") or tg_id))
+        note_line = f"\n💌 پیام: <i>{html.escape(res['note'])}</i>" if res.get("note") else ""
+        gift_desc = (
+            f"🎁 اشتراک <b>{html.escape(str(res['plan_name']))}</b>"
+            if res.get("gift_type") == "plan"
+            else f"💰 مبلغ <b>{int(res['amount_toman']):,} تومان</b> شارژ کیف پول"
+        )
+        with contextlib.suppress(Exception):
+            await bot.send_message(
+                res["recipient_telegram_id"],
+                f"🎁 <b>یک هدیه جدید دریافت کردید!</b>\nاز طرف: <b>{sender_name}</b>\n{gift_desc}{note_line}",
+                parse_mode="HTML",
+            )
+    return web.json_response(res)
+
+
+async def handle_list_sent_user_gifts(request: web.Request) -> web.Response:
+    from bot.services.user_gift_service import list_sent_user_gifts
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    bot_uname = await _resolve_bot_username(request.app["bot"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        items = await list_sent_user_gifts(session, tg_id, bot_uname)
+    return web.json_response({"ok": True, "gifts": items})
 
 
 async def handle_list_team(request: web.Request) -> web.Response:
@@ -1319,6 +1402,42 @@ async def handle_create_topup(request: web.Request) -> web.Response:
         f"🧾 پیگیری: <code>{tracking_code or '—'}</code>",
     )
     return web.json_response({"ok": True, "topup_id": topup.id})
+
+
+async def handle_wallet_transfer(request: web.Request) -> web.Response:
+    from bot.services.user_gift_service import transfer_wallet_balance
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    body = await request.json()
+    bot = request.app["bot"]
+    sf = request.app["session_factory"]
+
+    async with sf() as session:
+        try:
+            res = await transfer_wallet_balance(
+                session,
+                tg_id,
+                str(body.get("recipient") or ""),
+                int(body.get("amount") or 0),
+                str(body.get("note") or ""),
+            )
+        except ValueError as err:
+            return web.json_response({"ok": False, "error": str(err)}, status=400)
+        await session.commit()
+
+    if bot is not None and res.get("recipient_telegram_id"):
+        sender_name = html.escape(str(tg_user.get("first_name") or tg_user.get("username") or tg_id))
+        note_line = f"\n📝 یادداشت: <i>{html.escape(res['note'])}</i>" if res.get("note") else ""
+        with contextlib.suppress(Exception):
+            await bot.send_message(
+                res["recipient_telegram_id"],
+                f"💸 <b>انتقال آنی کیف پول دریافت شد!</b>\n"
+                f"👤 از طرف: <b>{sender_name}</b>\n"
+                f"💰 مبلغ: <b>{int(res['amount']):,} تومان</b>{note_line}",
+                parse_mode="HTML",
+            )
+    return web.json_response(res)
 
 
 async def handle_stars_invoice(request: web.Request) -> web.Response:
