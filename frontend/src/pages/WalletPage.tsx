@@ -288,7 +288,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
         />
 
         {filteredLedger.length === 0 ? (
-          <div class="inset-box rounded-2xl py-6 px-4 text-center space-y-2">
+          <div class="empty-state-dashed py-6 px-4 text-center space-y-2">
             <div class="flex justify-center">
               <IosTile color="green" icon={FileText} size={20} />
             </div>
@@ -296,7 +296,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
             <p class="text-[11px] text-[var(--text-secondary)]">{t("wallet_ledger_empty_sub")}</p>
           </div>
         ) : (
-          <div class="space-y-1.5">
+          <div class="divide-y divide-[var(--border-subtle)]">
             {filteredLedger.map((item) => {
               const kind = (item.kind || "").toLowerCase();
               const isTransfer = TRANSFER_KINDS.has(kind);
@@ -304,7 +304,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
               const TxIcon = isTransfer ? Gift : isCredit ? ArrowDownLeft : ArrowUpRight;
               const tileColor = isTransfer ? "pink" : isCredit ? "green" : "amber";
               return (
-                <div key={item.id} class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
+                <div key={item.id} class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <IosTile color={tileColor} icon={TxIcon} size={13} />
                     <div class="min-w-0">

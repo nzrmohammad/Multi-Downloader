@@ -260,8 +260,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
       </div>
 
       {section === "reports" && (
-        <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
-          <div class="space-y-2.5">
+        <div class="space-y-3 anim-fade-up">
+          <div class="glass-card rounded-3xl p-4 space-y-2.5">
             <div class="font-bold text-xs flex items-center gap-2">
               <IosTile color="amber" icon={BarChart3} size={14} />
               <span>{t("report_title")}</span>
@@ -335,43 +335,43 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
           />
 
           {!userReport ? (
-            <div class="space-y-2.5">
+            <div class="glass-card rounded-3xl p-4 space-y-2.5">
               <div class="h-24 rounded-2xl skeleton-pulse" />
               <div class="h-16 rounded-2xl skeleton-pulse" />
             </div>
           ) : (
             <>
-              {/* 3 KPI Summary Cards */}
-              <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="inset-box p-2.5 space-y-1">
+              {/* 3 KPI Summary Cards (standalone clean cards, no nested gray boxes) */}
+              <div class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="glass-card rounded-2xl p-3 space-y-1">
                   <div class="flex justify-center">
                     <IosTile color="green" icon={Download} size={13} />
                   </div>
-                  <div class="font-extrabold text-sm">{userReport.period_completed ?? userReport.completed_downloads}</div>
+                  <div class="font-extrabold text-sm tabular-nums">{userReport.period_completed ?? userReport.completed_downloads}</div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_total_success")}</div>
                 </div>
-                <div class="inset-box p-2.5 space-y-1">
+                <div class="glass-card rounded-2xl p-3 space-y-1">
                   <div class="flex justify-center">
                     <IosTile color="blue" icon={TrendingUp} size={13} />
                   </div>
-                  <div dir="ltr" class="font-extrabold text-sm text-[var(--accent)]">
+                  <div dir="ltr" class="font-extrabold text-sm text-[var(--accent)] tabular-nums">
                     {fmtBytes(userReport.period_bytes ?? userReport.total_bytes)}
                   </div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_traffic")}</div>
                 </div>
-                <div class="inset-box p-2.5 space-y-1">
+                <div class="glass-card rounded-2xl p-3 space-y-1">
                   <div class="flex justify-center">
                     <IosTile color="amber" icon={Flame} size={13} />
                   </div>
-                  <div class="font-extrabold text-sm text-status-success">{userReport.success_rate_pct}%</div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">
+                  <div class="font-extrabold text-sm text-status-success tabular-nums">{userReport.success_rate_pct}%</div>
+                  <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">
                     {t("reports_rate")} · {userReport.streak_best}d
                   </div>
                 </div>
               </div>
 
               {/* Upgraded Daily Activity Bar Chart */}
-              <div class="inset-box p-3.5 space-y-2.5">
+              <div class="glass-card rounded-3xl p-4 space-y-2.5">
                 <div class="flex items-center justify-between text-[11px]">
                   <span class="font-bold text-[var(--text-secondary)]">
                     {selectedDay
@@ -393,7 +393,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                   <div class="relative flex items-end gap-1.5 h-full">
                     {userReport.daily_series.map((pt) => {
                       const maxV = Math.max(1, ...userReport.daily_series.map((d) => d.count));
-                      const hPct = pt.count > 0 ? Math.max(16, Math.round((pt.count / maxV) * 100)) : 6;
+                      const hPct = pt.count > 0 ? Math.max(18, Math.round((pt.count / maxV) * 100)) : 6;
                       const isSelected = selectedDay?.date === pt.date;
                       return (
                         <button
@@ -412,14 +412,14 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                               </span>
                             )}
                             <div
-                              class={`w-full max-w-[26px] mx-auto rounded-t-xl transition-all ${
+                              class={`w-full max-w-[30px] mx-auto rounded-t-xl transition-all ${
                                 pt.count === 0 && !isSelected ? "opacity-25" : isSelected ? "ring-2 ring-offset-1 ring-offset-[var(--bg-card)] ring-[var(--accent)]" : ""
                               }`}
                               style={{
                                 height: `${hPct}%`,
                                 background: isSelected
                                   ? "var(--status-warning)"
-                                  : "linear-gradient(180deg, var(--accent) 0%, var(--accent-soft) 100%)",
+                                  : "linear-gradient(180deg, var(--accent) 0%, var(--status-info) 100%)",
                               }}
                             />
                           </div>
@@ -448,14 +448,14 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                 const iPct = Math.max(0, 100 - vPct - aPct);
                 if (jobs.length === 0) return null;
                 return (
-                  <div class="inset-box p-3 space-y-2 rounded-2xl">
-                    <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("lib_ratio_title")}</div>
+                  <div class="glass-card rounded-3xl p-4 space-y-2.5">
+                    <div class="text-xs font-bold text-[var(--text-primary)]">{t("lib_ratio_title")}</div>
                     <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-inset)] border border-[var(--border-subtle)]">
                       {vPct > 0 && <div class="h-full bg-status-info" style={{ width: `${vPct}%` }} />}
                       {aPct > 0 && <div class="h-full bg-brand-music" style={{ width: `${aPct}%` }} />}
                       {iPct > 0 && <div class="h-full bg-status-warning" style={{ width: `${iPct}%` }} />}
                     </div>
-                    <div class="flex items-center justify-between text-[10px] font-bold tabular-nums">
+                    <div class="flex items-center justify-between text-[10.5px] font-bold tabular-nums">
                       <span class="text-status-info">{t("lib_type_video")} {vPct}%</span>
                       <span class="text-brand-music">{t("lib_type_audio")} {aPct}%</span>
                       <span class="text-status-warning">{t("lib_type_image")} {iPct}%</span>
@@ -466,8 +466,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
               {/* Top Platforms Breakdown */}
               {userReport.top_platforms && userReport.top_platforms.length > 0 && (
-                <div class="inset-box p-3 space-y-2">
-                  <div class="text-[11px] font-bold text-[var(--text-secondary)]">
+                <div class="glass-card rounded-3xl p-4 space-y-2.5">
+                  <div class="text-xs font-bold text-[var(--text-primary)]">
                     {t("reports_platforms_title")}
                   </div>
                   {userReport.top_platforms.slice(0, 4).map((pl) => {
@@ -476,8 +476,11 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     return (
                       <div key={pl.platform} class="space-y-1 text-[11px]">
                         <div dir="ltr" class="flex items-center justify-between font-bold">
-                          <span class="uppercase">{pl.platform}</span>
-                          <span class="text-[var(--text-secondary)]">
+                          <span class="flex items-center gap-2 uppercase">
+                            <PlatformBrandTile platform={pl.platform} sizeClass="w-5 h-5" radiusClass="rounded-lg" iconSize={11} />
+                            <span>{pl.platform}</span>
+                          </span>
+                          <span class="text-[var(--text-secondary)] tabular-nums">
                             {pl.count}× · {fmtBytes(pl.bytes)}
                           </span>
                         </div>
@@ -491,7 +494,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               )}
 
               {/* Badges Grid with Shared DRY BadgeCard */}
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-2 gap-2.5">
                 {userReport.badges.map((b) => (
                   <BadgeCard key={b.id} badge={b} lang={lang} />
                 ))}
@@ -503,7 +506,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
       {/* Scheduled Channel Publisher Box */}
       {schedulingUid && (
-        <div class="glass-card rounded-3xl p-4 space-y-2.5 border border-[var(--accent)]/40 anim-pop">
+        <div class="glass-card rounded-3xl p-4 space-y-2.5 border border-[var(--accent)] anim-pop">
           <div class="flex items-center justify-between text-xs font-bold">
             <span>{t("schedule_title")}</span>
             <button type="button" onClick={() => setSchedulingUid(null)} class="p-1 rounded-lg badge-muted">
@@ -787,26 +790,28 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
       })()}
 
       {visible.length === 0 ? (
-        <div class="glass-card rounded-3xl py-8 px-5 text-center space-y-2.5">
-          <div class="flex justify-center">
-            <IosTile color="blue" icon={FolderHeart} size={22} />
+        <div class="glass-card rounded-3xl p-4">
+          <div class="empty-state-dashed py-7 px-4 text-center space-y-2.5">
+            <div class="flex justify-center">
+              <IosTile color="blue" icon={FolderHeart} size={22} />
+            </div>
+            <div class="font-extrabold text-sm">
+              {filter !== "all" || mediaFilter !== "all" || searchQuery ? t("lib_empty_filtered") : t("library_empty")}
+            </div>
+            {(filter !== "all" || mediaFilter !== "all" || searchQuery) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter("all");
+                  setMediaFilter("all");
+                  setSearchQuery("");
+                }}
+                class="px-4 py-1.5 rounded-full badge-accent text-xs font-bold"
+              >
+                {t("lib_clear_filters")}
+              </button>
+            )}
           </div>
-          <div class="font-extrabold text-sm">
-            {filter !== "all" || mediaFilter !== "all" || searchQuery ? t("lib_empty_filtered") : t("library_empty")}
-          </div>
-          {(filter !== "all" || mediaFilter !== "all" || searchQuery) && (
-            <button
-              type="button"
-              onClick={() => {
-                setFilter("all");
-                setMediaFilter("all");
-                setSearchQuery("");
-              }}
-              class="px-4 py-1.5 rounded-full badge-accent text-xs font-bold"
-            >
-              {t("lib_clear_filters")}
-            </button>
-          )}
         </div>
       ) : (
         <div class={`space-y-2.5 ${playingJob ? "pb-24" : ""}`}>
@@ -834,7 +839,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                           setPlayingJob(isPlayingThis ? null : job);
                         }}
                         aria-label={t("player_play")}
-                        class="absolute inset-0 bg-[var(--bg-inset)]/65 flex items-center justify-center text-[var(--text-on-accent)]"
+                        class="absolute inset-0 flex items-center justify-center text-[var(--text-on-accent)]"
+                        style={{ backgroundColor: "rgba(15, 23, 42, 0.45)" }}
                       >
                         {isPlayingThis ? <Pause size={16} /> : <Play size={16} />}
                       </button>

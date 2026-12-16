@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CheckCircle2, Clock, Flame, Lock, Sparkles, Trophy, X } from "lucide-preact";
+import { CheckCircle2, Clock, Flame, Lock, Sparkles, X } from "lucide-preact";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
@@ -34,6 +34,16 @@ const DEFAULT_PRIZES: WheelPrizeItem[] = [
 ];
 
 const PERIMETER_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+
+function fixPlusLtr(text: string): string {
+  return text.replace(/\+\s*([\d۰-۹,]+)/g, "\u2066+$1\u2069");
+}
+
+function splitWheelShortText(text: string): { plusPart: string; rest: string } | null {
+  const m = text.match(/^(\+\s*[\d۰-۹,]+)\s*(.*)$/);
+  if (!m) return null;
+  return { plusPart: m[1].replace(/\s+/g, ""), rest: m[2] };
+}
 
 export function formatCountdown(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -70,7 +80,7 @@ export function LuckyWheelModal({
     if (!wheelStatus.can_spin && wheelStatus.today_win) {
       setWonResult({
         index: wheelStatus.today_win.prize_index,
-        label: wheelStatus.today_win.label,
+        label: fixPlusLtr(wheelStatus.today_win.label),
       });
     } else if (wheelStatus.can_spin) {
       setWonResult(null);
@@ -168,12 +178,13 @@ export function LuckyWheelModal({
       });
 
       spinTimerRef.current = window.setTimeout(() => {
+        const formattedLabel = fixPlusLtr(res.label);
         setSpinning(false);
-        setWonResult({ index: targetIndex, label: res.label });
+        setWonResult({ index: targetIndex, label: formattedLabel });
         setCooldownSec(res.next_spin_seconds || 86400);
         hapticNotify("success");
         launchConfetti();
-        onNotify(t("wheel_won", { label: res.label }));
+        onNotify(t("wheel_won", { label: formattedLabel }));
         onSpun();
       }, 3650);
     } catch (err) {
@@ -182,8 +193,6 @@ export function LuckyWheelModal({
       onNotify((err as Error).message, true);
     }
   }
-
-  const activeWonIndex = wonResult?.index ?? null;
 
   return (
     <div
@@ -305,7 +314,8 @@ export function LuckyWheelModal({
 
               {prizes.slice(0, 6).map((prize, idx) => {
                 const angle = idx * 60;
-                const shortText = lang === "en" ? prize.short_en : prize.short_fa;
+                const shortText = fixPlusLtr(lang === "en" ? prize.short_en : prize.short_fa);
+                const split = splitWheelShortText(lang === "en" ? prize.short_en : prize.short_fa);
                 const isBottom = idx === 3;
                 return (
                   <g key={prize.id} transform={`rotate(${angle}, 100, 100)`}>
@@ -335,7 +345,14 @@ export function LuckyWheelModal({
                       fontWeight="900"
                       transform={isBottom ? "rotate(180, 100, 55)" : undefined}
                     >
-                      {shortText}
+                      {split ? (
+                        <>
+                          <tspan style={{ direction: "ltr", unicodeBidi: "isolate" }}>{split.plusPart}</tspan>
+                          {split.rest ? ` ${split.rest}` : ""}
+                        </>
+                      ) : (
+                        shortText
+                      )}
                     </text>
                   </g>
                 );
@@ -390,36 +407,9 @@ export function LuckyWheelModal({
           </button>
         </div>
 
-        {/* All Prizes Showcase Grid */}
-        <div class="space-y-1.5">
-          <div class="text-[11px] font-bold text-[var(--text-secondary)] flex items-center justify-between">
-            <span class="flex items-center gap-1">
-              <Trophy size={12} class="text-status-warning" />
-              <span>{t("wheel_prizes_title")}</span>
-            </span>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5">
-            {prizes.slice(0, 6).map((prize, idx) => {
-              const isWinner = activeWonIndex === idx;
-              const shortText = lang === "en" ? prize.short_en : prize.short_fa;
-              return (
-                <div
-                  key={prize.id}
-                  class={`inset-box rounded-2xl px-2.5 py-2 flex items-center gap-1.5 text-[11px] font-bold transition ${
-                    isWinner ? "border border-[var(--accent)] badge-accent" : ""
-                  }`}
-                >
-                  <span class="text-xs shrink-0">{prize.icon}</span>
-                  <span class="truncate">{shortText}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
         {/* Status / Result / Countdown Footer */}
         {wonResult ? (
-          <div class="inset-box rounded-2xl p-3 border border-[var(--accent)]/40 text-center space-y-2 anim-pop">
+          <div class="inset-box rounded-2xl p-3 border border-[var(--accent)] text-center space-y-2 anim-pop">
             <div class="text-xs font-extrabold text-status-success">{t("wheel_congrats_title")}</div>
             <div class="text-xs font-bold">
               {t("wheel_today_won")} <span class="text-[var(--accent)]">{wonResult.label}</span>

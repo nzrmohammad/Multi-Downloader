@@ -114,7 +114,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <span dir="auto" class={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${pingTier.badge}`}>
+            <span dir="auto" class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${pingTier.badge}`}>
               {probing ? t("latency_checking") : pingTier.label}
             </span>
             <button

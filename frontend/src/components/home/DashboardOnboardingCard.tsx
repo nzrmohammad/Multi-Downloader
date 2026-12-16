@@ -42,6 +42,8 @@ export function DashboardOnboardingCard({
     { key: "ref", done: invitedCount > 0, label: t("onboard_step3"), onClick: onOpenReferral },
   ];
 
+  const doneCount = steps.filter((s) => s.done).length;
+
   return (
     <div class="glass-card rounded-3xl p-4 space-y-2.5 anim-fade-up">
       <div class="flex items-center justify-between gap-2">
@@ -49,25 +51,30 @@ export function DashboardOnboardingCard({
           <IosTile color="violet" icon={Sparkles} size={13} />
           <span>{t("onboard_title")}</span>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setDismissed(true);
-            try {
-              localStorage.setItem(DISMISS_KEY, "1");
-            } catch {
-              // ignore storage errors
-            }
-          }}
-          class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
-          aria-label="Dismiss"
-        >
-          <X size={13} />
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span dir="ltr" class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-extrabold tabular-nums">
+            {doneCount}/{steps.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setDismissed(true);
+              try {
+                localStorage.setItem(DISMISS_KEY, "1");
+              } catch {
+                // ignore storage errors
+              }
+            }}
+            class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+            aria-label="Dismiss"
+          >
+            <X size={13} />
+          </button>
+        </div>
       </div>
 
-      <div class="space-y-1.5">
+      <div class="divide-y divide-[var(--border-subtle)]">
         {steps.map((s) => (
           <button
             key={s.key}
@@ -76,7 +83,7 @@ export function DashboardOnboardingCard({
               hapticImpact("light");
               s.onClick?.();
             }}
-            class="w-full inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-start text-[11px] font-bold transition hover:opacity-90"
+            class="w-full py-2.5 first:pt-1 last:pb-0.5 flex items-center gap-2.5 text-start text-[11px] font-bold transition hover:opacity-85"
           >
             {s.done ? (
               <CheckCircle2 size={15} class="text-status-success shrink-0" />

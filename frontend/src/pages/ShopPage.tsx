@@ -11,6 +11,7 @@ import {
   Trash2,
   Users,
   Wallet,
+  X,
   Zap,
 } from "lucide-preact";
 import { IosTile } from "../components/IosTile";
@@ -226,24 +227,24 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   {lang === "en" ? p.description_en || p.description_fa : p.description_fa}
                 </p>
 
-                <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                  <div class="inset-box px-3 py-2 rounded-2xl">
+                <div class="soft-grid-2 text-[11px]">
+                  <div>
                     <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_quota")}</div>
                     <div class="font-extrabold truncate tabular-nums">
                       {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
                     </div>
                   </div>
-                  <div class="inset-box px-3 py-2 rounded-2xl">
+                  <div>
                     <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_days")}</div>
                     <div class="font-extrabold truncate tabular-nums">
                       {p.duration_days} {lang === "en" ? "days" : "روز"}
                     </div>
                   </div>
-                  <div class="inset-box px-3 py-2 rounded-2xl">
+                  <div>
                     <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_quality")}</div>
                     <div class="font-extrabold truncate">{t("max_quality_badge", { q: p.max_quality })}</div>
                   </div>
-                  <div class="inset-box px-3 py-2 rounded-2xl">
+                  <div>
                     <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_size")}</div>
                     <div class="font-extrabold truncate tabular-nums">{t("max_file_badge", { mb: p.max_file_mb })}</div>
                   </div>
@@ -289,7 +290,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 }
               }}
               placeholder={t("shop_coupon_ph")}
-              class="input-base rounded-2xl flex-1 font-mono text-xs text-start"
+              class={`input-base rounded-2xl flex-1 text-xs text-start ${couponInput ? "font-mono" : ""}`}
             />
             <button
               type="button"
@@ -356,7 +357,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 >
                   <div class="space-y-1">
                     <div class="flex items-center justify-between gap-1">
-                      <span class="px-2 py-0.5 rounded-full badge-info text-[10px] font-extrabold tabular-nums">
+                      <span dir="ltr" class="px-2 py-0.5 rounded-full badge-info text-[10px] font-extrabold tabular-nums">
                         +{pack.downloads_count} DL
                       </span>
                       <span class="text-[9.5px] font-bold text-[var(--text-secondary)]">
@@ -518,9 +519,22 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               {(appliedCoupon || couponInput.trim()) && (
                 <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <span class="text-[var(--text-secondary)]">{t("shop_coupon_discount")}</span>
-                  <code dir="ltr" class="px-2 py-0.5 rounded-full badge-success font-mono font-bold text-[11px]">
-                    {appliedCoupon || couponInput.trim().toUpperCase()}
-                  </code>
+                  <div class="flex items-center gap-1.5">
+                    <code dir="ltr" class="px-2 py-0.5 rounded-full badge-success font-mono font-bold text-[11px]">
+                      {appliedCoupon || couponInput.trim().toUpperCase()}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon("");
+                        setCouponInput("");
+                      }}
+                      aria-label="Clear coupon"
+                      class="w-5 h-5 rounded-full badge-muted flex items-center justify-center shrink-0"
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
                 </div>
               )}
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -617,7 +631,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
             <div class="inset-box divide-y divide-[var(--border-subtle)] rounded-2xl overflow-hidden text-xs">
               <div class="px-3.5 py-2.5 flex items-center justify-between">
                 <span class="text-[var(--text-secondary)]">{t("addon_confirm_badge")}</span>
-                <span class="font-extrabold text-[var(--accent)] tabular-nums">+{confirmAddon.downloads_count} DL</span>
+                <span dir="ltr" class="font-extrabold text-[var(--accent)] tabular-nums">+{confirmAddon.downloads_count} DL</span>
               </div>
               <div class="px-3.5 py-2.5 flex items-center justify-between">
                 <span class="text-[var(--text-secondary)]">{t("invoice_payable_row")}</span>

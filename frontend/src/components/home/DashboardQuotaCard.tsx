@@ -58,7 +58,10 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }
               {t("quota_used_today")}:{" "}
               <span class="text-[var(--text-primary)] tabular-nums">{me.entitlements.used_today}</span>
               {(me.entitlements.extra_quota_balance || 0) > 0 && (
-                <span class="text-[var(--accent)] tabular-nums"> · +{me.entitlements.extra_quota_balance}</span>
+                <span dir="ltr" class="inline-block text-[var(--accent)] tabular-nums">
+                  {" "}
+                  · +{me.entitlements.extra_quota_balance}
+                </span>
               )}
             </span>
             <span dir="ltr" class="font-extrabold text-[var(--accent)] tabular-nums">
@@ -163,7 +166,12 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }
             <div class="text-[10px] text-[var(--text-secondary)] truncate">
               {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
             </div>
-            <div class="font-extrabold text-xs truncate text-[var(--text-primary)] tabular-nums mt-0.5">
+            <div
+              dir={me.entitlements.expires_at ? undefined : "ltr"}
+              class={`font-extrabold text-xs truncate text-[var(--text-primary)] tabular-nums mt-0.5 ${
+                me.entitlements.expires_at ? "" : "inline-block"
+              }`}
+            >
               {me.entitlements.expires_at
                 ? fmtJalaliDate(me.entitlements.expires_at, lang)
                 : `+${me.entitlements.extra_quota_balance || 0}`}

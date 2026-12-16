@@ -110,9 +110,12 @@ export function DashboardQueueAndMixes({
             const statusKey = STATUS_KEYS[job.status as keyof typeof STATUS_KEYS];
             const statusText = statusKey ? t(statusKey) : job.status;
             return (
-              <div key={job.job_uid} class="bg-[var(--bg-surface)]/70 rounded-2xl p-3 space-y-2">
+              <div key={job.job_uid} class="inset-box rounded-2xl p-3 space-y-2">
                 <div class="flex items-center justify-between gap-2 text-xs">
-                  <span class="font-semibold truncate flex-1">{job.title}</span>
+                  <span class="font-semibold truncate flex-1 flex items-center gap-2 min-w-0">
+                    <span class="status-dot-pulse status-dot-ok" />
+                    <span class="truncate">{job.title}</span>
+                  </span>
                   <div class="flex items-center gap-1.5 shrink-0">
                     {job.queue_position && (
                       <span class="text-[10px] px-1.5 py-0.5 rounded-full badge-info font-bold tabular-nums">
@@ -135,9 +138,9 @@ export function DashboardQueueAndMixes({
                   <span>{job.platform}</span>
                   <span>{statusText}</span>
                 </div>
-                <div class="h-1.5 w-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] rounded-full overflow-hidden">
+                <div class="h-1.5 w-full bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-full overflow-hidden">
                   <div
-                    class="h-full rounded-full transition-all duration-300"
+                    class="h-full rounded-full transition-all duration-300 progress-shimmer"
                     style={{ width: `${Math.max(8, job.progress)}%`, backgroundColor: activeColor }}
                   />
                 </div>
@@ -165,11 +168,11 @@ export function DashboardQueueAndMixes({
               </button>
             )}
           </div>
-          <div class="space-y-2">
+          <div class="divide-y divide-[var(--border-subtle)]">
             {recentJobs.slice(0, 3).map((job) => {
               const cleanTitle = cleanMediaTitle(job.title);
               return (
-                <div key={job.job_uid} dir="ltr" class="inset-box px-2.5 py-2 rounded-2xl flex items-center justify-between gap-2.5 text-xs">
+                <div key={job.job_uid} dir="ltr" class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
                   <PlatformThumb
                     platform={job.platform}
                     thumbnailUrl={job.thumbnail_url}

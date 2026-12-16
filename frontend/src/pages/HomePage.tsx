@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
-  Activity,
   AtSign,
   CheckSquare,
   ClipboardPaste,
@@ -134,6 +133,7 @@ export function HomePage({
   );
   const recentDoneJobs = jobs.filter((j) => j.status === "done" && j.has_file_id);
   const degradedProviders = me.providers.filter((p) => p.is_enabled && p.health_status && p.health_status !== "healthy");
+  const hasDownProvider = degradedProviders.some((p) => p.health_status === "down");
   const [lastAnalyzeError, setLastAnalyzeError] = useState<string | null>(null);
 
   async function handlePaste() {
@@ -481,7 +481,7 @@ export function HomePage({
                   ].map((item) => (
                     <span
                       key={item.name}
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full inset-box text-[9.5px] font-bold text-[var(--text-secondary)]"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border-subtle)] text-[9.5px] font-bold text-[var(--text-secondary)]"
                     >
                       <span class="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />
                       <span>{item.name}</span>
@@ -573,16 +573,20 @@ export function HomePage({
                       hapticImpact("light");
                       onOpenHealth();
                     }}
-                    class={`py-2 px-2.5 rounded-2xl text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0 transition ${
-                      degradedProviders.length > 0 ? "badge-warning" : "badge-info"
-                    }`}
+                    class="py-2 px-2.5 rounded-2xl inset-box text-[11px] font-bold text-[var(--text-primary)] hover:border-[var(--accent)] flex items-center justify-center gap-1.5 min-w-0 transition"
                   >
-                    <Activity size={13} class="shrink-0" />
+                    <span
+                      class={`status-dot-pulse ${
+                        hasDownProvider
+                          ? "status-dot-down"
+                          : degradedProviders.length > 0
+                            ? "status-dot-warn"
+                            : "status-dot-ok"
+                      }`}
+                    />
                     <span class="truncate">{t("dash_services_all")}</span>
-                    <span class="px-1.5 py-0.5 rounded-full bg-[var(--bg-card)] text-[9.5px] font-extrabold tabular-nums shrink-0">
-                      {degradedProviders.length > 0
-                        ? t("dash_services_issues", { count: degradedProviders.length })
-                        : me.providers.filter((p) => p.is_enabled).length}
+                    <span class="px-1.5 py-0.5 rounded-full badge-accent text-[9.5px] font-extrabold tabular-nums shrink-0">
+                      {me.providers.filter((p) => p.is_enabled).length}
                     </span>
                   </button>
                 )}
@@ -784,7 +788,7 @@ export function HomePage({
 
           {/* Playlist Track Selector */}
           {preview.entries && preview.entries.length > 0 && (
-            <div class="space-y-2 bg-[var(--bg-surface)]/65 rounded-2xl p-3">
+            <div class="space-y-2 inset-box rounded-2xl p-3">
               <div class="flex items-center justify-between text-xs font-bold">
                 <span class="flex items-center gap-1.5">
                   <ListMusic size={15} class="text-[var(--accent)]" />

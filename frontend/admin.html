@@ -13,22 +13,24 @@
           r.classList.remove("dark");
           r.classList.add("light");
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute("content", "#d4e0f0");
+          if (m) m.setAttribute("content", "#f1f5f9");
         }
         if (b.lang === "en") { r.dir = "ltr"; r.lang = "en"; }
+        if (b.font === "handwriting") r.classList.add("font-handwriting");
+        if (b.density === "compact") r.classList.add("compact");
         if (b.skin && b.skin !== "default") r.classList.add("skin-" + b.skin);
         if (b.cardStyle && b.cardStyle !== "glass") r.classList.add("card-" + b.cardStyle);
         if (b.glassLevel === "clear") r.classList.add("glass-clear");
         if (b.glassLevel === "frosted") r.classList.add("glass-frosted");
+        if (b.textScale && b.textScale !== "md") r.classList.add("scale-" + b.textScale);
+        if (b.reduceMotion) r.classList.add("reduce-motion");
+        if (b.accent) {
+          r.style.setProperty("--accent", b.accent);
+          if (b.accentSoft) r.style.setProperty("--accent-soft", b.accentSoft);
+        }
       } catch (e) {}
     </script>
     <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript>
-      <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    </noscript>
   </head>
   <body class="bg-surface text-[var(--text-primary)] antialiased selection:bg-[var(--accent)] selection:text-white">
     <div id="admin-app"></div>

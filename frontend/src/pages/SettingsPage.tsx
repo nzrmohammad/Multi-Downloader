@@ -208,7 +208,7 @@ export function SettingsPage(props: Props) {
               </div>
             )}
           </div>
-          <span class="absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center">
+          <span class="avatar-check-pulse absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center">
             <Check size={11} strokeWidth={3} />
           </span>
         </div>

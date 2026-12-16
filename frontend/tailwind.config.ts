@@ -7,6 +7,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ["var(--app-font, Vazirmatn)", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "var(--app-font, Vazirmatn)", "sans-serif"],
       },
       colors: {
         surface: "var(--bg-surface)",
