@@ -86,10 +86,16 @@ export function LuckyWheelModal({
   }, [open, cooldownSec > 0]);
 
   useEffect(() => {
+    if (!open) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape" && !spinning) onClose();
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("keydown", onKey);
       if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
     };
-  }, []);
+  }, [open, spinning, onClose]);
 
   if (!open) return null;
 
@@ -191,68 +197,70 @@ export function LuckyWheelModal({
       <div class="relative w-full max-w-[400px] glass-card rounded-3xl p-4 sm:p-5 shadow-2xl border border-[var(--border-subtle)] my-auto space-y-3.5 overflow-hidden">
         <canvas ref={confettiCanvasRef} class="pointer-events-none absolute inset-0 w-full h-full z-40" />
 
-        {/* Close Button */}
-        <button
-          type="button"
-          disabled={spinning}
-          onClick={onClose}
-          class="absolute top-3.5 end-3.5 z-30 p-2 rounded-full badge-muted hover:opacity-80 disabled:opacity-40"
-          aria-label="Close"
-        >
-          <X size={15} />
-        </button>
-
-        {/* Header */}
-        <div class="text-center space-y-1.5 pt-0.5">
-          <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full badge-warning text-[11px] font-extrabold">
-            <Sparkles size={12} />
-            <span>{t("wheel_title")}</span>
-          </span>
-          <p class="text-[11px] text-[var(--text-secondary)]">{t("wheel_desc")}</p>
-
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full inset-box text-[11px] font-bold">
-            <span class="inline-flex items-center gap-1 text-status-warning">
-              <Flame size={13} />
-              <span>{t("streak_badge", { days: streakDays })}</span>
+        {/* Standard Top Header Row (no overlapping close button) */}
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 space-y-1">
+            <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full badge-warning text-[11px] font-extrabold">
+              <Sparkles size={12} />
+              <span>{t("wheel_title")}</span>
             </span>
-            <span class="opacity-40">|</span>
-            <span class={canSpin ? "text-status-success" : "text-[var(--text-secondary)]"}>
-              {canSpin ? t("wheel_ready_badge") : formatCountdown(cooldownSec)}
-            </span>
-            {wheelStatus?.weekly_quests && wheelStatus.weekly_quests.length > 0 && (
-              <>
-                <span class="opacity-40">|</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setShowQuests((v) => !v);
-                  }}
-                  class="text-[var(--accent)] inline-flex items-center gap-1 hover:underline"
-                >
-                  <Sparkles size={11} />
-                  <span>{t("wheel_quests_btn")}</span>
-                </button>
-              </>
-            )}
+            <p class="text-[11px] text-[var(--text-secondary)]">{t("wheel_desc")}</p>
           </div>
+          <button
+            type="button"
+            disabled={spinning}
+            onClick={onClose}
+            class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-40"
+            aria-label="Close"
+          >
+            <X size={15} />
+          </button>
+        </div>
 
-          {showQuests && wheelStatus?.weekly_quests && (
-            <div class="inset-box p-2.5 rounded-2xl text-start space-y-1.5 anim-pop">
-              {wheelStatus.weekly_quests.map((q) => (
-                <div key={q.id} class="flex items-center justify-between gap-2 text-[11px]">
-                  <span class="font-bold flex items-center gap-1.5 truncate">
-                    <CheckCircle2 size={12} class={q.done ? "text-status-success" : "text-[var(--text-secondary)] opacity-45"} />
-                    <span class="truncate">{lang === "en" ? q.title_en : q.title_fa}</span>
-                  </span>
-                  <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${q.done ? "badge-success" : "badge-muted"}`}>
-                    {q.progress}/{q.target}
-                  </span>
-                </div>
-              ))}
-            </div>
+        {/* 3 Independent Ordered Status Chips */}
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full inset-box text-status-warning tabular-nums">
+            <Flame size={12} />
+            <span>{t("streak_badge", { days: streakDays })}</span>
+          </span>
+          <span
+            dir="ltr"
+            class={`px-2.5 py-1 rounded-full inset-box tabular-nums ${
+              canSpin ? "text-status-success" : "text-[var(--text-secondary)]"
+            }`}
+          >
+            {canSpin ? t("wheel_ready_badge") : formatCountdown(cooldownSec)}
+          </span>
+          {wheelStatus?.weekly_quests && wheelStatus.weekly_quests.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setShowQuests((v) => !v);
+              }}
+              class="px-2.5 py-1 rounded-full badge-accent inline-flex items-center gap-1"
+            >
+              <Sparkles size={11} />
+              <span>{t("wheel_quests_btn")}</span>
+            </button>
           )}
         </div>
+
+        {showQuests && wheelStatus?.weekly_quests && (
+          <div class="inset-box p-2.5 rounded-2xl text-start space-y-1.5 anim-pop">
+            {wheelStatus.weekly_quests.map((q) => (
+              <div key={q.id} class="flex items-center justify-between gap-2 text-[11px]">
+                <span class="font-bold flex items-center gap-1.5 truncate">
+                  <CheckCircle2 size={12} class={q.done ? "text-status-success" : "text-[var(--text-secondary)] opacity-45"} />
+                  <span class="truncate">{lang === "en" ? q.title_en : q.title_fa}</span>
+                </span>
+                <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${q.done ? "badge-success" : "badge-muted"}`}>
+                  {q.progress}/{q.target}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* SVG Wheel + 12 o'clock Pointer */}
         <div class="relative w-[264px] h-[264px] sm:w-[286px] sm:h-[286px] mx-auto flex items-center justify-center select-none">

@@ -524,6 +524,25 @@ const FA = {
   shop_feature_quality: "سقف کیفیت",
   shop_feature_size: "حداکثر حجم",
   shop_coupon_discount: "کد تخفیف فعال",
+
+  // Batch 3: Offline, Onboarding, Modals live hints, Addons confirm, AI spinner
+  offline_banner_msg: "حالت آفلاین · نمایش آخرین اطلاعات ذخیره‌شده",
+  offline_retry_btn: "تلاش مجدد",
+  onboard_title: "شروع سریع در ۳ قدم",
+  onboard_step1: "اولین لینک دانلود را بفرست یا موزیک جستجو کن",
+  onboard_step2: "گردونه شانس روزانه را بچرخان",
+  onboard_step3: "دوستانت را دعوت کن و جایزه بگیر",
+  transfer_after_balance: "موجودی باقیمانده پس از انتقال:",
+  transfer_min_err: "حداقل مبلغ ۵,۰۰۰ تومان است.",
+  balance_insufficient_hint: "موجودی کیف پول برای این مبلغ کافی نیست.",
+  gift_share_tg_btn: "ارسال مستقیم در تلگرام",
+  addon_no_expiry: "بدون انقضا",
+  addon_confirm_badge: "بسته حجم اضافه",
+  addon_confirm_btn: "تایید و خرید بسته",
+  ai_processing_label: "در حال پردازش فایل...",
+  ocr_copy_btn: "کپی متن",
+  chart_selected_day: "{date}: {count} دانلود",
+  automation_add_form: "افزودن مورد جدید",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -1041,6 +1060,24 @@ const EN: Record<keyof typeof FA, string> = {
   shop_feature_quality: "Max Quality",
   shop_feature_size: "Max File",
   shop_coupon_discount: "Active Coupon",
+
+  offline_banner_msg: "Offline mode · Showing cached data",
+  offline_retry_btn: "Retry",
+  onboard_title: "Quick Start in 3 Steps",
+  onboard_step1: "Analyze a link or search music",
+  onboard_step2: "Spin your daily Lucky Wheel",
+  onboard_step3: "Invite friends to earn rewards",
+  transfer_after_balance: "Balance after transfer:",
+  transfer_min_err: "Minimum transfer is 5,000 Toman.",
+  balance_insufficient_hint: "Insufficient wallet balance for this amount.",
+  gift_share_tg_btn: "Send via Telegram",
+  addon_no_expiry: "No Expiry",
+  addon_confirm_badge: "Extra Quota Pack",
+  addon_confirm_btn: "Confirm & Purchase",
+  ai_processing_label: "Processing file...",
+  ocr_copy_btn: "Copy Text",
+  chart_selected_day: "{date}: {count} downloads",
+  automation_add_form: "Add New Item",
 };
 
 export type TranslationKey = keyof typeof FA;

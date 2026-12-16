@@ -8,6 +8,7 @@ import {
   Gift,
   Link2,
   Package,
+  Share2,
   Sparkles,
   Users,
   Zap,
@@ -16,7 +17,7 @@ import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { fmtJalaliDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
-import { hapticImpact, hapticNotify } from "../../lib/telegram";
+import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
 import type { MePayload, UserGiftItem } from "../../types";
 
 type GiftModalTab = "new" | "history";
@@ -448,33 +449,53 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
               </div>
               <div class="flex items-center justify-between text-[11px]">
                 <span class="font-bold text-[var(--text-secondary)]">{t("your_current_balance")}</span>
-                <span class="font-bold">
+                <span class="font-bold tabular-nums">
                   {fmtToman(me.wallet.balance, lang)} {t("toman")}
                 </span>
               </div>
+              {totalCost > me.wallet.balance ? (
+                <div class="text-[11px] font-bold text-status-danger pt-0.5">{t("balance_insufficient_hint")}</div>
+              ) : totalCost > 0 ? (
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-[var(--text-secondary)]">{t("transfer_after_balance")}</span>
+                  <span class="font-extrabold tabular-nums">
+                    {fmtToman(me.wallet.balance - totalCost, lang)} {t("toman")}
+                  </span>
+                </div>
+              ) : null}
             </div>
 
             {/* Created Share Link Preview */}
             {createdLink && (
-              <div class="inset-box p-3 rounded-2xl border border-status-success/40 space-y-1.5">
+              <div class="inset-box p-3 rounded-2xl border border-status-success/40 space-y-2">
                 <div class="text-[11px] font-bold text-status-success flex items-center gap-1">
                   <CheckCircle2 size={13} />
                   <span>{lang === "fa" ? "لینک هدیه آماده اشتراک‌گذاری:" : "Shareable Gift Link:"}</span>
                 </div>
-                <div class="flex items-center gap-2">
-                  <code dir="ltr" class="flex-1 text-[11px] truncate font-mono">
-                    {createdLink}
-                  </code>
+                <code dir="ltr" class="block text-[11px] truncate font-mono text-[var(--text-secondary)]">
+                  {createdLink}
+                </code>
+                <div class="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={async () => {
                       await navigator.clipboard.writeText(createdLink).catch(() => {});
                       onNotify(t("copied_toast"));
                     }}
-                    class="badge-accent px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1"
+                    class="badge-accent py-1.5 px-2.5 rounded-full text-[11px] font-bold flex items-center justify-center gap-1"
                   >
                     <Copy size={11} />
                     <span>Copy</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openTelegramUrl(`https://t.me/share/url?url=${encodeURIComponent(createdLink)}`)
+                    }
+                    class="btn-teal-action py-1.5 px-2.5 rounded-full text-[11px] font-bold flex items-center justify-center gap-1"
+                  >
+                    <Share2 size={11} />
+                    <span>{t("gift_share_tg_btn")}</span>
                   </button>
                 </div>
               </div>

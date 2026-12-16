@@ -14,9 +14,11 @@ import {
   Sparkles,
   Square,
   Wand2,
+  X,
   Zap,
 } from "lucide-preact";
 import { DashboardMediaOptions } from "../components/home/DashboardMediaOptions";
+import { DashboardOnboardingCard } from "../components/home/DashboardOnboardingCard";
 import { DashboardQueueAndMixes } from "../components/home/DashboardQueueAndMixes";
 import { DashboardQuotaCard } from "../components/home/DashboardQuotaCard";
 import { HappyHourBanner } from "../components/HappyHourBanner";
@@ -46,6 +48,7 @@ interface Props {
   onOpenAiTools?: () => void;
   onOpenShop?: () => void;
   onOpenHealth?: () => void;
+  onOpenReferral?: () => void;
   onRefreshJobs: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -60,6 +63,7 @@ export function HomePage({
   onOpenAiTools,
   onOpenShop,
   onOpenHealth,
+  onOpenReferral,
   onRefreshJobs,
   onNotify,
 }: Props) {
@@ -350,6 +354,19 @@ export function HomePage({
 
       <DashboardQuotaCard me={me} lang={lang} onOpenShop={onOpenShop} />
 
+      <DashboardOnboardingCard
+        lang={lang}
+        jobsCount={jobs.length}
+        wheelSpun={Boolean(wheelStatus && !wheelStatus.can_spin)}
+        invitedCount={me.referral?.invited_count || 0}
+        onFocusUrl={() => {
+          setMode("link");
+          urlInputRef.current?.focus();
+        }}
+        onOpenWheel={onOpenWheel}
+        onOpenReferral={onOpenReferral}
+      />
+
       {/* Hero Card: Link Downloader + Direct Music Search */}
       <div class="relative overflow-hidden glass-card rounded-3xl p-4 shadow-xl">
         <div
@@ -388,7 +405,7 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              <div dir="ltr" class="flex items-center gap-2 bg-[var(--bg-surface)]/80 border border-[var(--border-subtle)] rounded-2xl p-1.5">
+              <div dir="ltr" class="flex items-center gap-1.5 bg-[var(--bg-surface)]/80 border border-[var(--border-subtle)] rounded-2xl p-1.5">
                 <input
                   ref={urlInputRef}
                   type="text"
@@ -396,8 +413,23 @@ export function HomePage({
                   value={url}
                   onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
                   placeholder="Instagram · @username · YouTube · TikTok · X"
-                  class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
+                  class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
+                {url.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUrl("");
+                      setPreview(null);
+                      setLastAnalyzeError(null);
+                      urlInputRef.current?.focus();
+                    }}
+                    aria-label="Clear URL"
+                    class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handlePaste}
@@ -702,6 +734,14 @@ export function HomePage({
               <h3 class="font-bold text-sm truncate mt-0.5">{preview.title}</h3>
               {preview.author && <p class="text-xs text-[var(--text-secondary)] truncate">{preview.author}</p>}
             </div>
+            <button
+              type="button"
+              onClick={() => setPreview(null)}
+              aria-label="Close Preview"
+              class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 self-start"
+            >
+              <X size={14} />
+            </button>
           </div>
 
           {/* Playlist Track Selector */}
@@ -758,10 +798,10 @@ export function HomePage({
             </div>
           )}
 
-          {/* Quality Selection */}
+          {/* Quality Selection: Ordered 2-Column Grid */}
           <div class="space-y-1.5">
             <div class="text-xs font-semibold text-[var(--text-secondary)]">{t("select_quality")}</div>
-            <div class="flex flex-wrap gap-2">
+            <div class="grid grid-cols-2 gap-1.5">
               {preview.qualities.map((q) => {
                 const active = selectedQuality === q.id;
                 return (
@@ -773,16 +813,16 @@ export function HomePage({
                       hapticImpact("light");
                       setSelectedQuality(q.id);
                     }}
-                    class={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
-                      active ? "text-[var(--text-on-accent)] shadow" : "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                    class={`px-3 py-2 rounded-2xl text-xs font-bold flex items-center justify-between gap-1.5 transition ${
+                      active ? "text-[var(--text-on-accent)] shadow" : "inset-box text-[var(--text-primary)]"
                     } ${!q.allowed ? "opacity-45 cursor-not-allowed" : ""}`}
                     style={active ? { backgroundColor: preview.accent_color } : undefined}
                   >
-                    {!q.allowed && <Lock size={12} />}
-                    <span>{q.label}</span>
-                    {q.filesize_mb ? (
-                      <span class="text-[10px] opacity-80">· {q.filesize_mb} MB</span>
-                    ) : null}
+                    <span class="truncate">{q.label}</span>
+                    <span class="text-[10px] opacity-85 shrink-0 tabular-nums flex items-center gap-1">
+                      {!q.allowed && <Lock size={11} />}
+                      {q.filesize_mb ? `${q.filesize_mb}MB` : !q.allowed ? "VIP" : ""}
+                    </span>
                   </button>
                 );
               })}

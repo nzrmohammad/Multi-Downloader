@@ -913,3 +913,10 @@ html.card-solid .app-header-sticky {
   border: 1px solid var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

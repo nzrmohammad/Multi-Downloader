@@ -19,7 +19,7 @@ import { api } from "../lib/api";
 import { fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
-import type { MePayload, PlanItem } from "../types";
+import type { AddonPackItem, MePayload, PlanItem } from "../types";
 
 type ShopTab = "plans" | "addons" | "team";
 
@@ -38,6 +38,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
   const [teamMemberId, setTeamMemberId] = useState("");
   const [suggestPlan, setSuggestPlan] = useState<PlanItem | null>(null);
   const [checkoutPlan, setCheckoutPlan] = useState<PlanItem | null>(null);
+  const [confirmAddon, setConfirmAddon] = useState<AddonPackItem | null>(null);
   const [topupOpen, setTopupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -102,6 +103,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
       const res = await api.post<{ message: string }>("/api/user/addons/buy", { pack_id: packId });
       hapticNotify("success");
       onNotify(`⚡ ${res.message}`);
+      setConfirmAddon(null);
       onReloadMe();
     } catch (err) {
       hapticNotify("error");
@@ -340,11 +342,24 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   key={pack.id}
                   type="button"
                   disabled={busy}
-                  onClick={() => buyAddon(pack.id)}
-                  class="inset-box p-3.5 rounded-2xl text-start space-y-1.5 hover:border-[var(--accent)] transition"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setConfirmAddon(pack);
+                  }}
+                  class="inset-box p-3.5 rounded-2xl text-start space-y-2 hover:border-[var(--accent)] transition flex flex-col justify-between"
                 >
-                  <div class="font-bold text-xs">{lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa}</div>
-                  <div class="text-[11px] text-[var(--accent)] font-extrabold">
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="px-2 py-0.5 rounded-full badge-info text-[10px] font-extrabold tabular-nums">
+                        +{pack.downloads_count} DL
+                      </span>
+                      <span class="text-[9.5px] font-bold text-[var(--text-secondary)]">
+                        {t("addon_no_expiry")}
+                      </span>
+                    </div>
+                    <div class="font-bold text-xs pt-0.5">{lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa}</div>
+                  </div>
+                  <div class="text-[11px] text-[var(--accent)] font-extrabold tabular-nums">
                     {fmtToman(pack.price_toman, lang)} {t("toman")}
                   </div>
                 </button>
@@ -561,6 +576,64 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               </div>
             </div>
           </>
+        )}
+      </SheetModal>
+
+      <SheetModal
+        open={Boolean(confirmAddon)}
+        onClose={() => setConfirmAddon(null)}
+        badgeText={t("addon_confirm_badge")}
+        title={confirmAddon ? (lang === "en" ? confirmAddon.name_en || confirmAddon.name_fa : confirmAddon.name_fa) : ""}
+        icon={Zap}
+        iconColor="amber"
+        busy={busy}
+        maxWidthClass="max-w-[390px]"
+      >
+        {confirmAddon && (
+          <div class="space-y-3">
+            <div class="inset-box divide-y divide-[var(--border-subtle)] rounded-2xl overflow-hidden text-xs">
+              <div class="px-3.5 py-2.5 flex items-center justify-between">
+                <span class="text-[var(--text-secondary)]">{t("addon_confirm_badge")}</span>
+                <span class="font-extrabold text-[var(--accent)] tabular-nums">+{confirmAddon.downloads_count} DL</span>
+              </div>
+              <div class="px-3.5 py-2.5 flex items-center justify-between">
+                <span class="text-[var(--text-secondary)]">{t("invoice_payable_row")}</span>
+                <span class="font-extrabold text-status-success tabular-nums">
+                  {fmtToman(confirmAddon.price_toman, lang)} {t("toman")}
+                </span>
+              </div>
+              <div class="px-3.5 py-2.5 flex items-center justify-between">
+                <span class="text-[var(--text-secondary)]">{t("checkout_your_balance")}</span>
+                <span class="font-bold tabular-nums">
+                  {fmtToman(me.wallet.balance, lang)} {t("toman")}
+                </span>
+              </div>
+            </div>
+
+            {confirmAddon.price_toman > me.wallet.balance ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmAddon(null);
+                  setTopupOpen(true);
+                }}
+                class="btn-emerald-instant w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5"
+              >
+                <Wallet size={14} />
+                <span>{t("invoice_topup_cta")}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => buyAddon(confirmAddon.id)}
+                class="btn-emerald-instant w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <Zap size={14} />
+                <span>{t("addon_confirm_btn")}</span>
+              </button>
+            )}
+          </div>
         )}
       </SheetModal>
 

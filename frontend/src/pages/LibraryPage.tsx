@@ -52,6 +52,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
   const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
   const [reportDays, setReportDays] = useState<"1" | "7" | "14" | "30">("14");
+  const [selectedDay, setSelectedDay] = useState<{ date: string; count: number } | null>(null);
   const [storyOpen, setStoryOpen] = useState(false);
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
@@ -304,6 +305,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               value={reportDays}
               onChange={(d) => {
                 setReportDays(d);
+                setSelectedDay(null);
                 loadReport(Number(d));
               }}
               options={[
@@ -361,9 +363,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               <div class="inset-box p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between text-[11px]">
                   <span class="font-bold text-[var(--text-secondary)]">
-                    {lang === "en" ? `Daily Activity (${reportDays}d)` : `نمودار فعالیت (${reportDays} روزه)`}
+                    {selectedDay
+                      ? t("chart_selected_day", { date: selectedDay.date, count: selectedDay.count })
+                      : lang === "en"
+                        ? `Daily Activity (${reportDays}d)`
+                        : `نمودار فعالیت (${reportDays} روزه)`}
                   </span>
-                  <span class="px-2 py-0.5 rounded-full badge-accent font-bold text-[10px]">
+                  <span class="px-2 py-0.5 rounded-full badge-accent font-bold text-[10px] tabular-nums">
                     {userReport.period_downloads ?? userReport.total_downloads} {lang === "en" ? "total" : "درخواست"}
                   </span>
                 </div>
@@ -377,24 +383,34 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     {userReport.daily_series.map((pt) => {
                       const maxV = Math.max(1, ...userReport.daily_series.map((d) => d.count));
                       const hPct = pt.count > 0 ? Math.max(16, Math.round((pt.count / maxV) * 100)) : 6;
+                      const isSelected = selectedDay?.date === pt.date;
                       return (
-                        <div key={pt.date} class="flex-1 flex flex-col items-center justify-end h-full gap-1">
+                        <button
+                          key={pt.date}
+                          type="button"
+                          onClick={() => {
+                            hapticImpact("light");
+                            setSelectedDay(isSelected ? null : pt);
+                          }}
+                          class="flex-1 flex flex-col items-center justify-end h-full gap-1 focus:outline-none"
+                        >
                           <div class="flex-1 w-full flex flex-col items-center justify-end">
                             {pt.count > 0 && (
-                              <span class="text-[9px] font-extrabold text-[var(--accent)] leading-none mb-0.5">
+                              <span class="text-[9px] font-extrabold text-[var(--accent)] leading-none mb-0.5 tabular-nums">
                                 {pt.count}
                               </span>
                             )}
                             <div
-                              class={`w-full rounded-t-full transition-all ${pt.count === 0 ? "opacity-25" : ""}`}
-                              style={{ height: `${hPct}%`, backgroundColor: "var(--accent)" }}
-                              title={`${pt.date}: ${pt.count}`}
+                              class={`w-full rounded-t-full transition-all ${
+                                pt.count === 0 && !isSelected ? "opacity-25" : isSelected ? "ring-2 ring-[var(--accent)]" : ""
+                              }`}
+                              style={{ height: `${hPct}%`, backgroundColor: isSelected ? "var(--status-warning)" : "var(--accent)" }}
                             />
                           </div>
-                          <span class="text-[8.5px] text-[var(--text-secondary)] truncate max-w-full">
+                          <span class="text-[8.5px] text-[var(--text-secondary)] truncate max-w-full tabular-nums">
                             {pt.date.slice(8)}
                           </span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -799,21 +815,21 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                             await api.post(`/api/user/collections/${activeCol.id}/toggle`, { job_uid: job.job_uid });
                             loadCollections();
                           }}
-                          class="p-1.5 rounded-xl badge-accent"
+                          class="w-8 h-8 rounded-full badge-accent flex items-center justify-center"
                         >
                           <FolderPlus size={14} />
                         </button>
                       )}
                       {job.has_file_id && (
                         <>
-                          <a href={buildStreamUrl(job.job_uid)} download class="p-1.5 rounded-xl badge-success">
+                          <a href={buildStreamUrl(job.job_uid)} download class="w-8 h-8 rounded-full badge-success flex items-center justify-center">
                             <Download size={14} />
                           </a>
                           <button
                             type="button"
                             onClick={() => setSchedulingUid(job.job_uid)}
                             title={t("schedule_btn")}
-                            class="p-1.5 rounded-xl badge-warning"
+                            class="w-8 h-8 rounded-full badge-warning flex items-center justify-center"
                           >
                             <CalendarClock size={14} />
                           </button>
@@ -821,7 +837,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                             type="button"
                             onClick={() => exportCloud(job.job_uid)}
                             title={t("export_btn")}
-                            class="p-1.5 rounded-xl badge-info"
+                            class="w-8 h-8 rounded-full badge-info flex items-center justify-center"
                           >
                             <CloudUpload size={14} />
                           </button>

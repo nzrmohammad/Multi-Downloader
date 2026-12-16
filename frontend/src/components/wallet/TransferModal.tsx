@@ -130,18 +130,32 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
           />
         </div>
 
-        {/* Balance Summary */}
-        <div class="inset-box px-3.5 py-2.5 rounded-2xl flex items-center justify-between text-xs">
-          <span class="font-bold text-[var(--text-secondary)]">{t("your_current_balance")}</span>
-          <span class="font-extrabold text-status-success">
-            {fmtToman(balance, lang)} {t("toman")}
-          </span>
+        {/* Balance Summary + Live Post-Transfer Calculation */}
+        <div class="inset-box px-3.5 py-2.5 rounded-2xl space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-[var(--text-secondary)]">{t("your_current_balance")}</span>
+            <span class="font-extrabold text-status-success tabular-nums">
+              {fmtToman(balance, lang)} {t("toman")}
+            </span>
+          </div>
+          {amount > 0 && amount < 5_000 ? (
+            <div class="text-[11px] font-bold text-status-danger">{t("transfer_min_err")}</div>
+          ) : amount > balance ? (
+            <div class="text-[11px] font-bold text-status-danger">{t("balance_insufficient_hint")}</div>
+          ) : amount >= 5_000 ? (
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-[var(--text-secondary)]">{t("transfer_after_balance")}</span>
+              <span class="font-extrabold tabular-nums">
+                {fmtToman(balance - amount, lang)} {t("toman")}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {/* Submit */}
         <button
           type="button"
-          disabled={busy || !recipient.trim() || amount < 5_000}
+          disabled={busy || !recipient.trim() || amount < 5_000 || amount > balance}
           onClick={submitTransfer}
           class="w-full py-3 rounded-full btn-teal-action font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
         >

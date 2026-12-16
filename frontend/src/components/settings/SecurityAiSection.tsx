@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { Copy, Film, Image, Key, KeyRound, Mic, Scissors, Sparkles, Trash2, Zap } from "lucide-preact";
+import { Copy, Film, Image, Key, KeyRound, Loader2, Mic, Scissors, Sparkles, Trash2, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
@@ -154,6 +154,13 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           </label>
         </div>
 
+        {studioBusy && (
+          <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
+            <Loader2 size={14} class="animate-spin shrink-0" />
+            <span>{t("ai_processing_label")}</span>
+          </div>
+        )}
+
         {studioTab === "podcast" && (
           <div class="flex gap-1.5 pt-1">
             <input
@@ -277,6 +284,19 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
             />
           </label>
         </div>
+
+        {studioBusy && (
+          <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
+            <Loader2 size={14} class="animate-spin shrink-0" />
+            <span>{t("ai_processing_label")}</span>
+          </div>
+        )}
+        {saving && (
+          <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
+            <Loader2 size={14} class="animate-spin shrink-0" />
+            <span>{t("ai_processing_label")}</span>
+          </div>
+        )}
         {cutoutUrl && (
           <div class="inset-box p-2.5 rounded-2xl flex items-center justify-between gap-2">
             <img src={cutoutUrl} alt="PNG Cutout" class="w-14 h-14 object-contain rounded-xl bg-[var(--bg-elevated)]" />
@@ -286,18 +306,23 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           </div>
         )}
         {ocrText !== null && (
-          <div class="inset-box p-2.5 rounded-2xl space-y-1.5">
+          <div class="inset-box p-2.5 rounded-2xl space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10.5px] font-bold text-[var(--text-secondary)]">OCR</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(ocrText).catch(() => {});
+                  hapticNotify("success");
+                  onNotify(t("copied_toast"));
+                }}
+                class="px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-bold flex items-center gap-1"
+              >
+                <Copy size={11} />
+                <span>{t("ocr_copy_btn")}</span>
+              </button>
+            </div>
             <pre class="text-[11px] whitespace-pre-wrap break-words font-sans">{ocrText}</pre>
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(ocrText);
-                onNotify(t("copied_toast"));
-              }}
-              class="px-3 py-1 rounded-full badge-accent text-[11px] font-bold"
-            >
-              {t("copied_toast")}
-            </button>
           </div>
         )}
       </AccordionGroup>

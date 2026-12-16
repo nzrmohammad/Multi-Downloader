@@ -34,7 +34,7 @@ export function AccordionGroup({
   children,
 }: Props) {
   return (
-    <div class="glass-card rounded-[22px] overflow-hidden transition-all">
+    <div class="glass-card rounded-3xl overflow-hidden transition-all">
       <button
         type="button"
         onClick={() => {

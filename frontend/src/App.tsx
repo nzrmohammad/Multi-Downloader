@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { AlertTriangle, CheckCircle2, ChevronDown, Globe, Headphones, Moon, Sun } from "lucide-preact";
+import { AlertTriangle, CheckCircle2, ChevronDown, Headphones, Moon, RefreshCw, Sun, WifiOff } from "lucide-preact";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
@@ -76,6 +76,9 @@ export function App() {
 
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(
+    typeof navigator !== "undefined" ? !navigator.onLine : false,
+  );
   const [webCodeInput, setWebCodeInput] = useState("");
   const [webSigningIn, setWebSigningIn] = useState(false);
 
@@ -212,10 +215,22 @@ export function App() {
       }
     };
     window.addEventListener("unhandledrejection", onUnhandled);
+    const onOnline = () => {
+      setIsOffline(false);
+      loadMe();
+      loadJobs();
+    };
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     loadMe();
     loadJobs();
     loadWheelStatus();
-    return () => window.removeEventListener("unhandledrejection", onUnhandled);
+    return () => {
+      window.removeEventListener("unhandledrejection", onUnhandled);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
   }, []);
 
   useEffect(() => {
@@ -395,13 +410,34 @@ export function App() {
           <button
             type="button"
             onClick={toggleQuickLanguage}
-            class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1 text-[var(--text-primary)]"
+            class="px-2.5 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1.5 text-[var(--text-primary)]"
           >
-            <Globe size={13} class="text-[var(--accent)]" />
+            <span class="text-sm leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
             <span class="uppercase">{lang}</span>
           </button>
         </div>
       </header>
+
+      {isOffline && (
+        <div class="mb-3 glass-card rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs badge-warning">
+          <span class="flex items-center gap-1.5 font-bold truncate">
+            <WifiOff size={14} class="shrink-0" />
+            <span class="truncate">{t("offline_banner_msg")}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              loadMe();
+              loadJobs();
+            }}
+            class="px-2.5 py-1 rounded-full badge-info text-[10.5px] font-bold flex items-center gap-1 shrink-0"
+          >
+            <RefreshCw size={11} />
+            <span>{t("offline_retry_btn")}</span>
+          </button>
+        </div>
+      )}
 
       {toast && (
         <div
@@ -459,6 +495,10 @@ export function App() {
             }}
             onOpenShop={() => selectTab("shop")}
             onOpenHealth={() => setHealthModalOpen(true)}
+            onOpenReferral={() => {
+              setAccountSection("account");
+              selectTab("account");
+            }}
             onRefreshJobs={loadJobs}
             onNotify={notify}
           />

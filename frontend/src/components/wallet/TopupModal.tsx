@@ -140,27 +140,6 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
       busy={busy}
     >
 
-        {/* Warning Notice Banner */}
-        <div class="notice-warning-box px-3 py-2.5 space-y-1.5">
-          <button
-            type="button"
-            onClick={() => setShowWarningDetails((v) => !v)}
-            class="w-full flex items-center justify-between gap-2 text-xs font-extrabold text-status-warning"
-          >
-            <span class="flex items-center gap-1.5">
-              <AlertTriangle size={14} />
-              <span>{t("topup_warning_title")}</span>
-            </span>
-            <span class="px-2.5 py-0.5 rounded-full inset-box text-[10.5px] font-bold inline-flex items-center gap-1">
-              <span>{t("topup_details_btn")}</span>
-              {showWarningDetails ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            </span>
-          </button>
-          {showWarningDetails && (
-            <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("topup_warning_body")}</p>
-          )}
-        </div>
-
         {/* Payment Method Switcher */}
         <div class="ios-segment-track">
           <button
@@ -192,6 +171,29 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
             </button>
           )}
         </div>
+
+        {/* Warning Notice Banner (shown only for Card-to-Card) */}
+        {method === "card" && (
+          <div class="notice-warning-box px-3 py-2 space-y-1">
+            <button
+              type="button"
+              onClick={() => setShowWarningDetails((v) => !v)}
+              class="w-full flex items-center justify-between gap-2 text-[11.5px] font-extrabold text-status-warning"
+            >
+              <span class="flex items-center gap-1.5">
+                <AlertTriangle size={13} />
+                <span>{t("topup_warning_title")}</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full inset-box text-[10px] font-bold inline-flex items-center gap-1">
+                <span>{t("topup_details_btn")}</span>
+                {showWarningDetails ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+              </span>
+            </button>
+            {showWarningDetails && (
+              <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("topup_warning_body")}</p>
+            )}
+          </div>
+        )}
 
         {/* Preset 2x2 Grid + Custom Input (Card & Crypto) */}
         {method !== "stars" && (
