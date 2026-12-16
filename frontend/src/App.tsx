@@ -20,12 +20,14 @@ import {
   ACCENT_SWATCHES,
   applyDocumentTheme,
   THEME_SKINS,
+  WALLET_CARD_COLORS,
   type CardStyleId,
   type DensityId,
   type FontId,
   type GlassLevelId,
   type SkinId,
   type TextScaleId,
+  type WalletCardColorId,
 } from "./lib/themePresets";
 import { HomePage } from "./pages/HomePage";
 import type { SettingsSection } from "./pages/SettingsPage";
@@ -81,6 +83,10 @@ export function App() {
   const [glassLevel, setGlassLevel] = useState<GlassLevelId>(initialPrefs?.glass_level || "balanced");
   const [textScale, setTextScale] = useState<TextScaleId>(initialPrefs?.text_scale || "md");
   const [reduceMotion, setReduceMotion] = useState<boolean>(Boolean(initialPrefs?.reduce_motion));
+  const [walletCard3d, setWalletCard3d] = useState<boolean>(initialPrefs?.wallet_card_3d ?? true);
+  const [walletCardColor, setWalletCardColor] = useState<WalletCardColorId>(
+    (initialPrefs?.wallet_card_color as WalletCardColorId) || "indigo",
+  );
 
   const [initialUrl] = useState<string>(() => {
     const raw = getStartParam();
@@ -135,6 +141,10 @@ export function App() {
         setTextScale(prefs.text_scale);
       }
       if (typeof prefs.reduce_motion === "boolean") setReduceMotion(prefs.reduce_motion);
+      if (typeof prefs.wallet_card_3d === "boolean") setWalletCard3d(prefs.wallet_card_3d);
+      if (prefs.wallet_card_color && WALLET_CARD_COLORS.some((c) => c.id === prefs.wallet_card_color)) {
+        setWalletCardColor(prefs.wallet_card_color as WalletCardColorId);
+      }
     } catch (err) {
       setError((err as Error).message);
     }
@@ -437,7 +447,14 @@ export function App() {
         )}
         {tab === "wallet" && (
           <Suspense fallback={pageSkeleton}>
-            <WalletPage me={me} lang={lang} onReloadMe={loadMe} onNotify={notify} />
+            <WalletPage
+              me={me}
+              lang={lang}
+              walletCard3d={walletCard3d}
+              walletCardColor={walletCardColor}
+              onReloadMe={loadMe}
+              onNotify={notify}
+            />
           </Suspense>
         )}
         {tab === "account" && (
@@ -455,6 +472,8 @@ export function App() {
               glassLevel={glassLevel}
               textScale={textScale}
               reduceMotion={reduceMotion}
+              walletCard3d={walletCard3d}
+              walletCardColor={walletCardColor}
               onToggleTheme={() => {
                 const next = theme === "dark" ? "light" : "dark";
                 setTheme(next);
@@ -492,6 +511,15 @@ export function App() {
                 const next = !reduceMotion;
                 setReduceMotion(next);
                 updateUiPref({ reduce_motion: next });
+              }}
+              onToggleWalletCard3d={() => {
+                const next = !walletCard3d;
+                setWalletCard3d(next);
+                updateUiPref({ wallet_card_3d: next });
+              }}
+              onChangeWalletCardColor={(color) => {
+                setWalletCardColor(color);
+                updateUiPref({ wallet_card_color: color });
               }}
               onOpenSupport={() => setSupportModalOpen(true)}
               onReloadMe={loadMe}

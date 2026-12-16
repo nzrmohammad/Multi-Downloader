@@ -15,6 +15,7 @@ import {
   type GlassLevelId,
   type SkinId,
   type TextScaleId,
+  type WalletCardColorId,
 } from "../lib/themePresets";
 import type {
   AccessInviteItem,
@@ -46,6 +47,8 @@ interface Props {
   glassLevel: GlassLevelId;
   textScale: TextScaleId;
   reduceMotion: boolean;
+  walletCard3d: boolean;
+  walletCardColor: WalletCardColorId;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
   onChangeFont: (font: FontId) => void;
@@ -55,6 +58,8 @@ interface Props {
   onChangeGlassLevel: (level: GlassLevelId) => void;
   onChangeTextScale: (scale: TextScaleId) => void;
   onToggleReduceMotion: () => void;
+  onToggleWalletCard3d: () => void;
+  onChangeWalletCardColor: (color: WalletCardColorId) => void;
   onOpenSupport: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;

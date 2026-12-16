@@ -11,15 +11,18 @@ import {
   Wallet as WalletIcon,
   Zap,
 } from "lucide-preact";
+import { HappyHourBanner } from "../components/HappyHourBanner";
 import { IosTile } from "../components/IosTile";
 import { SegmentedBar } from "../components/settings/SettingControls";
 import { GiftModal } from "../components/wallet/GiftModal";
 import { TopupModal } from "../components/wallet/TopupModal";
 import { TransferModal } from "../components/wallet/TransferModal";
+import { WalletCard3d } from "../components/wallet/WalletCard3d";
 import { api } from "../lib/api";
 import { fmtJalaliDate, fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
+import type { WalletCardColorId } from "../lib/themePresets";
 import type { MePayload } from "../types";
 
 type LedgerFilter = "all" | "topup" | "purchase" | "transfer";
@@ -27,6 +30,8 @@ type LedgerFilter = "all" | "topup" | "purchase" | "transfer";
 interface Props {
   me: MePayload;
   lang: Lang;
+  walletCard3d?: boolean;
+  walletCardColor?: WalletCardColorId;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -34,7 +39,7 @@ interface Props {
 const TOPUP_KINDS = new Set(["topup", "crypto", "stars", "wheel", "referral", "gift_received"]);
 const TRANSFER_KINDS = new Set(["transfer_in", "transfer_out", "gift_sent", "gift_drop"]);
 
-export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
+export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "indigo", onReloadMe, onNotify }: Props) {
   const t = createT(lang);
   const [topupOpen, setTopupOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
@@ -81,45 +86,51 @@ export function WalletPage({ me, lang, onReloadMe, onNotify }: Props) {
 
   return (
     <div class="space-y-3.5">
-      {/* Centered Glass Wallet Balance Card */}
-      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-center">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 text-xs font-extrabold">
-            <IosTile color="green" icon={WalletIcon} size={14} />
-            <span>{t("wallet_card_title")}</span>
-          </div>
-          <span class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 text-[var(--accent)]">
-            <RefreshCw size={11} />
-            <span>{t("toman")}</span>
-          </span>
-        </div>
+      <HappyHourBanner entitlements={me.entitlements} lang={lang} />
 
-        <div class="py-1">
-          <div class="text-2xl sm:text-3xl font-black text-status-success tracking-tight">
-            {fmtToman(me.wallet.balance, lang)} <span class="text-base font-extrabold">{t("toman")}</span>
+      {/* 3D Flipping Metallic Wallet Card (or classic fallback if disabled in Settings) */}
+      {walletCard3d ? (
+        <WalletCard3d me={me} lang={lang} cardColor={walletCardColor} onNotify={onNotify} />
+      ) : (
+        <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-center">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-extrabold">
+              <IosTile color="green" icon={WalletIcon} size={14} />
+              <span>{t("wallet_card_title")}</span>
+            </div>
+            <span class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 text-[var(--accent)]">
+              <RefreshCw size={11} />
+              <span>{t("toman")}</span>
+            </span>
           </div>
-          <p class="text-[11px] text-[var(--text-secondary)] mt-1">{t("wallet_card_subtitle")}</p>
-        </div>
 
-        <div class="flex items-center justify-center gap-2 text-[11px]">
-          <span class={`px-2.5 py-0.5 rounded-full font-bold inline-flex items-center gap-1 ${me.user.phone_verified ? "badge-success" : "badge-warning"}`}>
-            {me.user.phone_verified ? <CheckCircle2 size={12} /> : <PhoneCall size={12} />}
-            <span>{me.user.phone_verified ? t("phone_verified") : t("phone_needed")}</span>
-          </span>
-          <button
-            type="button"
-            onClick={async () => {
-              await navigator.clipboard.writeText(String(me.user.telegram_id)).catch(() => {});
-              hapticImpact("light");
-              onNotify(t("copied_toast"));
-            }}
-            dir="ltr"
-            class="px-2.5 py-0.5 rounded-full inset-box font-mono font-bold text-[var(--text-secondary)]"
-          >
-            #{me.user.telegram_id}
-          </button>
+          <div class="py-1">
+            <div class="text-2xl sm:text-3xl font-black text-status-success tracking-tight">
+              {fmtToman(me.wallet.balance, lang)} <span class="text-base font-extrabold">{t("toman")}</span>
+            </div>
+            <p class="text-[11px] text-[var(--text-secondary)] mt-1">{t("wallet_card_subtitle")}</p>
+          </div>
+
+          <div class="flex items-center justify-center gap-2 text-[11px]">
+            <span class={`px-2.5 py-0.5 rounded-full font-bold inline-flex items-center gap-1 ${me.user.phone_verified ? "badge-success" : "badge-warning"}`}>
+              {me.user.phone_verified ? <CheckCircle2 size={12} /> : <PhoneCall size={12} />}
+              <span>{me.user.phone_verified ? t("phone_verified") : t("phone_needed")}</span>
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(String(me.user.telegram_id)).catch(() => {});
+                hapticImpact("light");
+                onNotify(t("copied_toast"));
+              }}
+              dir="ltr"
+              class="px-2.5 py-0.5 rounded-full inset-box font-mono font-bold text-[var(--text-secondary)]"
+            >
+              #{me.user.telegram_id}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 3 Remnabot Quick Action Tiles */}
       <div class="grid grid-cols-3 gap-2.5">

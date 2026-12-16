@@ -9,16 +9,18 @@ import {
   Loader2,
   Lock,
   Music2,
-  Scissors,
   Search,
   Sparkles,
   Square,
   Wand2,
-  X,
   Zap,
 } from "lucide-preact";
+import { DashboardMediaOptions } from "../components/home/DashboardMediaOptions";
+import { DashboardQueueAndMixes } from "../components/home/DashboardQueueAndMixes";
+import { HappyHourBanner } from "../components/HappyHourBanner";
 import { IosTile } from "../components/IosTile";
 import { formatCountdown } from "../components/LuckyWheelModal";
+import { IosToggleRow } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
 import { detectPlatformHint, fmtDuration, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
@@ -44,13 +46,6 @@ interface Props {
   onRefreshJobs: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
-
-const STATUS_KEYS = {
-  queued: "status_queued",
-  downloading: "status_downloading",
-  converting: "status_converting",
-  uploading: "status_uploading",
-} as const;
 
 export function HomePage({
   me,
@@ -351,6 +346,8 @@ export function HomePage({
           )}
         </div>
       )}
+
+      <HappyHourBanner entitlements={me.entitlements} lang={lang} />
 
       {/* Clean Quota Ring Summary Card (Circle Centered, Small Usage/Quota Left of Circle) */}
       <div class="glass-card rounded-3xl p-4 space-y-3">
@@ -791,18 +788,13 @@ export function HomePage({
                   );
                 })}
               </div>
-              <button
-                type="button"
-                onClick={() => setPackZip(!packZip)}
-                class="w-full flex items-center gap-2 pt-1.5 text-xs font-bold border-t border-[var(--border-subtle)]"
-              >
-                {packZip ? (
-                  <CheckSquare size={15} class="text-[var(--accent)]" />
-                ) : (
-                  <Square size={15} class="opacity-50" />
-                )}
-                <span>{t("pack_zip_label")}</span>
-              </button>
+              <div class="pt-1.5 border-t border-[var(--border-subtle)]">
+                <IosToggleRow
+                  title={t("pack_zip_label")}
+                  checked={packZip}
+                  onToggle={() => setPackZip(!packZip)}
+                />
+              </div>
             </div>
           )}
 
@@ -865,199 +857,38 @@ export function HomePage({
           </div>
 
           {/* Trim & Smart Compress Accordion */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowTools(!showTools)}
-              class="text-xs font-bold text-[var(--accent)] flex items-center gap-1.5"
-            >
-              <Scissors size={14} />
-              <span>{showTools ? t("close_tools") : t("open_tools")}</span>
-            </button>
-
-            {showTools && (
-              <div class="mt-2 bg-[var(--bg-surface)]/70 p-2.5 rounded-2xl space-y-2.5">
-                <div class="grid grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={trimStart}
-                    onInput={(e) => setTrimStart((e.target as HTMLInputElement).value)}
-                    placeholder={t("trim_start_ph")}
-                    class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    value={trimEnd}
-                    onInput={(e) => setTrimEnd((e.target as HTMLInputElement).value)}
-                    placeholder={t("trim_end_ph")}
-                    class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    value={compressMb}
-                    onInput={(e) => setCompressMb((e.target as HTMLInputElement).value)}
-                    placeholder={t("compress_ph")}
-                    class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
-                  />
-                  <input
-                    type="number"
-                    min={10}
-                    max={3600}
-                    value={liveDurationSec}
-                    onInput={(e) => setLiveDurationSec((e.target as HTMLInputElement).value)}
-                    placeholder={t("live_dvr_ph")}
-                    class="bg-[var(--bg-elevated)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setPrivacyClean(!privacyClean)}
-                  class="flex items-center gap-1.5 text-xs font-bold pt-1 border-t border-[var(--border-subtle)] w-full"
-                >
-                  {privacyClean ? (
-                    <CheckSquare size={15} class="text-[var(--accent)]" />
-                  ) : (
-                    <Square size={15} class="opacity-50" />
-                  )}
-                  <span>{t("privacy_clean_label")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAutoSplit(!autoSplit)}
-                  class="flex items-center gap-1.5 text-xs font-bold pt-1 border-t border-[var(--border-subtle)] w-full"
-                >
-                  {autoSplit ? (
-                    <CheckSquare size={15} class="text-[var(--accent)]" />
-                  ) : (
-                    <Square size={15} class="opacity-50" />
-                  )}
-                  <span>{t("auto_split_label")}</span>
-                </button>
-
-                {selectedFormat === "gif" && (
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={gifCaption}
-                    onInput={(e) => setGifCaption((e.target as HTMLInputElement).value)}
-                    placeholder={t("gif_caption_ph")}
-                    class="input-base py-1.5"
-                  />
-                )}
-
-                <div class="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticImpact("light");
-                      setBurnSubtitles(!burnSubtitles);
-                    }}
-                    class="flex items-center gap-1.5 text-xs font-bold"
-                  >
-                    {burnSubtitles ? (
-                      <CheckSquare size={15} class="text-[var(--accent)]" />
-                    ) : (
-                      <Square size={15} class="opacity-50" />
-                    )}
-                    <span>{t("burn_subs_label")}</span>
-                  </button>
-                  {burnSubtitles && (
-                    <div class="flex gap-1">
-                      {(
-                        [
-                          ["fa,en", t("sub_lang_dual")],
-                          ["fa", t("sub_lang_fa")],
-                          ["en", t("sub_lang_en")],
-                        ] as const
-                      ).map(([code, label]) => (
-                        <button
-                          key={code}
-                          type="button"
-                          onClick={() => setSubtitleLangs(code)}
-                          class={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
-                            subtitleLangs === code
-                              ? "bg-[var(--accent)] text-[var(--text-on-accent)]"
-                              : "badge-muted"
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Audio FX (Vocal Remover / Nightcore / Slowed+Reverb / Bass) */}
-                <div class="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
-                  <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("audio_fx_label")}</div>
-                  <div class="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        ["", t("fx_none")],
-                        ["karaoke", t("fx_karaoke")],
-                        ["vocal_extract", t("fx_vocal_extract")],
-                        ["voice_enhance", t("fx_voice_enhance")],
-                        ["nightcore", t("fx_nightcore")],
-                        ["slowed_reverb", t("fx_slowed")],
-                        ["bass_boost", t("fx_bass")],
-                      ] as const
-                    ).map(([fx, label]) => (
-                      <button
-                        key={fx || "none"}
-                        type="button"
-                        onClick={() => setAudioFx(fx)}
-                        class={`px-2 py-1 rounded-lg text-[10px] font-bold ${
-                          audioFx === fx ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {(me.user.presets?.overlay_logo_path ||
-                  me.user.presets?.intro_clip_path ||
-                  me.user.presets?.outro_clip_path) && (
-                  <div class="flex flex-wrap gap-3 pt-1 border-t border-[var(--border-subtle)] text-xs font-bold">
-                    {me.user.presets?.overlay_logo_path && (
-                      <button
-                        type="button"
-                        onClick={() => setUseLogoOverlay(!useLogoOverlay)}
-                        class="flex items-center gap-1.5"
-                      >
-                        {useLogoOverlay ? (
-                          <CheckSquare size={14} class="text-[var(--accent)]" />
-                        ) : (
-                          <Square size={14} class="opacity-50" />
-                        )}
-                        <span>{t("apply_logo_label")}</span>
-                      </button>
-                    )}
-                    {(me.user.presets?.intro_clip_path || me.user.presets?.outro_clip_path) && (
-                      <button
-                        type="button"
-                        onClick={() => setUseIntroOutro(!useIntroOutro)}
-                        class="flex items-center gap-1.5"
-                      >
-                        {useIntroOutro ? (
-                          <CheckSquare size={14} class="text-[var(--accent)]" />
-                        ) : (
-                          <Square size={14} class="opacity-50" />
-                        )}
-                        <span>{t("apply_stitch_label")}</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <DashboardMediaOptions
+            lang={lang}
+            showTools={showTools}
+            onToggleShowTools={() => setShowTools(!showTools)}
+            selectedFormat={selectedFormat}
+            trimStart={trimStart}
+            trimEnd={trimEnd}
+            compressMb={compressMb}
+            liveDurationSec={liveDurationSec}
+            privacyClean={privacyClean}
+            autoSplit={autoSplit}
+            gifCaption={gifCaption}
+            burnSubtitles={burnSubtitles}
+            subtitleLangs={subtitleLangs}
+            audioFx={audioFx}
+            hasOverlayLogo={Boolean(me.user.presets?.overlay_logo_path)}
+            hasIntroOutro={Boolean(me.user.presets?.intro_clip_path || me.user.presets?.outro_clip_path)}
+            useLogoOverlay={useLogoOverlay}
+            useIntroOutro={useIntroOutro}
+            onTrimStart={setTrimStart}
+            onTrimEnd={setTrimEnd}
+            onCompressMb={setCompressMb}
+            onLiveDurationSec={setLiveDurationSec}
+            onTogglePrivacyClean={() => setPrivacyClean(!privacyClean)}
+            onToggleAutoSplit={() => setAutoSplit(!autoSplit)}
+            onGifCaption={setGifCaption}
+            onToggleBurnSubtitles={() => setBurnSubtitles(!burnSubtitles)}
+            onSubtitleLangs={setSubtitleLangs}
+            onAudioFx={setAudioFx}
+            onToggleLogoOverlay={() => setUseLogoOverlay(!useLogoOverlay)}
+            onToggleIntroOutro={() => setUseIntroOutro(!useIntroOutro)}
+          />
 
           {preview.entries && preview.entries.length > 0 ? (
             <button
@@ -1085,92 +916,16 @@ export function HomePage({
         </div>
       )}
 
-      {/* Community Public Playlists / Mixes */}
-      {communityMixes.length > 0 && (
-        <div class="glass-card rounded-3xl p-4 space-y-2.5">
-          <div class="font-bold text-xs">{t("community_mixes_title")}</div>
-          <div class="space-y-1.5">
-            {communityMixes.slice(0, 5).map((mix) => (
-              <div key={mix.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                <div class="min-w-0 flex-1">
-                  <div class="font-bold truncate">{mix.name}</div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">
-                    {mix.items_count} tracks {mix.share_slug ? `· #${mix.share_slug}` : ""}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await api.post<{ upvotes: number; voted: boolean }>(
-                      `/api/user/collections/${mix.id}/upvote`,
-                    );
-                    setCommunityMixes((prev) =>
-                      prev.map((m) => (m.id === mix.id ? { ...m, upvotes: res.upvotes, voted: res.voted } : m)),
-                    );
-                  }}
-                  class={`px-2.5 py-1 rounded-xl text-[11px] font-bold ${
-                    mix.voted ? "badge-accent" : "badge-muted"
-                  }`}
-                >
-                  👍 {mix.upvotes}
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Live Queue with Queue Position, VIP Priority & Cancel */}
-      {activeJobs.length > 0 && (
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
-            <span>
-              {t("queue_title")} ({activeJobs.length})
-            </span>
-            {me.entitlements.priority_queue && (
-              <span class="px-2 py-0.5 rounded-full text-[10px] badge-warning">{t("queue_vip")}</span>
-            )}
-          </div>
-          {activeJobs.map((job) => {
-            const statusKey = STATUS_KEYS[job.status as keyof typeof STATUS_KEYS];
-            const statusText = statusKey ? t(statusKey) : job.status;
-            return (
-              <div key={job.job_uid} class="bg-[var(--bg-surface)]/70 rounded-2xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2 text-xs">
-                  <span class="font-semibold truncate flex-1">{job.title}</span>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    {job.queue_position && (
-                      <span class="text-[10px] px-1.5 py-0.5 rounded-full badge-info font-bold">
-                        {t("queue_position", { pos: job.queue_position })}
-                      </span>
-                    )}
-                    <span class="text-[var(--accent)] font-bold">{job.progress}%</span>
-                    <button
-                      type="button"
-                      disabled={cancellingUid === job.job_uid}
-                      onClick={() => cancelQueuedJob(job.job_uid)}
-                      title={t("queue_cancel")}
-                      class="p-1 rounded-lg badge-danger"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between text-[10px] text-[var(--text-secondary)]">
-                  <span>{job.platform}</span>
-                  <span>{statusText}</span>
-                </div>
-                <div class="h-1.5 w-full bg-[var(--bg-elevated)] rounded-full overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all duration-300"
-                    style={{ width: `${Math.max(8, job.progress)}%`, backgroundColor: activeColor }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <DashboardQueueAndMixes
+        lang={lang}
+        communityMixes={communityMixes}
+        onUpdateMixes={setCommunityMixes}
+        activeJobs={activeJobs}
+        priorityQueue={me.entitlements.priority_queue}
+        cancellingUid={cancellingUid}
+        activeColor={activeColor}
+        onCancelJob={cancelQueuedJob}
+      />
     </div>
   );
 }

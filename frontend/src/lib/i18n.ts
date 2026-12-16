@@ -479,6 +479,27 @@ const FA = {
   admin_unauthorized_title: "دسترسی غیرمجاز",
   admin_unauthorized_desc: "این بخش فقط برای مدیران سیستم فعال است.",
   admin_back_user: "ورود به پنل کاربری",
+
+  // 3D Wallet Card, Happy Hour Banner, Latency Probe & Admin Filters
+  wallet_card_3d_title: "کارت متالیک سه‌بعدی کیف پول",
+  wallet_card_3d_desc: "نمایش کارت بانکی دو‌رو با چرخش سه‌بعدی در صفحه کیف پول",
+  wallet_card_color_title: "رنگ کارت سه‌بعدی",
+  wallet_card_flip_hint: "برای چرخش لمس کنید",
+  wallet_card_member_id: "شناسه عضو",
+  wallet_card_plan_label: "اشتراک",
+  wallet_card_total_deposits: "مجموع واریزی",
+  wallet_card_total_spent: "مجموع برداشت",
+  happy_hour_banner_title: "ساعت طلایی دانلود رایگان فعال است!",
+  happy_hour_banner_free: "دانلودها بدون کسر از سهمیه روزانه محاسبه می‌شوند.",
+  happy_hour_banner_half: "مصرف دانلودها در این بازه نیم‌بها محاسبه می‌شود.",
+  latency_check_btn: "تست پینگ سرور",
+  latency_checking: "در حال اندازه‌گیری...",
+  latency_label: "تاخیر ارتباط",
+  latency_good: "عالی",
+  latency_fair: "معمولی",
+  latency_poor: "کند",
+  admin_filter_ph: "جستجو در موارد و شناسه کاربر...",
+  admin_no_matches: "موردی با این فیلتر یافت نشد.",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -953,6 +974,26 @@ const EN: Record<keyof typeof FA, string> = {
   admin_unauthorized_title: "Admin Access Required",
   admin_unauthorized_desc: "This standalone console is restricted to system administrators.",
   admin_back_user: "Open User Panel",
+
+  wallet_card_3d_title: "3D Metallic Wallet Card",
+  wallet_card_3d_desc: "Interactive dual-sided metallic wallet card with 3D flip",
+  wallet_card_color_title: "3D Card Finish",
+  wallet_card_flip_hint: "Tap to flip",
+  wallet_card_member_id: "MEMBER ID",
+  wallet_card_plan_label: "TIER",
+  wallet_card_total_deposits: "Total Deposits",
+  wallet_card_total_spent: "Total Spent",
+  happy_hour_banner_title: "Happy Hour Free Window Active!",
+  happy_hour_banner_free: "Downloads do not count toward your daily quota right now.",
+  happy_hour_banner_half: "Downloads count at reduced rate during Happy Hour.",
+  latency_check_btn: "Run Ping Test",
+  latency_checking: "Measuring...",
+  latency_label: "API Latency",
+  latency_good: "Fast",
+  latency_fair: "Moderate",
+  latency_poor: "Slow",
+  admin_filter_ph: "Filter by user ID or keyword...",
+  admin_no_matches: "No matching items.",
 };
 
 export type TranslationKey = keyof typeof FA;

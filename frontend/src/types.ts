@@ -31,6 +31,8 @@ export interface UserInfo {
     glass_level?: "clear" | "balanced" | "frosted";
     text_scale?: "sm" | "md" | "lg";
     reduce_motion?: boolean;
+    wallet_card_3d?: boolean;
+    wallet_card_color?: string;
   };
 }
 

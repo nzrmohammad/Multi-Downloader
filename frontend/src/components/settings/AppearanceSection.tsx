@@ -1,4 +1,4 @@
-import { Moon, Palette, RotateCcw, Settings2, Sliders, Sparkles, Sun, Zap } from "lucide-preact";
+import { CreditCard, Moon, Palette, RotateCcw, Settings2, Sliders, Sparkles, Sun, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
@@ -11,12 +11,14 @@ import {
   GLASS_LEVELS,
   TEXT_SCALES,
   THEME_SKINS,
+  WALLET_CARD_COLORS,
   type CardStyleId,
   type DensityId,
   type FontId,
   type GlassLevelId,
   type SkinId,
   type TextScaleId,
+  type WalletCardColorId,
 } from "../../lib/themePresets";
 import type { MePayload } from "../../types";
 import { IosToggleRow, SegmentedBar } from "./SettingControls";
@@ -35,6 +37,8 @@ interface Props {
   glassLevel: GlassLevelId;
   textScale: TextScaleId;
   reduceMotion: boolean;
+  walletCard3d: boolean;
+  walletCardColor: WalletCardColorId;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
   onChangeFont: (font: FontId) => void;
@@ -44,6 +48,8 @@ interface Props {
   onChangeGlassLevel: (level: GlassLevelId) => void;
   onChangeTextScale: (scale: TextScaleId) => void;
   onToggleReduceMotion: () => void;
+  onToggleWalletCard3d: () => void;
+  onChangeWalletCardColor: (color: WalletCardColorId) => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -63,6 +69,8 @@ export function AppearanceSection(props: Props) {
     glassLevel,
     textScale,
     reduceMotion,
+    walletCard3d,
+    walletCardColor,
     onToggleTheme,
     onChangeAccent,
     onChangeFont,
@@ -72,6 +80,8 @@ export function AppearanceSection(props: Props) {
     onChangeGlassLevel,
     onChangeTextScale,
     onToggleReduceMotion,
+    onToggleWalletCard3d,
+    onChangeWalletCardColor,
     onReloadMe,
     onNotify,
   } = props;
@@ -226,6 +236,39 @@ export function AppearanceSection(props: Props) {
         </div>
 
         <IosToggleRow title={t("reduce_motion_label")} checked={reduceMotion} onToggle={onToggleReduceMotion} />
+
+        {/* 3D Metallic Wallet Card Display */}
+        <IosToggleRow
+          title={t("wallet_card_3d_title")}
+          subtitle={t("wallet_card_3d_desc")}
+          checked={walletCard3d}
+          onToggle={onToggleWalletCard3d}
+          icon={CreditCard}
+          color="pink"
+        />
+
+        {walletCard3d && (
+          <div class="inset-box p-3 space-y-2 rounded-2xl">
+            <div class="text-xs font-bold">{t("wallet_card_color_title")}</div>
+            <div class="flex items-center justify-between gap-1.5">
+              {WALLET_CARD_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={lang === "en" ? c.label_en : c.label_fa}
+                  onClick={() => {
+                    hapticImpact("light");
+                    onChangeWalletCardColor(c.id);
+                  }}
+                  class={`w-8 h-8 rounded-full transition ${
+                    walletCardColor === c.id ? "ring-2 ring-offset-2 ring-[var(--accent)] scale-105" : "opacity-80"
+                  }`}
+                  style={{ background: c.swatchVar }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         <div class="inset-box p-3 space-y-1.5 rounded-2xl border border-[var(--accent)]/30">
           <div class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5">

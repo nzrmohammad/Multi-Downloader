@@ -49,4 +49,14 @@ export const api = {
     return res.blob();
   },
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  measureLatency: async (): Promise<{ ms: number; ok: boolean }> => {
+    const start = performance.now();
+    try {
+      const res = await fetch(`/health?t=${Date.now()}`, { method: "GET", cache: "no-store" });
+      const ms = Math.max(1, Math.round(performance.now() - start));
+      return { ms, ok: res.ok };
+    } catch {
+      return { ms: -1, ok: false };
+    }
+  },
 };

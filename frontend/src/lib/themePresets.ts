@@ -21,6 +21,7 @@ export type GlassLevelId = "clear" | "balanced" | "frosted";
 export type FontId = "vazirmatn" | "handwriting" | "display";
 export type DensityId = "normal" | "compact";
 export type TextScaleId = "sm" | "md" | "lg";
+export type WalletCardColorId = "indigo" | "obsidian" | "emerald" | "ocean" | "amber" | "crimson";
 
 export interface PresetOption<T extends string> {
   id: T;
@@ -28,6 +29,19 @@ export interface PresetOption<T extends string> {
   label_fa: string;
   label_en: string;
 }
+
+export interface WalletCardTint extends PresetOption<WalletCardColorId> {
+  swatchVar: string;
+}
+
+export const WALLET_CARD_COLORS: readonly WalletCardTint[] = [
+  { id: "indigo", className: "wallet-tint-indigo", swatchVar: "var(--accent)", label_fa: "بنفش متالیک", label_en: "Metallic Indigo" },
+  { id: "obsidian", className: "wallet-tint-obsidian", swatchVar: "var(--text-secondary)", label_fa: "تیتانیوم تیره", label_en: "Dark Titanium" },
+  { id: "ocean", className: "wallet-tint-ocean", swatchVar: "var(--tile-blue)", label_fa: "اقیانوسی", label_en: "Ocean Blue" },
+  { id: "emerald", className: "wallet-tint-emerald", swatchVar: "var(--tile-green)", label_fa: "زمردی", label_en: "Emerald" },
+  { id: "amber", className: "wallet-tint-amber", swatchVar: "var(--tile-amber)", label_fa: "طلایی کهربایی", label_en: "Amber Gold" },
+  { id: "crimson", className: "wallet-tint-crimson", swatchVar: "var(--status-danger)", label_fa: "یاقوتی", label_en: "Crimson" },
+];
 
 /** Add new background theme skins here + corresponding `.skin-<id>` block in tokens.css */
 export const THEME_SKINS: readonly PresetOption<SkinId>[] = [
