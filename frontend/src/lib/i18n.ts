@@ -617,6 +617,9 @@ const FA = {
   dash_quota_header: "وضعیت اشتراک و سهمیه",
   dash_ai_badge: "۴ ابزار",
   dash_view_all: "مشاهده همه",
+  quota_style_label: "ظاهر کارت سهمیه داشبورد",
+  dash_paste_btn: "جای‌گذاری",
+  dash_services_issues: "{count} اختلال",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -1224,6 +1227,9 @@ const EN: Record<keyof typeof FA, string> = {
   dash_quota_header: "Subscription & Quota",
   dash_ai_badge: "4 Tools",
   dash_view_all: "View All",
+  quota_style_label: "Dashboard Quota Style",
+  dash_paste_btn: "Paste",
+  dash_services_issues: "{count} issue",
 };
 
 export type TranslationKey = keyof typeof FA;

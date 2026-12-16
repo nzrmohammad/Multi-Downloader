@@ -7,12 +7,14 @@ import {
   CARD_STYLES,
   FONT_OPTIONS,
   GLASS_LEVELS,
+  QUOTA_STYLES,
   TEXT_SCALES,
   THEME_SKINS,
   WALLET_CARD_COLORS,
   type CardStyleId,
   type FontId,
   type GlassLevelId,
+  type QuotaStyleId,
   type SkinId,
   type TextScaleId,
   type WalletCardColorId,
@@ -35,6 +37,7 @@ interface Props {
   reduceMotion: boolean;
   walletCard3d: boolean;
   walletCardColor: WalletCardColorId;
+  quotaStyle: QuotaStyleId;
   onChangeLanguage: (next: Lang) => void;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
@@ -46,6 +49,7 @@ interface Props {
   onToggleReduceMotion: () => void;
   onToggleWalletCard3d: () => void;
   onChangeWalletCardColor: (color: WalletCardColorId) => void;
+  onChangeQuotaStyle: (style: QuotaStyleId) => void;
   onResetAppearance?: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -66,6 +70,7 @@ export function AppearanceSection(props: Props) {
     reduceMotion,
     walletCard3d,
     walletCardColor,
+    quotaStyle,
     onChangeLanguage,
     onToggleTheme,
     onChangeAccent,
@@ -77,6 +82,7 @@ export function AppearanceSection(props: Props) {
     onToggleReduceMotion,
     onToggleWalletCard3d,
     onChangeWalletCardColor,
+    onChangeQuotaStyle,
     onResetAppearance,
     onNotify,
   } = props;
@@ -185,6 +191,12 @@ export function AppearanceSection(props: Props) {
           <div class="p-3 space-y-2">
             <div class="text-xs font-bold">{t("card_style_label")}</div>
             <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
+          </div>
+
+          {/* 3b. Dashboard Quota Card Style (Full Ring vs Compact Bar) */}
+          <div class="p-3 space-y-2">
+            <div class="text-xs font-bold">{t("quota_style_label")}</div>
+            <SegmentedBar value={quotaStyle} onChange={onChangeQuotaStyle} options={labelOf(QUOTA_STYLES)} />
           </div>
 
           {/* 4. Glass Transparency */}

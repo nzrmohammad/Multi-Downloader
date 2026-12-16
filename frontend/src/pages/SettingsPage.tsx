@@ -14,6 +14,7 @@ import {
   type CardStyleId,
   type FontId,
   type GlassLevelId,
+  type QuotaStyleId,
   type SkinId,
   type TextScaleId,
   type WalletCardColorId,
@@ -72,6 +73,7 @@ interface Props {
   reduceMotion: boolean;
   walletCard3d: boolean;
   walletCardColor: WalletCardColorId;
+  quotaStyle: QuotaStyleId;
   onChangeLanguage: (next: Lang) => void;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
@@ -83,6 +85,7 @@ interface Props {
   onToggleReduceMotion: () => void;
   onToggleWalletCard3d: () => void;
   onChangeWalletCardColor: (color: WalletCardColorId) => void;
+  onChangeQuotaStyle: (style: QuotaStyleId) => void;
   onResetAppearance?: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;

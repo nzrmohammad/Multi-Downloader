@@ -1,112 +1,179 @@
-import { ArrowUpRight, Zap } from "lucide-preact";
+import { ArrowUpRight, BarChart3, Clock, Crown, Sparkles, Zap } from "lucide-preact";
 import { fmtJalaliDate } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
+import type { QuotaStyleId } from "../../lib/themePresets";
 import type { MePayload } from "../../types";
 import { IosTile } from "../IosTile";
 
 interface Props {
   me: MePayload;
   lang: Lang;
+  quotaStyle?: QuotaStyleId;
   onOpenShop?: () => void;
 }
 
-export function DashboardQuotaCard({ me, lang, onOpenShop }: Props) {
+export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", onOpenShop }: Props) {
   const t = createT(lang);
   const remaining = me.entitlements.remaining_today;
   const quotaPct =
     remaining === null || me.entitlements.daily_quota <= 0
       ? 100
       : Math.max(0, Math.min(100, Math.round((remaining / me.entitlements.daily_quota) * 100)));
-  const radius = 38;
-  const ringCircumference = 2 * Math.PI * radius;
-  const ringOffset = ringCircumference * (1 - quotaPct / 100);
   const lowQuota = remaining !== null && quotaPct <= 25;
 
+  const headerBadges = (
+    <div class="flex items-center gap-1.5 flex-wrap">
+      {me.streak && me.streak.days > 0 && (
+        <span class="text-[10px] px-2 py-0.5 rounded-full badge-warning font-bold tabular-nums">
+          {t("streak_badge", { days: me.streak.days })}
+        </span>
+      )}
+      {me.entitlements.happy_hour_active && (
+        <span class="text-[10px] px-2 py-0.5 rounded-full badge-success font-bold">
+          {t("happy_hour_badge")}
+        </span>
+      )}
+      <span class="text-[10.5px] px-2.5 py-0.5 rounded-full badge-accent font-extrabold inline-flex items-center gap-1">
+        <Crown size={11} />
+        <span>{me.entitlements.plan_name}</span>
+      </span>
+    </div>
+  );
+
+  if (quotaStyle === "compact") {
+    return (
+      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 text-xs font-bold">
+          <div class="flex items-center gap-2 min-w-0">
+            <IosTile color="cyan" icon={Zap} size={14} />
+            <span class="truncate">{t("dash_quota_header")}</span>
+          </div>
+          {headerBadges}
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] font-bold">
+            <span class="text-[var(--text-secondary)]">
+              {t("quota_used_today")}:{" "}
+              <span class="text-[var(--text-primary)] tabular-nums">{me.entitlements.used_today}</span>
+              {(me.entitlements.extra_quota_balance || 0) > 0 && (
+                <span class="text-[var(--accent)] tabular-nums"> · +{me.entitlements.extra_quota_balance}</span>
+              )}
+            </span>
+            <span dir="ltr" class="font-extrabold text-[var(--accent)] tabular-nums">
+              {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
+            </span>
+          </div>
+          <div class="h-2 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
+            <div
+              class="h-full rounded-full transition-all duration-500"
+              style={{
+                width: `${Math.max(4, quotaPct)}%`,
+                background: lowQuota
+                  ? "var(--status-warning)"
+                  : "linear-gradient(90deg, var(--accent) 0%, var(--status-info) 100%)",
+              }}
+            />
+          </div>
+        </div>
+
+        {lowQuota && onOpenShop && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              onOpenShop();
+            }}
+            class="w-full py-1.5 px-3 rounded-2xl badge-warning text-[11px] font-bold flex items-center justify-between gap-2"
+          >
+            <span>{t("dash_low_quota_cta")}</span>
+            <ArrowUpRight size={13} class="shrink-0" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  /* Remna Hub Style: Clean Header + Centered Large Ring + 2 Crisp Bottom Sub-Cards */
+  const radius = 52;
+  const ringCircumference = 2 * Math.PI * radius;
+  const ringOffset = ringCircumference * (1 - quotaPct / 100);
+
   return (
-    <div class="glass-card rounded-3xl p-4 space-y-3">
-      <div class="flex items-center justify-between text-xs font-bold">
-        <div class="flex items-center gap-2">
+    <div class="glass-card rounded-3xl p-4 space-y-3.5">
+      <div class="flex items-center justify-between gap-2 text-xs font-bold">
+        <div class="flex items-center gap-2 min-w-0">
           <IosTile color="cyan" icon={Zap} size={14} />
-          <span>{t("dash_quota_header")}</span>
+          <span class="truncate">{t("dash_quota_header")}</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          {me.streak && me.streak.days > 0 && (
-            <span class="text-[10px] px-2 py-0.5 rounded-full badge-warning font-bold tabular-nums">
-              {t("streak_badge", { days: me.streak.days })}
-            </span>
-          )}
-          {me.entitlements.happy_hour_active && (
-            <span class="text-[10px] px-2 py-0.5 rounded-full badge-success font-bold">
-              {t("happy_hour_badge")}
-            </span>
-          )}
-        </div>
+        {headerBadges}
       </div>
 
-      <div dir="ltr" class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div class="space-y-1.5 text-center">
-          <div class="inset-box px-2 py-1.5 rounded-2xl">
-            <div class="text-[9.5px] text-[var(--text-secondary)]">{t("quota_used_today")}</div>
-            <div class="font-extrabold text-[11px] text-[var(--accent)] tabular-nums">
-              {me.entitlements.used_today}
-            </div>
-          </div>
-          <div class="inset-box px-2 py-1.5 rounded-2xl">
-            <div class="text-[9.5px] text-[var(--text-secondary)]">{t("today_quota")}</div>
-            <div class="font-extrabold text-[11px] tabular-nums">
-              {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
-            </div>
-          </div>
-        </div>
-
-        <div class="relative w-[104px] h-[104px] shrink-0 flex items-center justify-center">
-          <svg class="w-full h-full -rotate-90" viewBox="0 0 88 88">
+      <div class="flex justify-center py-0.5">
+        <div class="relative w-[138px] h-[138px] flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 124 124">
             <defs>
               <linearGradient id="quotaRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="var(--accent)" />
                 <stop offset="100%" stop-color={lowQuota ? "var(--status-warning)" : "var(--status-info)"} />
               </linearGradient>
             </defs>
-            <circle cx="44" cy="44" r={radius} fill="none" stroke="var(--border-subtle)" strokeWidth="6.5" />
+            <circle cx="62" cy="62" r={radius} fill="none" stroke="var(--border-subtle)" strokeWidth="8.5" />
             <circle
-              cx="44"
-              cy="44"
+              cx="62"
+              cy="62"
               r={radius}
               fill="none"
               stroke="url(#quotaRingGrad)"
-              strokeWidth="6.5"
+              strokeWidth="8.5"
               strokeLinecap="round"
               strokeDasharray={ringCircumference}
               strokeDashoffset={ringOffset}
-              style={{ transition: "stroke-dashoffset 0.5s ease" }}
+              style={{ transition: "stroke-dashoffset 0.55s ease" }}
             />
           </svg>
           <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-            <span class="text-base font-black leading-none tabular-nums">
+            <span class="text-xl font-black leading-none tabular-nums">
               {remaining === null ? "♾" : `${quotaPct}%`}
             </span>
-            <span class="text-[8.5px] text-[var(--text-secondary)] mt-1 leading-none">
+            <span class="text-[10px] text-[var(--text-secondary)] mt-1 leading-none">
               {t("quota_ring_short")}
+            </span>
+            <span dir="ltr" class="mt-1.5 px-2 py-0.5 rounded-full inset-box text-[10px] font-extrabold text-[var(--accent)] tabular-nums">
+              {remaining === null ? "∞" : `${remaining} / ${me.entitlements.daily_quota}`}
             </span>
           </div>
         </div>
+      </div>
 
-        <div class="space-y-1.5 text-center">
-          <div class="inset-box px-2 py-1.5 rounded-2xl">
-            <div class="text-[9.5px] text-[var(--text-secondary)]">{t("active_plan")}</div>
-            <div class="font-extrabold text-[11px] truncate">{me.entitlements.plan_name}</div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("quota_used_today")}</div>
+            <div class="font-extrabold text-sm text-[var(--accent)] tabular-nums mt-0.5">
+              {me.entitlements.used_today}
+            </div>
           </div>
-          <div class="inset-box px-2 py-1.5 rounded-2xl">
-            <div class="text-[9.5px] text-[var(--text-secondary)]">
+          <IosTile color="green" icon={BarChart3} size={14} />
+        </div>
+
+        <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] text-[var(--text-secondary)] truncate">
               {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
             </div>
-            <div class="font-extrabold text-[11px] truncate text-[var(--accent)] tabular-nums">
+            <div class="font-extrabold text-xs truncate text-[var(--text-primary)] tabular-nums mt-0.5">
               {me.entitlements.expires_at
                 ? fmtJalaliDate(me.entitlements.expires_at, lang)
                 : `+${me.entitlements.extra_quota_balance || 0}`}
             </div>
           </div>
+          <IosTile
+            color={me.entitlements.expires_at ? "amber" : "indigo"}
+            icon={me.entitlements.expires_at ? Clock : Sparkles}
+            size={14}
+          />
         </div>
       </div>
 

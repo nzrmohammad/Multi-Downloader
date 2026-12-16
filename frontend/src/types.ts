@@ -34,6 +34,7 @@ export interface UserInfo {
     reduce_motion?: boolean;
     wallet_card_3d?: boolean;
     wallet_card_color?: string;
+    quota_style?: "ring" | "compact";
   };
 }
 

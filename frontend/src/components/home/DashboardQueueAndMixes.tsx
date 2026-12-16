@@ -6,6 +6,7 @@ import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { CommunityMixItem, DownloadJobItem } from "../../types";
 import { IosTile } from "../IosTile";
+import { PlatformThumb } from "../PlatformThumb";
 
 const STATUS_KEYS = {
   queued: "status_queued",
@@ -164,33 +165,43 @@ export function DashboardQueueAndMixes({
               </button>
             )}
           </div>
-          <div class="space-y-1.5">
-            {recentJobs.slice(0, 3).map((job) => (
-              <div key={job.job_uid} dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2.5 text-xs">
-                <div class="min-w-0 flex-1">
-                  <div dir="auto" class="font-bold truncate text-start">{cleanMediaTitle(job.title)}</div>
-                  <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5">
-                    <span class="uppercase">{job.platform}</span>
-                    {job.file_size_bytes > 0 && (
-                      <>
-                        <span>·</span>
-                        <span class="tabular-nums">{fmtBytes(job.file_size_bytes)}</span>
-                      </>
-                    )}
+          <div class="space-y-2">
+            {recentJobs.slice(0, 3).map((job) => {
+              const cleanTitle = cleanMediaTitle(job.title);
+              return (
+                <div key={job.job_uid} dir="ltr" class="inset-box px-2.5 py-2 rounded-2xl flex items-center justify-between gap-2.5 text-xs">
+                  <PlatformThumb
+                    platform={job.platform}
+                    thumbnailUrl={job.thumbnail_url}
+                    title={cleanTitle}
+                    sizeClass="w-10 h-10"
+                    iconSize={18}
+                  />
+                  <div class="min-w-0 flex-1">
+                    <div dir="auto" class="font-bold truncate text-start">{cleanTitle}</div>
+                    <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+                      <span class="uppercase font-bold text-[var(--accent)]">{job.platform}</span>
+                      {job.file_size_bytes > 0 && (
+                        <>
+                          <span>·</span>
+                          <span class="tabular-nums">{fmtBytes(job.file_size_bytes)}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    disabled={sendingUid === job.job_uid}
+                    onClick={() => quickResend(job.job_uid)}
+                    title={t("resend_btn")}
+                    aria-label={t("resend_btn")}
+                    class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 transition active:scale-[0.95]"
+                  >
+                    <Send size={13} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={sendingUid === job.job_uid}
-                  onClick={() => quickResend(job.job_uid)}
-                  title={t("resend_btn")}
-                  aria-label={t("resend_btn")}
-                  class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
-                >
-                  <Send size={13} />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

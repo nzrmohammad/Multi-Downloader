@@ -24,6 +24,7 @@ export type FontId = "vazirmatn" | "handwriting";
 export type DensityId = "normal" | "compact";
 export type TextScaleId = "sm" | "md" | "lg";
 export type WalletCardColorId = "indigo" | "obsidian" | "emerald" | "ocean" | "amber" | "crimson";
+export type QuotaStyleId = "ring" | "compact";
 
 export interface PresetOption<T extends string> {
   id: T;
@@ -65,7 +66,7 @@ export const SKIN_SURFACE_HEX: Record<"dark" | "light", Record<SkinId, string>> 
     midnight: "#070b14",
   },
   light: {
-    default: "#d4e0f0",
+    default: "#f1f5f9",
     aurora: "#eef2ff",
     amoled: "#ffffff",
     sunset: "#fdf3e7",
@@ -73,6 +74,11 @@ export const SKIN_SURFACE_HEX: Record<"dark" | "light", Record<SkinId, string>> 
     midnight: "#dfe6f0",
   },
 };
+
+export const QUOTA_STYLES: readonly PresetOption<QuotaStyleId>[] = [
+  { id: "ring", label_fa: "حلقه کامل", label_en: "Full Ring" },
+  { id: "compact", label_fa: "نوار فشرده", label_en: "Compact Bar" },
+];
 
 export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [
   { id: "glass", label_fa: "شیشه‌ای", label_en: "Liquid Glass" },
@@ -151,7 +157,7 @@ export function applyDocumentTheme(opts: {
   root.style.setProperty("--accent-soft", swatch.soft);
   const surfaceHex =
     opts.theme === "light" && opts.cardStyle === "solid" && skinKey === "default"
-      ? "#edf2f7"
+      ? "#f1f5f9"
       : SKIN_SURFACE_HEX[opts.theme][skinKey] || SKIN_SURFACE_HEX[opts.theme].default;
   syncTelegramChrome(opts.theme, skinKey, surfaceHex);
 

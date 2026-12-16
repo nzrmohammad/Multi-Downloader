@@ -31,6 +31,7 @@ import {
   type CardStyleId,
   type FontId,
   type GlassLevelId,
+  type QuotaStyleId,
   type SkinId,
   type TextScaleId,
   type WalletCardColorId,
@@ -99,6 +100,9 @@ export function App() {
   const [walletCard3d, setWalletCard3d] = useState<boolean>(initialPrefs?.wallet_card_3d ?? true);
   const [walletCardColor, setWalletCardColor] = useState<WalletCardColorId>(
     (initialPrefs?.wallet_card_color as WalletCardColorId) || "indigo",
+  );
+  const [quotaStyle, setQuotaStyle] = useState<QuotaStyleId>(
+    initialPrefs?.quota_style === "compact" ? "compact" : "ring",
   );
 
   const [initialUrl] = useState<string>(() => {
@@ -178,6 +182,9 @@ export function App() {
       if (typeof prefs.wallet_card_3d === "boolean") setWalletCard3d(prefs.wallet_card_3d);
       if (prefs.wallet_card_color && WALLET_CARD_COLORS.some((c) => c.id === prefs.wallet_card_color)) {
         setWalletCardColor(prefs.wallet_card_color as WalletCardColorId);
+      }
+      if (prefs.quota_style === "compact" || prefs.quota_style === "ring") {
+        setQuotaStyle(prefs.quota_style);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -303,6 +310,7 @@ export function App() {
     setGlassLevel("balanced");
     setTextScale("md");
     setReduceMotion(false);
+    setQuotaStyle("ring");
     updateUiPref({
       theme: "dark",
       accent: defaultAccent,
@@ -312,6 +320,7 @@ export function App() {
       glass_level: "balanced",
       text_scale: "md",
       reduce_motion: false,
+      quota_style: "ring",
     });
   }
 
@@ -528,6 +537,7 @@ export function App() {
             jobs={jobs}
             lang={lang}
             initialUrl={initialUrl}
+            quotaStyle={quotaStyle}
             wheelStatus={wheelStatus}
             onOpenWheel={() => setWheelModalOpen(true)}
             onOpenAiTools={() => {
@@ -590,6 +600,7 @@ export function App() {
               reduceMotion={reduceMotion}
               walletCard3d={walletCard3d}
               walletCardColor={walletCardColor}
+              quotaStyle={quotaStyle}
               onChangeLanguage={changeLanguage}
               onToggleTheme={() => {
                 const next = theme === "dark" ? "light" : "dark";
@@ -633,6 +644,10 @@ export function App() {
               onChangeWalletCardColor={(color) => {
                 setWalletCardColor(color);
                 updateUiPref({ wallet_card_color: color });
+              }}
+              onChangeQuotaStyle={(qs) => {
+                setQuotaStyle(qs);
+                updateUiPref({ quota_style: qs });
               }}
               onResetAppearance={resetAllAppearance}
               onReloadMe={loadMe}

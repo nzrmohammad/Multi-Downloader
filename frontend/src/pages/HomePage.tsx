@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   Activity,
-  AlertTriangle,
   AtSign,
   CheckSquare,
   ClipboardPaste,
@@ -9,6 +8,7 @@ import {
   Film,
   Flame,
   Instagram,
+  Link2,
   ListMusic,
   Loader2,
   Lock,
@@ -35,6 +35,7 @@ import { api } from "../lib/api";
 import { cleanMediaTitle, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
+import type { QuotaStyleId } from "../lib/themePresets";
 import type {
   AnalyzedMedia,
   CommunityMixItem,
@@ -50,6 +51,7 @@ interface Props {
   jobs: DownloadJobItem[];
   lang: Lang;
   initialUrl?: string;
+  quotaStyle?: QuotaStyleId;
   wheelStatus?: WheelStatusPayload | null;
   onOpenWheel?: () => void;
   onOpenAiTools?: () => void;
@@ -66,6 +68,7 @@ export function HomePage({
   jobs,
   lang,
   initialUrl = "",
+  quotaStyle = "ring",
   wheelStatus,
   onOpenWheel,
   onOpenAiTools,
@@ -311,9 +314,9 @@ export function HomePage({
 
   return (
     <div class="space-y-3.5">
-      {/* Quick Actions Pills */}
+      {/* Quick Actions Pills (Remna Hub clean top row) */}
       {(onOpenWheel || onOpenAiTools) && (
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2.5">
           {onOpenWheel && (
             <button
               type="button"
@@ -321,18 +324,18 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-full px-2 py-1.5 flex items-center justify-between gap-1 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[10.5px] font-bold min-w-0">
+              <span class="flex items-center gap-2 text-[11px] font-bold min-w-0">
                 <span class="w-6 h-6 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
                   <Sparkles size={12} />
                 </span>
-                <span class="whitespace-nowrap">{t("dash_wheel_card")}</span>
+                <span class="truncate">{t("dash_wheel_card")}</span>
               </span>
               {wheelStatus?.can_spin ? (
                 <span class="w-2 h-2 rounded-full bg-status-success shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9px] font-mono font-bold tabular-nums">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9.5px] font-mono font-bold tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -345,13 +348,13 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenAiTools();
               }}
-              class="glass-card rounded-full px-2 py-1.5 flex items-center justify-between gap-1 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[10.5px] font-bold min-w-0">
+              <span class="flex items-center gap-2 text-[11px] font-bold min-w-0">
                 <span class="w-6 h-6 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
                   <Wand2 size={12} />
                 </span>
-                <span class="whitespace-nowrap">{t("dash_ai_card")}</span>
+                <span class="truncate">{t("dash_ai_card")}</span>
               </span>
               <span class={`shrink-0 px-2 py-0.5 rounded-full text-[9.5px] font-bold ${me.entitlements.allow_ai_tools ? "badge-info" : "badge-warning"}`}>
                 {t("dash_ai_badge")}
@@ -363,7 +366,7 @@ export function HomePage({
 
       <HappyHourBanner entitlements={me.entitlements} lang={lang} />
 
-      <DashboardQuotaCard me={me} lang={lang} onOpenShop={onOpenShop} />
+      <DashboardQuotaCard me={me} lang={lang} quotaStyle={quotaStyle} onOpenShop={onOpenShop} />
 
       <DashboardOnboardingCard
         lang={lang}
@@ -424,7 +427,8 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              <div dir="ltr" class="flex items-center gap-1.5 bg-[var(--bg-surface)]/80 border border-[var(--border-subtle)] rounded-2xl p-1.5">
+              <div dir="ltr" class="flex items-center gap-1.5 inset-box rounded-2xl p-1.5 focus-within:border-[var(--accent)] transition-colors">
+                <Link2 size={15} class="text-[var(--text-secondary)] ms-2 shrink-0" />
                 <input
                   ref={urlInputRef}
                   type="text"
@@ -438,7 +442,7 @@ export function HomePage({
                     }
                   }}
                   placeholder="Instagram · @username · YouTube · TikTok · X"
-                  class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
+                  class="flex-1 bg-transparent px-1.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
                 {url.length > 0 && (
                   <button
@@ -459,11 +463,32 @@ export function HomePage({
                   type="button"
                   onClick={handlePaste}
                   title={t("paste_title")}
-                  class="p-2.5 rounded-xl inset-box text-[var(--accent)] hover:opacity-85 transition shrink-0"
+                  class="px-2.5 py-2 rounded-xl badge-accent font-bold text-[11px] flex items-center gap-1 hover:opacity-85 transition shrink-0"
                 >
-                  <ClipboardPaste size={16} />
+                  <ClipboardPaste size={14} />
+                  <span class="hidden sm:inline">{t("dash_paste_btn")}</span>
                 </button>
               </div>
+
+              {!hint && !preview && (
+                <div dir="ltr" class="flex items-center justify-center gap-1.5 flex-wrap px-1">
+                  {[
+                    { name: "YouTube", dot: "var(--status-danger)" },
+                    { name: "Instagram", dot: "var(--brand-ig)" },
+                    { name: "Spotify", dot: "var(--brand-music)" },
+                    { name: "TikTok", dot: "var(--accent)" },
+                    { name: "X", dot: "var(--text-secondary)" },
+                  ].map((item) => (
+                    <span
+                      key={item.name}
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full inset-box text-[9.5px] font-bold text-[var(--text-secondary)]"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />
+                      <span>{item.name}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {isIgHandle && (
                 <button
@@ -515,11 +540,15 @@ export function HomePage({
                 onClick={() => analyzeUrl()}
                 class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                   !url.trim()
-                    ? "badge-accent border border-[var(--accent)]/25 opacity-85"
+                    ? "inset-box text-[var(--text-secondary)] cursor-not-allowed"
                     : "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-lg"
                 }`}
               >
-                {analyzing ? <Loader2 size={18} class="animate-spin" /> : <Zap size={18} />}
+                {analyzing ? (
+                  <Loader2 size={18} class="animate-spin" />
+                ) : (
+                  <Zap size={17} class={!url.trim() ? "text-[var(--accent)]" : ""} />
+                )}
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
               </button>
 
@@ -532,7 +561,7 @@ export function HomePage({
                     setUrl("@");
                     urlInputRef.current?.focus();
                   }}
-                  class="py-2 px-2.5 rounded-full inset-box text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)] flex items-center justify-center gap-1.5 min-w-0 transition"
+                  class="py-2 px-2.5 rounded-2xl inset-box text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)] flex items-center justify-center gap-1.5 min-w-0 transition"
                 >
                   <AtSign size={13} class="text-brand-ig shrink-0" />
                   <span class="truncate">{t("dash_shortcut_story")}</span>
@@ -544,12 +573,16 @@ export function HomePage({
                       hapticImpact("light");
                       onOpenHealth();
                     }}
-                    class="py-2 px-2.5 rounded-full badge-info text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0 transition"
+                    class={`py-2 px-2.5 rounded-2xl text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0 transition ${
+                      degradedProviders.length > 0 ? "badge-warning" : "badge-info"
+                    }`}
                   >
                     <Activity size={13} class="shrink-0" />
                     <span class="truncate">{t("dash_services_all")}</span>
                     <span class="px-1.5 py-0.5 rounded-full bg-[var(--bg-card)] text-[9.5px] font-extrabold tabular-nums shrink-0">
-                      {me.providers.filter((p) => p.is_enabled).length}
+                      {degradedProviders.length > 0
+                        ? t("dash_services_issues", { count: degradedProviders.length })
+                        : me.providers.filter((p) => p.is_enabled).length}
                     </span>
                   </button>
                 )}
@@ -671,17 +704,6 @@ export function HomePage({
           )}
         </div>
       </div>
-
-      {/* Outage Alert Banner & User Broken-Link Report */}
-      {degradedProviders.length > 0 && (
-        <div class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs badge-warning">
-          <AlertTriangle size={15} class="shrink-0" />
-          <span class="truncate">
-            {t("temp_outage")}
-            {degradedProviders.map((d) => d.display_name).join(lang === "en" ? ", " : "، ")}
-          </span>
-        </div>
-      )}
 
       {lastAnalyzeError && (
         <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2 text-xs anim-pop">
