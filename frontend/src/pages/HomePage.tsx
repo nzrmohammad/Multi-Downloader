@@ -28,6 +28,7 @@ import { DashboardQueueAndMixes } from "../components/home/DashboardQueueAndMixe
 import { DashboardQuotaCard } from "../components/home/DashboardQuotaCard";
 import { HappyHourBanner } from "../components/HappyHourBanner";
 import { formatCountdown } from "../components/LuckyWheelModal";
+import { PlatformThumb } from "../components/PlatformThumb";
 import { SheetModal } from "../components/SheetModal";
 import { IosToggleRow } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
@@ -379,7 +380,7 @@ export function HomePage({
 
       {/* Hero Card: Link Downloader + Direct Music Search */}
       <div class="relative overflow-hidden glass-card rounded-3xl p-4">
-        {hint && (
+        {hint && mode === "link" && (
           <div
             class="ambient-orb pointer-events-none absolute -top-16 -left-16 h-40 w-40 rounded-full blur-3xl transition-colors duration-500"
             style={{ background: activeColor }}
@@ -402,7 +403,7 @@ export function HomePage({
               type="button"
               onClick={() => setMode("music")}
               class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
-                mode === "music" ? "bg-brand-music text-[var(--text-on-accent)] shadow-sm" : ""
+                mode === "music" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : ""
               }`}
             >
               <Music2 size={13} />
@@ -577,9 +578,10 @@ export function HomePage({
                   </button>
                 ))}
               </div>
-              <div class="flex items-center gap-2 bg-[var(--bg-surface)]/80 border border-[var(--border-subtle)] rounded-2xl p-1.5">
+              <div dir="ltr" class="flex items-center gap-1.5 inset-box rounded-2xl p-1.5">
                 <input
                   type="text"
+                  dir="auto"
                   value={musicQuery}
                   onInput={(e) => setMusicQuery((e.target as HTMLInputElement).value)}
                   onKeyDown={(e) => {
@@ -589,25 +591,26 @@ export function HomePage({
                     }
                   }}
                   placeholder={t("music_placeholder")}
-                  class="flex-1 bg-transparent px-2.5 py-2 text-xs focus:outline-none"
+                  class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
                 <button
                   type="button"
                   disabled={searchingMusic}
                   onClick={runMusicSearch}
-                  class="px-3.5 py-2 rounded-2xl bg-brand-music text-[var(--text-on-accent)] text-xs font-bold flex items-center gap-1"
+                  title={t("search_btn")}
+                  aria-label={t("search_btn")}
+                  class="p-2.5 rounded-xl bg-[var(--accent)] text-[var(--text-on-accent)] shrink-0 transition active:scale-[0.96] disabled:opacity-50"
                 >
-                  {searchingMusic ? <Loader2 size={14} class="animate-spin" /> : <Search size={14} />}
-                  <span>{t("search_btn")}</span>
+                  {searchingMusic ? <Loader2 size={16} class="animate-spin" /> : <Search size={16} />}
                 </button>
               </div>
 
               {musicHits.length > 0 && (
                 <div class="space-y-2 pt-1">
                   {musicHits.map((hit) => (
-                    <div key={hit.id} class="inset-box flex items-center justify-between gap-2 p-2">
+                    <div key={hit.id} class="inset-box rounded-2xl flex items-center justify-between gap-2 p-2.5">
                       <div class="min-w-0 flex-1">
-                        <div class="text-xs font-bold truncate">{hit.title}</div>
+                        <div class="text-xs font-bold truncate">{cleanMediaTitle(hit.title)}</div>
                         <div class="text-[11px] text-[var(--text-secondary)] truncate">
                           {hit.artist} {hit.duration_sec ? `• ${fmtDuration(hit.duration_sec)}` : ""}
                         </div>
@@ -623,9 +626,10 @@ export function HomePage({
                             downloadMusicHit(hit);
                           }
                         }}
-                        class="shrink-0 px-3 py-1.5 rounded-xl badge-music text-xs font-bold"
+                        aria-label={t("download_start_btn")}
+                        class="shrink-0 w-8 h-8 rounded-full badge-accent flex items-center justify-center"
                       >
-                        {hit.kind === "video" ? "⬇️" : "MP3 ⬇️"}
+                        <Download size={14} />
                       </button>
                     </div>
                   ))}
@@ -648,11 +652,15 @@ export function HomePage({
                           setUrl(tr.source_url);
                           analyzeUrl(tr.source_url);
                         }}
-                        class="shrink-0 w-36 inset-box p-2 text-start space-y-1"
+                        class="shrink-0 w-40 inset-box rounded-2xl p-2.5 text-start space-y-1"
                       >
-                        <div class="text-[11px] font-bold truncate">{tr.title}</div>
-                        <div class="text-[10px] text-[var(--text-secondary)]">
-                          {tr.platform} · {tr.count}×
+                        <div dir="auto" class="text-[11px] font-bold truncate">
+                          {cleanMediaTitle(tr.title)}
+                        </div>
+                        <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] uppercase tabular-nums flex items-center gap-1">
+                          <span class="truncate">{tr.platform}</span>
+                          <span>·</span>
+                          <span>{tr.count}×</span>
                         </div>
                       </button>
                     ))}
@@ -733,32 +741,14 @@ export function HomePage({
         {preview && (
           <div class="space-y-3.5">
             <div dir="ltr" class="inset-box p-3 rounded-2xl flex gap-3 items-center">
-              {preview.thumbnail_url ? (
-                <img
-                  src={preview.thumbnail_url}
-                  alt={cleanMediaTitle(preview.title)}
-                  class="w-12 h-12 rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow-sm"
-                />
-              ) : preview.platform === "instagram" ? (
-                <div class="w-12 h-12 rounded-2xl ig-logo-tile shrink-0 flex items-center justify-center shadow-sm">
-                  <Instagram size={24} strokeWidth={2.1} />
-                </div>
-              ) : (
-                <div
-                  class="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center text-[var(--text-on-accent)] shadow-sm"
-                  style={{ backgroundColor: preview.accent_color || "var(--accent)" }}
-                >
-                  {preview.platform === "youtube" || preview.platform === "ytmusic" ? (
-                    <Youtube size={22} />
-                  ) : preview.platform === "telegram" ? (
-                    <Send size={20} />
-                  ) : ["spotify", "soundcloud", "apple_music", "radiojavan"].includes(preview.platform) ? (
-                    <Music2 size={22} />
-                  ) : (
-                    <Film size={22} />
-                  )}
-                </div>
-              )}
+              <PlatformThumb
+                platform={preview.platform}
+                thumbnailUrl={preview.thumbnail_url}
+                title={cleanMediaTitle(preview.title)}
+                accentColor={preview.accent_color || "var(--accent)"}
+                sizeClass="w-12 h-12"
+                iconSize={24}
+              />
               <div class="min-w-0 flex-1 text-left">
                 <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
                   <span class="font-bold text-[var(--accent)]">{preview.display_name}</span>

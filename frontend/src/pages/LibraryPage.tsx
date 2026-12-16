@@ -20,6 +20,7 @@ import {
 import { BadgeCard } from "../components/BadgeCard";
 import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
+import { PlatformThumb } from "../components/PlatformThumb";
 import { SearchPillInput } from "../components/SearchPillInput";
 import { StoryCardModal } from "../components/StoryCardModal";
 import { SegmentedBar } from "../components/settings/SettingControls";
@@ -645,7 +646,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             <button
               type="button"
               onClick={() => setActiveColId(null)}
-              class={`shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-bold ${
+              class={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${
                 activeColId === null ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
               }`}
             >
@@ -656,7 +657,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                 <button
                   type="button"
                   onClick={() => setActiveColId(col.id)}
-                  class={`px-2.5 py-1 rounded-xl text-[11px] font-bold ${
+                  class={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
                     activeColId === col.id ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "inset-box"
                   }`}
                 >
@@ -780,14 +781,14 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               <div key={job.job_uid} class="glass-card rounded-3xl p-3.5 space-y-2.5">
                 {/* Top Row: 56px Thumbnail with Play Overlay + Clean Title + Metadata */}
                 <div class="flex items-center gap-3">
-                  <div class="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-[var(--bg-inset)]">
-                    {job.thumbnail_url ? (
-                      <img src={job.thumbnail_url} alt="" class="w-full h-full object-cover" />
-                    ) : (
-                      <div class="w-full h-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-extrabold text-xs uppercase">
-                        {job.platform.slice(0, 2)}
-                      </div>
-                    )}
+                  <div class="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0">
+                    <PlatformThumb
+                      platform={job.platform}
+                      thumbnailUrl={job.thumbnail_url}
+                      title={cleanTitle}
+                      sizeClass="w-14 h-14"
+                      iconSize={24}
+                    />
                     {playable && (
                       <button
                         type="button"
