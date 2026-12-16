@@ -23,9 +23,8 @@ def ensure_additive_columns(bind: sa.Connection) -> None:
     if insp.has_table("users"):
         user_cols = {col["name"] for col in insp.get_columns("users")}
         if "email" not in user_cols:
-            with op.batch_alter_table("users") as batch_op:
-                batch_op.add_column(sa.Column("email", sa.String(length=254), nullable=True))
-                batch_op.create_unique_constraint("uq_users_email", ["email"])
+            bind.execute(sa.text("ALTER TABLE users ADD COLUMN email VARCHAR(254)"))
+            bind.execute(sa.text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users (email)"))
 
 
 def upgrade() -> None:

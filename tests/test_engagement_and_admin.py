@@ -182,6 +182,37 @@ def test_alembic_upgrade_head_on_fresh_sqlite(tmp_path, monkeypatch):
     get_settings.cache_clear()
 
 
+@pytest.mark.asyncio
+async def test_alembic_rebases_legacy_revision_gracefully(tmp_path, monkeypatch):
+    import sqlite3
+
+    from bot.db.base import create_engine_and_session, init_db
+    from bot.db.migrate import upgrade_head
+
+    db_path = tmp_path / "alembic_legacy.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, telegram_id BIGINT UNIQUE)")
+    conn.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+    conn.execute("INSERT INTO alembic_version VALUES ('0013_user_gifts')")
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{db_path}")
+    get_settings.cache_clear()
+    await upgrade_head()
+    engine, _ = create_engine_and_session(f"sqlite+aiosqlite:///{db_path}")
+    await init_db(engine)
+    await engine.dispose()
+
+    conn = sqlite3.connect(db_path)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+    rev = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+    conn.close()
+    assert "email" in cols
+    assert rev == "0001_initial_schema"
+    get_settings.cache_clear()
+
+
 def test_resolve_admin_tma_url_uses_separate_admin_path(monkeypatch):
     from bot.handlers.admin import _resolve_admin_tma_url
 
