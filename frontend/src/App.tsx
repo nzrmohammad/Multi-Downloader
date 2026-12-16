@@ -29,7 +29,6 @@ import {
   THEME_SKINS,
   WALLET_CARD_COLORS,
   type CardStyleId,
-  type DensityId,
   type FontId,
   type GlassLevelId,
   type SkinId,
@@ -88,9 +87,8 @@ export function App() {
 
   const initialPrefs = me?.user.ui_preferences;
   const [theme, setTheme] = useState<"dark" | "light">(initialPrefs?.theme || getTelegramTheme());
-  const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#0369a1");
-  const [font, setFont] = useState<FontId>(initialPrefs?.font || "vazirmatn");
-  const [density, setDensity] = useState<DensityId>(initialPrefs?.density || "normal");
+  const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#0284c7");
+  const [font, setFont] = useState<FontId>(initialPrefs?.font === "handwriting" ? "handwriting" : "vazirmatn");
   const [skin, setSkin] = useState<SkinId>(initialPrefs?.skin || "default");
   const [cardStyle, setCardStyle] = useState<CardStyleId>(
     initialPrefs?.card_style === "solid" ? "solid" : "glass",
@@ -157,10 +155,11 @@ export function App() {
       const prefs = res.user.ui_preferences || {};
       if (prefs.theme === "light" || prefs.theme === "dark") setTheme(prefs.theme);
       if (prefs.accent) setAccent(prefs.accent);
-      if (prefs.font === "display" || prefs.font === "handwriting" || prefs.font === "vazirmatn") {
+      if (prefs.font === "handwriting" || prefs.font === "vazirmatn") {
         setFont(prefs.font);
+      } else if (prefs.font) {
+        setFont("vazirmatn");
       }
-      if (prefs.density === "compact" || prefs.density === "normal") setDensity(prefs.density);
       if (prefs.skin && THEME_SKINS.some((s) => s.id === prefs.skin)) {
         setSkin(prefs.skin);
       }
@@ -242,9 +241,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    applyDocumentTheme({ theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
-    writeCachedJson(BOOT_KEY, { theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
-  }, [theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang]);
+    applyDocumentTheme({ theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
+    writeCachedJson(BOOT_KEY, { theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
+  }, [theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang]);
 
   useEffect(() => {
     const initData = getInitData();
@@ -281,16 +280,17 @@ export function App() {
     api.post("/api/user/settings", { ui_preferences: patch }).catch(() => {});
   }
 
-  async function toggleQuickLanguage() {
-    if (!me) return;
+  function changeLanguage(next: Lang) {
+    if (!me || next === lang) return;
     hapticImpact("light");
-    const next: Lang = lang === "fa" ? "en" : "fa";
-    try {
-      await api.post("/api/user/settings", { language: next });
-      await loadMe();
-    } catch {
-      // ignore
-    }
+    const updatedMe = { ...me, user: { ...me.user, language: next } };
+    setMe(updatedMe);
+    writeCachedJson(CACHE_ME_KEY, updatedMe);
+    api.post("/api/user/settings", { language: next }).catch(() => {});
+  }
+
+  function toggleQuickLanguage() {
+    changeLanguage(lang === "fa" ? "en" : "fa");
   }
 
   async function submitWebCode() {
@@ -547,7 +547,6 @@ export function App() {
               theme={theme}
               accent={accent}
               font={font}
-              density={density}
               skin={skin}
               cardStyle={cardStyle}
               glassLevel={glassLevel}
@@ -555,6 +554,7 @@ export function App() {
               reduceMotion={reduceMotion}
               walletCard3d={walletCard3d}
               walletCardColor={walletCardColor}
+              onChangeLanguage={changeLanguage}
               onToggleTheme={() => {
                 const next = theme === "dark" ? "light" : "dark";
                 setTheme(next);
@@ -567,10 +567,6 @@ export function App() {
               onChangeFont={(f) => {
                 setFont(f);
                 updateUiPref({ font: f });
-              }}
-              onChangeDensity={(d) => {
-                setDensity(d);
-                updateUiPref({ density: d });
               }}
               onChangeSkin={(s) => {
                 setSkin(s);

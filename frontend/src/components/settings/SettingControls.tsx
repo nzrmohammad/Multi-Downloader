@@ -10,11 +10,12 @@ interface ToggleRowProps {
   icon?: LucideIcon;
   color?: IosTileColor;
   badge?: string;
+  flat?: boolean;
 }
 
-export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color = "blue", badge }: ToggleRowProps) {
+export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color = "blue", badge, flat = false }: ToggleRowProps) {
   return (
-    <div class="inset-box px-3 py-2.5 flex items-center justify-between gap-2.5">
+    <div class={`${flat ? "" : "inset-box"} px-3 py-2.5 flex items-center justify-between gap-2.5`}>
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         {icon && <IosTile color={color} icon={icon} size={15} />}
         <div class="min-w-0 flex-1">

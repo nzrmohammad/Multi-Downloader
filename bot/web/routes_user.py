@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import html
 import io
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -266,6 +267,7 @@ async def handle_me(request: web.Request) -> web.Response:
                 "full_name": user.full_name,
                 "phone_number": user.phone_number,
                 "phone_verified": bool(user.phone_number),
+                "email": user.email,
                 "is_age_verified": bool(user.is_age_verified),
                 "language": user.language,
                 "presets": user.presets_json or {},
@@ -1526,6 +1528,17 @@ async def handle_update_settings(request: web.Request) -> web.Response:
             await repo.update_ui_preferences(user, body["ui_preferences"])
         if body.get("language") in ("fa", "en"):
             await repo.set_language(user, body["language"])
+        if "email" in body:
+            raw_email = str(body.get("email") or "").strip().lower()
+            if not raw_email:
+                await repo.set_email(user, None)
+            else:
+                if len(raw_email) > 254 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", raw_email):
+                    return web.json_response({"ok": False, "error": "فرمت ایمیل معتبر نیست."}, status=400)
+                existing = await repo.get_by_email(raw_email)
+                if existing and existing.telegram_id != user.telegram_id:
+                    return web.json_response({"ok": False, "error": "این ایمیل قبلاً ثبت شده است."}, status=400)
+                await repo.set_email(user, raw_email)
         await session.commit()
     return web.json_response({"ok": True})
 

@@ -34,6 +34,7 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     full_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     phone_number: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, nullable=True)
     language: Mapped[str] = mapped_column(String(8), default="fa", nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_age_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

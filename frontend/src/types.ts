@@ -4,6 +4,7 @@ export interface UserInfo {
   full_name: string | null;
   phone_number: string | null;
   phone_verified: boolean;
+  email?: string | null;
   is_age_verified?: boolean;
   language: "fa" | "en";
   presets: {
@@ -24,7 +25,7 @@ export interface UserInfo {
   ui_preferences: {
     theme?: "dark" | "light";
     accent?: string;
-    font?: "vazirmatn" | "handwriting" | "display";
+    font?: "vazirmatn" | "handwriting";
     density?: "normal" | "compact";
     skin?: "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
     card_style?: "glass" | "solid";

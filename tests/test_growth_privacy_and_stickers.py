@@ -42,9 +42,9 @@ def test_url_tracking_sanitizer_and_fonts_present():
     html = (root / "frontend" / "index.html").read_text(encoding="utf-8")
     tokens_css = (root / "frontend" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8")
     assert "Vazirmatn" in html
-    assert "Lalezar" in html
+    assert "Lalezar" not in html
     assert "Dastkhat" in tokens_css
-    assert (root / "frontend" / "public" / "fonts" / "Dastkhat-Variable.woff2").is_file()
+    assert (root / "frontend" / "src" / "assets" / "fonts" / "Dastkhat-Variable.woff2").is_file()
 
 
 @pytest.mark.asyncio

@@ -12,7 +12,6 @@ import { getTelegramUserPhoto, hapticImpact } from "../lib/telegram";
 import {
   ACCENT_SWATCHES,
   type CardStyleId,
-  type DensityId,
   type FontId,
   type GlassLevelId,
   type SkinId,
@@ -66,7 +65,6 @@ interface Props {
   theme: "dark" | "light";
   accent: string;
   font: FontId;
-  density: DensityId;
   skin: SkinId;
   cardStyle: CardStyleId;
   glassLevel: GlassLevelId;
@@ -74,10 +72,10 @@ interface Props {
   reduceMotion: boolean;
   walletCard3d: boolean;
   walletCardColor: WalletCardColorId;
+  onChangeLanguage: (next: Lang) => void;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
   onChangeFont: (font: FontId) => void;
-  onChangeDensity: (density: DensityId) => void;
   onChangeSkin: (skin: SkinId) => void;
   onChangeCardStyle: (style: CardStyleId) => void;
   onChangeGlassLevel: (level: GlassLevelId) => void;

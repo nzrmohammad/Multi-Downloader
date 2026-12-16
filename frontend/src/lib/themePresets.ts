@@ -9,18 +9,18 @@ export interface AccentSwatch {
 }
 
 export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
-  { id: "indigo", hex: "#6366f1", soft: "rgba(99, 102, 241, 0.16)", label_fa: "بنفش نیلی", label_en: "Indigo" },
-  { id: "ocean", hex: "#0369a1", soft: "rgba(3, 105, 161, 0.14)", label_fa: "آبی اقیانوسی", label_en: "Ocean Blue" },
-  { id: "emerald", hex: "#047857", soft: "rgba(4, 120, 87, 0.14)", label_fa: "سبز زمردی", label_en: "Emerald" },
+  { id: "ocean", hex: "#0284c7", soft: "rgba(2, 132, 199, 0.14)", label_fa: "آبی اقیانوسی", label_en: "Ocean Blue" },
+  { id: "emerald", hex: "#059669", soft: "rgba(5, 150, 105, 0.14)", label_fa: "سبز زمردی", label_en: "Emerald" },
+  { id: "indigo", hex: "#6366f1", soft: "rgba(99, 102, 241, 0.14)", label_fa: "نیلی سلطنتی", label_en: "Royal Indigo" },
   { id: "rose", hex: "#e11d48", soft: "rgba(225, 29, 72, 0.14)", label_fa: "رز قرمز", label_en: "Rose" },
   { id: "amber", hex: "#d97706", soft: "rgba(217, 119, 6, 0.14)", label_fa: "کهربایی طلایی", label_en: "Amber Gold" },
-  { id: "pink", hex: "#db2777", soft: "rgba(219, 39, 119, 0.14)", label_fa: "صورتی نئون", label_en: "Neon Pink" },
+  { id: "violet", hex: "#8b5cf6", soft: "rgba(139, 92, 246, 0.14)", label_fa: "یاسی بنفش", label_en: "Soft Violet" },
 ];
 
 export type SkinId = "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
 export type CardStyleId = "glass" | "solid";
 export type GlassLevelId = "clear" | "balanced" | "frosted";
-export type FontId = "vazirmatn" | "handwriting" | "display";
+export type FontId = "vazirmatn" | "handwriting";
 export type DensityId = "normal" | "compact";
 export type TextScaleId = "sm" | "md" | "lg";
 export type WalletCardColorId = "indigo" | "obsidian" | "emerald" | "ocean" | "amber" | "crimson";
@@ -69,7 +69,6 @@ export const GLASS_LEVELS: readonly PresetOption<GlassLevelId>[] = [
 export const FONT_OPTIONS: readonly PresetOption<FontId>[] = [
   { id: "vazirmatn", label_fa: "وزیرمتن", label_en: "Vazirmatn" },
   { id: "handwriting", className: "font-handwriting", label_fa: "دستخط", label_en: "Handwriting" },
-  { id: "display", className: "font-display", label_fa: "نمایشی", label_en: "Display" },
 ];
 
 export const DENSITY_OPTIONS: readonly PresetOption<DensityId>[] = [
@@ -87,6 +86,7 @@ const MANAGED_CLASSES = [
   "dark",
   "light",
   "reduce-motion",
+  "font-display",
   ...THEME_SKINS.map((s) => s.className).filter(Boolean),
   ...CARD_STYLES.map((c) => c.className).filter(Boolean),
   ...GLASS_LEVELS.map((g) => g.className).filter(Boolean),
@@ -126,7 +126,7 @@ export function applyDocumentTheme(opts: {
   }
   if (opts.reduceMotion) root.classList.add("reduce-motion");
 
-  const swatch = ACCENT_SWATCHES.find((s) => s.hex === opts.accent) || ACCENT_SWATCHES[1];
+  const swatch = ACCENT_SWATCHES.find((s) => s.hex === opts.accent) || ACCENT_SWATCHES[0];
   root.style.setProperty("--accent", swatch.hex);
   root.style.setProperty("--accent-soft", swatch.soft);
   syncTelegramChrome(opts.theme, opts.skin || "default");

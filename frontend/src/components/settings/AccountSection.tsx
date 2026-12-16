@@ -6,6 +6,7 @@ import {
   Copy,
   Flame,
   Hash,
+  Mail,
   Phone,
   QrCode,
   Share2,
@@ -18,6 +19,7 @@ import { AccordionGroup } from "../AccordionGroup";
 import { BadgeCard } from "../BadgeCard";
 import { IosTile } from "../IosTile";
 import { ProviderHealthModal } from "../ProviderHealthModal";
+import { SheetModal } from "../SheetModal";
 import { StoryCardModal } from "../StoryCardModal";
 import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
@@ -54,7 +56,28 @@ export function AccountSection({
   const [healthOpen, setHealthOpen] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [qrUrl, setQrUrl] = useState("");
+  const [emailInput, setEmailInput] = useState(me.user.email || "");
+  const [savingEmail, setSavingEmail] = useState(false);
   const earnedBadgesCount = userReport ? userReport.badges.filter((b) => b.earned).length : 0;
+
+  useEffect(() => {
+    setEmailInput(me.user.email || "");
+  }, [me.user.email]);
+
+  async function saveEmail() {
+    setSavingEmail(true);
+    try {
+      await api.post("/api/user/settings", { email: emailInput.trim() });
+      hapticNotify("success");
+      onNotify(t("setting_email_saved"));
+      onReloadMe();
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setSavingEmail(false);
+    }
+  }
   const totalBadgesCount = userReport ? userReport.badges.length : 6;
 
   useEffect(() => {
@@ -160,6 +183,39 @@ export function AccountSection({
             ltr={false}
             verified
           />
+          <form
+            class="px-3 py-2.5 space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!savingEmail) saveEmail();
+            }}
+          >
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <IosTile color="violet" icon={Mail} size={14} />
+                <span class="font-bold truncate">{t("setting_email")}</span>
+              </div>
+              {me.user.email && <CheckCircle2 size={14} class="text-status-success shrink-0" />}
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="email"
+                dir="ltr"
+                value={emailInput}
+                onInput={(e) => setEmailInput((e.target as HTMLInputElement).value)}
+                placeholder={t("setting_email_ph")}
+                class="input-base rounded-2xl flex-1 py-1.5 px-3 text-left text-xs"
+              />
+              <button
+                type="submit"
+                disabled={savingEmail}
+                class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 disabled:opacity-50"
+              >
+                {t("save_btn")}
+              </button>
+            </div>
+            <p class="text-[10.5px] text-[var(--text-secondary)]">{t("setting_email_hint")}</p>
+          </form>
         </div>
 
         {me.streak && (
@@ -323,24 +379,52 @@ export function AccountSection({
               type="button"
               onClick={() => {
                 hapticImpact("light");
-                setShowQr((q) => !q);
+                setShowQr(true);
               }}
               class="py-2 px-3 rounded-full inset-box text-[11px] font-bold flex items-center justify-center gap-1.5"
             >
               <QrCode size={13} class="text-[var(--accent)]" />
-              <span>{showQr ? t("ref_qr_hide") : t("ref_qr_show")}</span>
+              <span>{t("ref_qr_show")}</span>
             </button>
           </div>
 
-          {showQr && (
-            <div class="inset-box p-3 rounded-2xl flex justify-center anim-pop">
+          <SheetModal
+            open={showQr}
+            onClose={() => setShowQr(false)}
+            title={t("ref_qr_show")}
+            subtitle={t("referral_title")}
+            icon={QrCode}
+            iconColor="cyan"
+            maxWidthClass="max-w-[360px]"
+          >
+            <div class="inset-box p-4 rounded-2xl flex justify-center">
               {qrUrl ? (
-                <img src={qrUrl} alt="Referral QR" class="w-36 h-36 rounded-2xl bg-[var(--text-on-accent)] p-1.5" />
+                <img src={qrUrl} alt="Referral QR" class="w-48 h-48 rounded-2xl bg-[var(--text-on-accent)] p-2 shadow-sm" />
               ) : (
-                <div class="w-36 h-36 rounded-2xl anim-shimmer" />
+                <div class="w-48 h-48 rounded-2xl skeleton-pulse" />
               )}
             </div>
-          )}
+            <div class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2">
+              <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)]">
+                {referral.invite_link}
+              </code>
+              <button
+                type="button"
+                onClick={() => copyText(referral.invite_link, t("referral_copied"))}
+                class="w-7 h-7 rounded-full badge-accent flex items-center justify-center shrink-0"
+              >
+                <Copy size={13} />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={shareReferralLink}
+              class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5"
+            >
+              <Share2 size={14} />
+              <span>{t("referral_share")}</span>
+            </button>
+          </SheetModal>
 
           {/* Note banner */}
           <div class="notice-warning-box px-3 py-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">

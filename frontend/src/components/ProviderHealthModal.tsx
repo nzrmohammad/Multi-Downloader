@@ -177,9 +177,11 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                     : "مختل";
 
           return (
-            <div key={p.platform_id} class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
+            <div key={p.platform_id} dir="ltr" class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: p.accent_color || "var(--accent)" }} />
+                <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+                  <span class="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: p.accent_color || "var(--accent)" }} />
+                </span>
                 <span class="font-bold truncate">{p.display_name}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -191,7 +193,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                   type="button"
                   disabled={reportingId === p.platform_id}
                   onClick={() => reportOutage(p.platform_id)}
-                  class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold"
+                  class="px-2.5 py-0.5 rounded-full badge-muted text-[10px] font-bold"
                 >
                   {t("report_outage_btn")}
                 </button>

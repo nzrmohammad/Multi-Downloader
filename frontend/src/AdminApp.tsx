@@ -71,16 +71,12 @@ export function AdminApp() {
     }
   }, [theme, lang, me]);
 
-  async function toggleLang() {
+  function toggleLang() {
     if (!me) return;
     hapticImpact("light");
     const next: Lang = lang === "fa" ? "en" : "fa";
-    try {
-      await api.post("/api/user/settings", { language: next });
-      await loadMe();
-    } catch {
-      // ignore
-    }
+    setMe((prev) => (prev ? { ...prev, user: { ...prev.user, language: next } } : prev));
+    api.post("/api/user/settings", { language: next }).catch(() => {});
   }
 
   async function submitWebCode() {

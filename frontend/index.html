@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>MediaPulse — مولتی دانلودر</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#6366f1" />
+    <meta name="theme-color" content="#0284c7" />
     <script>
       try {
         var b = JSON.parse(localStorage.getItem("mp_ui_boot") || "{}");
@@ -17,7 +17,6 @@
           if (m) m.setAttribute("content", "#d4e0f0");
         }
         if (b.lang === "en") { r.dir = "ltr"; r.lang = "en"; }
-        if (b.font === "display") r.classList.add("font-display");
         if (b.font === "handwriting") r.classList.add("font-handwriting");
         if (b.density === "compact") r.classList.add("compact");
         if (b.skin && b.skin !== "default") r.classList.add("skin-" + b.skin);
@@ -32,10 +31,7 @@
     <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript>
-      <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    </noscript>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-surface text-[var(--text-primary)] antialiased selection:bg-[var(--accent)] selection:text-white">
     <div id="app"></div>

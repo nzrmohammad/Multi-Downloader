@@ -1,19 +1,16 @@
-import { CreditCard, Moon, Palette, RotateCcw, Settings2, Sparkles, Sun } from "lucide-preact";
+import { Check, CreditCard, Moon, Palette, RotateCcw, Settings2, Sparkles, Sun } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
-import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
 import {
   ACCENT_SWATCHES,
   CARD_STYLES,
-  DENSITY_OPTIONS,
   FONT_OPTIONS,
   GLASS_LEVELS,
   TEXT_SCALES,
   THEME_SKINS,
   WALLET_CARD_COLORS,
   type CardStyleId,
-  type DensityId,
   type FontId,
   type GlassLevelId,
   type SkinId,
@@ -31,7 +28,6 @@ interface Props {
   theme: "dark" | "light";
   accent: string;
   font: FontId;
-  density: DensityId;
   skin: SkinId;
   cardStyle: CardStyleId;
   glassLevel: GlassLevelId;
@@ -39,10 +35,10 @@ interface Props {
   reduceMotion: boolean;
   walletCard3d: boolean;
   walletCardColor: WalletCardColorId;
+  onChangeLanguage: (next: Lang) => void;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
   onChangeFont: (font: FontId) => void;
-  onChangeDensity: (density: DensityId) => void;
   onChangeSkin: (skin: SkinId) => void;
   onChangeCardStyle: (style: CardStyleId) => void;
   onChangeGlassLevel: (level: GlassLevelId) => void;
@@ -56,14 +52,12 @@ interface Props {
 
 export function AppearanceSection(props: Props) {
   const {
-    me,
     lang,
     openGroup,
     onToggleGroup,
     theme,
     accent,
     font,
-    density,
     skin,
     cardStyle,
     glassLevel,
@@ -71,10 +65,10 @@ export function AppearanceSection(props: Props) {
     reduceMotion,
     walletCard3d,
     walletCardColor,
+    onChangeLanguage,
     onToggleTheme,
     onChangeAccent,
     onChangeFont,
-    onChangeDensity,
     onChangeSkin,
     onChangeCardStyle,
     onChangeGlassLevel,
@@ -82,29 +76,17 @@ export function AppearanceSection(props: Props) {
     onToggleReduceMotion,
     onToggleWalletCard3d,
     onChangeWalletCardColor,
-    onReloadMe,
     onNotify,
   } = props;
 
   const t = createT(lang);
   const currentSwatch = ACCENT_SWATCHES.find((s) => s.hex === accent) || ACCENT_SWATCHES[0];
 
-  async function setLanguage(next: Lang) {
-    if (next === lang) return;
-    try {
-      await api.post("/api/user/settings", { language: next });
-      onReloadMe();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    }
-  }
-
   function resetAppearance() {
     hapticImpact("medium");
     if (theme !== "dark") onToggleTheme();
     onChangeAccent(ACCENT_SWATCHES[0].hex);
     onChangeFont("vazirmatn");
-    onChangeDensity("normal");
     onChangeSkin("default");
     onChangeCardStyle("glass");
     onChangeGlassLevel("balanced");
@@ -118,7 +100,7 @@ export function AppearanceSection(props: Props) {
 
   return (
     <div class="space-y-2.5">
-      {/* Header Row: Personalization Title + Persian/English Switch */}
+      {/* Header Row: Personalization Title + Instant Language Switch */}
       <div class="flex items-center justify-between gap-2 px-1 pt-0.5">
         <div class="text-xs font-extrabold flex items-center gap-1.5 min-w-0">
           <Settings2 size={14} class="text-[var(--accent)] shrink-0" />
@@ -128,16 +110,16 @@ export function AppearanceSection(props: Props) {
           <SegmentedBar<Lang>
             compact
             value={lang}
-            onChange={setLanguage}
+            onChange={onChangeLanguage}
             options={[
-              { id: "fa", label: "Persian" },
+              { id: "fa", label: "فارسی" },
               { id: "en", label: "English" },
             ]}
           />
         </div>
       </div>
 
-      {/* 1. Appearance, Theme, Skin, Typography */}
+      {/* Unified Settings Card with Clean Hairline Dividers (iOS / Remnabot Standard) */}
       <AccordionGroup
         title={t("appearance_title")}
         subtitle={t("appearance_sub_short")}
@@ -146,148 +128,166 @@ export function AppearanceSection(props: Props) {
         open={openGroup === "style"}
         onToggle={() => onToggleGroup("style")}
       >
-        {/* Accent Color Swatches */}
-        <div class="inset-box p-3 space-y-2.5 rounded-2xl">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-bold flex items-center gap-1.5">
-              <Palette size={14} class="text-[var(--accent)]" />
-              <span>{t("accent_label")}</span>
-            </span>
-            <span class="text-[11px] font-bold text-[var(--accent)]">
-              {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
-            </span>
-          </div>
-          <div class="flex items-center justify-between gap-1.5">
-            {ACCENT_SWATCHES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => {
-                  hapticImpact("light");
-                  onChangeAccent(s.hex);
-                }}
-                class={`w-8 h-8 rounded-full transition ${
-                  accent === s.hex ? "ring-2 ring-offset-2 ring-[var(--accent)] scale-105" : "opacity-80"
-                }`}
-                style={{ backgroundColor: s.hex }}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Light / Dark Mode Switch */}
-        <IosToggleRow
-          title={t("dark_light_label")}
-          subtitle={theme === "dark" ? t("theme_dark") : t("theme_light")}
-          checked={theme === "dark"}
-          onToggle={onToggleTheme}
-          icon={theme === "dark" ? Moon : Sun}
-          color="indigo"
-        />
-
-        {/* Card Surface */}
-        <div class="inset-box p-3 space-y-2 rounded-2xl">
-          <div class="text-xs font-bold">{t("card_style_label")}</div>
-          <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
-        </div>
-
-        {/* Liquid Glass Transparency Level */}
-        {cardStyle !== "solid" && (
-          <div class="inset-box p-3 space-y-2 rounded-2xl">
-            <div class="text-xs font-bold">{t("glass_level_label")}</div>
-            <SegmentedBar value={glassLevel} onChange={onChangeGlassLevel} options={labelOf(GLASS_LEVELS)} />
-          </div>
-        )}
-
-        {/* Visual Skin Swatch Picker (2x3 real gradient previews) */}
-        <div class="inset-box p-3 space-y-2 rounded-2xl">
-          <div class="text-xs font-bold">{t("skin_label")}</div>
-          <div class="grid grid-cols-3 gap-1.5">
-            {THEME_SKINS.map((s) => {
-              const active = skin === s.id;
-              const swatchCls = `skin-swatch-${s.id}`;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    onChangeSkin(s.id);
-                  }}
-                  class={`inset-box rounded-2xl p-1.5 space-y-1 text-center transition ${
-                    active ? "ring-2 ring-[var(--accent)]" : "opacity-85 hover:opacity-100"
-                  }`}
-                >
-                  <div class={`h-8 w-full rounded-xl ${swatchCls} border border-[var(--border-subtle)] flex items-end justify-end p-1`}>
-                    <span class={`w-4 h-1.5 rounded-full ${active ? "bg-[var(--accent)]" : "bg-[var(--text-secondary)]/40"}`} />
-                  </div>
-                  <div class="text-[10px] font-bold truncate px-0.5">
-                    {lang === "en" ? s.label_en : s.label_fa}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* UI Font */}
-        <div class="inset-box p-3 space-y-2 rounded-2xl">
-          <div class="text-xs font-bold">{t("font_label")}</div>
-          <SegmentedBar value={font} onChange={onChangeFont} options={labelOf(FONT_OPTIONS)} />
-        </div>
-
-        {/* Full-width Density & Text Scale rows (fixes cramped 2-col clipping!) */}
-        <div class="inset-box p-3 space-y-2 rounded-2xl">
-          <div class="text-xs font-bold">{t("density_label")}</div>
-          <SegmentedBar compact value={density} onChange={onChangeDensity} options={labelOf(DENSITY_OPTIONS)} />
-        </div>
-
-        <div class="inset-box p-3 space-y-2 rounded-2xl">
-          <div class="text-xs font-bold">{t("text_scale_label")}</div>
-          <SegmentedBar compact value={textScale} onChange={onChangeTextScale} options={labelOf(TEXT_SCALES)} />
-        </div>
-
-        <IosToggleRow title={t("reduce_motion_label")} checked={reduceMotion} onToggle={onToggleReduceMotion} />
-
-        {/* 3D Metallic Wallet Card Display */}
-        <IosToggleRow
-          title={t("wallet_card_3d_title")}
-          subtitle={t("wallet_card_3d_desc")}
-          checked={walletCard3d}
-          onToggle={onToggleWalletCard3d}
-          icon={CreditCard}
-          color="pink"
-        />
-
-        {walletCard3d && (
-          <div class="inset-box p-3 space-y-2 rounded-2xl">
-            <div class="text-xs font-bold">{t("wallet_card_color_title")}</div>
+        <div class="inset-box divide-y divide-[var(--border-subtle)] rounded-2xl overflow-hidden">
+          {/* 1. Theme Accent Color Swatches */}
+          <div class="p-3 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold flex items-center gap-1.5">
+                <Palette size={14} class="text-[var(--accent)]" />
+                <span>{t("accent_label")}</span>
+              </span>
+              <span class="text-[11px] font-bold text-[var(--accent)]">
+                {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
+              </span>
+            </div>
             <div class="flex items-center justify-between gap-1.5">
-              {WALLET_CARD_COLORS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  title={lang === "en" ? c.label_en : c.label_fa}
-                  onClick={() => {
-                    hapticImpact("light");
-                    onChangeWalletCardColor(c.id);
-                  }}
-                  class={`w-8 h-8 rounded-full transition ${
-                    walletCardColor === c.id ? "ring-2 ring-offset-2 ring-[var(--accent)] scale-105" : "opacity-80"
-                  }`}
-                  style={{ background: c.swatchVar }}
-                />
-              ))}
+              {ACCENT_SWATCHES.map((s) => {
+                const selected = accent === s.hex;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-label={lang === "en" ? s.label_en : s.label_fa}
+                    onClick={() => {
+                      hapticImpact("light");
+                      onChangeAccent(s.hex);
+                    }}
+                    class={`w-8 h-8 rounded-full transition flex items-center justify-center ${
+                      selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-80 hover:opacity-100"
+                    }`}
+                    style={{ backgroundColor: s.hex }}
+                  >
+                    {selected && <Check size={13} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
 
-        <div class="inset-box p-3 space-y-1.5 rounded-2xl border border-[var(--accent)]/30">
-          <div class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5">
-            <Sparkles size={13} />
-            <span>{t("settings_preview_title")}</span>
+          {/* 2. Dark / Light Mode */}
+          <IosToggleRow
+            flat
+            title={t("dark_light_label")}
+            subtitle={theme === "dark" ? t("theme_dark") : t("theme_light")}
+            checked={theme === "dark"}
+            onToggle={onToggleTheme}
+            icon={theme === "dark" ? Moon : Sun}
+            color="indigo"
+          />
+
+          {/* 3. Surface Style (Glass vs Classic) */}
+          <div class="p-3 space-y-2">
+            <div class="text-xs font-bold">{t("card_style_label")}</div>
+            <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
           </div>
-          <p class="text-xs leading-relaxed">{t("settings_preview_sample")}</p>
+
+          {/* 4. Glass Transparency */}
+          {cardStyle !== "solid" && (
+            <div class="p-3 space-y-2">
+              <div class="text-xs font-bold">{t("glass_level_label")}</div>
+              <SegmentedBar value={glassLevel} onChange={onChangeGlassLevel} options={labelOf(GLASS_LEVELS)} />
+            </div>
+          )}
+
+          {/* 5. Background Skin Swatch Picker (2x3 previews without nested boxes) */}
+          <div class="p-3 space-y-2">
+            <div class="text-xs font-bold">{t("skin_label")}</div>
+            <div class="grid grid-cols-3 gap-2">
+              {THEME_SKINS.map((s) => {
+                const active = skin === s.id;
+                const swatchCls = `skin-swatch-${s.id}`;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      onChangeSkin(s.id);
+                    }}
+                    class={`rounded-2xl p-1 space-y-1 text-center transition border ${
+                      active
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                        : "border-[var(--border-subtle)] opacity-85 hover:opacity-100"
+                    }`}
+                  >
+                    <div class={`h-8 w-full rounded-xl ${swatchCls} border border-[var(--border-subtle)] flex items-end justify-end p-1`}>
+                      {active && (
+                        <span class="w-4 h-4 rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center">
+                          <Check size={10} strokeWidth={3} />
+                        </span>
+                      )}
+                    </div>
+                    <div class="text-[10px] font-bold truncate px-0.5">
+                      {lang === "en" ? s.label_en : s.label_fa}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 6. UI Font (Vazirmatn vs Handwriting) */}
+          <div class="p-3 space-y-2">
+            <div class="text-xs font-bold">{t("font_label")}</div>
+            <SegmentedBar value={font} onChange={onChangeFont} options={labelOf(FONT_OPTIONS)} />
+          </div>
+
+          {/* 7. Text Scale */}
+          <div class="p-3 space-y-2">
+            <div class="text-xs font-bold">{t("text_scale_label")}</div>
+            <SegmentedBar compact value={textScale} onChange={onChangeTextScale} options={labelOf(TEXT_SCALES)} />
+          </div>
+
+          {/* 8. Reduce Motion */}
+          <IosToggleRow flat title={t("reduce_motion_label")} checked={reduceMotion} onToggle={onToggleReduceMotion} />
+
+          {/* 9. 3D Wallet Card & Tint */}
+          <IosToggleRow
+            flat
+            title={t("wallet_card_3d_title")}
+            subtitle={t("wallet_card_3d_desc")}
+            checked={walletCard3d}
+            onToggle={onToggleWalletCard3d}
+            icon={CreditCard}
+            color="pink"
+          />
+
+          {walletCard3d && (
+            <div class="p-3 space-y-2">
+              <div class="text-xs font-bold">{t("wallet_card_color_title")}</div>
+              <div class="flex items-center justify-between gap-1.5">
+                {WALLET_CARD_COLORS.map((c) => {
+                  const selected = walletCardColor === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      title={lang === "en" ? c.label_en : c.label_fa}
+                      onClick={() => {
+                        hapticImpact("light");
+                        onChangeWalletCardColor(c.id);
+                      }}
+                      class={`w-8 h-8 rounded-full transition flex items-center justify-center ${
+                        selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-80 hover:opacity-100"
+                      }`}
+                      style={{ background: c.swatchVar }}
+                    >
+                      {selected && <Check size={13} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 10. Live Typography Preview */}
+          <div class="p-3 space-y-1.5">
+            <div class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5">
+              <Sparkles size={13} />
+              <span>{t("settings_preview_title")}</span>
+            </div>
+            <p class="text-xs leading-relaxed text-[var(--text-secondary)]">{t("settings_preview_sample")}</p>
+          </div>
         </div>
 
         <button

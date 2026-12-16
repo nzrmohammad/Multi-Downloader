@@ -329,7 +329,7 @@ const FA = {
 
   // SettingsPage
   settings_title: "تنظیمات و شخصی‌سازی",
-  presets_title: "تنظیمات سریع دانلود (Presets)",
+  presets_title: "تنظیمات سریع دانلود",
   preset_auto_best: "دانلود فوری با بهترین کیفیت (بدون پرسش)",
   preset_strip_caption: "حذف کپشن اصلی هنگام ارسال فایل",
   preset_privacy_clean: "حذف خودکار EXIF و متادیتا (Privacy Clean)",
@@ -464,7 +464,7 @@ const FA = {
   streak_coupon_label: "کد تخفیف ۳۰٪ فعال شما:",
   caption_engine_title: "موتور کپشن و برش فایل",
   caption_template_ph: "مثال: {title}\n\n📢 @MyChannel",
-  strip_links_label: "حذف خودکار لینک‌ها و @username منبع از کپشن",
+  strip_links_label: "حذف خودکار لینک‌ها و \u2066@username\u2069 منبع از کپشن",
   auto_split_preset_label: "تقسیم خودکار فایل‌های بیش از سقف حجم",
   watcher_kw_ph: "کلمه کلیدی فیلتر (اختیاری)",
   watcher_min_sec_ph: "حداقل مدت (ثانیه)",
@@ -609,6 +609,10 @@ const FA = {
   admin_broadcast_btn: "ارسال به تمام کاربران",
   admin_user_search_ph: "جستجوی نام، یوزرنیم یا موبایل...",
   admin_ig_pool: "استخر اکانت‌های لاگین اینستاگرام + پروکسی",
+  setting_email: "ایمیل بازیابی و ورود",
+  setting_email_ph: "name@example.com",
+  setting_email_saved: "✅ ایمیل با موفقیت ذخیره شد.",
+  setting_email_hint: "برای ورود خارج از تلگرام و بازیابی حساب کاربرد دارد.",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -935,7 +939,7 @@ const EN: Record<keyof typeof FA, string> = {
   ticket_reply: "Reply:",
 
   settings_title: "Settings & Personalization",
-  presets_title: "Quick Download Presets",
+  presets_title: "Quick Download Settings",
   preset_auto_best: "Instant best quality download (skip prompt)",
   preset_strip_caption: "Strip original caption on delivery",
   preset_privacy_clean: "Auto scrub EXIF & metadata (Privacy Clean)",
@@ -1208,6 +1212,10 @@ const EN: Record<keyof typeof FA, string> = {
   admin_broadcast_btn: "Send to All Users",
   admin_user_search_ph: "Search name, username or phone...",
   admin_ig_pool: "Instagram Session Pool & Proxies",
+  setting_email: "Email (Recovery & Web Login)",
+  setting_email_ph: "name@example.com",
+  setting_email_saved: "✅ Email saved successfully.",
+  setting_email_hint: "Used for standalone login & account recovery.",
 };
 
 export type TranslationKey = keyof typeof FA;

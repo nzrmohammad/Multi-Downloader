@@ -855,12 +855,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                             setPlayingJob(isPlayingThis ? null : job);
                           }}
                           title={t("player_play")}
-                          class={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 ${
+                          aria-label={t("player_play")}
+                          class={`w-8 h-8 rounded-full flex items-center justify-center ${
                             isPlayingThis ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-music"
                           }`}
                         >
-                          {isPlayingThis ? <Pause size={13} /> : <Play size={13} />}
-                          <span>{t("player_play")}</span>
+                          {isPlayingThis ? <Pause size={14} /> : <Play size={14} />}
                         </button>
                       )}
                       {job.has_file_id && (activeCol || collections[0]) && (

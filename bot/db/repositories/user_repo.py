@@ -52,6 +52,15 @@ class UserRepository:
         user.language = lang
         await self.session.flush()
 
+    async def get_by_email(self, email: str) -> User | None:
+        stmt = select(User).where(func.lower(User.email) == email.strip().lower())
+        res = await self.session.execute(stmt)
+        return res.scalar_one_or_none()
+
+    async def set_email(self, user: User, email: str | None) -> None:
+        user.email = email
+        await self.session.flush()
+
     async def set_menu_message_id(self, user: User, msg_id: int | None) -> None:
         user.menu_message_id = msg_id
         await self.session.flush()

@@ -112,6 +112,10 @@ def create_web_app(session_factory, bot, cache=None) -> web.Application:
     if assets_dir.exists():
         app.router.add_static("/assets/", assets_dir, show_index=False)
 
+    fonts_dir = DIST_DIR / "fonts"
+    if fonts_dir.exists():
+        app.router.add_static("/fonts/", fonts_dir, show_index=False)
+
     app.router.add_get("/admin", handle_spa_admin)
     app.router.add_get("/admin/{tail:.*}", handle_spa_admin)
     app.router.add_get("/", handle_spa_index)

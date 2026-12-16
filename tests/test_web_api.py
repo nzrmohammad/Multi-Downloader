@@ -95,4 +95,12 @@ async def test_web_api_me_admin_toggle_and_sms_webhook(db_session_factory, monke
         assert sms_json["matched"] is True
         assert sms_json["topup_id"] == topup_id
 
+        # Email settings validation & persistence
+        r_bad_email = await client.post("/api/user/settings", headers=headers, json={"email": "not-an-email"})
+        assert r_bad_email.status == 400
+        r_ok_email = await client.post("/api/user/settings", headers=headers, json={"email": "Moh@Example.COM"})
+        assert r_ok_email.status == 200
+        r_me2 = await client.get("/api/user/me", headers=headers)
+        assert (await r_me2.json())["user"]["email"] == "moh@example.com"
+
     get_settings.cache_clear()

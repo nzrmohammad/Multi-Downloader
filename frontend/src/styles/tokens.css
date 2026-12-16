@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: "Dastkhat";
-  src: url("/fonts/Dastkhat-Variable.woff2") format("woff2");
+  src: url("../assets/fonts/Dastkhat-Variable.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -74,8 +74,8 @@ html.light {
   --text-on-accent: #ffffff;
   --text-on-warning: #0f172a;
 
-  --accent: #0369a1;
-  --accent-soft: rgba(3, 105, 161, 0.11);
+  --accent: #0284c7;
+  --accent-soft: rgba(2, 132, 199, 0.12);
 
   --status-success: #047857;
   --status-success-soft: rgba(4, 120, 87, 0.10);
@@ -305,10 +305,6 @@ html.reduce-motion .anim-wheel-spin {
   animation: none;
 }
 
-html.font-display {
-  --app-font: "Lalezar", "Vazirmatn";
-}
-
 html.font-handwriting {
   --app-font: "Dastkhat", "Vazirmatn";
 }
@@ -330,8 +326,12 @@ html.compact .btn-primary {
   padding: 0.5rem 0.75rem;
 }
 
+html,
 body {
   font-family: var(--app-font, "Vazirmatn"), system-ui, -apple-system, sans-serif;
+}
+
+body {
   background-color: var(--bg-surface);
   background-image:
     radial-gradient(circle at 20% -5%, var(--accent-soft), transparent 44%),
@@ -754,6 +754,11 @@ body {
 
 .ambient-orb {
   animation: pulseGlow 5s ease-in-out infinite;
+  opacity: 0.16;
+}
+
+html.light .ambient-orb {
+  opacity: 0.1;
 }
 
 .anim-fade-up {
