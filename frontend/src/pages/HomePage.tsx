@@ -1,5 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
+  Activity,
   AlertTriangle,
   CheckSquare,
   ClipboardPaste,
@@ -17,12 +18,12 @@ import {
 } from "lucide-preact";
 import { DashboardMediaOptions } from "../components/home/DashboardMediaOptions";
 import { DashboardQueueAndMixes } from "../components/home/DashboardQueueAndMixes";
+import { DashboardQuotaCard } from "../components/home/DashboardQuotaCard";
 import { HappyHourBanner } from "../components/HappyHourBanner";
-import { IosTile } from "../components/IosTile";
 import { formatCountdown } from "../components/LuckyWheelModal";
 import { IosToggleRow } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
-import { detectPlatformHint, fmtDuration, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
+import { detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type {
@@ -43,6 +44,8 @@ interface Props {
   wheelStatus?: WheelStatusPayload | null;
   onOpenWheel?: () => void;
   onOpenAiTools?: () => void;
+  onOpenShop?: () => void;
+  onOpenHealth?: () => void;
   onRefreshJobs: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -55,10 +58,13 @@ export function HomePage({
   wheelStatus,
   onOpenWheel,
   onOpenAiTools,
+  onOpenShop,
+  onOpenHealth,
   onRefreshJobs,
   onNotify,
 }: Props) {
   const t = createT(lang);
+  const urlInputRef = useRef<HTMLInputElement | null>(null);
   const [mode, setMode] = useState<"link" | "music">("link");
   const [url, setUrl] = useState(initialUrl);
   const [musicQuery, setMusicQuery] = useState("");
@@ -110,6 +116,7 @@ export function HomePage({
   const activeJobs = jobs.filter(
     (j) => j.status !== "done" && j.status !== "failed" && j.status !== "cancelled",
   );
+  const recentDoneJobs = jobs.filter((j) => j.status === "done" && j.has_file_id);
   const degradedProviders = me.providers.filter((p) => p.is_enabled && p.health_status && p.health_status !== "healthy");
   const [lastAnalyzeError, setLastAnalyzeError] = useState<string | null>(null);
 
@@ -289,14 +296,6 @@ export function HomePage({
     });
   }
 
-  const remaining = me.entitlements.remaining_today;
-  const quotaPct =
-    remaining === null || me.entitlements.daily_quota <= 0
-      ? 100
-      : Math.max(0, Math.min(100, Math.round((remaining / me.entitlements.daily_quota) * 100)));
-  const ringCircumference = 2 * Math.PI * 36;
-  const ringOffset = ringCircumference * (1 - quotaPct / 100);
-
   return (
     <div class="space-y-3.5">
       {/* Quick Actions Pills */}
@@ -320,7 +319,7 @@ export function HomePage({
               {wheelStatus?.can_spin ? (
                 <span class="w-2 h-2 rounded-full bg-status-success shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9px] font-mono font-bold">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9px] font-mono font-bold tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -349,94 +348,7 @@ export function HomePage({
 
       <HappyHourBanner entitlements={me.entitlements} lang={lang} />
 
-      {/* Clean Quota Ring Summary Card (Circle Centered, Small Usage/Quota Left of Circle) */}
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between text-xs font-bold">
-          <div class="flex items-center gap-2">
-            <IosTile color="cyan" icon={Zap} size={14} />
-            <span>{me.entitlements.plan_name}</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            {me.streak && me.streak.days > 0 && (
-              <span class="text-[10px] px-2 py-0.5 rounded-full badge-warning font-bold">
-                {t("streak_badge", { days: me.streak.days })}
-              </span>
-            )}
-            {me.entitlements.happy_hour_active && (
-              <span class="text-[10px] px-2 py-0.5 rounded-full badge-success font-bold">
-                {t("happy_hour_badge")}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div dir="ltr" class="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
-          {/* Left of Circle: Compact Usage & Today Quota */}
-          <div class="space-y-1.5 text-center">
-            <div class="inset-box px-2 py-1.5">
-              <div class="text-[9.5px] text-[var(--text-secondary)]">{t("quota_used_today")}</div>
-              <div class="font-extrabold text-[11px] text-[var(--accent)]">
-                {me.entitlements.used_today}
-              </div>
-            </div>
-            <div class="inset-box px-2 py-1.5">
-              <div class="text-[9.5px] text-[var(--text-secondary)]">{t("today_quota")}</div>
-              <div class="font-extrabold text-[11px]">
-                {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
-              </div>
-            </div>
-          </div>
-
-          {/* Center: Circular Progress Ring */}
-          <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
-            <svg class="w-full h-full -rotate-90" viewBox="0 0 88 88">
-              <circle
-                cx="44"
-                cy="44"
-                r="36"
-                fill="none"
-                stroke="var(--border-subtle)"
-                strokeWidth="7"
-              />
-              <circle
-                cx="44"
-                cy="44"
-                r="36"
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringOffset}
-              />
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span class="text-sm font-black">
-                {remaining === null ? "♾" : `${quotaPct}%`}
-              </span>
-              <span class="text-[9px] text-[var(--text-secondary)]">{t("quota_ring_remaining")}</span>
-            </div>
-          </div>
-
-          {/* Right of Circle: Plan & Extra / Expiry Info */}
-          <div class="space-y-1.5 text-center">
-            <div class="inset-box px-2 py-1.5">
-              <div class="text-[9.5px] text-[var(--text-secondary)]">{t("active_plan")}</div>
-              <div class="font-extrabold text-[11px] truncate">{me.entitlements.plan_name}</div>
-            </div>
-            <div class="inset-box px-2 py-1.5">
-              <div class="text-[9.5px] text-[var(--text-secondary)]">
-                {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
-              </div>
-              <div class="font-extrabold text-[11px] truncate text-[var(--accent)]">
-                {me.entitlements.expires_at
-                  ? fmtJalaliDate(me.entitlements.expires_at, lang)
-                  : `+${me.entitlements.extra_quota_balance || 0}`}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <DashboardQuotaCard me={me} lang={lang} onOpenShop={onOpenShop} />
 
       {/* Hero Card: Link Downloader + Direct Music Search */}
       <div class="relative overflow-hidden glass-card rounded-3xl p-4 shadow-xl">
@@ -476,9 +388,9 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              {/* Paste Button ALWAYS on the Right side of input box */}
               <div dir="ltr" class="flex items-center gap-2 bg-[var(--bg-surface)]/80 border border-[var(--border-subtle)] rounded-2xl p-1.5">
                 <input
+                  ref={urlInputRef}
                   type="text"
                   dir="ltr"
                   value={url}
@@ -493,6 +405,31 @@ export function HomePage({
                   class="p-2.5 rounded-xl bg-[var(--bg-elevated)] text-[var(--accent)] hover:opacity-85 transition shrink-0"
                 >
                   <ClipboardPaste size={16} />
+                </button>
+              </div>
+
+              {/* Quick Format Shortcuts Strip */}
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setUrl("@");
+                    urlInputRef.current?.focus();
+                  }}
+                  class="px-2.5 py-1 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                >
+                  {t("dash_shortcut_story")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setMode("music");
+                  }}
+                  class="px-2.5 py-1 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                >
+                  🎵 {t("dash_shortcut_music")}
                 </button>
               </div>
 
@@ -544,28 +481,45 @@ export function HomePage({
                 type="button"
                 disabled={analyzing || !url.trim()}
                 onClick={() => analyzeUrl()}
-                class="w-full py-3 rounded-2xl font-bold text-sm text-[var(--text-on-accent)] flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-50 shadow-lg"
-                style={{ backgroundColor: activeColor }}
+                class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                  !url.trim()
+                    ? "badge-muted opacity-75"
+                    : "text-[var(--text-on-accent)] shadow-lg"
+                }`}
+                style={url.trim() ? { backgroundColor: activeColor } : undefined}
               >
                 {analyzing ? <Loader2 size={18} class="animate-spin" /> : <Zap size={18} />}
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
               </button>
 
               <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
-                {me.providers.map((p) => (
+                {me.providers.slice(0, 5).map((p) => (
                   <span
                     key={p.platform_id}
-                    class={`shrink-0 text-[11px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] ${
+                    class={`shrink-0 text-[10.5px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] ${
                       p.is_enabled ? "opacity-95" : "opacity-40 line-through"
                     }`}
                   >
                     <span
-                      class="inline-block w-1.5 h-1.5 rounded-full mx-1.5"
+                      class="inline-block w-1.5 h-1.5 rounded-full mx-1"
                       style={{ backgroundColor: p.accent_color }}
                     />
                     {p.display_name}
                   </span>
                 ))}
+                {onOpenHealth && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      onOpenHealth();
+                    }}
+                    class="shrink-0 text-[10.5px] px-2.5 py-1 rounded-full badge-info font-bold flex items-center gap-1"
+                  >
+                    <Activity size={11} />
+                    <span>{t("dash_services_all")}</span>
+                  </button>
+                )}
               </div>
             </>
           ) : (
@@ -716,15 +670,21 @@ export function HomePage({
         </div>
       )}
 
-      {/* Analyzed Media Preview + Playlist Batch + Trim/Compress */}
+      {/* Analyzed Media Preview Hero + Playlist Batch + Trim/Compress */}
       {preview && (
-        <div class="glass-card rounded-3xl p-4 space-y-4 border border-[var(--border-subtle)] shadow-xl anim-pop">
-          <div class="flex gap-3 items-center">
+        <div class="relative overflow-hidden glass-card rounded-3xl p-4 space-y-4 border border-[var(--border-subtle)] shadow-xl anim-pop">
+          {preview.thumbnail_url && (
+            <div
+              class="pointer-events-none absolute -inset-4 bg-cover bg-center opacity-15 blur-2xl scale-110"
+              style={{ backgroundImage: `url(${preview.thumbnail_url})` }}
+            />
+          )}
+          <div class="relative flex gap-3 items-center">
             {preview.thumbnail_url ? (
               <img
                 src={preview.thumbnail_url}
                 alt={preview.title}
-                class="w-16 h-16 rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)]"
+                class="w-16 h-16 rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow"
               />
             ) : (
               <div
@@ -737,7 +697,7 @@ export function HomePage({
             <div class="min-w-0 flex-1">
               <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
                 <span>{preview.display_name}</span>
-                {preview.duration_sec && <span>• {fmtDuration(preview.duration_sec)}</span>}
+                {preview.duration_sec && <span class="tabular-nums">• {fmtDuration(preview.duration_sec)}</span>}
               </div>
               <h3 class="font-bold text-sm truncate mt-0.5">{preview.title}</h3>
               {preview.author && <p class="text-xs text-[var(--text-secondary)] truncate">{preview.author}</p>}
@@ -921,10 +881,12 @@ export function HomePage({
         communityMixes={communityMixes}
         onUpdateMixes={setCommunityMixes}
         activeJobs={activeJobs}
+        recentJobs={recentDoneJobs}
         priorityQueue={me.entitlements.priority_queue}
         cancellingUid={cancellingUid}
         activeColor={activeColor}
         onCancelJob={cancelQueuedJob}
+        onNotify={onNotify}
       />
     </div>
   );

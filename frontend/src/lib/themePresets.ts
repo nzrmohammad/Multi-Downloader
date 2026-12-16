@@ -1,3 +1,5 @@
+import { syncTelegramChrome } from "./telegram";
+
 export interface AccentSwatch {
   id: string;
   hex: string;
@@ -128,4 +130,5 @@ export function applyDocumentTheme(opts: {
   const swatch = ACCENT_SWATCHES.find((s) => s.hex === opts.accent) || ACCENT_SWATCHES[1];
   root.style.setProperty("--accent", swatch.hex);
   root.style.setProperty("--accent-soft", swatch.soft);
+  syncTelegramChrome(opts.theme, opts.skin || "default");
 }

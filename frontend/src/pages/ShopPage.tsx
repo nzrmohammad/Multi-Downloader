@@ -223,14 +223,27 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   {lang === "en" ? p.description_en || p.description_fa : p.description_fa}
                 </p>
 
-                <div class="inset-box px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
-                  <span>{p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}</span>
-                  <span class="opacity-30">|</span>
-                  <span>{p.duration_days} {lang === "en" ? "days" : "روز"}</span>
-                  <span class="opacity-30">|</span>
-                  <span>{t("max_quality_badge", { q: p.max_quality })}</span>
-                  <span class="opacity-30">|</span>
-                  <span>{t("max_file_badge", { mb: p.max_file_mb })}</span>
+                <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                  <div class="inset-box px-3 py-2 rounded-2xl">
+                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_quota")}</div>
+                    <div class="font-extrabold truncate tabular-nums">
+                      {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
+                    </div>
+                  </div>
+                  <div class="inset-box px-3 py-2 rounded-2xl">
+                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_days")}</div>
+                    <div class="font-extrabold truncate tabular-nums">
+                      {p.duration_days} {lang === "en" ? "days" : "روز"}
+                    </div>
+                  </div>
+                  <div class="inset-box px-3 py-2 rounded-2xl">
+                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_quality")}</div>
+                    <div class="font-extrabold truncate">{t("max_quality_badge", { q: p.max_quality })}</div>
+                  </div>
+                  <div class="inset-box px-3 py-2 rounded-2xl">
+                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_size")}</div>
+                    <div class="font-extrabold truncate tabular-nums">{t("max_file_badge", { mb: p.max_file_mb })}</div>
+                  </div>
                 </div>
 
                 {(p.allow_private_ig || p.priority_queue) && (
@@ -464,9 +477,17 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   {t("max_quality_badge", { q: checkoutPlan.max_quality })} · {checkoutPlan.max_file_mb}MB
                 </span>
               </div>
+              {(appliedCoupon || couponInput.trim()) && (
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <span class="text-[var(--text-secondary)]">{t("shop_coupon_discount")}</span>
+                  <code dir="ltr" class="px-2 py-0.5 rounded-full badge-success font-mono font-bold text-[11px]">
+                    {appliedCoupon || couponInput.trim().toUpperCase()}
+                  </code>
+                </div>
+              )}
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-[var(--text-secondary)]">{t("invoice_payable_row")}</span>
-                <span class="font-extrabold text-sm text-status-success">
+                <span class="font-extrabold text-sm text-status-success tabular-nums">
                   {fmtToman(checkoutPlan.price_toman, lang)} {t("toman")}
                 </span>
               </div>

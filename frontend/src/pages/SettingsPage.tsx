@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Check, CheckCircle2, Shield, Sliders, Sparkles, User } from "lucide-preact";
+import { loyaltyRingClass } from "../components/BadgeCard";
 import { AccountSection } from "../components/settings/AccountSection";
 import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { AutomationSection } from "../components/settings/AutomationSection";
@@ -142,7 +143,7 @@ export function SettingsPage(props: Props) {
       {/* Remnabot Profile Hero Card */}
       <div class="glass-card rounded-3xl p-4 text-center space-y-2.5">
         <div class="relative w-16 h-16 mx-auto">
-          <div class="w-full h-full rounded-full p-0.5 bg-[var(--accent)] flex items-center justify-center overflow-hidden shadow-lg">
+          <div class={`w-full h-full rounded-full p-0.5 flex items-center justify-center overflow-hidden shadow-lg ${loyaltyRingClass(me.loyalty?.points || 0)}`}>
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (

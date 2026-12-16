@@ -56,13 +56,13 @@
 
 html.light {
   --bg-surface: #d4e0f0;
-  --bg-card: rgba(244, 248, 255, 0.56);
-  --bg-elevated: rgba(248, 251, 255, 0.92);
-  --bg-inset: rgba(218, 230, 248, 0.56);
-  --border-subtle: rgba(15, 23, 42, 0.11);
+  --bg-card: rgba(244, 248, 255, 0.62);
+  --bg-elevated: rgba(248, 251, 255, 0.94);
+  --bg-inset: rgba(214, 226, 244, 0.68);
+  --border-subtle: rgba(15, 23, 42, 0.14);
 
   --text-primary: #0f172a;
-  --text-secondary: #475569;
+  --text-secondary: #3b4b63;
   --text-on-accent: #ffffff;
   --text-on-warning: #0f172a;
 
@@ -849,4 +849,67 @@ body {
 .happy-hour-banner {
   background: linear-gradient(135deg, var(--status-warning-soft), var(--accent-soft));
   border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+/* Numeric stability, sticky blurred header, dynamic toast & floating player */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.app-header-sticky {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 30;
+}
+
+html.card-solid .app-header-sticky {
+  top: 0;
+}
+
+.toast-island {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 var(--glass-highlight);
+}
+
+.player-bar-float {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: 0 -6px 28px -8px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--glass-highlight);
+}
+
+/* Loyalty metallic avatar rings */
+.loyalty-ring-bronze {
+  background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+}
+.loyalty-ring-silver {
+  background: linear-gradient(135deg, #e2e8f0 0%, #64748b 100%);
+}
+.loyalty-ring-gold {
+  background: linear-gradient(135deg, #fde68a 0%, #d97706 100%);
+}
+.loyalty-ring-diamond {
+  background: linear-gradient(135deg, #67e8f9 0%, #6366f1 100%);
+}
+
+/* Support Chat Bubbles */
+.chat-bubble-user {
+  background: var(--accent-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
+}
+
+.chat-bubble-admin {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
+}
+
+.badge-earned-glow {
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }

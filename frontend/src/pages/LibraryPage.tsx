@@ -14,12 +14,12 @@ import {
   RefreshCw,
   Search,
   Send,
-  SkipForward,
   Trash2,
   TrendingUp,
-  Volume2,
   X,
 } from "lucide-preact";
+import { BadgeCard } from "../components/BadgeCard";
+import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
 import { StoryCardModal } from "../components/StoryCardModal";
 import { SegmentedBar } from "../components/settings/SettingControls";
@@ -427,32 +427,11 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                 </div>
               )}
 
-              {/* Badges Grid with Progress Bars */}
+              {/* Badges Grid with Shared DRY BadgeCard */}
               <div class="grid grid-cols-2 gap-2">
-                {userReport.badges.map((b) => {
-                  const pct = Math.min(100, Math.round((b.progress / Math.max(1, b.target)) * 100));
-                  return (
-                    <div
-                      key={b.id}
-                      class={`inset-box p-2.5 space-y-1.5 text-[11px] ${
-                        b.earned ? "border border-[var(--accent)]" : "opacity-80"
-                      }`}
-                    >
-                      <div class="flex items-center gap-2">
-                        <span class="text-lg shrink-0">{b.icon}</span>
-                        <div class="min-w-0 flex-1">
-                          <div class="font-bold truncate">{lang === "en" ? b.title_en : b.title_fa}</div>
-                          <div class="text-[10px] text-[var(--text-secondary)]">
-                            {b.progress}/{b.target}
-                          </div>
-                        </div>
-                      </div>
-                      <div class="h-1 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                        <div class="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                {userReport.badges.map((b) => (
+                  <BadgeCard key={b.id} badge={b} lang={lang} />
+                ))}
               </div>
             </>
           )}
@@ -524,64 +503,17 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
         </div>
       )}
 
-      {/* In-App Audio Player for Archive Tracks */}
-      {playingJob && (
-        <div class="glass-card rounded-3xl p-3.5 space-y-2 border border-[var(--accent)]/40 anim-pop">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <div class="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                <Volume2 size={16} />
-              </div>
-              <div class="min-w-0">
-                <div class="text-[10px] text-[var(--accent)] font-bold">{t("player_playing")}</div>
-                <div class="text-xs font-bold truncate">{playingJob.title}</div>
-              </div>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              {queueUids.length > 1 && (
-                <button
-                  type="button"
-                  onClick={playNextInQueue}
-                  class="p-1.5 rounded-xl badge-accent shrink-0"
-                >
-                  <SkipForward size={14} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setPlayingJob(null);
-                  setQueueUids([]);
-                }}
-                title={t("player_close")}
-                class="p-1.5 rounded-xl badge-muted shrink-0"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          </div>
-          {playingJob.media_type === "video" ? (
-            <video
-              key={playingJob.job_uid}
-              controls
-              autoplay
-              playsInline
-              onEnded={playNextInQueue}
-              class="w-full max-h-56 rounded-2xl bg-[var(--bg-inset)]"
-              src={buildStreamUrl(playingJob.job_uid)}
-            />
-          ) : (
-            <audio
-              key={playingJob.job_uid}
-              controls
-              autoplay
-              onEnded={playNextInQueue}
-              class="w-full h-9"
-              src={buildStreamUrl(playingJob.job_uid)}
-            />
-          )}
-        </div>
-      )}
+      <FloatingAudioPlayer
+        job={playingJob}
+        lang={lang}
+        streamUrl={playingJob ? buildStreamUrl(playingJob.job_uid) : ""}
+        hasNext={queueUids.length > 1}
+        onNext={playNextInQueue}
+        onClose={() => {
+          setPlayingJob(null);
+          setQueueUids([]);
+        }}
+      />
 
       {/* Personal Playlists / Collections */}
       {section === "collections" && (
@@ -741,32 +673,67 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
       </div>
 
       {visible.length === 0 ? (
-        <div class="glass-card rounded-3xl p-8 text-center text-sm text-[var(--text-secondary)]">
-          {t("library_empty")}
+        <div class="glass-card rounded-3xl py-8 px-5 text-center space-y-2.5">
+          <div class="flex justify-center">
+            <IosTile color="blue" icon={FolderHeart} size={22} />
+          </div>
+          <div class="font-extrabold text-sm">
+            {filter !== "all" || mediaFilter !== "all" || searchQuery ? t("lib_empty_filtered") : t("library_empty")}
+          </div>
+          {(filter !== "all" || mediaFilter !== "all" || searchQuery) && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("all");
+                setMediaFilter("all");
+                setSearchQuery("");
+              }}
+              class="px-4 py-1.5 rounded-full badge-accent text-xs font-bold"
+            >
+              {t("lib_clear_filters")}
+            </button>
+          )}
         </div>
       ) : (
-        <div class="space-y-2.5">
+        <div class={`space-y-2.5 ${playingJob ? "pb-24" : ""}`}>
           {visible.map((job) => {
             const isPlayingThis = playingJob?.job_uid === job.job_uid;
+            const playable = isPlayableMedia(job);
+            const cleanTitle = (job.title || "").replace(/\s*-\s*https?:\/\/\S+$/i, "").trim() || job.title;
             return (
-              <div key={job.job_uid} class="glass-card rounded-2xl p-3 space-y-2.5">
-                {/* Top Row: Thumbnail + Title & Single Clean Metadata Line */}
+              <div key={job.job_uid} class="glass-card rounded-3xl p-3.5 space-y-2.5">
+                {/* Top Row: 56px Thumbnail with Play Overlay + Clean Title + Metadata */}
                 <div class="flex items-center gap-3">
-                  {job.thumbnail_url ? (
-                    <img src={job.thumbnail_url} alt="" class="w-12 h-12 rounded-xl object-cover shrink-0" />
-                  ) : (
-                    <div class="w-12 h-12 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-bold text-xs shrink-0 uppercase">
-                      {job.platform.slice(0, 2)}
-                    </div>
-                  )}
+                  <div class="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-[var(--bg-inset)]">
+                    {job.thumbnail_url ? (
+                      <img src={job.thumbnail_url} alt="" class="w-full h-full object-cover" />
+                    ) : (
+                      <div class="w-full h-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-extrabold text-xs uppercase">
+                        {job.platform.slice(0, 2)}
+                      </div>
+                    )}
+                    {playable && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setPlayingJob(isPlayingThis ? null : job);
+                        }}
+                        aria-label={t("player_play")}
+                        class="absolute inset-0 bg-[var(--bg-inset)]/65 flex items-center justify-center text-[var(--text-on-accent)]"
+                      >
+                        {isPlayingThis ? <Pause size={16} /> : <Play size={16} />}
+                      </button>
+                    )}
+                  </div>
 
                   <div class="min-w-0 flex-1 space-y-1">
-                    {/* Line 1: Title starting from Left */}
-                    <div dir="ltr" class="font-bold text-xs truncate text-left">
-                      {job.title}
+                    <div dir="auto" class="font-bold text-xs truncate">
+                      {cleanTitle}
                     </div>
-                    {/* Line 2: Format, Size, Date without duplicate platform name, aligned Left */}
-                    <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] flex items-center justify-start gap-1.5 flex-wrap">
+                    <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] flex items-center justify-start gap-1.5 flex-wrap tabular-nums">
+                      <span class="uppercase font-bold text-[var(--accent)]">{job.platform}</span>
+                      <span>·</span>
                       <span>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
                       {job.file_size_bytes > 0 && (
                         <>

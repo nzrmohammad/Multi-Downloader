@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { useRef, useState } from "preact/hooks";
 import { X, type LucideIcon } from "lucide-preact";
 import { IosTile, type IosTileColor } from "./IosTile";
 
@@ -27,6 +28,9 @@ export function SheetModal({
   maxWidthClass = "max-w-[420px]",
   children,
 }: Props) {
+  const [dragY, setDragY] = useState(0);
+  const startYRef = useRef<number | null>(null);
+
   if (!open) return null;
 
   return (
@@ -38,8 +42,28 @@ export function SheetModal({
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div class={`w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto no-scrollbar remna-sheet p-4 sm:p-5 my-auto space-y-3.5`}>
-        <div class="remna-sheet-handle" />
+      <div
+        class={`w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto no-scrollbar remna-sheet p-4 sm:p-5 my-auto space-y-3.5 transition-transform duration-150`}
+        style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
+      >
+        <div
+          class="py-1 -my-1 touch-none cursor-grab"
+          onTouchStart={(e) => {
+            if (!busy && e.touches.length === 1) startYRef.current = e.touches[0].clientY;
+          }}
+          onTouchMove={(e) => {
+            if (startYRef.current === null) return;
+            const delta = Math.max(0, e.touches[0].clientY - startYRef.current);
+            setDragY(delta);
+          }}
+          onTouchEnd={() => {
+            if (dragY > 75 && !busy) onClose();
+            startYRef.current = null;
+            setDragY(0);
+          }}
+        >
+          <div class="remna-sheet-handle" />
+        </div>
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
             {icon && <IosTile color={iconColor} icon={icon} size={17} />}

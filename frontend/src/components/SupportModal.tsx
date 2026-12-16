@@ -85,17 +85,23 @@ export function SupportModal({ open, lang, onClose, onNotify }: Props) {
       </button>
 
       {tickets.length > 0 && (
-        <div class="space-y-2 max-h-48 overflow-y-auto pt-1 no-scrollbar">
+        <div class="space-y-2.5 max-h-56 overflow-y-auto pt-1 no-scrollbar">
           {tickets.slice(0, 6).map((tk) => (
-            <div key={tk.id} class="inset-box p-2.5 rounded-2xl text-xs space-y-1">
-              <div class="flex justify-between font-bold">
+            <div key={tk.id} class="inset-box p-3 rounded-2xl text-xs space-y-2">
+              <div class="flex items-center justify-between font-bold">
                 <span>#{tk.id} · {tk.subject}</span>
-                <span class={tk.status === "answered" ? "text-status-success" : "text-status-warning"}>{tk.status}</span>
+                <span class={`px-2 py-0.5 rounded-full text-[10px] ${tk.status === "answered" ? "badge-success" : "badge-warning"}`}>
+                  {tk.status}
+                </span>
               </div>
-              <div class="text-[var(--text-secondary)]">{tk.message}</div>
+              <div class="chat-bubble-user p-2.5 text-[11px] space-y-0.5">
+                <div class="text-[9.5px] font-bold text-[var(--accent)]">{t("support_you_label")}</div>
+                <div class="text-[var(--text-primary)]">{tk.message}</div>
+              </div>
               {tk.admin_reply && (
-                <div class="badge-success rounded-xl p-2 mt-1">
-                  {t("ticket_reply")} {tk.admin_reply}
+                <div class="chat-bubble-admin p-2.5 text-[11px] space-y-0.5">
+                  <div class="text-[9.5px] font-bold text-status-success">{t("support_admin_label")}</div>
+                  <div class="text-[var(--text-primary)]">{tk.admin_reply}</div>
                 </div>
               )}
             </div>

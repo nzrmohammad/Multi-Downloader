@@ -1,0 +1,78 @@
+import { SkipForward, Volume2, X } from "lucide-preact";
+import { createT, type Lang } from "../lib/i18n";
+import type { DownloadJobItem } from "../types";
+
+interface Props {
+  job: DownloadJobItem | null;
+  lang: Lang;
+  streamUrl: string;
+  hasNext: boolean;
+  onNext: () => void;
+  onClose: () => void;
+}
+
+export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onClose }: Props) {
+  if (!job) return null;
+  const t = createT(lang);
+
+  return (
+    <div class="fixed bottom-20 inset-x-3 z-30 max-w-lg mx-auto player-bar-float rounded-3xl p-3 space-y-2 anim-pop">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          {job.thumbnail_url ? (
+            <img src={job.thumbnail_url} alt="" class="w-9 h-9 rounded-xl object-cover shrink-0" />
+          ) : (
+            <div class="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+              <Volume2 size={16} />
+            </div>
+          )}
+          <div class="min-w-0">
+            <div class="text-[10px] text-[var(--accent)] font-bold">{t("player_playing")}</div>
+            <div dir="auto" class="text-xs font-extrabold truncate">{job.title}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          {hasNext && (
+            <button
+              type="button"
+              onClick={onNext}
+              class="p-1.5 rounded-xl badge-accent shrink-0"
+              aria-label="Next"
+            >
+              <SkipForward size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            title={t("player_close")}
+            class="p-1.5 rounded-xl badge-muted shrink-0"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+
+      {job.media_type === "video" ? (
+        <video
+          key={job.job_uid}
+          controls
+          autoplay
+          playsInline
+          onEnded={onNext}
+          class="w-full max-h-48 rounded-2xl bg-[var(--bg-inset)]"
+          src={streamUrl}
+        />
+      ) : (
+        <audio
+          key={job.job_uid}
+          controls
+          autoplay
+          onEnded={onNext}
+          class="w-full h-9"
+          src={streamUrl}
+        />
+      )}
+    </div>
+  );
+}

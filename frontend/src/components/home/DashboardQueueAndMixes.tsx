@@ -1,6 +1,9 @@
-import { X } from "lucide-preact";
+import { useState } from "preact/hooks";
+import { Send, X } from "lucide-preact";
 import { api } from "../../lib/api";
+import { fmtBytes } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
+import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { CommunityMixItem, DownloadJobItem } from "../../types";
 
 const STATUS_KEYS = {
@@ -15,10 +18,12 @@ interface Props {
   communityMixes: CommunityMixItem[];
   onUpdateMixes: (fn: (prev: CommunityMixItem[]) => CommunityMixItem[]) => void;
   activeJobs: DownloadJobItem[];
+  recentJobs: DownloadJobItem[];
   priorityQueue: boolean;
   cancellingUid: string | null;
   activeColor: string;
   onCancelJob: (jobUid: string) => void;
+  onNotify: (msg: string, isError?: boolean) => void;
 }
 
 export function DashboardQueueAndMixes({
@@ -26,12 +31,30 @@ export function DashboardQueueAndMixes({
   communityMixes,
   onUpdateMixes,
   activeJobs,
+  recentJobs,
   priorityQueue,
   cancellingUid,
   activeColor,
   onCancelJob,
+  onNotify,
 }: Props) {
   const t = createT(lang);
+  const [sendingUid, setSendingUid] = useState<string | null>(null);
+
+  async function quickResend(jobUid: string) {
+    setSendingUid(jobUid);
+    hapticImpact("light");
+    try {
+      await api.post(`/api/user/jobs/${jobUid}/resend`);
+      hapticNotify("success");
+      onNotify(t("resend_ok"));
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setSendingUid(null);
+    }
+  }
 
   return (
     <>
@@ -40,7 +63,7 @@ export function DashboardQueueAndMixes({
           <div class="font-bold text-xs">{t("community_mixes_title")}</div>
           <div class="space-y-1.5">
             {communityMixes.slice(0, 5).map((mix) => (
-              <div key={mix.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div key={mix.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0 flex-1">
                   <div class="font-bold truncate">{mix.name}</div>
                   <div class="text-[10px] text-[var(--text-secondary)]">
@@ -69,7 +92,7 @@ export function DashboardQueueAndMixes({
         </div>
       )}
 
-      {activeJobs.length > 0 && (
+      {activeJobs.length > 0 ? (
         <div class="glass-card rounded-3xl p-4 space-y-3">
           <div class="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
             <span>
@@ -88,11 +111,11 @@ export function DashboardQueueAndMixes({
                   <span class="font-semibold truncate flex-1">{job.title}</span>
                   <div class="flex items-center gap-1.5 shrink-0">
                     {job.queue_position && (
-                      <span class="text-[10px] px-1.5 py-0.5 rounded-full badge-info font-bold">
+                      <span class="text-[10px] px-1.5 py-0.5 rounded-full badge-info font-bold tabular-nums">
                         {t("queue_position", { pos: job.queue_position })}
                       </span>
                     )}
-                    <span class="text-[var(--accent)] font-bold">{job.progress}%</span>
+                    <span class="text-[var(--accent)] font-bold tabular-nums">{job.progress}%</span>
                     <button
                       type="button"
                       disabled={cancellingUid === job.job_uid}
@@ -117,6 +140,37 @@ export function DashboardQueueAndMixes({
               </div>
             );
           })}
+        </div>
+      ) : recentJobs.length > 0 && (
+        <div class="glass-card rounded-3xl p-4 space-y-2.5">
+          <div class="font-bold text-xs text-[var(--text-secondary)]">{t("dash_recent_title")}</div>
+          <div class="space-y-1.5">
+            {recentJobs.slice(0, 3).map((job) => (
+              <div key={job.job_uid} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0 flex-1">
+                  <div dir="auto" class="font-bold truncate">{job.title}</div>
+                  <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5">
+                    <span class="uppercase">{job.platform}</span>
+                    {job.file_size_bytes > 0 && (
+                      <>
+                        <span>·</span>
+                        <span class="tabular-nums">{fmtBytes(job.file_size_bytes)}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={sendingUid === job.job_uid}
+                  onClick={() => quickResend(job.job_uid)}
+                  class="px-2.5 py-1.5 rounded-full badge-accent text-[11px] font-bold flex items-center gap-1 shrink-0"
+                >
+                  <Send size={11} />
+                  <span>{t("resend_btn")}</span>
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </>

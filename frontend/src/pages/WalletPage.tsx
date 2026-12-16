@@ -1,5 +1,7 @@
 import { useState } from "preact/hooks";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   CheckCircle2,
   FileText,
   Gift,
@@ -42,6 +44,7 @@ const TRANSFER_KINDS = new Set(["transfer_in", "transfer_out", "gift_sent", "gif
 export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "indigo", onReloadMe, onNotify }: Props) {
   const t = createT(lang);
   const [topupOpen, setTopupOpen] = useState(false);
+  const [topupPreset, setTopupPreset] = useState<number>(100_000);
   const [giftOpen, setGiftOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
 
@@ -138,6 +141,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
           type="button"
           onClick={() => {
             hapticImpact("light");
+            setTopupPreset(100_000);
             setTopupOpen(true);
           }}
           class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
@@ -169,6 +173,27 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
           <IosTile color="green" icon={Send} size={17} />
           <span class="text-[11px] font-bold">{t("wallet_act_transfer")}</span>
         </button>
+      </div>
+
+      {/* Quick Top Up Amount Pills */}
+      <div class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <span class="text-[11px] font-bold text-[var(--text-secondary)] shrink-0">{t("wallet_quick_topup_label")}</span>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {[50_000, 100_000, 200_000, 500_000].map((amt) => (
+            <button
+              key={amt}
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setTopupPreset(amt);
+                setTopupOpen(true);
+              }}
+              class="shrink-0 px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-extrabold tabular-nums"
+            >
+              {fmtToman(amt, lang)}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Gift Code / Gift Link Redemption Pill Box */}
@@ -246,22 +271,32 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
           </div>
         ) : (
           <div class="space-y-1.5">
-            {filteredLedger.map((item) => (
-              <div key={item.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
-                <div class="min-w-0">
-                  <div class="font-bold truncate">{item.note || item.kind}</div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">{fmtJalaliDate(item.created_at, lang)}</div>
+            {filteredLedger.map((item) => {
+              const kind = (item.kind || "").toLowerCase();
+              const isTransfer = TRANSFER_KINDS.has(kind);
+              const isCredit = item.delta >= 0;
+              const TxIcon = isTransfer ? Gift : isCredit ? ArrowDownLeft : ArrowUpRight;
+              const tileColor = isTransfer ? "pink" : isCredit ? "green" : "amber";
+              return (
+                <div key={item.id} class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <IosTile color={tileColor} icon={TxIcon} size={13} />
+                    <div class="min-w-0">
+                      <div class="font-bold truncate">{item.note || item.kind}</div>
+                      <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
+                    </div>
+                  </div>
+                  <span
+                    dir="ltr"
+                    class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                      isCredit ? "badge-success" : "badge-danger"
+                    }`}
+                  >
+                    {isCredit ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
+                  </span>
                 </div>
-                <span
-                  dir="ltr"
-                  class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
-                    item.delta >= 0 ? "badge-success" : "badge-danger"
-                  }`}
-                >
-                  {item.delta >= 0 ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -270,6 +305,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
         open={topupOpen}
         me={me}
         lang={lang}
+        initialAmount={topupPreset}
         onClose={() => setTopupOpen(false)}
         onReloadMe={onReloadMe}
         onNotify={onNotify}

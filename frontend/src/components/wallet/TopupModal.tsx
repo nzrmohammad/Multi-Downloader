@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   AlertTriangle,
   ChevronDown,
@@ -23,6 +23,7 @@ interface Props {
   open: boolean;
   me: MePayload;
   lang: Lang;
+  initialAmount?: number;
   onClose: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -30,13 +31,19 @@ interface Props {
 
 const CARD_PRESETS = [100_000, 200_000, 500_000, 1_000_000];
 
-export function TopupModal({ open, me, lang, onClose, onReloadMe, onNotify }: Props) {
+export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe, onNotify }: Props) {
   const t = createT(lang);
   const hasStars = Boolean(me.wallet.stars_enabled);
   const hasCrypto = Boolean(me.wallet.crypto_coins && me.wallet.crypto_coins.length > 0);
 
   const [method, setMethod] = useState<TopupMethod>("card");
-  const [amount, setAmount] = useState(100_000);
+  const [amount, setAmount] = useState(initialAmount || 100_000);
+
+  useEffect(() => {
+    if (open && initialAmount) {
+      setAmount(initialAmount);
+    }
+  }, [open, initialAmount]);
   const [showWarningDetails, setShowWarningDetails] = useState(false);
   const [cardStep, setCardStep] = useState<"amount" | "invoice">("amount");
   const [trackingCode, setTrackingCode] = useState("");

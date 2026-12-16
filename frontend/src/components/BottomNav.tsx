@@ -37,7 +37,7 @@ export function BottomNav({ active, lang, wheelReady = false, onSelect }: Props)
               }}
               class={`app-bottom-nav-btn relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
                 isActive
-                  ? "ios-segment-active text-[var(--accent)] font-bold"
+                  ? "ios-segment-active text-[var(--accent)] font-extrabold scale-[1.02]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >

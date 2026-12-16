@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   Activity,
   Award,
@@ -8,6 +8,7 @@ import {
   Hash,
   LifeBuoy,
   Phone,
+  QrCode,
   Share2,
   Trophy,
   User,
@@ -15,9 +16,11 @@ import {
   Zap,
 } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
+import { BadgeCard } from "../BadgeCard";
 import { IosTile } from "../IosTile";
 import { ProviderHealthModal } from "../ProviderHealthModal";
 import { StoryCardModal } from "../StoryCardModal";
+import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
@@ -52,8 +55,28 @@ export function AccountSection({
   const t = createT(lang);
   const [storyOpen, setStoryOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [qrUrl, setQrUrl] = useState("");
   const earnedBadgesCount = userReport ? userReport.badges.filter((b) => b.earned).length : 0;
   const totalBadgesCount = userReport ? userReport.badges.length : 6;
+
+  useEffect(() => {
+    if (!showQr) {
+      setQrUrl("");
+      return;
+    }
+    let objUrl = "";
+    api
+      .downloadBlob("/api/user/referral/qr")
+      .then((blob) => {
+        objUrl = URL.createObjectURL(blob);
+        setQrUrl(objUrl);
+      })
+      .catch(() => {});
+    return () => {
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [showQr]);
 
   async function copyText(val: string, toastMsg?: string) {
     await navigator.clipboard.writeText(val).catch(() => {});
@@ -85,18 +108,7 @@ export function AccountSection({
         {userReport ? (
           <div class="grid grid-cols-2 gap-1.5">
             {userReport.badges.map((b) => (
-              <div
-                key={b.id}
-                class={`inset-box p-2.5 flex items-center gap-2 text-[11px] ${b.earned ? "border border-[var(--accent)]" : "opacity-65"}`}
-              >
-                <span class="text-base">{b.icon}</span>
-                <div class="min-w-0 flex-1">
-                  <div class="font-bold truncate">{lang === "en" ? b.title_en : b.title_fa}</div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">
-                    {b.progress}/{b.target}
-                  </div>
-                </div>
-              </div>
+              <BadgeCard key={b.id} badge={b} lang={lang} />
             ))}
           </div>
         ) : (
@@ -295,17 +307,40 @@ export function AccountSection({
               <span class="truncate">{t("referral_share")}</span>
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              hapticImpact("light");
-              setStoryOpen(true);
-            }}
-            class="w-full py-2 px-3 rounded-full badge-accent text-[11px] font-bold flex items-center justify-center gap-1.5"
-          >
-            <Award size={13} />
-            <span>{t("story_card_title")}</span>
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setStoryOpen(true);
+              }}
+              class="py-2 px-3 rounded-full badge-accent text-[11px] font-bold flex items-center justify-center gap-1.5"
+            >
+              <Award size={13} />
+              <span>{t("story_card_title")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setShowQr((q) => !q);
+              }}
+              class="py-2 px-3 rounded-full inset-box text-[11px] font-bold flex items-center justify-center gap-1.5"
+            >
+              <QrCode size={13} class="text-[var(--accent)]" />
+              <span>{showQr ? t("ref_qr_hide") : t("ref_qr_show")}</span>
+            </button>
+          </div>
+
+          {showQr && (
+            <div class="inset-box p-3 rounded-2xl flex justify-center anim-pop">
+              {qrUrl ? (
+                <img src={qrUrl} alt="Referral QR" class="w-36 h-36 rounded-2xl bg-[var(--text-on-accent)] p-1.5" />
+              ) : (
+                <div class="w-36 h-36 rounded-2xl anim-shimmer" />
+              )}
+            </div>
+          )}
 
           {/* Note banner */}
           <div class="notice-warning-box px-3 py-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">

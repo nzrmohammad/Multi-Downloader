@@ -1,12 +1,15 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ChevronDown, Globe, Headphones, Moon, Sun } from "lucide-preact";
+import { AlertTriangle, CheckCircle2, ChevronDown, Globe, Headphones, Moon, Sun } from "lucide-preact";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
+import { ProfileQuickModal } from "./components/ProfileQuickModal";
+import { ProviderHealthModal } from "./components/ProviderHealthModal";
 import { SupportModal } from "./components/SupportModal";
 import { api } from "./lib/api";
 import { createT, type Lang } from "./lib/i18n";
 import {
+  bindTelegramBackButton,
   getInitData,
   getStartParam,
   getTelegramTheme,
@@ -14,6 +17,7 @@ import {
   getWebSessionToken,
   hapticImpact,
   initTelegramApp,
+  setTelegramClosingConfirm,
   setWebSessionToken,
 } from "./lib/telegram";
 import {
@@ -67,6 +71,8 @@ export function App() {
   const [wheelStatus, setWheelStatus] = useState<WheelStatusPayload | null>(null);
   const [wheelModalOpen, setWheelModalOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const [profileQuickOpen, setProfileQuickOpen] = useState(false);
+  const [healthModalOpen, setHealthModalOpen] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
@@ -103,9 +109,27 @@ export function App() {
   });
 
   const hasActiveJobsRef = useRef(false);
-  hasActiveJobsRef.current = jobs.some(
+  const hasActiveJobs = jobs.some(
     (j) => j.status !== "done" && j.status !== "failed" && j.status !== "cancelled",
   );
+  hasActiveJobsRef.current = hasActiveJobs;
+
+  useEffect(() => {
+    setTelegramClosingConfirm(hasActiveJobs);
+  }, [hasActiveJobs]);
+
+  useEffect(() => {
+    if (wheelModalOpen) return bindTelegramBackButton(() => setWheelModalOpen(false));
+    if (supportModalOpen) return bindTelegramBackButton(() => setSupportModalOpen(false));
+    if (healthModalOpen) return bindTelegramBackButton(() => setHealthModalOpen(false));
+    if (profileQuickOpen) return bindTelegramBackButton(() => setProfileQuickOpen(false));
+    return bindTelegramBackButton(null);
+  }, [wheelModalOpen, supportModalOpen, healthModalOpen, profileQuickOpen]);
+
+  function selectTab(next: TabId) {
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   const lang: Lang = me?.user.language === "en" ? "en" : "fa";
   const t = createT(lang);
@@ -288,10 +312,19 @@ export function App() {
 
   if (!me) {
     return (
-      <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-4 space-y-4">
-        <div class="h-11 rounded-full anim-shimmer" />
-        <div class="h-44 rounded-3xl anim-shimmer" />
-        <div class="h-20 rounded-3xl anim-shimmer" />
+      <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="h-10 w-36 rounded-full anim-shimmer" />
+          <div class="h-10 w-28 rounded-full anim-shimmer" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="h-10 rounded-full anim-shimmer" />
+          <div class="h-10 rounded-full anim-shimmer" />
+        </div>
+        <div class="h-40 rounded-3xl anim-shimmer flex items-center justify-center">
+          <div class="w-24 h-24 rounded-full border-4 border-[var(--border-subtle)]" />
+        </div>
+        <div class="h-48 rounded-3xl anim-shimmer" />
       </div>
     );
   }
@@ -309,14 +342,13 @@ export function App() {
 
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
-      {/* Header: Liquid Glass floating capsules vs Classic docked bar */}
-      <header dir="ltr" class="app-header flex items-center justify-between mb-3.5 px-0.5 gap-2">
+      {/* Header: Sticky Liquid Glass floating capsules vs Classic docked bar */}
+      <header dir="ltr" class="app-header app-header-sticky flex items-center justify-between mb-3.5 px-0.5 gap-2">
         <button
           type="button"
           onClick={() => {
             hapticImpact("light");
-            setAccountSection("account");
-            setTab("account");
+            setProfileQuickOpen(true);
           }}
           class="app-header-profile ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
         >
@@ -373,11 +405,12 @@ export function App() {
 
       {toast && (
         <div
-          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto px-4 py-2.5 rounded-2xl text-xs font-bold shadow-2xl ${
-            toast.isError ? "bg-status-danger text-[var(--text-on-accent)]" : "bg-status-success text-[var(--text-on-warning)]"
+          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto toast-island px-3.5 py-2.5 rounded-full text-xs font-extrabold flex items-center gap-2 ${
+            toast.isError ? "text-status-danger" : "text-status-success"
           }`}
         >
-          {toast.msg}
+          {toast.isError ? <AlertTriangle size={15} class="shrink-0" /> : <CheckCircle2 size={15} class="shrink-0" />}
+          <span class="truncate flex-1 text-[var(--text-primary)]">{toast.msg}</span>
         </div>
       )}
 
@@ -422,8 +455,10 @@ export function App() {
             onOpenWheel={() => setWheelModalOpen(true)}
             onOpenAiTools={() => {
               setAccountSection("security");
-              setTab("account");
+              selectTab("account");
             }}
+            onOpenShop={() => selectTab("shop")}
+            onOpenHealth={() => setHealthModalOpen(true)}
             onRefreshJobs={loadJobs}
             onNotify={notify}
           />
@@ -533,7 +568,34 @@ export function App() {
         active={tab}
         lang={lang}
         wheelReady={Boolean(wheelStatus?.can_spin)}
-        onSelect={setTab}
+        onSelect={selectTab}
+      />
+
+      <ProfileQuickModal
+        open={profileQuickOpen}
+        me={me}
+        lang={lang}
+        onClose={() => setProfileQuickOpen(false)}
+        onSync={() => {
+          loadMe();
+          loadJobs();
+          notify(lang === "fa" ? "اطلاعات بروزرسانی شد." : "Synced.");
+        }}
+        onOpenWallet={() => selectTab("wallet")}
+        onOpenHealth={() => setHealthModalOpen(true)}
+        onOpenSettings={() => {
+          setAccountSection("account");
+          selectTab("account");
+        }}
+      />
+
+      <ProviderHealthModal
+        open={healthModalOpen}
+        providers={me.providers}
+        lang={lang}
+        onClose={() => setHealthModalOpen(false)}
+        onRefresh={loadMe}
+        onNotify={notify}
       />
 
       <LuckyWheelModal
