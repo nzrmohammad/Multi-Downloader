@@ -154,7 +154,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
         ]}
       />
 
-      <div class="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
+      <div class="space-y-2 max-h-[54vh] min-h-[16rem] overflow-y-auto no-scrollbar">
         {visibleProviders.map((p) => {
           const st = p.health_status || "healthy";
           const isOk = st === "healthy" && p.is_enabled;

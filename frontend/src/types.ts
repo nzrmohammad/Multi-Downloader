@@ -27,7 +27,7 @@ export interface UserInfo {
     font?: "vazirmatn" | "handwriting" | "display";
     density?: "normal" | "compact";
     skin?: "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
-    card_style?: "glass" | "solid" | "outline";
+    card_style?: "glass" | "solid";
     glass_level?: "clear" | "balanced" | "frosted";
     text_scale?: "sm" | "md" | "lg";
     reduce_motion?: boolean;

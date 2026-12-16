@@ -18,7 +18,8 @@ export function DashboardQuotaCard({ me, lang, onOpenShop }: Props) {
     remaining === null || me.entitlements.daily_quota <= 0
       ? 100
       : Math.max(0, Math.min(100, Math.round((remaining / me.entitlements.daily_quota) * 100)));
-  const ringCircumference = 2 * Math.PI * 36;
+  const radius = 38;
+  const ringCircumference = 2 * Math.PI * radius;
   const ringOffset = ringCircumference * (1 - quotaPct / 100);
   const lowQuota = remaining !== null && quotaPct <= 25;
 
@@ -43,7 +44,7 @@ export function DashboardQuotaCard({ me, lang, onOpenShop }: Props) {
         </div>
       </div>
 
-      <div dir="ltr" class="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+      <div dir="ltr" class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <div class="space-y-1.5 text-center">
           <div class="inset-box px-2 py-1.5 rounded-2xl">
             <div class="text-[9.5px] text-[var(--text-secondary)]">{t("quota_used_today")}</div>
@@ -59,7 +60,7 @@ export function DashboardQuotaCard({ me, lang, onOpenShop }: Props) {
           </div>
         </div>
 
-        <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+        <div class="relative w-[104px] h-[104px] shrink-0 flex items-center justify-center">
           <svg class="w-full h-full -rotate-90" viewBox="0 0 88 88">
             <defs>
               <linearGradient id="quotaRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -67,22 +68,26 @@ export function DashboardQuotaCard({ me, lang, onOpenShop }: Props) {
                 <stop offset="100%" stop-color={lowQuota ? "var(--status-warning)" : "var(--status-info)"} />
               </linearGradient>
             </defs>
-            <circle cx="44" cy="44" r="36" fill="none" stroke="var(--border-subtle)" strokeWidth="7" />
+            <circle cx="44" cy="44" r={radius} fill="none" stroke="var(--border-subtle)" strokeWidth="6.5" />
             <circle
               cx="44"
               cy="44"
-              r="36"
+              r={radius}
               fill="none"
               stroke="url(#quotaRingGrad)"
-              strokeWidth="7"
+              strokeWidth="6.5"
               strokeLinecap="round"
               strokeDasharray={ringCircumference}
               strokeDashoffset={ringOffset}
             />
           </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span class="text-sm font-black tabular-nums">{remaining === null ? "♾" : `${quotaPct}%`}</span>
-            <span class="text-[9px] text-[var(--text-secondary)]">{t("quota_ring_remaining")}</span>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+            <span class="text-base font-black leading-none tabular-nums">
+              {remaining === null ? "♾" : `${quotaPct}%`}
+            </span>
+            <span class="text-[9px] text-[var(--text-secondary)] mt-1 leading-none">
+              {t("quota_ring_remaining")}
+            </span>
           </div>
         </div>
 

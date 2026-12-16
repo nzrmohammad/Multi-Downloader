@@ -6,7 +6,6 @@ import {
   Copy,
   Flame,
   Hash,
-  LifeBuoy,
   Phone,
   QrCode,
   Share2,
@@ -35,7 +34,6 @@ interface Props {
   userReport: UserReportPayload | null;
   referral: ReferralSummary | null;
   leaderboard: ReferralLeaderboardItem[];
-  onOpenSupport: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -48,7 +46,6 @@ export function AccountSection({
   userReport,
   referral,
   leaderboard,
-  onOpenSupport,
   onReloadMe,
   onNotify,
 }: Props) {
@@ -240,7 +237,10 @@ export function AccountSection({
       {referral && (
         <AccordionGroup
           title={t("referral_title")}
-          subtitle={`🎁 +${referral.bonus_downloads_per_invite} DL + ${referral.commission_percent}%`}
+          subtitle={t("referral_sub_clean", {
+            bonus: referral.bonus_downloads_per_invite,
+            pct: referral.commission_percent,
+          })}
           color="cyan"
           icon={Users}
           open={openGroup === "referral"}
@@ -373,7 +373,7 @@ export function AccountSection({
           hapticImpact("light");
           setHealthOpen(true);
         }}
-        class="w-full glass-card rounded-[22px] px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
+        class="w-full glass-card rounded-3xl px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
       >
         <div class="flex items-center gap-3 min-w-0">
           <IosTile color="cyan" icon={Activity} size={17} />
@@ -384,27 +384,6 @@ export function AccountSection({
         </div>
         <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
           {me.providers.filter((p) => p.is_enabled).length} ✓
-        </span>
-      </button>
-
-      {/* 6. Support & Tickets */}
-      <button
-        type="button"
-        onClick={() => {
-          hapticImpact("light");
-          onOpenSupport();
-        }}
-        class="w-full glass-card rounded-[22px] px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
-      >
-        <div class="flex items-center gap-3 min-w-0">
-          <IosTile color="green" icon={LifeBuoy} size={17} />
-          <div class="min-w-0">
-            <div class="font-bold text-[13px] truncate">{t("support_title")}</div>
-            <div class="text-[11px] text-[var(--text-secondary)] truncate">{t("account_support_sub")}</div>
-          </div>
-        </div>
-        <span class="px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-bold shrink-0 whitespace-nowrap">
-          {t("ticket_submit")}
         </span>
       </button>
 

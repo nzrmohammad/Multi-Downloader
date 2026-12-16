@@ -38,10 +38,13 @@ def test_url_tracking_sanitizer_and_fonts_present():
     yt_cleaned = sanitize_url_tracking("https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=track123&utm_medium=share")
     assert yt_cleaned == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
-    html = (Path(__file__).resolve().parents[1] / "frontend" / "index.html").read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "frontend" / "index.html").read_text(encoding="utf-8")
+    tokens_css = (root / "frontend" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8")
     assert "Vazirmatn" in html
-    assert "Gulzar" in html
     assert "Lalezar" in html
+    assert "Dastkhat" in tokens_css
+    assert (root / "frontend" / "public" / "fonts" / "Dastkhat-Variable.woff2").is_file()
 
 
 @pytest.mark.asyncio

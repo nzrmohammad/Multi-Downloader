@@ -1,3 +1,9 @@
+export function cleanMediaTitle(raw: string | null | undefined): string {
+  const s = (raw || "").trim();
+  const cleaned = s.replace(/\s*-\s*https?:\/\/\S+$/i, "").trim();
+  return cleaned || s;
+}
+
 export function fmtToman(amount: number, lang: "fa" | "en" = "fa"): string {
   return new Intl.NumberFormat(lang === "en" ? "en-US" : "fa-IR").format(Math.round(amount));
 }

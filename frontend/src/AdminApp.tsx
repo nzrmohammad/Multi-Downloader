@@ -150,10 +150,11 @@ export function AdminApp() {
           <button
             type="button"
             onClick={toggleLang}
-            class="px-2.5 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1.5 text-[var(--text-primary)]"
+            title={lang === "fa" ? "فارسی / English" : "English / فارسی"}
+            aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
+            class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition flex items-center justify-center"
           >
-            <span class="text-sm leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
-            <span class="uppercase">{lang}</span>
+            <span class="text-base leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
           </button>
         </div>
       </header>

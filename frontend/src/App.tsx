@@ -91,7 +91,9 @@ export function App() {
   const [font, setFont] = useState<FontId>(initialPrefs?.font || "vazirmatn");
   const [density, setDensity] = useState<DensityId>(initialPrefs?.density || "normal");
   const [skin, setSkin] = useState<SkinId>(initialPrefs?.skin || "default");
-  const [cardStyle, setCardStyle] = useState<CardStyleId>(initialPrefs?.card_style || "glass");
+  const [cardStyle, setCardStyle] = useState<CardStyleId>(
+    initialPrefs?.card_style === "solid" ? "solid" : "glass",
+  );
   const [glassLevel, setGlassLevel] = useState<GlassLevelId>(initialPrefs?.glass_level || "balanced");
   const [textScale, setTextScale] = useState<TextScaleId>(initialPrefs?.text_scale || "md");
   const [reduceMotion, setReduceMotion] = useState<boolean>(Boolean(initialPrefs?.reduce_motion));
@@ -161,8 +163,10 @@ export function App() {
       if (prefs.skin && THEME_SKINS.some((s) => s.id === prefs.skin)) {
         setSkin(prefs.skin);
       }
-      if (prefs.card_style === "glass" || prefs.card_style === "solid" || prefs.card_style === "outline") {
+      if (prefs.card_style === "glass" || prefs.card_style === "solid") {
         setCardStyle(prefs.card_style);
+      } else if (prefs.card_style) {
+        setCardStyle("glass");
       }
       if (prefs.glass_level === "clear" || prefs.glass_level === "balanced" || prefs.glass_level === "frosted") {
         setGlassLevel(prefs.glass_level);
@@ -404,10 +408,11 @@ export function App() {
           <button
             type="button"
             onClick={toggleQuickLanguage}
-            class="px-2.5 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition text-[11px] font-bold flex items-center gap-1.5 text-[var(--text-primary)]"
+            title={lang === "fa" ? "فارسی / English" : "English / فارسی"}
+            aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
+            class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition flex items-center justify-center"
           >
-            <span class="text-sm leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
-            <span class="uppercase">{lang}</span>
+            <span class="text-base leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
           </button>
         </div>
       </header>
@@ -590,7 +595,6 @@ export function App() {
                 setWalletCardColor(color);
                 updateUiPref({ wallet_card_color: color });
               }}
-              onOpenSupport={() => setSupportModalOpen(true)}
               onReloadMe={loadMe}
               onNotify={notify}
             />

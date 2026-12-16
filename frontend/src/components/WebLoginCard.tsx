@@ -42,10 +42,10 @@ export function WebLoginCard({
             <button
               type="button"
               onClick={onToggleLang}
-              class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 shrink-0"
+              aria-label="Language"
+              class="w-8 h-8 rounded-full inset-box flex items-center justify-center shrink-0"
             >
-              <span>{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
-              <span class="uppercase">{lang}</span>
+              <span class="text-base leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
             </button>
           )}
         </div>

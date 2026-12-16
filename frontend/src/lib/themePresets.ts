@@ -18,7 +18,7 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
 ];
 
 export type SkinId = "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
-export type CardStyleId = "glass" | "solid" | "outline";
+export type CardStyleId = "glass" | "solid";
 export type GlassLevelId = "clear" | "balanced" | "frosted";
 export type FontId = "vazirmatn" | "handwriting" | "display";
 export type DensityId = "normal" | "compact";
@@ -58,7 +58,6 @@ export const THEME_SKINS: readonly PresetOption<SkinId>[] = [
 export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [
   { id: "glass", label_fa: "شیشه‌ای (Glass)", label_en: "Liquid Glass" },
   { id: "solid", className: "card-solid", label_fa: "کلاسیک", label_en: "Classic" },
-  { id: "outline", className: "card-outline", label_fa: "نئون", label_en: "Neon" },
 ];
 
 export const GLASS_LEVELS: readonly PresetOption<GlassLevelId>[] = [

@@ -1,4 +1,4 @@
-import { CreditCard, Moon, Palette, RotateCcw, Settings2, Sliders, Sparkles, Sun, Zap } from "lucide-preact";
+import { CreditCard, Moon, Palette, RotateCcw, Settings2, Sparkles, Sun } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
@@ -89,23 +89,10 @@ export function AppearanceSection(props: Props) {
   const t = createT(lang);
   const currentSwatch = ACCENT_SWATCHES.find((s) => s.hex === accent) || ACCENT_SWATCHES[0];
 
-  const presetKeys = ["auto_best", "strip_caption", "privacy_clean"] as const;
-  const presetsOnCount = presetKeys.filter((k) => Boolean(me.user.presets?.[k])).length;
-
   async function setLanguage(next: Lang) {
     if (next === lang) return;
     try {
       await api.post("/api/user/settings", { language: next });
-      onReloadMe();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    }
-  }
-
-  async function togglePreset(key: (typeof presetKeys)[number]) {
-    const nextVal = !me.user.presets?.[key];
-    try {
-      await api.post("/api/user/settings", { presets: { [key]: nextVal } });
       onReloadMe();
     } catch (err) {
       onNotify((err as Error).message, true);
@@ -311,40 +298,6 @@ export function AppearanceSection(props: Props) {
           <RotateCcw size={13} />
           <span>{t("settings_reset_btn")}</span>
         </button>
-      </AccordionGroup>
-
-      {/* 2. Quick Download Behavior Presets */}
-      <AccordionGroup
-        title={t("presets_title")}
-        subtitle={t("presets_sub_short")}
-        badge={`${presetsOnCount} / 3`}
-        badgeTone={presetsOnCount > 0 ? "success" : "muted"}
-        color="blue"
-        icon={Sliders}
-        open={openGroup === "presets"}
-        onToggle={() => onToggleGroup("presets")}
-      >
-        <IosToggleRow
-          title={t("preset_auto_best")}
-          checked={Boolean(me.user.presets?.auto_best)}
-          onToggle={() => togglePreset("auto_best")}
-          icon={Zap}
-          color="green"
-        />
-        <IosToggleRow
-          title={t("preset_strip_caption")}
-          checked={Boolean(me.user.presets?.strip_caption)}
-          onToggle={() => togglePreset("strip_caption")}
-          icon={Sliders}
-          color="amber"
-        />
-        <IosToggleRow
-          title={t("preset_privacy_clean")}
-          checked={Boolean(me.user.presets?.privacy_clean)}
-          onToggle={() => togglePreset("privacy_clean")}
-          icon={Sparkles}
-          color="violet"
-        />
       </AccordionGroup>
     </div>
   );

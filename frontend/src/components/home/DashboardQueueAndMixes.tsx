@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { Send, X } from "lucide-preact";
 import { api } from "../../lib/api";
-import { fmtBytes } from "../../lib/format";
+import { cleanMediaTitle, fmtBytes } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { CommunityMixItem, DownloadJobItem } from "../../types";
@@ -146,10 +146,10 @@ export function DashboardQueueAndMixes({
           <div class="font-bold text-xs text-[var(--text-secondary)]">{t("dash_recent_title")}</div>
           <div class="space-y-1.5">
             {recentJobs.slice(0, 3).map((job) => (
-              <div key={job.job_uid} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
+              <div key={job.job_uid} dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2.5 text-xs">
                 <div class="min-w-0 flex-1">
-                  <div dir="auto" class="font-bold truncate">{job.title}</div>
-                  <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5">
+                  <div dir="auto" class="font-bold truncate text-start">{cleanMediaTitle(job.title)}</div>
+                  <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5">
                     <span class="uppercase">{job.platform}</span>
                     {job.file_size_bytes > 0 && (
                       <>
@@ -163,10 +163,11 @@ export function DashboardQueueAndMixes({
                   type="button"
                   disabled={sendingUid === job.job_uid}
                   onClick={() => quickResend(job.job_uid)}
-                  class="px-2.5 py-1.5 rounded-full badge-accent text-[11px] font-bold flex items-center gap-1 shrink-0"
+                  title={t("resend_btn")}
+                  aria-label={t("resend_btn")}
+                  class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
                 >
-                  <Send size={11} />
-                  <span>{t("resend_btn")}</span>
+                  <Send size={13} />
                 </button>
               </div>
             ))}

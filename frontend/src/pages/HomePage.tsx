@@ -440,7 +440,7 @@ export function HomePage({
                   type="button"
                   onClick={handlePaste}
                   title={t("paste_title")}
-                  class="p-2.5 rounded-xl bg-[var(--bg-elevated)] text-[var(--accent)] hover:opacity-85 transition shrink-0"
+                  class="p-2.5 rounded-xl inset-box text-[var(--accent)] hover:opacity-85 transition shrink-0"
                 >
                   <ClipboardPaste size={16} />
                 </button>
@@ -521,7 +521,7 @@ export function HomePage({
                 onClick={() => analyzeUrl()}
                 class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                   !url.trim()
-                    ? "badge-muted opacity-75"
+                    ? "inset-box text-[var(--text-secondary)]"
                     : "text-[var(--text-on-accent)] shadow-lg"
                 }`}
                 style={url.trim() ? { backgroundColor: activeColor } : undefined}
@@ -858,7 +858,7 @@ export function HomePage({
                     class={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
                       active
                         ? "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]"
-                        : "bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                        : "inset-box text-[var(--text-secondary)]"
                     }`}
                   >
                     {FORMAT_LABELS[f] || f}

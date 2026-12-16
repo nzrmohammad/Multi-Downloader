@@ -1,9 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, CheckCircle2, Search, Shield, Sliders, Sparkles, User, X } from "lucide-preact";
+import { Check, CheckCircle2, Download, Search, Shield, Sliders, Sparkles, User, X } from "lucide-preact";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { AccountSection } from "../components/settings/AccountSection";
 import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { AutomationSection } from "../components/settings/AutomationSection";
+import { DownloadsSection } from "../components/settings/DownloadsSection";
 import { SecurityAiSection } from "../components/settings/SecurityAiSection";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
@@ -33,7 +34,7 @@ import type {
 
 export { ACCENT_SWATCHES };
 
-export type SettingsSection = "account" | "appearance" | "automation" | "security";
+export type SettingsSection = "account" | "appearance" | "downloads" | "automation" | "security";
 
 const SETTINGS_QUICK_INDEX: {
   section: SettingsSection;
@@ -42,18 +43,20 @@ const SETTINGS_QUICK_INDEX: {
   en: string;
   kw: string;
 }[] = [
-  { section: "account", group: "badges", fa: "مدال‌ها و دستاوردها", en: "Badges & Achievements", kw: "badge medal achievement جایزه مدال" },
+  { section: "account", group: "badges", fa: "مدال‌ها و دستاوردها", en: "Badges & Awards", kw: "badge medal achievement جایزه مدال" },
   { section: "account", group: "referral", fa: "دعوت و QR کد", en: "Referral & QR Code", kw: "referral invite qr دعوت رفرال کد" },
   { section: "account", group: "loyalty", fa: "باشگاه وفاداری", en: "Loyalty Tier", kw: "loyalty points discount وفاداری امتیاز" },
-  { section: "appearance", group: "style", fa: "رنگ، پوسته و فونت", en: "Accent, Skin & Font", kw: "theme skin font accent glass 3d پوسته فونت رنگ شیشه کارت" },
-  { section: "appearance", group: "presets", fa: "پیش‌فرض دانلود", en: "Download Presets", kw: "preset quality privacy متادیتا کیفیت" },
-  { section: "automation", group: "caption", fa: "موتور کپشن و برش", en: "Caption & Auto-Split", kw: "caption strip split کپشن لینک" },
-  { section: "automation", group: "watchers", fa: "دیده‌بان‌ها", en: "Channel Watchers", kw: "watch monitor rss دیده‌بان کانال" },
-  { section: "automation", group: "brand", fa: "واترمارک و لوگو", en: "Watermark & Brand", kw: "watermark logo intro outro واترمارک لوگو" },
+  { section: "appearance", group: "style", fa: "رنگ، پوسته و فونت", en: "Accent, Skin & Font", kw: "theme skin font accent glass 3d پوسته فونت دستخط رنگ شیشه کارت" },
+  { section: "downloads", group: "defaults", fa: "فرمت پیش‌فرض پلتفرم‌ها", en: "Platform Formats", kw: "format youtube instagram mp4 mp3 فرمت پیش‌فرض پلتفرم" },
+  { section: "downloads", group: "presets", fa: "تنظیمات سریع دانلود", en: "Quick Presets", kw: "preset quality privacy متادیتا کیفیت" },
+  { section: "downloads", group: "caption", fa: "موتور کپشن و برش فایل", en: "Caption & Auto-Split", kw: "caption strip split کپشن لینک" },
+  { section: "automation", group: "watchers", fa: "دیده‌بان خودکار", en: "Auto Watcher", kw: "watch monitor rss دیده‌بان کانال" },
+  { section: "automation", group: "cloud", fa: "اتصال ابری و وب‌هوک", en: "Cloud & Webhook", kw: "cloud webhook n8n ابر وب‌هوک" },
+  { section: "automation", group: "brand", fa: "واترمارک و فایل برند", en: "Watermark & Brand", kw: "watermark logo intro outro واترمارک لوگو" },
   { section: "security", group: "studio", fa: "استودیو خلاقیت", en: "Creative Studio", kw: "podcast cover reel پادکست کاور ریلز" },
-  { section: "security", group: "imagetools", fa: "ابزار AI و OCR", en: "RemoveBG & OCR", kw: "ocr removebg ai متن حذف پس‌زمینه" },
-  { section: "security", group: "privacy", fa: "کوکی اینستاگرام و ۱۸+", en: "IG Cookie & 18+", kw: "cookie ig age verification کوکی اینستا" },
-  { section: "security", group: "reseller", fa: "کلید API", en: "Reseller API Keys", kw: "api key token کلید" },
+  { section: "security", group: "imagetools", fa: "ابزار سریع تصویر", en: "Quick Image Tools", kw: "ocr removebg ai متن حذف پس‌زمینه" },
+  { section: "security", group: "privacy", fa: "کوکی اینستاگرام", en: "IG Cookie & 18+", kw: "cookie ig age verification کوکی اینستا" },
+  { section: "security", group: "reseller", fa: "کلیدهای API", en: "API Keys", kw: "api key token کلید" },
 ];
 
 interface Props {
@@ -82,13 +85,12 @@ interface Props {
   onToggleReduceMotion: () => void;
   onToggleWalletCard3d: () => void;
   onChangeWalletCardColor: (color: WalletCardColorId) => void;
-  onOpenSupport: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
 export function SettingsPage(props: Props) {
-  const { me, lang, initialSection = "account", onOpenSupport, onReloadMe, onNotify } = props;
+  const { me, lang, initialSection = "account", onReloadMe, onNotify } = props;
   const t = createT(lang);
 
   const [section, setSection] = useState<SettingsSection>(initialSection);
@@ -156,6 +158,7 @@ export function SettingsPage(props: Props) {
   const tabs: { id: SettingsSection; label: string; icon: typeof User; tileClass: string }[] = [
     { id: "account", label: t("account_tab_profile"), icon: User, tileClass: "ios-tile-blue" },
     { id: "appearance", label: t("account_tab_appearance"), icon: Sparkles, tileClass: "ios-tile-violet" },
+    { id: "downloads", label: t("account_tab_downloads"), icon: Download, tileClass: "ios-tile-cyan" },
     { id: "automation", label: t("account_tab_automation"), icon: Sliders, tileClass: "ios-tile-amber" },
     { id: "security", label: t("account_tab_security"), icon: Shield, tileClass: "ios-tile-green" },
   ];
@@ -260,21 +263,21 @@ export function SettingsPage(props: Props) {
         )}
       </div>
 
-      {/* Remnabot 4-Tab Segmented Navigation Bar with mini color tiles */}
-      <div class="ios-segment-track">
+      {/* 5-Tab Navigation Grid with Mini Color Tiles */}
+      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-5 gap-1">
         {tabs.map(({ id, label, icon: Icon, tileClass }) => (
           <button
             key={id}
             type="button"
             onClick={() => switchTab(id)}
-            class={`ios-segment-btn text-[11px] flex items-center justify-center gap-1.5 whitespace-nowrap ${
-              section === id ? "ios-segment-active" : ""
+            class={`rounded-2xl py-2 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition ${
+              section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
             <span class={`mini-tab-icon ${tileClass}`}>
               <Icon size={11} />
             </span>
-            <span>{label}</span>
+            <span class="truncate max-w-full">{label}</span>
           </button>
         ))}
       </div>
@@ -288,7 +291,17 @@ export function SettingsPage(props: Props) {
           userReport={userReport}
           referral={referral}
           leaderboard={leaderboard}
-          onOpenSupport={onOpenSupport}
+          onReloadMe={onReloadMe}
+          onNotify={onNotify}
+        />
+      )}
+
+      {section === "downloads" && (
+        <DownloadsSection
+          me={me}
+          lang={lang}
+          openGroup={openGroup}
+          onToggleGroup={toggleGroup}
           onReloadMe={onReloadMe}
           onNotify={onNotify}
         />
