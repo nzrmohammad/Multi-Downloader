@@ -650,109 +650,125 @@ export function LibraryPage({ jobs, providers, lang, onRefresh, onNotify }: Prop
           {visible.map((job) => {
             const isPlayingThis = playingJob?.job_uid === job.job_uid;
             return (
-              <div key={job.job_uid} class="glass-card rounded-2xl p-3 flex items-center gap-3">
-                {job.thumbnail_url ? (
-                  <img src={job.thumbnail_url} alt="" class="w-12 h-12 rounded-xl object-cover shrink-0" />
-                ) : (
-                  <div class="w-12 h-12 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-bold text-xs shrink-0 uppercase">
-                    {job.platform.slice(0, 2)}
-                  </div>
-                )}
-
-                <div class="min-w-0 flex-1">
-                  <div class="font-bold text-xs truncate">{job.title}</div>
-                  <div class="text-[11px] text-[var(--text-secondary)] mt-0.5 flex flex-wrap items-center gap-1.5">
-                    <span>{job.platform}</span>
-                    <span>• {FORMAT_LABELS[job.target_format] || job.target_format}</span>
-                    {job.file_size_bytes > 0 && <span>• {fmtBytes(job.file_size_bytes)}</span>}
-                    <span>• {fmtJalaliDate(job.created_at, lang)}</span>
-                  </div>
-                  {job.tags && job.tags.length > 0 && (
-                    <div class="flex flex-wrap gap-1 mt-1">
-                      {job.tags.slice(0, 3).map((tg) => (
-                        <button
-                          key={tg}
-                          type="button"
-                          onClick={() => setSearchQuery(tg)}
-                          class="text-[9px] px-1.5 py-0.5 rounded-full badge-muted font-bold"
-                        >
-                          {tg}
-                        </button>
-                      ))}
+              <div key={job.job_uid} class="glass-card rounded-2xl p-3 space-y-2.5">
+                {/* Top Row: Thumbnail + Title & Single Clean Metadata Line */}
+                <div class="flex items-center gap-3">
+                  {job.thumbnail_url ? (
+                    <img src={job.thumbnail_url} alt="" class="w-12 h-12 rounded-xl object-cover shrink-0" />
+                  ) : (
+                    <div class="w-12 h-12 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-bold text-xs shrink-0 uppercase">
+                      {job.platform.slice(0, 2)}
                     </div>
                   )}
-                  {job.status === "failed" && (
-                    <div class="text-[11px] text-status-danger truncate mt-0.5">{job.error_message || t("error_label")}</div>
-                  )}
-                  {job.status === "cancelled" && (
-                    <div class="text-[11px] text-status-warning truncate mt-0.5">{t("cancelled_label")}</div>
-                  )}
+
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="font-bold text-xs truncate">{job.title}</div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
+                      <span class="font-semibold text-[var(--text-primary)]">{job.platform}</span>
+                      <span>·</span>
+                      <span>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
+                      {job.file_size_bytes > 0 && (
+                        <>
+                          <span>·</span>
+                          <span dir="ltr">{fmtBytes(job.file_size_bytes)}</span>
+                        </>
+                      )}
+                      <span>·</span>
+                      <span>{fmtJalaliDate(job.created_at, lang)}</span>
+                    </div>
+                    {job.tags && job.tags.length > 0 && (
+                      <div class="flex flex-wrap gap-1 pt-0.5">
+                        {job.tags.slice(0, 3).map((tg) => (
+                          <button
+                            key={tg}
+                            type="button"
+                            onClick={() => setSearchQuery(tg)}
+                            class="text-[9.5px] px-2 py-0.5 rounded-full badge-muted font-bold"
+                          >
+                            {tg}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {job.status === "failed" && (
+                      <div class="text-[11px] text-status-danger truncate">{job.error_message || t("error_label")}</div>
+                    )}
+                    {job.status === "cancelled" && (
+                      <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
+                    )}
+                  </div>
                 </div>
 
-                <div class="flex items-center gap-1 shrink-0">
-                  {isPlayableMedia(job) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        hapticImpact("light");
-                        setPlayingJob(isPlayingThis ? null : job);
-                      }}
-                      title={t("player_play")}
-                      class={`p-2 rounded-xl text-xs font-bold ${isPlayingThis ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-music"}`}
-                    >
-                      {isPlayingThis ? <Pause size={14} /> : <Play size={14} />}
-                    </button>
-                  )}
-
-                  {job.has_file_id && (
-                    <>
-                      {activeCol && (
+                {/* Bottom Row: Cleanly Spaced Action Buttons */}
+                {(isPlayableMedia(job) || job.has_file_id) && (
+                  <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                    <div class="flex items-center gap-1.5">
+                      {isPlayableMedia(job) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticImpact("light");
+                            setPlayingJob(isPlayingThis ? null : job);
+                          }}
+                          title={t("player_play")}
+                          class={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 ${
+                            isPlayingThis ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-music"
+                          }`}
+                        >
+                          {isPlayingThis ? <Pause size={13} /> : <Play size={13} />}
+                          <span>{t("player_play")}</span>
+                        </button>
+                      )}
+                      {job.has_file_id && activeCol && (
                         <button
                           type="button"
                           onClick={async () => {
                             await api.post(`/api/user/collections/${activeCol.id}/toggle`, { job_uid: job.job_uid });
                             loadCollections();
                           }}
-                          class="p-2 rounded-xl badge-accent"
+                          class="p-1.5 rounded-xl badge-accent"
                         >
-                          <FolderPlus size={13} />
+                          <FolderPlus size={14} />
                         </button>
                       )}
-                      <a
-                        href={buildStreamUrl(job.job_uid)}
-                        download
-                        class="p-2 rounded-xl badge-success"
-                      >
-                        <Download size={13} />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => setSchedulingUid(job.job_uid)}
-                        title={t("schedule_btn")}
-                        class="p-2 rounded-xl badge-warning"
-                      >
-                        <CalendarClock size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => exportCloud(job.job_uid)}
-                        title={t("export_btn")}
-                        class="p-2 rounded-xl badge-info"
-                      >
-                        <CloudUpload size={13} />
-                      </button>
+                      {job.has_file_id && (
+                        <>
+                          <a href={buildStreamUrl(job.job_uid)} download class="p-1.5 rounded-xl badge-success">
+                            <Download size={14} />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setSchedulingUid(job.job_uid)}
+                            title={t("schedule_btn")}
+                            class="p-1.5 rounded-xl badge-warning"
+                          >
+                            <CalendarClock size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => exportCloud(job.job_uid)}
+                            title={t("export_btn")}
+                            class="p-1.5 rounded-xl badge-info"
+                          >
+                            <CloudUpload size={14} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {job.has_file_id && (
                       <button
                         type="button"
                         disabled={sendingUid === job.job_uid}
                         onClick={() => resend(job.job_uid)}
-                        class="px-2.5 py-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-bold flex items-center gap-1"
+                        class="px-3 py-1.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-bold flex items-center gap-1 shrink-0"
                       >
-                        <Send size={13} />
+                        <Send size={12} />
                         <span>{t("resend_btn")}</span>
                       </button>
-                    </>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

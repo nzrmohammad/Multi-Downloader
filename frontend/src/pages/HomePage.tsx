@@ -4,10 +4,13 @@ import {
   CheckSquare,
   ClipboardPaste,
   Download,
+  Film,
   Flame,
+  Image,
   ListMusic,
   Loader2,
   Lock,
+  Mic,
   Music2,
   Scissors,
   Search,
@@ -109,6 +112,7 @@ export function HomePage({
   const [selectedEntries, setSelectedEntries] = useState<Set<string>>(new Set());
 
   const [showStudio, setShowStudio] = useState(false);
+  const [studioTab, setStudioTab] = useState<"podcast" | "cover" | null>(null);
   const [podcastInput, setPodcastInput] = useState("");
   const [coverTitle, setCoverTitle] = useState("");
   const [studioBusy, setStudioBusy] = useState(false);
@@ -309,9 +313,9 @@ export function HomePage({
 
   return (
     <div class="space-y-3.5">
-      {/* Quick Actions Pills (Screenshot 1 Top Strip) */}
+      {/* Quick Actions Pills */}
       {(onOpenWheel || onOpenAiTools) && (
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-2">
           {onOpenWheel && (
             <button
               type="button"
@@ -319,16 +323,16 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-full px-3 py-2 flex items-center justify-between gap-2 transition active:scale-[0.98]"
+              class="glass-card rounded-full px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
                 <IosTile color="violet" icon={Sparkles} size={13} />
                 <span class="truncate">{t("dash_wheel_card")}</span>
               </span>
               {wheelStatus?.can_spin ? (
                 <span class="w-2.5 h-2.5 rounded-full bg-status-success shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-2 py-0.5 rounded-full badge-warning text-[10px] font-mono font-bold">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9.5px] font-mono font-bold">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -341,9 +345,9 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenAiTools();
               }}
-              class="glass-card rounded-full px-3 py-2 flex items-center justify-between gap-2 transition active:scale-[0.98]"
+              class="glass-card rounded-full px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-xs font-bold truncate">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
                 <IosTile color="blue" icon={Wand2} size={13} />
                 <span class="truncate">{t("dash_ai_card")}</span>
               </span>
@@ -353,7 +357,7 @@ export function HomePage({
         </div>
       )}
 
-      {/* Clean Quota Ring Summary Card (Screenshot 1 Center Card) */}
+      {/* Clean Quota Ring Summary Card (Circle Centered, Small Usage/Quota Left of Circle) */}
       <div class="glass-card rounded-3xl p-4 space-y-3">
         <div class="flex items-center justify-between text-xs font-bold">
           <div class="flex items-center gap-2">
@@ -374,7 +378,24 @@ export function HomePage({
           </div>
         </div>
 
-        <div class="flex items-center gap-4">
+        <div dir="ltr" class="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+          {/* Left of Circle: Compact Usage & Today Quota */}
+          <div class="space-y-1.5 text-center">
+            <div class="inset-box px-2 py-1.5">
+              <div class="text-[9.5px] text-[var(--text-secondary)]">{t("quota_used_today")}</div>
+              <div class="font-extrabold text-[11px] text-[var(--accent)]">
+                {me.entitlements.used_today}
+              </div>
+            </div>
+            <div class="inset-box px-2 py-1.5">
+              <div class="text-[9.5px] text-[var(--text-secondary)]">{t("today_quota")}</div>
+              <div class="font-extrabold text-[11px]">
+                {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
+              </div>
+            </div>
+          </div>
+
+          {/* Center: Circular Progress Ring */}
           <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
             <svg class="w-full h-full -rotate-90" viewBox="0 0 88 88">
               <circle
@@ -405,31 +426,22 @@ export function HomePage({
             </div>
           </div>
 
-          <div class="flex-1 grid grid-cols-2 gap-2 text-center">
-            <div class="inset-box p-2.5">
-              <div class="text-[10px] text-[var(--text-secondary)]">{t("quota_used_today")}</div>
-              <div class="font-extrabold text-xs mt-0.5 text-[var(--accent)]">
-                {me.entitlements.used_today}
+          {/* Right of Circle: Plan & Extra / Expiry Info */}
+          <div class="space-y-1.5 text-center">
+            <div class="inset-box px-2 py-1.5">
+              <div class="text-[9.5px] text-[var(--text-secondary)]">{t("active_plan")}</div>
+              <div class="font-extrabold text-[11px] truncate">{me.entitlements.plan_name}</div>
+            </div>
+            <div class="inset-box px-2 py-1.5">
+              <div class="text-[9.5px] text-[var(--text-secondary)]">
+                {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
+              </div>
+              <div class="font-extrabold text-[11px] truncate text-[var(--accent)]">
+                {me.entitlements.expires_at
+                  ? fmtJalaliDate(me.entitlements.expires_at, lang)
+                  : `+${me.entitlements.extra_quota_balance || 0}`}
               </div>
             </div>
-            <div class="inset-box p-2.5">
-              <div class="text-[10px] text-[var(--text-secondary)]">{t("today_quota")}</div>
-              <div class="font-extrabold text-xs mt-0.5">
-                {remaining === null ? t("unlimited") : `${remaining} / ${me.entitlements.daily_quota}`}
-              </div>
-            </div>
-            {(me.entitlements.expires_at || me.entitlements.extra_quota_balance) && (
-              <div class="col-span-2 inset-box px-3 py-1.5 flex items-center justify-between text-[10px] text-[var(--text-secondary)]">
-                <span>
-                  {me.entitlements.expires_at ? `${t("plan_expires")} ${fmtJalaliDate(me.entitlements.expires_at, lang)}` : t("active_plan")}
-                </span>
-                {me.entitlements.extra_quota_balance ? (
-                  <span class="badge-accent px-2 py-0.5 rounded-full font-bold">
-                    +{me.entitlements.extra_quota_balance} {t("extra_suffix")}
-                  </span>
-                ) : null}
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -472,7 +484,8 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              <div class="flex items-center gap-2 bg-[var(--bg-surface)]/80 border border-[var(--border-subtle)] rounded-2xl p-1.5">
+              {/* Paste Button ALWAYS on the Right side of input box */}
+              <div dir="ltr" class="flex items-center gap-2 bg-[var(--bg-surface)]/80 border border-[var(--border-subtle)] rounded-2xl p-1.5">
                 <input
                   type="text"
                   dir="ltr"
@@ -485,9 +498,9 @@ export function HomePage({
                   type="button"
                   onClick={handlePaste}
                   title={t("paste_title")}
-                  class="p-2.5 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+                  class="p-2.5 rounded-xl bg-[var(--bg-elevated)] text-[var(--accent)] hover:opacity-85 transition shrink-0"
                 >
-                  <ClipboardPaste size={17} />
+                  <ClipboardPaste size={16} />
                 </button>
               </div>
 
@@ -563,80 +576,50 @@ export function HomePage({
                 ))}
               </div>
 
-              {/* Creative Studio Accordion */}
-              <div class="pt-1 border-t border-[var(--border-subtle)]">
+              {/* Creative Studio Accordion (3 side-by-side buttons) */}
+              <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
                 <button
                   type="button"
                   onClick={() => setShowStudio(!showStudio)}
-                  class="text-xs font-bold text-[var(--accent)] flex items-center gap-1.5"
+                  class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5"
                 >
                   <Sparkles size={13} />
                   <span>{t("studio_title")}</span>
                 </button>
                 {showStudio && (
-                  <div class="mt-2 inset-box p-3 space-y-2.5">
-                    <div class="flex gap-2">
-                      <input
-                        type="text"
-                        value={podcastInput}
-                        onInput={(e) => setPodcastInput((e.target as HTMLInputElement).value)}
-                        placeholder={t("studio_podcast_ph")}
-                        class="input-base flex-1"
-                      />
+                  <div class="inset-box p-2.5 space-y-2.5 anim-pop">
+                    <div class="grid grid-cols-3 gap-1.5">
                       <button
                         type="button"
-                        disabled={studioBusy || !podcastInput.trim()}
-                        onClick={async () => {
-                          setStudioBusy(true);
-                          try {
-                            await api.post("/api/user/studio/article-podcast", { input: podcastInput.trim() });
-                            setPodcastInput("");
-                            hapticNotify("success");
-                            onNotify("✅ پادکست در تلگرام برایتان ارسال شد!");
-                          } catch (err) {
-                            onNotify((err as Error).message, true);
-                          } finally {
-                            setStudioBusy(false);
-                          }
+                        onClick={() => {
+                          hapticImpact("light");
+                          setStudioTab(studioTab === "podcast" ? null : "podcast");
                         }}
-                        class="btn-secondary shrink-0"
+                        class={`rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
+                          studioTab === "podcast" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-info"
+                        }`}
                       >
-                        {t("studio_podcast_btn")}
+                        <Mic size={15} />
+                        <span class="truncate max-w-full">{t("studio_podcast_short")}</span>
                       </button>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <label class="badge-accent rounded-xl py-2 px-2.5 text-center text-[11px] font-bold cursor-pointer">
-                        <span>{t("studio_cover_btn")}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          class="hidden"
-                          onChange={async (e) => {
-                            const file = (e.target as HTMLInputElement).files?.[0];
-                            if (!file) return;
-                            setStudioBusy(true);
-                            try {
-                              const fd = new FormData();
-                              fd.append("file", file);
-                              fd.append("title", coverTitle.trim() || "MediaPulse Cover");
-                              const blob = await api.uploadBlob("/api/user/studio/cover", fd);
-                              const objUrl = URL.createObjectURL(blob);
-                              const a = document.createElement("a");
-                              a.href = objUrl;
-                              a.download = "cover_card.jpg";
-                              a.click();
-                              URL.revokeObjectURL(objUrl);
-                              onNotify("✅ کاور با موفقیت دانلود شد!");
-                            } catch (err) {
-                              onNotify((err as Error).message, true);
-                            } finally {
-                              setStudioBusy(false);
-                            }
-                          }}
-                        />
-                      </label>
-                      <label class="badge-music rounded-xl py-2 px-2.5 text-center text-[11px] font-bold cursor-pointer">
-                        <span>{t("studio_reel_btn")}</span>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setStudioTab(studioTab === "cover" ? null : "cover");
+                        }}
+                        class={`rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
+                          studioTab === "cover" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-accent"
+                        }`}
+                      >
+                        <Image size={15} />
+                        <span class="truncate max-w-full">{t("studio_cover_short")}</span>
+                      </button>
+
+                      <label class="badge-music rounded-xl py-2 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold cursor-pointer">
+                        <Film size={15} />
+                        <span class="truncate max-w-full">{t("studio_reel_short")}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -662,13 +645,80 @@ export function HomePage({
                         />
                       </label>
                     </div>
-                    <input
-                      type="text"
-                      value={coverTitle}
-                      onInput={(e) => setCoverTitle((e.target as HTMLInputElement).value)}
-                      placeholder="تیتر کاور (اختیاری)"
-                      class="input-base py-1.5"
-                    />
+
+                    {studioTab === "podcast" && (
+                      <div class="flex gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={podcastInput}
+                          onInput={(e) => setPodcastInput((e.target as HTMLInputElement).value)}
+                          placeholder={t("studio_podcast_ph")}
+                          class="input-base flex-1 py-1.5 text-[11px]"
+                        />
+                        <button
+                          type="button"
+                          disabled={studioBusy || !podcastInput.trim()}
+                          onClick={async () => {
+                            setStudioBusy(true);
+                            try {
+                              await api.post("/api/user/studio/article-podcast", { input: podcastInput.trim() });
+                              setPodcastInput("");
+                              hapticNotify("success");
+                              onNotify("✅ پادکست در تلگرام برایتان ارسال شد!");
+                            } catch (err) {
+                              onNotify((err as Error).message, true);
+                            } finally {
+                              setStudioBusy(false);
+                            }
+                          }}
+                          class="btn-primary w-auto px-3 py-1.5 text-[11px] shrink-0"
+                        >
+                          {t("submit_btn")}
+                        </button>
+                      </div>
+                    )}
+
+                    {studioTab === "cover" && (
+                      <div class="flex gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={coverTitle}
+                          onInput={(e) => setCoverTitle((e.target as HTMLInputElement).value)}
+                          placeholder="تیتر کاور (اختیاری)"
+                          class="input-base flex-1 py-1.5 text-[11px]"
+                        />
+                        <label class="btn-primary w-auto px-3 py-1.5 text-[11px] shrink-0 cursor-pointer flex items-center">
+                          <span>{t("studio_cover_short")}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            class="hidden"
+                            onChange={async (e) => {
+                              const file = (e.target as HTMLInputElement).files?.[0];
+                              if (!file) return;
+                              setStudioBusy(true);
+                              try {
+                                const fd = new FormData();
+                                fd.append("file", file);
+                                fd.append("title", coverTitle.trim() || "MediaPulse Cover");
+                                const blob = await api.uploadBlob("/api/user/studio/cover", fd);
+                                const objUrl = URL.createObjectURL(blob);
+                                const a = document.createElement("a");
+                                a.href = objUrl;
+                                a.download = "cover_card.jpg";
+                                a.click();
+                                URL.revokeObjectURL(objUrl);
+                                onNotify("✅ کاور با موفقیت دانلود شد!");
+                              } catch (err) {
+                                onNotify((err as Error).message, true);
+                              } finally {
+                                setStudioBusy(false);
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

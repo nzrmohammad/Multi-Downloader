@@ -142,18 +142,6 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
 
       {tab === "plans" && (
         <div class="space-y-3">
-          <div class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-[var(--text-secondary)]">{t("coupon_ph")}</span>
-            <input
-              type="text"
-              dir="ltr"
-              value={couponCode}
-              onInput={(e) => setCouponCode((e.target as HTMLInputElement).value)}
-              placeholder="OFF30"
-              class="input-base w-36 py-1.5 text-center font-mono"
-            />
-          </div>
-
           {me.plans.map((p, idx) => {
             const ribbon = idx === 0 ? t("shop_badge_value") : idx === 1 ? t("shop_badge_popular") : null;
             return (
@@ -222,6 +210,19 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               </div>
             );
           })}
+
+          {/* Coupon Box placed neatly at bottom of plans list */}
+          <div class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[var(--text-secondary)]">{t("coupon_ph")}</span>
+            <input
+              type="text"
+              dir="ltr"
+              value={couponCode}
+              onInput={(e) => setCouponCode((e.target as HTMLInputElement).value)}
+              placeholder="OFF30"
+              class="input-base w-36 py-1.5 text-center font-mono"
+            />
+          </div>
         </div>
       )}
 

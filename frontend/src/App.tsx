@@ -311,8 +311,8 @@ export function App() {
 
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
-      {/* Screenshot-style Clean Top Pill Header */}
-      <header class="flex items-center justify-between mb-3.5 px-0.5 gap-2">
+      {/* Fixed-position Header: Profile ALWAYS Left, Actions ALWAYS Right (both FA & EN) */}
+      <header dir="ltr" class="flex items-center justify-between mb-3.5 px-0.5 gap-2">
         <button
           type="button"
           onClick={() => {
@@ -328,7 +328,7 @@ export function App() {
               {displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <span class="font-bold text-xs truncate max-w-[115px]">{displayName}</span>
+          <span dir="auto" class="font-bold text-xs truncate max-w-[115px]">{displayName}</span>
           {me.loyalty && (
             <span class="px-1.5 py-0.5 rounded-md badge-warning text-[10px] font-extrabold shrink-0">
               {me.loyalty.points}
