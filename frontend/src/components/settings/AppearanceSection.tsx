@@ -1,4 +1,4 @@
-import { Check, CreditCard, Moon, Palette, RotateCcw, Settings2, Sparkles, Sun } from "lucide-preact";
+import { Check, CreditCard, LayoutGrid, Moon, Palette, RotateCcw, Settings2, Sparkles, Sun, Type } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
@@ -137,18 +137,18 @@ export function AppearanceSection(props: Props) {
         </div>
       </div>
 
-      {/* Unified Settings Card with Clean Hairline Dividers (iOS / Remnabot Standard) */}
+      {/* 1. Theme, Accent Color & Background Skins */}
       <AccordionGroup
-        title={t("appearance_title")}
-        subtitle={t("appearance_sub_short")}
+        title={t("appear_grp_colors")}
+        subtitle={t("appear_grp_colors_sub")}
         color="violet"
-        icon={Sparkles}
-        open={openGroup === "style"}
-        onToggle={() => onToggleGroup("style")}
+        icon={Palette}
+        open={openGroup === "colors"}
+        onToggle={() => onToggleGroup("colors")}
       >
-        <div class="inset-box divide-y divide-[var(--border-subtle)] rounded-2xl overflow-hidden">
-          {/* 1. Theme Accent Color Swatches */}
-          <div class="p-3 space-y-2.5">
+        <div class="divide-y divide-[var(--border-subtle)]">
+          {/* Theme Accent Color Swatches */}
+          <div class="pb-3 space-y-2.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-bold flex items-center gap-1.5">
                 <Palette size={14} class="text-[var(--accent)]" />
@@ -182,45 +182,21 @@ export function AppearanceSection(props: Props) {
             </div>
           </div>
 
-          {/* 2. Dark / Light Mode */}
-          <IosToggleRow
-            flat
-            title={t("dark_light_label")}
-            subtitle={theme === "dark" ? t("theme_dark") : t("theme_light")}
-            checked={theme === "dark"}
-            onToggle={onToggleTheme}
-            icon={theme === "dark" ? Moon : Sun}
-            color="indigo"
-          />
-
-          {/* 3. Surface Style (Glass vs Classic) */}
-          <div class="p-3 space-y-2">
-            <div class="text-xs font-bold">{t("card_style_label")}</div>
-            <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
+          {/* Dark / Light Mode */}
+          <div class="py-1">
+            <IosToggleRow
+              flat
+              title={t("dark_light_label")}
+              subtitle={theme === "dark" ? t("theme_dark") : t("theme_light")}
+              checked={theme === "dark"}
+              onToggle={onToggleTheme}
+              icon={theme === "dark" ? Moon : Sun}
+              color="indigo"
+            />
           </div>
 
-          {/* 3b. Dashboard Quota Card Style (Full Ring vs Compact Bar) */}
-          <div class="p-3 space-y-2">
-            <div class="text-xs font-bold">{t("quota_style_label")}</div>
-            <SegmentedBar value={quotaStyle} onChange={onChangeQuotaStyle} options={labelOf(QUOTA_STYLES)} />
-          </div>
-
-          {/* 3c. Quota Progress Mode (Remaining vs Used) */}
-          <div class="p-3 space-y-2">
-            <div class="text-xs font-bold">{t("quota_mode_label")}</div>
-            <SegmentedBar value={quotaMode} onChange={onChangeQuotaMode} options={labelOf(QUOTA_MODES)} />
-          </div>
-
-          {/* 4. Glass Transparency */}
-          {cardStyle !== "solid" && (
-            <div class="p-3 space-y-2">
-              <div class="text-xs font-bold">{t("glass_level_label")}</div>
-              <SegmentedBar value={glassLevel} onChange={onChangeGlassLevel} options={labelOf(GLASS_LEVELS)} />
-            </div>
-          )}
-
-          {/* 5. Background Skin Swatch Picker (2x3 previews without nested boxes) */}
-          <div class="p-3 space-y-2">
+          {/* Background Skin Swatch Picker */}
+          <div class="pt-3 space-y-2">
             <div class="text-xs font-bold">{t("skin_label")}</div>
             <div class="grid grid-cols-3 gap-2">
               {THEME_SKINS.map((s) => {
@@ -255,35 +231,81 @@ export function AppearanceSection(props: Props) {
               })}
             </div>
           </div>
+        </div>
+      </AccordionGroup>
 
-          {/* 6. UI Font (Vazirmatn vs Handwriting) */}
-          <div class="p-3 space-y-2">
+      {/* 2. Surface Style, Glass & Dashboard Quota Meter */}
+      <AccordionGroup
+        title={t("appear_grp_layout")}
+        subtitle={t("appear_grp_layout_sub")}
+        color="cyan"
+        icon={LayoutGrid}
+        open={openGroup === "layout"}
+        onToggle={() => onToggleGroup("layout")}
+      >
+        <div class="divide-y divide-[var(--border-subtle)]">
+          <div class="pb-3 space-y-2">
+            <div class="text-xs font-bold">{t("card_style_label")}</div>
+            <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
+          </div>
+
+          {cardStyle !== "solid" && (
+            <div class="py-3 space-y-2">
+              <div class="text-xs font-bold">{t("glass_level_label")}</div>
+              <SegmentedBar value={glassLevel} onChange={onChangeGlassLevel} options={labelOf(GLASS_LEVELS)} />
+            </div>
+          )}
+
+          <div class="py-3 space-y-2">
+            <div class="text-xs font-bold">{t("quota_style_label")}</div>
+            <SegmentedBar value={quotaStyle} onChange={onChangeQuotaStyle} options={labelOf(QUOTA_STYLES)} />
+          </div>
+
+          <div class="pt-3 space-y-2">
+            <div class="text-xs font-bold">{t("quota_mode_label")}</div>
+            <SegmentedBar value={quotaMode} onChange={onChangeQuotaMode} options={labelOf(QUOTA_MODES)} />
+          </div>
+        </div>
+      </AccordionGroup>
+
+      {/* 3. Typography, Accessibility & 3D Wallet Card */}
+      <AccordionGroup
+        title={t("appear_grp_typo")}
+        subtitle={t("appear_grp_typo_sub")}
+        color="pink"
+        icon={Type}
+        open={openGroup === "typography"}
+        onToggle={() => onToggleGroup("typography")}
+      >
+        <div class="divide-y divide-[var(--border-subtle)]">
+          <div class="pb-3 space-y-2">
             <div class="text-xs font-bold">{t("font_label")}</div>
             <SegmentedBar value={font} onChange={onChangeFont} options={labelOf(FONT_OPTIONS)} />
           </div>
 
-          {/* 7. Text Scale */}
-          <div class="p-3 space-y-2">
+          <div class="py-3 space-y-2">
             <div class="text-xs font-bold">{t("text_scale_label")}</div>
             <SegmentedBar compact value={textScale} onChange={onChangeTextScale} options={labelOf(TEXT_SCALES)} />
           </div>
 
-          {/* 8. Reduce Motion */}
-          <IosToggleRow flat title={t("reduce_motion_label")} checked={reduceMotion} onToggle={onToggleReduceMotion} />
+          <div class="py-1">
+            <IosToggleRow flat title={t("reduce_motion_label")} checked={reduceMotion} onToggle={onToggleReduceMotion} />
+          </div>
 
-          {/* 9. 3D Wallet Card & Tint */}
-          <IosToggleRow
-            flat
-            title={t("wallet_card_3d_title")}
-            subtitle={t("wallet_card_3d_desc")}
-            checked={walletCard3d}
-            onToggle={onToggleWalletCard3d}
-            icon={CreditCard}
-            color="pink"
-          />
+          <div class="py-1">
+            <IosToggleRow
+              flat
+              title={t("wallet_card_3d_title")}
+              subtitle={t("wallet_card_3d_desc")}
+              checked={walletCard3d}
+              onToggle={onToggleWalletCard3d}
+              icon={CreditCard}
+              color="pink"
+            />
+          </div>
 
           {walletCard3d && (
-            <div class="p-3 space-y-2">
+            <div class="pt-3 space-y-2">
               <div class="text-xs font-bold">{t("wallet_card_color_title")}</div>
               <div class="flex items-center justify-between gap-1.5">
                 {WALLET_CARD_COLORS.map((c) => {
@@ -309,17 +331,18 @@ export function AppearanceSection(props: Props) {
               </div>
             </div>
           )}
-
-          {/* 10. Live Typography Preview */}
-          <div class="p-3 space-y-1.5">
-            <div class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5">
-              <Sparkles size={13} />
-              <span>{t("settings_preview_title")}</span>
-            </div>
-            <p class="text-xs leading-relaxed text-[var(--text-secondary)]">{t("settings_preview_sample")}</p>
-          </div>
         </div>
+      </AccordionGroup>
 
+      {/* Live Preview + Reset Card */}
+      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5">
+            <Sparkles size={13} />
+            <span>{t("settings_preview_title")}</span>
+          </div>
+          <p class="text-xs leading-relaxed text-[var(--text-secondary)]">{t("settings_preview_sample")}</p>
+        </div>
         <button
           type="button"
           onClick={resetAppearance}
@@ -328,7 +351,7 @@ export function AppearanceSection(props: Props) {
           <RotateCcw size={13} />
           <span>{t("settings_reset_btn")}</span>
         </button>
-      </AccordionGroup>
+      </div>
     </div>
   );
 }

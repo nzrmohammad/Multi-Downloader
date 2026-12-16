@@ -483,6 +483,7 @@ export function AccountSection({
       <ProviderHealthModal
         open={healthOpen}
         providers={me.providers}
+        me={me}
         lang={lang}
         onClose={() => setHealthOpen(false)}
         onRefresh={onReloadMe}

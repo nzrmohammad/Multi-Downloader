@@ -696,9 +696,11 @@ export function App() {
       <ProviderHealthModal
         open={healthModalOpen}
         providers={me.providers}
+        me={me}
         lang={lang}
         onClose={() => setHealthModalOpen(false)}
         onRefresh={loadMe}
+        onOpenShop={() => selectTab("shop")}
         onNotify={notify}
       />
 

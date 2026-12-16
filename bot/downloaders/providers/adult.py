@@ -22,9 +22,20 @@ class AdultMediaDownloader(BaseDownloader):
     accent_color = "#DC2626"
     requires_age_verification = True
     supported_patterns = (
-        re.compile(r"(?:https?://)?(?:[a-z0-9]+\.)?pornhub\.com/view_video\.php", re.IGNORECASE),
-        re.compile(r"(?:https?://)?(?:[a-z0-9]+\.)?xvideos\.com/video", re.IGNORECASE),
-        re.compile(r"(?:https?://)?(?:[a-z0-9]+\.)?xnxx\.com/video", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?pornhub(?:premium)?\.com/(?:view_video\.php|embed/)", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?xvideos\.(?:com|es)/video", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?xnxx\.com/video", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?xhamster\d*\.com/videos/", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?spankbang\.com/[^/]+/video", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?redtube\.com/\d+", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?youporn\.com/watch/\d+", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?eporner\.com/(?:video-|hd-porn/)", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?txxx\.com/videos/", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?hqporner\.com/hdporn/", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?beeg\.com/", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?youjizz\.com/videos/", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?tube8\.com/(?:porn-video|embed)/", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:[a-z0-9-]+\.)?motherless\.com/[A-Z0-9]+", re.IGNORECASE),
     )
     capabilities = ProviderCapabilities(
         supports_video=True,
