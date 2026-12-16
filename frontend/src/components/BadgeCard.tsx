@@ -30,7 +30,7 @@ export function BadgeCard({ badge, lang }: Props) {
           </div>
         </div>
       </div>
-      <div class="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+      <div class="h-1.5 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
         <div class="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }} />
       </div>
     </div>

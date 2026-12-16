@@ -8,6 +8,7 @@ import {
   Sparkles,
   Store,
   Ticket,
+  Trash2,
   Users,
   Wallet,
   Zap,
@@ -164,7 +165,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
       </div>
 
       {/* Category Segmented Track with Icons */}
-      <div class="glass-card rounded-2xl p-1.5 grid grid-cols-3 gap-1">
+      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-3 gap-1">
         {(
           [
             ["plans", t("shop_tab_plans"), Crown, "cyan"],
@@ -181,7 +182,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 hapticImpact("light");
                 setTab(id);
               }}
-              class={`rounded-xl py-2 px-2 flex flex-col items-center gap-1 transition text-[11px] font-bold min-w-0 ${
+              class={`rounded-2xl py-2 px-2 flex flex-col items-center gap-1 transition text-[11px] font-bold min-w-0 ${
                 active ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
               }`}
             >
@@ -198,7 +199,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
             const ribbon = idx === 0 ? t("shop_badge_value") : idx === 1 ? t("shop_badge_popular") : null;
             const englishTitle = p.name_en || p.name_fa;
             return (
-              <div key={p.id} class="relative overflow-hidden glass-card rounded-3xl p-4 pt-7 space-y-3">
+              <div key={p.id} class={`relative overflow-hidden glass-card rounded-3xl p-4 space-y-3 ${ribbon ? "pt-6" : ""}`}>
                 {/* Top-Left Corner Ribbon Badge */}
                 {ribbon && (
                   <div class={`shop-ribbon-left ${idx === 0 ? "shop-ribbon-value" : "shop-ribbon-popular"}`}>
@@ -282,6 +283,11 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               dir={couponInput ? "ltr" : undefined}
               value={couponInput}
               onInput={(e) => setCouponInput((e.target as HTMLInputElement).value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && couponInput.trim()) {
+                  applyCouponCode(couponInput);
+                }
+              }}
               placeholder={t("shop_coupon_ph")}
               class="input-base rounded-2xl flex-1 font-mono text-xs text-start"
             />
@@ -381,6 +387,11 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               dir="ltr"
               value={teamMemberId}
               onInput={(e) => setTeamMemberId((e.target as HTMLInputElement).value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !busy && teamMemberId.trim()) {
+                  addTeamMember();
+                }
+              }}
               placeholder={t("team_add_ph")}
               class="input-base rounded-2xl flex-1"
             />
@@ -393,15 +404,21 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               {me.team_members.map((m) => (
                 <div key={m.telegram_id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between text-xs">
                   <span class="font-bold">{m.name}</span>
-                  <button type="button" onClick={() => removeTeamMember(m.telegram_id)} class="text-status-danger font-bold">
-                    ✕
+                  <button
+                    type="button"
+                    onClick={() => removeTeamMember(m.telegram_id)}
+                    class="w-8 h-8 rounded-full badge-danger flex items-center justify-center shrink-0"
+                    aria-label="Remove"
+                  >
+                    <Trash2 size={14} />
                   </button>
                 </div>
               ))}
             </div>
           ) : (
-            <div class="inset-box p-3 rounded-2xl text-xs text-[var(--text-secondary)] text-center">
-              {me.entitlements.is_team_member ? t("team_inherited") : t("plans_title")}
+            <div class="inset-box p-4 rounded-2xl text-xs text-[var(--text-secondary)] text-center space-y-1.5">
+              <Users size={22} class="mx-auto text-[var(--accent)] opacity-75" />
+              <div>{me.entitlements.is_team_member ? t("team_inherited") : t("plans_title")}</div>
             </div>
           )}
         </div>

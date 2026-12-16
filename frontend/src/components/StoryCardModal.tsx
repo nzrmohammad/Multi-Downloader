@@ -131,7 +131,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (
-              <div class="w-full h-full rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-lg font-extrabold">
+              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-lg font-extrabold">
                 {displayName.slice(0, 1).toUpperCase()}
               </div>
             )}

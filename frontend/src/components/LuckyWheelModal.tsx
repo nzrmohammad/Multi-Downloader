@@ -397,14 +397,14 @@ export function LuckyWheelModal({
               <span>{t("wheel_prizes_title")}</span>
             </span>
           </div>
-          <div class="grid grid-cols-3 gap-1.5">
+          <div class="grid grid-cols-2 gap-1.5">
             {prizes.slice(0, 6).map((prize, idx) => {
               const isWinner = activeWonIndex === idx;
               const shortText = lang === "en" ? prize.short_en : prize.short_fa;
               return (
                 <div
                   key={prize.id}
-                  class={`inset-box px-2 py-1.5 flex items-center gap-1.5 text-[10px] font-bold transition ${
+                  class={`inset-box rounded-2xl px-2.5 py-2 flex items-center gap-1.5 text-[11px] font-bold transition ${
                     isWinner ? "border border-[var(--accent)] badge-accent" : ""
                   }`}
                 >
@@ -418,7 +418,7 @@ export function LuckyWheelModal({
 
         {/* Status / Result / Countdown Footer */}
         {wonResult ? (
-          <div class="inset-box p-3 border border-[var(--accent)]/40 text-center space-y-2 anim-pop">
+          <div class="inset-box rounded-2xl p-3 border border-[var(--accent)]/40 text-center space-y-2 anim-pop">
             <div class="text-xs font-extrabold text-status-success">{t("wheel_congrats_title")}</div>
             <div class="text-xs font-bold">
               {t("wheel_today_won")} <span class="text-[var(--accent)]">{wonResult.label}</span>
@@ -427,17 +427,17 @@ export function LuckyWheelModal({
               <div class="text-[11px] text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
                 <Clock size={12} class="text-status-warning" />
                 <span>{t("wheel_next_in")}</span>
-                <b dir="ltr" class="font-mono text-status-warning">
+                <b dir="ltr" class="font-mono tabular-nums text-status-warning">
                   {formatCountdown(cooldownSec)}
                 </b>
               </div>
             )}
-            <button type="button" onClick={onClose} class="btn-primary py-2 text-xs">
+            <button type="button" onClick={onClose} class="btn-primary rounded-full py-2 text-xs">
               {t("wheel_understood")}
             </button>
           </div>
         ) : (
-          <div class="inset-box px-3 py-2.5 text-center text-[11px] text-[var(--text-secondary)]">
+          <div class="inset-box rounded-2xl px-3 py-2.5 text-center text-[11px] text-[var(--text-secondary)]">
             {spinning ? t("wheel_spinning_hint") : t("wheel_init_hint")}
           </div>
         )}

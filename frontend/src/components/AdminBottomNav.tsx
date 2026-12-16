@@ -37,14 +37,14 @@ export function AdminBottomNav({ active, lang, pendingTopupsCount = 0, onSelect 
               }}
               class={`app-bottom-nav-btn relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
                 isActive
-                  ? "ios-segment-active text-[var(--accent)] font-bold"
+                  ? "ios-segment-active text-[var(--accent)] font-extrabold scale-[1.02]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               <Icon size={18} strokeWidth={isActive ? 2.4 : 1.8} />
               <span class="text-[10px] truncate max-w-full px-1">{item.label}</span>
               {item.badge && item.badge > 0 ? (
-                <span class="absolute top-0.5 end-2 min-w-[15px] h-[15px] px-1 rounded-full bg-status-warning text-[var(--text-on-warning)] text-[9px] font-extrabold flex items-center justify-center">
+                <span class="absolute top-0.5 end-2 min-w-[15px] h-[15px] px-1 rounded-full bg-status-warning text-[var(--text-on-warning)] text-[9px] font-extrabold tabular-nums flex items-center justify-center">
                   {item.badge > 99 ? "99+" : item.badge}
                 </span>
               ) : null}

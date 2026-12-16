@@ -217,10 +217,10 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
         </button>
       </div>
 
-      {/* Quick Top Up Amount Pills */}
-      <div class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-        <span class="text-[11px] font-bold text-[var(--text-secondary)] shrink-0">{t("wallet_quick_topup_label")}</span>
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {/* Quick Top Up Amount Grid */}
+      <div class="glass-card rounded-3xl p-3.5 space-y-2">
+        <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("wallet_quick_topup_label")}</div>
+        <div class="grid grid-cols-4 gap-1.5">
           {[50_000, 100_000, 200_000, 500_000].map((amt) => (
             <button
               key={amt}
@@ -230,7 +230,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
                 setTopupPreset(amt);
                 setTopupOpen(true);
               }}
-              class="shrink-0 px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-extrabold tabular-nums"
+              class="py-1.5 px-1 rounded-full badge-accent text-[10.5px] font-extrabold tabular-nums text-center transition active:scale-[0.97]"
             >
               {fmtToman(amt, lang)}
             </button>
@@ -251,6 +251,11 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
             dir="ltr"
             value={giftCode}
             onInput={(e) => setGiftCode((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !busy && giftCode.trim()) {
+                redeemGift();
+              }
+            }}
             placeholder={t("gift_ph")}
             class="input-base rounded-full flex-1 px-4"
           />
@@ -258,7 +263,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
             type="button"
             disabled={busy || !giftCode.trim()}
             onClick={redeemGift}
-            class="btn-primary rounded-full w-auto px-4 shrink-0 flex items-center gap-1"
+            class="btn-teal-action rounded-full px-4 py-2 font-extrabold text-xs shrink-0 flex items-center gap-1 disabled:opacity-50"
           >
             <Zap size={13} />
             <span>{t("wallet_apply_btn")}</span>

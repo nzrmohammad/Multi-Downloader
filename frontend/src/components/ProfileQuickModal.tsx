@@ -48,7 +48,7 @@ export function ProfileQuickModal({
           {photoUrl ? (
             <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
           ) : (
-            <div class="w-full h-full rounded-full bg-[var(--bg-elevated)] flex items-center justify-center font-black text-base text-[var(--accent)]">
+            <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-black text-base text-[var(--accent)]">
               {displayName.slice(0, 1).toUpperCase()}
             </div>
           )}

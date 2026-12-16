@@ -1,3 +1,4 @@
+import { useEffect } from "preact/hooks";
 import { SkipForward, Volume2, X } from "lucide-preact";
 import { createT, type Lang } from "../lib/i18n";
 import type { DownloadJobItem } from "../types";
@@ -12,6 +13,16 @@ interface Props {
 }
 
 export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onClose }: Props) {
+  useEffect(() => {
+    const root = document.documentElement;
+    if (job) {
+      root.classList.add("has-mini-player");
+    } else {
+      root.classList.remove("has-mini-player");
+    }
+    return () => root.classList.remove("has-mini-player");
+  }, [Boolean(job)]);
+
   if (!job) return null;
   const t = createT(lang);
 

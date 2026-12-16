@@ -223,7 +223,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
       </div>
 
       {/* Icon Segmented Control (Screenshot 2 style) */}
-      <div class="glass-card rounded-2xl p-1.5 grid grid-cols-4 gap-1">
+      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-4 gap-1">
         {(
           [
             ["archive", t("lib_tab_archive"), FolderHeart, "blue"],
@@ -241,7 +241,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               if (id === "scheduled" && !loadedScheduled) loadScheduled();
               if (id === "reports" && !userReport) loadReport();
             }}
-            class={`rounded-xl py-2 px-1 flex flex-col items-center gap-1 transition text-[10px] font-bold ${
+            class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1 transition text-[10px] font-bold ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
@@ -434,7 +434,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                 return (
                   <div class="inset-box p-3 space-y-2 rounded-2xl">
                     <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("lib_ratio_title")}</div>
-                    <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-elevated)]">
+                    <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-inset)] border border-[var(--border-subtle)]">
                       {vPct > 0 && <div class="h-full bg-status-info" style={{ width: `${vPct}%` }} />}
                       {aPct > 0 && <div class="h-full bg-brand-music" style={{ width: `${aPct}%` }} />}
                       {iPct > 0 && <div class="h-full bg-status-warning" style={{ width: `${iPct}%` }} />}
@@ -465,7 +465,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                             {pl.count}× · {fmtBytes(pl.bytes)}
                           </span>
                         </div>
-                        <div class="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                        <div class="h-1.5 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
                           <div class="h-full rounded-full" style={{ width: `${wPct}%`, backgroundColor: "var(--accent)" }} />
                         </div>
                       </div>
@@ -659,43 +659,43 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
 
       {section !== "scheduled" && section !== "reports" && (
         <>
-          {/* Search + Live Result Counter & Media Type Quick Filters */}
-          <div class="space-y-1.5">
-        <div class="flex items-center gap-2 glass-card rounded-2xl px-3 py-1.5">
-          <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
-          <input
-            type="search"
-            value={searchQuery}
-            onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
-            placeholder={t("lib_search_ph")}
-            class="w-full bg-transparent text-xs py-1 focus:outline-none"
-          />
-          <span class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
-            {t("lib_results_count", { count: visible.length })}
-          </span>
-        </div>
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
-          {(
-            [
-              ["all", t("lib_type_all")],
-              ["video", t("lib_type_video")],
-              ["audio", t("lib_type_audio")],
-              ["image", t("lib_type_image")],
-            ] as const
-          ).map(([mId, mLabel]) => (
-            <button
-              key={mId}
-              type="button"
-              onClick={() => setMediaFilter(mId)}
-              class={`shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-bold ${
-                mediaFilter === mId ? "badge-accent" : "glass-card text-[var(--text-secondary)]"
-              }`}
-            >
-              {mLabel}
-            </button>
-          ))}
-        </div>
-      </div>
+          {/* Cohesive Search + Result Counter & Media Type Quick Filters Card */}
+          <div class="glass-card rounded-3xl p-3 space-y-2.5">
+            <div class="flex items-center gap-2 inset-box rounded-2xl px-3 py-1.5">
+              <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
+              <input
+                type="search"
+                value={searchQuery}
+                onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
+                placeholder={t("lib_search_ph")}
+                class="w-full bg-transparent text-xs py-1 focus:outline-none"
+              />
+              <span class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
+                {t("lib_results_count", { count: visible.length })}
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  ["all", t("lib_type_all")],
+                  ["video", t("lib_type_video")],
+                  ["audio", t("lib_type_audio")],
+                  ["image", t("lib_type_image")],
+                ] as const
+              ).map(([mId, mLabel]) => (
+                <button
+                  key={mId}
+                  type="button"
+                  onClick={() => setMediaFilter(mId)}
+                  class={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                    mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {mLabel}
+                </button>
+              ))}
+            </div>
+          </div>
 
       <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
         <button

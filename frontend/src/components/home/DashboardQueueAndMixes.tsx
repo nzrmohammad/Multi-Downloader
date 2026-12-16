@@ -131,7 +131,7 @@ export function DashboardQueueAndMixes({
                   <span>{job.platform}</span>
                   <span>{statusText}</span>
                 </div>
-                <div class="h-1.5 w-full bg-[var(--bg-elevated)] rounded-full overflow-hidden">
+                <div class="h-1.5 w-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] rounded-full overflow-hidden">
                   <div
                     class="h-full rounded-full transition-all duration-300"
                     style={{ width: `${Math.max(8, job.progress)}%`, backgroundColor: activeColor }}

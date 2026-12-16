@@ -107,6 +107,8 @@ export function SettingsPage(props: Props) {
   const [modItems, setModItems] = useState<PendingModerationItem[]>([]);
   const [myInvites, setMyInvites] = useState<AccessInviteItem[]>([]);
 
+  const [searchOpen, setSearchOpen] = useState(false);
+
   useEffect(() => {
     setSection(initialSection);
     setOpenGroup("");
@@ -176,13 +178,30 @@ export function SettingsPage(props: Props) {
   return (
     <div class="space-y-3.5">
       {/* Remnabot Profile Hero Card */}
-      <div class="glass-card rounded-3xl p-4 text-center space-y-2.5">
+      <div class="glass-card rounded-3xl p-4 text-center space-y-2.5 relative">
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setSearchOpen((prev) => {
+              if (prev) setSearchQuery("");
+              return !prev;
+            });
+          }}
+          title={t("settings_search_ph")}
+          aria-label={t("settings_search_ph")}
+          class={`absolute top-3 end-3 w-8 h-8 rounded-full flex items-center justify-center transition ${
+            searchOpen ? "badge-accent" : "badge-muted"
+          }`}
+        >
+          {searchOpen ? <X size={14} /> : <Search size={14} />}
+        </button>
         <div class="relative w-16 h-16 mx-auto">
           <div class={`w-full h-full rounded-full p-0.5 flex items-center justify-center overflow-hidden shadow-lg ${loyaltyRingClass(me.loyalty?.points || 0)}`}>
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (
-              <div class="w-full h-full rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-xl font-extrabold text-[var(--accent)]">
+              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center text-xl font-extrabold text-[var(--accent)]">
                 {displayName.slice(0, 1).toUpperCase()}
               </div>
             )}
@@ -216,52 +235,56 @@ export function SettingsPage(props: Props) {
         </div>
       </div>
 
-      {/* Quick Settings Jump Search */}
-      <div class="space-y-2">
-        <div class="flex items-center gap-2 glass-card rounded-2xl px-3 py-1.5">
-          <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
-          <input
-            type="text"
-            value={searchQuery}
-            onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
-            placeholder={t("settings_search_ph")}
-            class="w-full bg-transparent text-xs py-1 focus:outline-none"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              class="w-6 h-6 rounded-full badge-muted flex items-center justify-center shrink-0"
-              aria-label="Clear"
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
-        {trimmedQ && (
-          <div class="glass-card rounded-2xl p-2 flex flex-wrap gap-1.5 anim-pop">
-            {matchedSettings.length === 0 ? (
-              <span class="text-[11px] text-[var(--text-secondary)] px-1">{t("settings_search_no_hit")}</span>
-            ) : (
-              matchedSettings.slice(0, 6).map((item) => (
-                <button
-                  key={`${item.section}-${item.group}`}
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setSection(item.section);
-                    setOpenGroup(item.group);
-                    setSearchQuery("");
-                  }}
-                  class="px-2.5 py-1 rounded-full badge-accent text-[11px] font-bold"
-                >
-                  {lang === "en" ? item.en : item.fa}
-                </button>
-              ))
+      {/* Collapsible Quick Settings Jump Search */}
+      {(searchOpen || trimmedQ) && (
+        <div class="space-y-2 anim-pop">
+          <div class="flex items-center gap-2 glass-card rounded-2xl px-3 py-1.5">
+            <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
+            <input
+              type="text"
+              autoFocus
+              value={searchQuery}
+              onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
+              placeholder={t("settings_search_ph")}
+              class="w-full bg-transparent text-xs py-1 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                class="w-6 h-6 rounded-full badge-muted flex items-center justify-center shrink-0"
+                aria-label="Clear"
+              >
+                <X size={12} />
+              </button>
             )}
           </div>
-        )}
-      </div>
+          {trimmedQ && (
+            <div class="glass-card rounded-2xl p-2 flex flex-wrap gap-1.5 anim-pop">
+              {matchedSettings.length === 0 ? (
+                <span class="text-[11px] text-[var(--text-secondary)] px-1">{t("settings_search_no_hit")}</span>
+              ) : (
+                matchedSettings.slice(0, 6).map((item) => (
+                  <button
+                    key={`${item.section}-${item.group}`}
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      setSection(item.section);
+                      setOpenGroup(item.group);
+                      setSearchQuery("");
+                      setSearchOpen(false);
+                    }}
+                    class="px-2.5 py-1 rounded-full badge-accent text-[11px] font-bold"
+                  >
+                    {lang === "en" ? item.en : item.fa}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 5-Tab Navigation Grid with Mini Color Tiles */}
       <div class="glass-card rounded-3xl p-1.5 grid grid-cols-5 gap-1">

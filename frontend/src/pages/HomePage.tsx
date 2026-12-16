@@ -375,33 +375,39 @@ export function HomePage({
         />
 
         <div class="relative space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex bg-[var(--bg-surface)]/80 p-1 rounded-2xl border border-[var(--border-subtle)] text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setMode("link")}
-                class={`px-3 py-1.5 rounded-xl transition ${mode === "link" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"}`}
-              >
-                {t("tab_direct_link")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("music")}
-                class={`px-3 py-1.5 rounded-xl transition flex items-center gap-1 ${mode === "music" ? "bg-brand-music text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"}`}
-              >
-                <Music2 size={13} />
-                <span>{t("tab_music_search")}</span>
-              </button>
-            </div>
-            {hint && mode === "link" && (
+          <div class="ios-segment-track">
+            <button
+              type="button"
+              onClick={() => setMode("link")}
+              class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
+                mode === "link" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : ""
+              }`}
+            >
+              <Zap size={13} />
+              <span>{t("tab_direct_link")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("music")}
+              class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
+                mode === "music" ? "bg-brand-music text-[var(--text-on-accent)] shadow-sm" : ""
+              }`}
+            >
+              <Music2 size={13} />
+              <span>{t("tab_music_search")}</span>
+            </button>
+          </div>
+          {hint && mode === "link" && (
+            <div class="flex items-center justify-start px-0.5">
               <span
-                class="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-[var(--text-on-accent)] shadow-sm"
+                class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full text-[var(--text-on-accent)] shadow-sm"
                 style={{ backgroundColor: hint.color }}
               >
+                <span class="w-1.5 h-1.5 rounded-full bg-current opacity-85" />
                 {hint.label}
               </span>
-            )}
-          </div>
+            </div>
+          )}
 
           {mode === "link" ? (
             <>
@@ -530,21 +536,23 @@ export function HomePage({
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
               </button>
 
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
-                {me.providers.slice(0, 5).map((p) => (
-                  <span
-                    key={p.platform_id}
-                    class={`shrink-0 text-[10.5px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] ${
-                      p.is_enabled ? "opacity-95" : "opacity-40 line-through"
-                    }`}
-                  >
+              <div class="flex items-center gap-1.5 pt-1">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5">
+                  {me.providers.slice(0, 6).map((p) => (
                     <span
-                      class="inline-block w-1.5 h-1.5 rounded-full mx-1"
-                      style={{ backgroundColor: p.accent_color }}
-                    />
-                    {p.display_name}
-                  </span>
-                ))}
+                      key={p.platform_id}
+                      class={`shrink-0 text-[10.5px] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-inset)]/60 ${
+                        p.is_enabled ? "opacity-95" : "opacity-40 line-through"
+                      }`}
+                    >
+                      <span
+                        class="inline-block w-1.5 h-1.5 rounded-full me-1.5"
+                        style={{ backgroundColor: p.accent_color }}
+                      />
+                      {p.display_name}
+                    </span>
+                  ))}
+                </div>
                 {onOpenHealth && (
                   <button
                     type="button"
@@ -552,7 +560,7 @@ export function HomePage({
                       hapticImpact("light");
                       onOpenHealth();
                     }}
-                    class="shrink-0 text-[10.5px] px-2.5 py-1 rounded-full badge-info font-bold flex items-center gap-1"
+                    class="shrink-0 text-[10.5px] px-2.5 py-1 rounded-full badge-info font-bold flex items-center gap-1 shadow-sm"
                   >
                     <Activity size={11} />
                     <span>{t("dash_services_all")}</span>
@@ -788,7 +796,7 @@ export function HomePage({
                       key={entry.id}
                       type="button"
                       onClick={() => toggleEntry(entry.id)}
-                      class="w-full flex items-center gap-2 text-start px-2 py-1.5 rounded-xl bg-[var(--bg-elevated)]/60 text-xs"
+                      class="w-full flex items-center gap-2 text-start px-2.5 py-2 rounded-2xl inset-box text-xs"
                     >
                       {checked ? (
                         <CheckSquare size={15} class="text-[var(--accent)] shrink-0" />

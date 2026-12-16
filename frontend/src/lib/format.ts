@@ -1,7 +1,49 @@
+const RAW_URL_RESERVED_ROUTES = new Set([
+  "watch",
+  "shorts",
+  "reel",
+  "reels",
+  "p",
+  "tv",
+  "status",
+  "share",
+  "video",
+  "track",
+  "album",
+  "playlist",
+  "embed",
+  "clip",
+  "s",
+  "v",
+]);
+
+function summarizeRawUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.replace(/^(www\.|m\.)/i, "");
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (parts.length === 0) return host;
+    const first = parts[0].toLowerCase();
+    if (!RAW_URL_RESERVED_ROUTES.has(first) && parts[0].length <= 32) {
+      const handle = parts[0].startsWith("@") ? parts[0] : `@${parts[0]}`;
+      return `${host} · ${handle}`;
+    }
+    const summaryPath = parts.slice(0, 2).join("/");
+    return `${host}/${summaryPath.slice(0, 28)}`;
+  } catch {
+    return rawUrl.replace(/^https?:\/\/(www\.)?/i, "").slice(0, 40);
+  }
+}
+
 export function cleanMediaTitle(raw: string | null | undefined): string {
   const s = (raw || "").trim();
+  if (!s) return "";
   const cleaned = s.replace(/\s*-\s*https?:\/\/\S+$/i, "").trim();
-  return cleaned || s;
+  const candidate = cleaned || s;
+  if (/^https?:\/\//i.test(candidate)) {
+    return summarizeRawUrl(candidate);
+  }
+  return candidate;
 }
 
 export function fmtToman(amount: number, lang: "fa" | "en" = "fa"): string {
