@@ -273,18 +273,18 @@ export function AccountSection({
             <button
               type="button"
               onClick={() => copyText(`${t("referral_share_text")}\n${referral.invite_link}`, t("referral_copied"))}
-              class="btn-secondary rounded-full flex items-center justify-center gap-1.5 text-[11px]"
+              class="btn-secondary rounded-full py-2.5 px-2 flex items-center justify-center gap-1 text-[10.5px] whitespace-nowrap min-w-0"
             >
-              <Copy size={13} />
-              <span>{t("referral_ready_text")}</span>
+              <Copy size={12} class="shrink-0" />
+              <span class="truncate">{t("referral_ready_text")}</span>
             </button>
             <button
               type="button"
               onClick={shareReferralLink}
-              class="btn-teal-action rounded-full py-2.5 px-3 font-extrabold flex items-center justify-center gap-1.5 text-[11px]"
+              class="btn-teal-action rounded-full py-2.5 px-2 font-extrabold flex items-center justify-center gap-1 text-[10.5px] whitespace-nowrap min-w-0"
             >
-              <Share2 size={13} />
-              <span>{t("referral_share")}</span>
+              <Share2 size={12} class="shrink-0" />
+              <span class="truncate">{t("referral_share")}</span>
             </button>
           </div>
 

@@ -234,9 +234,17 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 </div>
 
                 {(p.allow_private_ig || p.priority_queue) && (
-                  <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                    {p.allow_private_ig && <span class="px-2.5 py-0.5 rounded-full badge-ig">IG Private</span>}
-                    {p.priority_queue && <span class="px-2.5 py-0.5 rounded-full badge-warning">VIP Queue</span>}
+                  <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
+                    {p.allow_private_ig && (
+                      <span class="px-2.5 py-1 rounded-xl badge-ig text-center truncate">
+                        IG Private
+                      </span>
+                    )}
+                    {p.priority_queue && (
+                      <span class="px-2.5 py-1 rounded-xl badge-warning text-center truncate">
+                        VIP Queue
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -252,15 +260,15 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
             );
           })}
 
-          {/* Coupon Input Row + Apply Pill (Screenshot 3 style) */}
+          {/* Coupon Input Row + Apply Pill */}
           <div class="glass-card rounded-3xl p-3 flex items-center gap-2">
             <input
               type="text"
-              dir="ltr"
+              dir={couponInput ? "ltr" : undefined}
               value={couponInput}
               onInput={(e) => setCouponInput((e.target as HTMLInputElement).value)}
               placeholder={t("shop_coupon_ph")}
-              class="input-base rounded-2xl flex-1 font-mono text-xs"
+              class="input-base rounded-2xl flex-1 font-mono text-xs text-start"
             />
             <button
               type="button"

@@ -22,7 +22,7 @@ export function BottomNav({ active, lang, wheelReady = false, onSelect }: Props)
   ];
 
   return (
-    <nav class="fixed bottom-3 inset-x-3 z-40 max-w-lg mx-auto ios-glass-pill px-2 py-1.5">
+    <nav class="app-bottom-nav fixed bottom-3 inset-x-3 z-40 max-w-lg mx-auto ios-glass-pill px-2 py-1.5">
       <div class="nav-grid-5">
         {items.map((item) => {
           const Icon = item.icon;
@@ -35,7 +35,7 @@ export function BottomNav({ active, lang, wheelReady = false, onSelect }: Props)
                 hapticImpact("light");
                 onSelect(item.id);
               }}
-              class={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
+              class={`app-bottom-nav-btn relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
                 isActive
                   ? "ios-segment-active text-[var(--accent)] font-bold"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

@@ -284,8 +284,8 @@ export function App() {
 
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
-      {/* Fixed-position Header: Profile ALWAYS Left, Actions ALWAYS Right (both FA & EN) */}
-      <header dir="ltr" class="flex items-center justify-between mb-3.5 px-0.5 gap-2">
+      {/* Header: Liquid Glass floating capsules vs Classic docked bar */}
+      <header dir="ltr" class="app-header flex items-center justify-between mb-3.5 px-0.5 gap-2">
         <button
           type="button"
           onClick={() => {
@@ -293,7 +293,7 @@ export function App() {
             setAccountSection("account");
             setTab("account");
           }}
-          class="ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
+          class="app-header-profile ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
         >
           {photoUrl ? (
             <img src={photoUrl} alt={displayName} class="w-7 h-7 rounded-full object-cover shrink-0" />
@@ -311,7 +311,7 @@ export function App() {
           <ChevronDown size={13} class="text-[var(--text-secondary)] shrink-0" />
         </button>
 
-        <div class="ios-glass-pill px-1.5 py-1 flex items-center gap-0.5 shrink-0">
+        <div class="app-header-actions ios-glass-pill px-1.5 py-1 flex items-center gap-0.5 shrink-0">
           <button
             type="button"
             onClick={() => {

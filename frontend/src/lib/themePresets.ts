@@ -37,9 +37,9 @@ export const THEME_SKINS: readonly PresetOption<SkinId>[] = [
 ];
 
 export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [
-  { id: "glass", label_fa: "شیشه‌ای", label_en: "Glass Blur" },
-  { id: "solid", className: "card-solid", label_fa: "تخت سریع", label_en: "Crisp Solid" },
-  { id: "outline", className: "card-outline", label_fa: "حاشیه نئون", label_en: "Neon Border" },
+  { id: "glass", label_fa: "شیشه‌ای (Glass)", label_en: "Liquid Glass" },
+  { id: "solid", className: "card-solid", label_fa: "کلاسیک", label_en: "Classic" },
+  { id: "outline", className: "card-outline", label_fa: "نئون", label_en: "Neon" },
 ];
 
 export const FONT_OPTIONS: readonly PresetOption<FontId>[] = [

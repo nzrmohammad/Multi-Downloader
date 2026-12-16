@@ -274,7 +274,7 @@ const FA = {
   account_personalize_header: "تنظیمات و شخصی‌سازی",
   appearance_sub_short: "رنگ اصلی، استایل شیشه‌ای، چیدمان و فونت",
   presets_sub_short: "کیفیت خودکار، پاکسازی کپشن و متادیتا",
-  referral_ready_text: "متن تبلیغاتی آماده",
+  referral_ready_text: "کپی متن دعوت",
   referral_important_note: "نکته مهم: پاداش دعوت پس از پیوستن و اولین استفاده دوستتان به صورت خودکار به حساب شما اضافه می‌شود.",
   setting_telegram_id: "شناسه عددی تلگرام",
   setting_ref_code: "کد معرف شما",
