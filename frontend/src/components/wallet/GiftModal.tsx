@@ -10,10 +10,9 @@ import {
   Package,
   Sparkles,
   Users,
-  X,
   Zap,
 } from "lucide-preact";
-import { IosTile } from "../IosTile";
+import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { fmtJalaliDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
@@ -142,35 +141,15 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      class="fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto anim-pop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
-      }}
+    <SheetModal
+      open={open}
+      onClose={onClose}
+      title={t("gift_modal_title")}
+      subtitle={t("gift_modal_sub")}
+      icon={Gift}
+      iconColor="pink"
+      busy={busy}
     >
-      <div class="w-full max-w-[420px] max-h-[90vh] overflow-y-auto no-scrollbar remna-sheet p-4 sm:p-5 my-auto space-y-3.5">
-        <div class="remna-sheet-handle" />
-
-        {/* Header */}
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <IosTile color="pink" icon={Gift} size={17} />
-            <div class="min-w-0">
-              <div class="font-extrabold text-sm">{t("gift_modal_title")}</div>
-              <div class="text-[11px] text-[var(--text-secondary)] truncate">{t("gift_modal_sub")}</div>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0"
-          >
-            <X size={15} />
-          </button>
-        </div>
 
         {/* New Gift / History 2-pill bar */}
         <div class="inset-box p-1 rounded-2xl grid grid-cols-2 gap-1.5">
@@ -552,7 +531,6 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
             )}
           </div>
         )}
-      </div>
-    </div>
+    </SheetModal>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
-import { Award, Crown, Share2, Sparkles, Store, Users, Wallet, X, Zap } from "lucide-preact";
+import { Award, Crown, Share2, Sparkles, Store, Users, Wallet, Zap } from "lucide-preact";
 import { IosTile } from "../components/IosTile";
+import { SheetModal } from "../components/SheetModal";
 import { api } from "../lib/api";
 import { fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
@@ -301,32 +302,18 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
       )}
 
       {/* Checkout Modal (Includes Wallet Pay + Pay-for-Me Friend Link like Remnabot) */}
-      {checkoutPlan && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          class="fixed inset-0 z-50 modal-backdrop-blur flex items-center justify-center p-3 anim-pop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !busy) setCheckoutPlan(null);
-          }}
-        >
-          <div class="relative w-full max-w-[380px] glass-card rounded-3xl p-5 shadow-2xl border border-[var(--border-subtle)] space-y-3.5">
-            <div class="flex items-center justify-between">
-              <div class="font-extrabold text-sm flex items-center gap-2">
-                <IosTile color="indigo" icon={Crown} size={14} />
-                <span>{t("checkout_title")}</span>
-              </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setCheckoutPlan(null)}
-                class="p-1.5 rounded-full badge-muted"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <div class="inset-box p-3.5 space-y-2">
+      <SheetModal
+        open={Boolean(checkoutPlan)}
+        onClose={() => setCheckoutPlan(null)}
+        title={t("checkout_title")}
+        icon={Crown}
+        iconColor="indigo"
+        busy={busy}
+        maxWidthClass="max-w-[390px]"
+      >
+        {checkoutPlan && (
+          <>
+            <div class="inset-box p-3.5 rounded-2xl space-y-2">
               <div dir="ltr" class="flex items-center justify-between gap-2">
                 <span class="font-extrabold text-sm">{checkoutPlan.name_en || checkoutPlan.name_fa}</span>
                 <span dir="rtl" class="font-extrabold text-sm text-[var(--accent)]">
@@ -352,7 +339,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               value={couponCode}
               onInput={(e) => setCouponCode((e.target as HTMLInputElement).value)}
               placeholder={t("coupon_ph")}
-              class="input-base text-center font-mono"
+              class="input-base rounded-2xl text-center font-mono"
             />
 
             <div class="space-y-2">
@@ -375,9 +362,9 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 <span>{t("checkout_friend_btn")}</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </SheetModal>
     </div>
   );
 }

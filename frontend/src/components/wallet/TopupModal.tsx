@@ -8,9 +8,9 @@ import {
   CreditCard,
   Star,
   Wallet as WalletIcon,
-  X,
   Zap,
 } from "lucide-preact";
+import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
@@ -123,35 +123,15 @@ export function TopupModal({ open, me, lang, onClose, onReloadMe, onNotify }: Pr
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      class="fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto anim-pop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
-      }}
+    <SheetModal
+      open={open}
+      onClose={onClose}
+      title={t("topup_modal_title_full")}
+      badgeText={t("topup_modal_badge")}
+      icon={WalletIcon}
+      iconColor="green"
+      busy={busy}
     >
-      <div class="w-full max-w-[420px] max-h-[90vh] overflow-y-auto no-scrollbar remna-sheet p-4 sm:p-5 my-auto space-y-3.5">
-        <div class="remna-sheet-handle" />
-
-        {/* Header */}
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent)] mb-0.5">
-              <WalletIcon size={13} class="text-status-success" />
-              <span>{t("topup_modal_badge")}</span>
-            </div>
-            <div class="font-extrabold text-sm sm:text-base">{t("topup_modal_title_full")}</div>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0"
-          >
-            <X size={15} />
-          </button>
-        </div>
 
         {/* Warning Notice Banner */}
         <div class="notice-warning-box px-3 py-2.5 space-y-1.5">
@@ -387,7 +367,6 @@ export function TopupModal({ open, me, lang, onClose, onReloadMe, onNotify }: Pr
             )}
           </div>
         )}
-      </div>
-    </div>
+    </SheetModal>
   );
 }

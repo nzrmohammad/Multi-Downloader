@@ -6,6 +6,8 @@ import { IosTile, type IosTileColor } from "./IosTile";
 interface Props {
   title: string;
   subtitle?: string;
+  badge?: string;
+  badgeTone?: "muted" | "accent" | "success" | "warning";
   color: IosTileColor;
   icon: LucideIcon;
   open: boolean;
@@ -13,7 +15,24 @@ interface Props {
   children: ComponentChildren;
 }
 
-export function AccordionGroup({ title, subtitle, color, icon, open, onToggle, children }: Props) {
+const BADGE_CLASS: Record<NonNullable<Props["badgeTone"]>, string> = {
+  muted: "badge-muted",
+  accent: "badge-accent",
+  success: "badge-success",
+  warning: "badge-warning",
+};
+
+export function AccordionGroup({
+  title,
+  subtitle,
+  badge,
+  badgeTone = "muted",
+  color,
+  icon,
+  open,
+  onToggle,
+  children,
+}: Props) {
   return (
     <div class="glass-card rounded-[22px] overflow-hidden transition-all">
       <button
@@ -22,24 +41,31 @@ export function AccordionGroup({ title, subtitle, color, icon, open, onToggle, c
           hapticImpact("light");
           onToggle();
         }}
-        class="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-start"
+        class="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-start"
       >
-        <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
           <IosTile color={color} icon={icon} size={17} />
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <div class="font-bold text-[13px] leading-tight truncate">{title}</div>
             {subtitle && (
               <div class="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">{subtitle}</div>
             )}
           </div>
         </div>
-        <ChevronDown
-          size={16}
-          class={`text-[var(--text-secondary)] shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-        />
+        <div class="flex items-center gap-2 shrink-0">
+          {badge && (
+            <span class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${BADGE_CLASS[badgeTone]}`}>
+              {badge}
+            </span>
+          )}
+          <ChevronDown
+            size={16}
+            class={`text-[var(--text-secondary)] shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          />
+        </div>
       </button>
       {open && (
-        <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--border-subtle)] space-y-2.5 anim-pop">
+        <div class="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-subtle)] space-y-2.5 anim-pop">
           {children}
         </div>
       )}
