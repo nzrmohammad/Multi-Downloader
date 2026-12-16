@@ -408,10 +408,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                               </span>
                             )}
                             <div
-                              class={`w-full rounded-t-full transition-all ${
-                                pt.count === 0 && !isSelected ? "opacity-25" : isSelected ? "ring-2 ring-[var(--accent)]" : ""
+                              class={`w-full max-w-[26px] mx-auto rounded-t-xl transition-all ${
+                                pt.count === 0 && !isSelected ? "opacity-25" : isSelected ? "ring-2 ring-offset-1 ring-offset-[var(--bg-card)] ring-[var(--accent)]" : ""
                               }`}
-                              style={{ height: `${hPct}%`, backgroundColor: isSelected ? "var(--status-warning)" : "var(--accent)" }}
+                              style={{
+                                height: `${hPct}%`,
+                                background: isSelected
+                                  ? "var(--status-warning)"
+                                  : "linear-gradient(180deg, var(--accent) 0%, var(--accent-soft) 100%)",
+                              }}
                             />
                           </div>
                           <span class="text-[8.5px] text-[var(--text-secondary)] truncate max-w-full tabular-nums">

@@ -28,9 +28,10 @@ import { DashboardQueueAndMixes } from "../components/home/DashboardQueueAndMixe
 import { DashboardQuotaCard } from "../components/home/DashboardQuotaCard";
 import { HappyHourBanner } from "../components/HappyHourBanner";
 import { formatCountdown } from "../components/LuckyWheelModal";
+import { SheetModal } from "../components/SheetModal";
 import { IosToggleRow } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
-import { cleanMediaTitle, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
+import { cleanMediaTitle, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type {
@@ -707,61 +708,67 @@ export function HomePage({
         </div>
       )}
 
-      {/* Analyzed Media Preview Hero + Playlist Batch + Trim/Compress */}
-      {preview && (
-        <div class="relative overflow-hidden glass-card rounded-3xl p-4 space-y-4 border border-[var(--border-subtle)] shadow-xl anim-pop">
-          {preview.thumbnail_url && (
-            <div
-              class="pointer-events-none absolute -inset-4 bg-cover bg-center opacity-15 blur-2xl scale-110"
-              style={{ backgroundImage: `url(${preview.thumbnail_url})` }}
-            />
-          )}
-          <div dir="ltr" class="relative flex gap-3 items-center">
-            {preview.thumbnail_url ? (
-              <img
-                src={preview.thumbnail_url}
-                alt={cleanMediaTitle(preview.title)}
-                class="w-14 h-14 rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow"
-              />
-            ) : preview.platform === "instagram" ? (
-              <div class="w-14 h-14 rounded-2xl ig-logo-tile shrink-0 flex items-center justify-center shadow-md">
-                <Instagram size={28} strokeWidth={2.1} />
+      {/* Analyzed Media Preview Sheet Modal */}
+      <SheetModal
+        open={Boolean(preview)}
+        onClose={() => setPreview(null)}
+        title={preview?.display_name || ""}
+        subtitle={preview?.author || undefined}
+        badgeText={preview?.duration_sec ? fmtDuration(preview.duration_sec) : undefined}
+        icon={
+          preview?.platform === "instagram"
+            ? Instagram
+            : preview?.platform === "youtube" || preview?.platform === "ytmusic"
+              ? Youtube
+              : preview?.platform === "telegram"
+                ? Send
+                : preview && ["spotify", "soundcloud", "apple_music", "radiojavan"].includes(preview.platform)
+                  ? Music2
+                  : Film
+        }
+        iconColor={preview?.platform === "instagram" ? "pink" : "blue"}
+        busy={submitting}
+        maxWidthClass="max-w-[440px]"
+      >
+        {preview && (
+          <div class="space-y-3.5">
+            <div dir="ltr" class="inset-box p-3 rounded-2xl flex gap-3 items-center">
+              {preview.thumbnail_url ? (
+                <img
+                  src={preview.thumbnail_url}
+                  alt={cleanMediaTitle(preview.title)}
+                  class="w-12 h-12 rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow-sm"
+                />
+              ) : preview.platform === "instagram" ? (
+                <div class="w-12 h-12 rounded-2xl ig-logo-tile shrink-0 flex items-center justify-center shadow-sm">
+                  <Instagram size={24} strokeWidth={2.1} />
+                </div>
+              ) : (
+                <div
+                  class="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center text-[var(--text-on-accent)] shadow-sm"
+                  style={{ backgroundColor: preview.accent_color || "var(--accent)" }}
+                >
+                  {preview.platform === "youtube" || preview.platform === "ytmusic" ? (
+                    <Youtube size={22} />
+                  ) : preview.platform === "telegram" ? (
+                    <Send size={20} />
+                  ) : ["spotify", "soundcloud", "apple_music", "radiojavan"].includes(preview.platform) ? (
+                    <Music2 size={22} />
+                  ) : (
+                    <Film size={22} />
+                  )}
+                </div>
+              )}
+              <div class="min-w-0 flex-1 text-left">
+                <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
+                  <span class="font-bold text-[var(--accent)]">{preview.display_name}</span>
+                  {preview.duration_sec && <span class="tabular-nums">• {fmtDuration(preview.duration_sec)}</span>}
+                </div>
+                <h3 dir="auto" class="font-bold text-xs sm:text-sm truncate mt-0.5 text-left">
+                  {cleanMediaTitle(preview.title)}
+                </h3>
               </div>
-            ) : (
-              <div
-                class="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center text-[var(--text-on-accent)] shadow-md"
-                style={{ backgroundColor: preview.accent_color || "var(--accent)" }}
-              >
-                {preview.platform === "youtube" || preview.platform === "ytmusic" ? (
-                  <Youtube size={26} />
-                ) : preview.platform === "telegram" ? (
-                  <Send size={22} />
-                ) : ["spotify", "soundcloud", "apple_music", "radiojavan"].includes(preview.platform) ? (
-                  <Music2 size={24} />
-                ) : (
-                  <Film size={24} />
-                )}
-              </div>
-            )}
-            <div class="min-w-0 flex-1 text-left">
-              <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
-                <span class="font-bold text-[var(--accent)]">{preview.display_name}</span>
-                {preview.duration_sec && <span class="tabular-nums">• {fmtDuration(preview.duration_sec)}</span>}
-              </div>
-              <h3 dir="auto" class="font-bold text-sm truncate mt-0.5 text-left">
-                {cleanMediaTitle(preview.title)}
-              </h3>
-              {preview.author && <p class="text-xs text-[var(--text-secondary)] truncate">{preview.author}</p>}
             </div>
-            <button
-              type="button"
-              onClick={() => setPreview(null)}
-              aria-label="Close Preview"
-              class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 self-start"
-            >
-              <X size={14} />
-            </button>
-          </div>
 
           {/* Playlist Track Selector */}
           {preview.entries && preview.entries.length > 0 && (
@@ -852,10 +859,10 @@ export function HomePage({
             </div>
           </div>
 
-          {/* Format Conversion */}
+          {/* Format Conversion: Crisp 4-Column Grid */}
           <div class="space-y-1.5">
             <div class="text-xs font-semibold text-[var(--text-secondary)]">{t("select_format")}</div>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="grid grid-cols-4 gap-1.5">
               {preview.formats.map((f) => {
                 const active = selectedFormat === f;
                 return (
@@ -866,13 +873,14 @@ export function HomePage({
                       hapticImpact("light");
                       setSelectedFormat(f);
                     }}
-                    class={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                    title={FORMAT_LABELS[f] || f}
+                    class={`px-1.5 py-2 rounded-2xl text-[10.5px] font-bold text-center truncate transition ${
                       active
                         ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm"
                         : "inset-box text-[var(--text-secondary)]"
                     }`}
                   >
-                    {FORMAT_LABELS[f] || f}
+                    {COMPACT_FORMAT_LABELS[f] || FORMAT_LABELS[f] || f}
                   </button>
                 );
               })}
@@ -934,8 +942,9 @@ export function HomePage({
               <span>{t("download_start_btn")}</span>
             </button>
           )}
-        </div>
-      )}
+          </div>
+        )}
+      </SheetModal>
 
       <DashboardQueueAndMixes
         lang={lang}

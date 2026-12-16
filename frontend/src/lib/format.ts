@@ -172,3 +172,20 @@ export const FORMAT_LABELS: Record<string, string> = {
   pdf: "فایل PDF",
   zip: "بسته ZIP",
 };
+
+export const COMPACT_FORMAT_LABELS: Record<string, string> = {
+  original: "اصلی",
+  mp4: "MP4",
+  mp3: "MP3",
+  m4a: "M4A",
+  flac: "FLAC",
+  voice: "ویس",
+  video_note: "ویدیو دایره",
+  webm_sticker: "استیکر",
+  sticker_pack: "پک استیکر",
+  gif: "GIF",
+  storyboard: "پوستر ۳×۳",
+  thumbnail: "کاور/عکس",
+  pdf: "PDF",
+  zip: "ZIP",
+};
