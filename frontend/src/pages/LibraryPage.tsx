@@ -33,6 +33,7 @@ import { api } from "../lib/api";
 import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
+import type { BadgeSideId } from "../lib/themePresets";
 import type {
   DownloadJobItem,
   LibraryCollectionItem,
@@ -47,13 +48,14 @@ interface Props {
   jobs: DownloadJobItem[];
   providers: ProviderItem[];
   lang: Lang;
+  badgeSide?: BadgeSideId;
   onRefresh: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
 const AUDIO_FORMATS = new Set(["mp3", "m4a", "flac", "voice"]);
 
-export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNotify }: Props) {
+export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "auto", onRefresh, onNotify }: Props) {
   const t = createT(lang);
   const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
@@ -967,30 +969,28 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             const matchedProv = providers.find((p) => p.platform_id === job.platform);
             const platformBadgeLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
             const platformColor = matchedProv?.accent_color || "var(--accent)";
+            const ribbonCls = badgeSide === "left" ? "shop-ribbon-left" : "shop-ribbon-right";
             return (
-              <div key={job.job_uid} class="glass-card rounded-3xl p-3.5 space-y-2.5">
-                {/* Top Row: Platform Badge + Title on Right (RTL start), 56px Thumbnail on Left */}
+              <div key={job.job_uid} class="relative overflow-hidden glass-card rounded-3xl p-3.5 pt-7 space-y-2.5">
+                {/* Flush Corner Platform Ribbon Badge */}
+                <div
+                  dir="ltr"
+                  class={`${ribbonCls} z-10 shadow-sm`}
+                  style={{ backgroundColor: platformColor }}
+                >
+                  <PlatformBrandTile
+                    platform={job.platform}
+                    accentColor={platformColor}
+                    sizeClass="w-3.5 h-3.5"
+                    radiusClass="rounded-full"
+                    iconSize={9}
+                  />
+                  <span>{platformBadgeLabel}</span>
+                </div>
+
+                {/* Card Body: Info on Right (RTL start), 56px Thumbnail on Left */}
                 <div dir="rtl" class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1 space-y-1.5 text-start">
-                    <div class="flex items-center justify-between gap-2">
-                      <span
-                        dir="ltr"
-                        class="inline-flex items-center gap-1.5 ps-1 pe-2.5 py-0.5 rounded-full text-[10.5px] font-bold border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-primary)] max-w-full"
-                      >
-                        <PlatformBrandTile
-                          platform={job.platform}
-                          accentColor={platformColor}
-                          sizeClass="w-4 h-4"
-                          radiusClass="rounded-full"
-                          iconSize={9}
-                        />
-                        <span class="truncate">{platformBadgeLabel}</span>
-                      </span>
-                      <span class="text-[10px] text-[var(--text-secondary)] tabular-nums shrink-0">
-                        {fmtJalaliDate(job.created_at, lang)}
-                      </span>
-                    </div>
-
                     <div dir="auto" class="font-bold text-xs leading-snug truncate">
                       {cleanTitle}
                     </div>
@@ -1003,17 +1003,31 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                           <span dir="ltr">{fmtBytes(job.file_size_bytes)}</span>
                         </>
                       )}
+                      <span>·</span>
+                      <span>{fmtJalaliDate(job.created_at, lang)}</span>
                     </div>
 
-                    {job.tags && job.tags.length > 0 && (
-                      <div class="flex flex-wrap gap-1 pt-0.5">
-                        {job.tags.slice(0, 3).map((tg) => {
+                    {(job.status === "failed" || (job.tags && job.tags.length > 0)) && (
+                      <div dir="ltr" class="flex items-center justify-start gap-1.5 flex-wrap pt-0.5">
+                        {job.status === "failed" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              hapticImpact("light");
+                              setErrorJob(job);
+                            }}
+                            class="inline-flex items-center gap-1 text-[10.5px] badge-danger rounded-full px-2.5 py-0.5 font-bold transition active:scale-[0.98]"
+                          >
+                            <AlertTriangle size={11} class="shrink-0" />
+                            <span>{job.error_message || "Error"}</span>
+                          </button>
+                        )}
+                        {(job.tags || []).slice(0, 3).map((tg) => {
                           const label = tg.startsWith("#") ? tg : `#${tg}`;
                           return (
                             <button
                               key={tg}
                               type="button"
-                              dir="ltr"
                               onClick={() => setSearchQuery(tg)}
                               class="text-[10px] px-2 py-0.5 rounded-full badge-muted font-semibold"
                             >
@@ -1022,20 +1036,6 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                           );
                         })}
                       </div>
-                    )}
-
-                    {job.status === "failed" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          hapticImpact("light");
-                          setErrorJob(job);
-                        }}
-                        class="inline-flex items-center gap-1.5 text-[10.5px] badge-danger rounded-full px-2.5 py-0.5 font-bold transition active:scale-[0.98]"
-                      >
-                        <AlertTriangle size={11} class="shrink-0" />
-                        <span dir="ltr">{job.error_message || "Error"}</span>
-                      </button>
                     )}
                     {job.status === "cancelled" && (
                       <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
@@ -1170,8 +1170,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div dir="ltr" class="text-xs font-bold leading-relaxed break-words">
-                {errorJob.error_message || "Error"}
+              <div dir="ltr" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger leading-relaxed break-words">
+                <AlertTriangle size={14} class="shrink-0" />
+                <span>{errorJob.error_message || "Error"}</span>
               </div>
               {me?.is_admin && errorJob.admin_error && (
                 <details class="inset-box rounded-xl p-2 text-[10.5px]">

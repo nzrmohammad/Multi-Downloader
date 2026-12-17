@@ -425,6 +425,7 @@ html.reduce-motion .avatar-orbit-ring,
 html.reduce-motion .avatar-lightbox-float,
 html.reduce-motion .avatar-card-sheen::after,
 html.reduce-motion .shop-ribbon-left::after,
+html.reduce-motion .shop-ribbon-right::after,
 html.reduce-motion .progress-shimmer::after {
   animation: none;
 }
@@ -834,12 +835,11 @@ body {
     align-items: center;
   }
 
-  .shop-ribbon-left {
+  .shop-ribbon-left,
+  .shop-ribbon-right {
     position: absolute;
     top: 0;
-    left: 0;
     padding: 0.25rem 0.75rem;
-    border-bottom-right-radius: 1rem;
     font-size: 0.65rem;
     font-weight: 800;
     color: var(--text-on-accent);
@@ -849,7 +849,18 @@ body {
     overflow: hidden;
   }
 
-  .shop-ribbon-left::after {
+  .shop-ribbon-left {
+    left: 0;
+    border-bottom-right-radius: 1rem;
+  }
+
+  .shop-ribbon-right {
+    right: 0;
+    border-bottom-left-radius: 1rem;
+  }
+
+  .shop-ribbon-left::after,
+  .shop-ribbon-right::after {
     content: "";
     position: absolute;
     inset: 0;

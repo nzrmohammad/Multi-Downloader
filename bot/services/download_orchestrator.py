@@ -141,6 +141,7 @@ async def run_with_resilience[T](
 
     proxy_hops = 0
     ig_switched = False
+    tried_direct = False
     while True:
         if ctx.proxy_url:
             tried_proxies.add(ctx.proxy_url)
@@ -191,6 +192,15 @@ async def run_with_resilience[T](
                     if on_retry is not None:
                         await on_retry(15, "rotating_proxy")
                     continue
+
+            if is_ip_block_error(err_str) and ctx.proxy_url is not None and not tried_direct:
+                if ctx.proxy_url:
+                    await report_proxy_outcome(session, ctx.proxy_url, success=False, error_msg=err_str)
+                ctx.proxy_url = None
+                tried_direct = True
+                if on_retry is not None:
+                    await on_retry(18, "rotating_proxy")
+                continue
 
             if ig_mgr is not None and ig_session_id is not None and is_auth_or_session_error(err_str):
                 await ig_mgr.report_failure(ig_session_id, err_str)

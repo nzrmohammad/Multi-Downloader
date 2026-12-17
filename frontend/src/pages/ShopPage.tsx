@@ -31,6 +31,7 @@ import { api } from "../lib/api";
 import { fmtMbLimit, fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
+import type { BadgeSideId } from "../lib/themePresets";
 import type { AddonPackItem, MePayload, PlanItem } from "../types";
 
 type ShopTab = "plans" | "addons" | "team";
@@ -38,11 +39,12 @@ type ShopTab = "plans" | "addons" | "team";
 interface Props {
   me: MePayload;
   lang: Lang;
+  badgeSide?: BadgeSideId;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
+export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }: Props) {
   const t = createT(lang);
   const [tab, setTab] = useState<ShopTab>("plans");
   const [couponInput, setCouponInput] = useState("");
@@ -333,9 +335,12 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   isFeatured ? "remna-plan-featured" : "remna-plan-card"
                 }`}
               >
-                {/* Restored Top-Left Corner Ribbon Badge */}
                 {ribbon && (
-                  <div class={`shop-ribbon-left z-10 ${hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"}`}>
+                  <div
+                    class={`${
+                      badgeSide === "right" ? "shop-ribbon-right" : "shop-ribbon-left"
+                    } z-10 ${hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"}`}
+                  >
                     {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
                     <span>{ribbon}</span>
                   </div>

@@ -101,7 +101,10 @@ export function SheetModal({
                 )}
                 <div dir="auto" class="font-bold text-[13.5px] leading-snug truncate">{title}</div>
                 {subtitle && (
-                  <div class={`text-[11px] text-[var(--text-secondary)] truncate ${headerLtr ? "text-left" : "text-start"}`}>
+                  <div
+                    style={{ unicodeBidi: "plaintext" }}
+                    class={`text-[11px] text-[var(--text-secondary)] truncate ${headerLtr ? "text-left" : "text-start"}`}
+                  >
                     {subtitle}
                   </div>
                 )}

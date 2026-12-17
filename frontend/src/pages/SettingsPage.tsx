@@ -12,6 +12,7 @@ import { createT, type Lang } from "../lib/i18n";
 import { getTelegramUserPhoto, hapticImpact } from "../lib/telegram";
 import {
   ACCENT_SWATCHES,
+  type BadgeSideId,
   type CardStyleId,
   type FontId,
   type GlassLevelId,
@@ -79,6 +80,7 @@ interface Props {
   walletCardColor: WalletCardColorId;
   quotaStyle: QuotaStyleId;
   quotaMode: QuotaModeId;
+  badgeSide: BadgeSideId;
   onChangeLanguage: (next: Lang) => void;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
@@ -92,6 +94,7 @@ interface Props {
   onChangeWalletCardColor: (color: WalletCardColorId) => void;
   onChangeQuotaStyle: (style: QuotaStyleId) => void;
   onChangeQuotaMode: (mode: QuotaModeId) => void;
+  onChangeBadgeSide: (side: BadgeSideId) => void;
   onResetAppearance?: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;

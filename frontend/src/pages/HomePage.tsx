@@ -849,8 +849,9 @@ export function HomePage({
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div dir="ltr" class="text-xs font-bold leading-relaxed break-words text-[var(--text-primary)]">
-                {lastAnalyzeError}
+              <div dir="ltr" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger">
+                <AlertTriangle size={14} class="shrink-0" />
+                <span>{lastAnalyzeError}</span>
               </div>
               {me.is_admin && lastAdminAnalyzeError && (
                 <details class="inset-box rounded-xl p-2 text-[10.5px]">
@@ -1306,11 +1307,9 @@ export function HomePage({
 
               {st === "failed" ? (
                 <div class="notice-danger-box p-3.5 space-y-2">
-                  <div class="flex items-center justify-between gap-2 text-xs font-bold text-status-danger">
-                    <span class="inline-flex items-center gap-1.5">
-                      <AlertTriangle size={14} />
-                      <span>{trackedJob?.error_message || "Error"}</span>
-                    </span>
+                  <div dir="ltr" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger">
+                    <AlertTriangle size={14} class="shrink-0" />
+                    <span>{trackedJob?.error_message || "Error"}</span>
                   </div>
                   {me.is_admin && trackedJob?.admin_error && (
                     <details class="inset-box rounded-xl p-2 text-[10.5px]">

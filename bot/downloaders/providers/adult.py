@@ -151,8 +151,22 @@ async def _extract_adult_html_data(
             fv = json.loads(fv_match.group(1))
             title = title or fv.get("video_title")
             thumb = thumb or fv.get("image_url")
+            raw_defs = [d for d in (fv.get("mediaDefinitions") or []) if isinstance(d, dict) and d.get("videoUrl")]
+            resolved_defs: list[dict] = []
+            for item in raw_defs:
+                vurl = str(item.get("videoUrl") or "")
+                if "get_media" in vurl and is_safe_public_url(urljoin(fetched_url, vurl)):
+                    try:
+                        gm_body = await _fetch_adult_page_html(urljoin(fetched_url, vurl), proxy_url=proxy_url)
+                        gm_list = json.loads(gm_body)
+                        if isinstance(gm_list, list):
+                            resolved_defs.extend(g for g in gm_list if isinstance(g, dict) and g.get("videoUrl"))
+                            continue
+                    except Exception:
+                        pass
+                resolved_defs.append(item)
             defs = sorted(
-                (d for d in (fv.get("mediaDefinitions") or []) if isinstance(d, dict) and d.get("videoUrl")),
+                resolved_defs,
                 key=lambda d: int(d.get("quality") or 0) if str(d.get("quality") or "").isdigit() else 0,
                 reverse=True,
             )

@@ -4,6 +4,7 @@ import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
 import {
   ACCENT_SWATCHES,
+  BADGE_SIDES,
   CARD_STYLES,
   FONT_OPTIONS,
   GLASS_LEVELS,
@@ -12,6 +13,7 @@ import {
   TEXT_SCALES,
   THEME_SKINS,
   WALLET_CARD_COLORS,
+  type BadgeSideId,
   type CardStyleId,
   type FontId,
   type GlassLevelId,
@@ -41,6 +43,7 @@ interface Props {
   walletCardColor: WalletCardColorId;
   quotaStyle: QuotaStyleId;
   quotaMode: QuotaModeId;
+  badgeSide: BadgeSideId;
   onChangeLanguage: (next: Lang) => void;
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
@@ -54,6 +57,7 @@ interface Props {
   onChangeWalletCardColor: (color: WalletCardColorId) => void;
   onChangeQuotaStyle: (style: QuotaStyleId) => void;
   onChangeQuotaMode: (mode: QuotaModeId) => void;
+  onChangeBadgeSide: (side: BadgeSideId) => void;
   onResetAppearance?: () => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -76,6 +80,7 @@ export function AppearanceSection(props: Props) {
     walletCardColor,
     quotaStyle,
     quotaMode,
+    badgeSide,
     onChangeLanguage,
     onToggleTheme,
     onChangeAccent,
@@ -89,6 +94,7 @@ export function AppearanceSection(props: Props) {
     onChangeWalletCardColor,
     onChangeQuotaStyle,
     onChangeQuotaMode,
+    onChangeBadgeSide,
     onResetAppearance,
     onNotify,
   } = props;
@@ -264,6 +270,11 @@ export function AppearanceSection(props: Props) {
           <div class="pt-3 space-y-2">
             <div class="text-xs font-bold">{t("quota_mode_label")}</div>
             <SegmentedBar value={quotaMode} onChange={onChangeQuotaMode} options={labelOf(QUOTA_MODES)} />
+          </div>
+
+          <div class="pt-3 space-y-2">
+            <div class="text-xs font-bold">{t("badge_side_label")}</div>
+            <SegmentedBar value={badgeSide} onChange={onChangeBadgeSide} options={labelOf(BADGE_SIDES)} />
           </div>
         </div>
       </AccordionGroup>

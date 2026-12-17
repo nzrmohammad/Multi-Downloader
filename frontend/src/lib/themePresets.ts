@@ -118,6 +118,7 @@ export type TextScaleId = "sm" | "md" | "lg";
 export type WalletCardColorId = "indigo" | "obsidian" | "emerald" | "ocean" | "amber" | "crimson";
 export type QuotaStyleId = "ring" | "compact";
 export type QuotaModeId = "remaining" | "used";
+export type BadgeSideId = "auto" | "left" | "right";
 
 export interface PresetOption<T extends string> {
   id: T;
@@ -176,6 +177,12 @@ export const QUOTA_STYLES: readonly PresetOption<QuotaStyleId>[] = [
 export const QUOTA_MODES: readonly PresetOption<QuotaModeId>[] = [
   { id: "remaining", label_fa: "باقی‌مانده", label_en: "Remaining" },
   { id: "used", label_fa: "مصرف‌شده", label_en: "Used" },
+];
+
+export const BADGE_SIDES: readonly PresetOption<BadgeSideId>[] = [
+  { id: "auto", label_fa: "استاندارد", label_en: "Auto" },
+  { id: "right", label_fa: "راست", label_en: "Right" },
+  { id: "left", label_fa: "چپ", label_en: "Left" },
 ];
 
 export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [

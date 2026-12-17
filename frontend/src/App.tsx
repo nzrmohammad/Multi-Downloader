@@ -28,6 +28,7 @@ import {
   resolveAccentTokens,
   THEME_SKINS,
   WALLET_CARD_COLORS,
+  type BadgeSideId,
   type CardStyleId,
   type FontId,
   type GlassLevelId,
@@ -108,6 +109,9 @@ export function App() {
   const [quotaMode, setQuotaMode] = useState<QuotaModeId>(
     initialPrefs?.quota_mode === "used" ? "used" : "remaining",
   );
+  const [badgeSide, setBadgeSide] = useState<BadgeSideId>(
+    initialPrefs?.badge_side === "left" || initialPrefs?.badge_side === "right" ? initialPrefs.badge_side : "auto",
+  );
 
   const [initialUrl] = useState<string>(() => {
     const raw = getStartParam();
@@ -184,6 +188,9 @@ export function App() {
       }
       if (prefs.quota_mode === "used" || prefs.quota_mode === "remaining") {
         setQuotaMode(prefs.quota_mode);
+      }
+      if (prefs.badge_side === "auto" || prefs.badge_side === "left" || prefs.badge_side === "right") {
+        setBadgeSide(prefs.badge_side);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -324,6 +331,7 @@ export function App() {
     setReduceMotion(false);
     setQuotaStyle("ring");
     setQuotaMode("remaining");
+    setBadgeSide("auto");
     updateUiPref({
       theme: "dark",
       accent: defaultAccent,
@@ -335,6 +343,7 @@ export function App() {
       reduce_motion: false,
       quota_style: "ring",
       quota_mode: "remaining",
+      badge_side: "auto",
     });
   }
 
@@ -574,6 +583,7 @@ export function App() {
               jobs={jobs}
               providers={me.providers}
               lang={lang}
+              badgeSide={badgeSide}
               onRefresh={loadJobs}
               onNotify={notify}
             />
@@ -581,7 +591,7 @@ export function App() {
         )}
         {tab === "shop" && (
           <Suspense fallback={pageSkeleton}>
-            <ShopPage me={me} lang={lang} onReloadMe={loadMe} onNotify={notify} />
+            <ShopPage me={me} lang={lang} badgeSide={badgeSide} onReloadMe={loadMe} onNotify={notify} />
           </Suspense>
         )}
         {tab === "wallet" && (
@@ -614,6 +624,7 @@ export function App() {
               walletCardColor={walletCardColor}
               quotaStyle={quotaStyle}
               quotaMode={quotaMode}
+              badgeSide={badgeSide}
               onChangeLanguage={changeLanguage}
               onToggleTheme={() => {
                 const next = theme === "dark" ? "light" : "dark";
@@ -665,6 +676,10 @@ export function App() {
               onChangeQuotaMode={(qm) => {
                 setQuotaMode(qm);
                 updateUiPref({ quota_mode: qm });
+              }}
+              onChangeBadgeSide={(bs) => {
+                setBadgeSide(bs);
+                updateUiPref({ badge_side: bs });
               }}
               onResetAppearance={resetAllAppearance}
               onReloadMe={loadMe}

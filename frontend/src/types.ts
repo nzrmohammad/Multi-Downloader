@@ -37,6 +37,7 @@ export interface UserInfo {
     wallet_card_color?: string;
     quota_style?: "ring" | "compact";
     quota_mode?: "remaining" | "used";
+    badge_side?: "auto" | "left" | "right";
   };
 }
 
