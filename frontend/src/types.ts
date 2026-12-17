@@ -437,6 +437,7 @@ export interface DownloadJobItem {
   file_size_bytes: number;
   has_file_id: boolean;
   error_message: string | null;
+  admin_error?: string | null;
   queue_position?: number | null;
   is_priority?: boolean;
   tags?: string[];

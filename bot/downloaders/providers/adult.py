@@ -1,9 +1,12 @@
 """Age-gated 18+ media downloader plugin (disabled by default via ADULT_ENABLED=false)."""
 from __future__ import annotations
 
+import asyncio
 import html
+import importlib.util
+import json
 import re
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 
@@ -50,13 +53,23 @@ _STREAM_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
-async def _extract_adult_html_data(
-    url: str,
-    *,
-    proxy_url: str | None = None,
-) -> tuple[str | None, str | None, list[str]]:
-    """Fallback HTML/player/JSON-LD scraper for 18+ pages when yt-dlp fails."""
-    origin = f"{urlparse(url).scheme}://{urlparse(url).netloc}/"
+_PH_VIEWKEY_RE = re.compile(r"pornhub(?:premium)?\.com/(?:view_video\.php\?[^#]*viewkey=|embed/)([A-Za-z0-9]+)", re.I)
+_FLASHVARS_RE = re.compile(r"var\s+flashvars_\d+\s*=\s*(\{.*?\});", re.S)
+
+
+def _adult_probe_urls(url: str) -> list[str]:
+    urls: list[str] = []
+    ph_m = _PH_VIEWKEY_RE.search(url)
+    if ph_m:
+        # Pornhub /embed/{viewkey} avoids main page HTML bot checks and exposes flashvars JSON
+        urls.append(f"https://www.pornhub.com/embed/{ph_m.group(1)}")
+    if url not in urls:
+        urls.append(url)
+    return urls
+
+
+async def _fetch_adult_page_html(target_url: str, *, proxy_url: str | None = None) -> str:
+    origin = f"{urlparse(target_url).scheme}://{urlparse(target_url).netloc}/"
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -65,43 +78,111 @@ async def _extract_adult_html_data(
         "Referer": origin,
         "Accept-Language": "en-US,en;q=0.9",
     }
+    if importlib.util.find_spec("curl_cffi") is not None:
+        try:
+            from curl_cffi import requests as cffi_req
+
+            def _get() -> str:
+                kw: dict = {"timeout": 20, "impersonate": "chrome", "headers": headers, "cookies": _AGE_BYPASS_COOKIES}
+                if proxy_url:
+                    kw["proxies"] = {"http": proxy_url, "https": proxy_url}
+                r = cffi_req.get(target_url, **kw)
+                r.raise_for_status()
+                return r.text
+
+            return await asyncio.to_thread(_get)
+        except Exception:
+            pass
+
     async with build_safe_http_client(
         timeout=httpx.Timeout(20.0, connect=8.0),
         proxy_url=proxy_url,
         headers=headers,
     ) as client:
-        resp = await client.get(url, cookies=_AGE_BYPASS_COOKIES)
+        resp = await client.get(target_url, cookies=_AGE_BYPASS_COOKIES)
         resp.raise_for_status()
-        body = resp.text
+        return resp.text
+
+
+async def _extract_adult_html_data(
+    url: str,
+    *,
+    proxy_url: str | None = None,
+) -> tuple[str | None, str | None, list[str]]:
+    """Fallback HTML/embed/flashvars/JSON-LD scraper for 18+ pages when yt-dlp fails."""
+    body = ""
+    fetched_url = url
+    last_exc: Exception | None = None
+    for probe_url in _adult_probe_urls(url):
+        try:
+            body = await _fetch_adult_page_html(probe_url, proxy_url=proxy_url)
+            fetched_url = probe_url
+            if body:
+                break
+        except Exception as exc:
+            last_exc = exc
+            continue
+    if not body and last_exc is not None:
+        raise last_exc
 
     def _meta(tag: str) -> str | None:
         m = re.search(rf'<meta\s+(?:property|name)=["\']{tag}["\']\s+content=["\']([^"\']+)["\']', body, re.I)
         return html.unescape(m.group(1)).strip() if m else None
 
     title = _meta("og:title")
+    thumb = _meta("og:image")
+    candidates: list[str] = []
+    seen: set[str] = set()
+
+    def _push_candidate(raw_val: str | None) -> None:
+        if not raw_val:
+            return
+        cleaned = html.unescape(str(raw_val)).replace(r"\/", "/").strip()
+        if not cleaned:
+            return
+        resolved = urljoin(fetched_url, cleaned)
+        if resolved not in seen and is_safe_public_url(resolved):
+            seen.add(resolved)
+            candidates.append(resolved)
+
+    fv_match = _FLASHVARS_RE.search(body)
+    if fv_match:
+        try:
+            fv = json.loads(fv_match.group(1))
+            title = title or fv.get("video_title")
+            thumb = thumb or fv.get("image_url")
+            defs = sorted(
+                (d for d in (fv.get("mediaDefinitions") or []) if isinstance(d, dict) and d.get("videoUrl")),
+                key=lambda d: int(d.get("quality") or 0) if str(d.get("quality") or "").isdigit() else 0,
+                reverse=True,
+            )
+            for item in defs:
+                _push_candidate(item.get("videoUrl"))
+        except Exception:
+            pass
+
     if not title:
         tm = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
         title = html.unescape(tm.group(1)).strip() if tm else None
-    thumb = _meta("og:image")
 
-    candidates: list[str] = []
-    seen: set[str] = set()
     for pat in _STREAM_PATTERNS:
         for match in pat.finditer(body):
             raw = match.group(1) if pat.groups else match.group(0)
-            cleaned = html.unescape(raw).replace(r"\/", "/").strip()
-            if not cleaned:
-                continue
-            resolved = urljoin(url, cleaned)
-            if resolved not in seen and is_safe_public_url(resolved):
-                seen.add(resolved)
-                candidates.append(resolved)
+            _push_candidate(raw)
     return title, thumb, candidates
+
+
+def _fallback_adult_label(url: str) -> tuple[str, str]:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "adult").removeprefix("www.").split(".")[0].title()
+    qs_vk = parse_qs(parsed.query).get("viewkey")
+    suffix = qs_vk[0] if qs_vk else (parsed.path.strip("/").split("/")[-1][:18] or "video")
+    return suffix, f"{host} ({suffix})"
 
 
 class AdultMediaDownloader(BaseDownloader):
     platform_id = "adult_18"
-    display_name = "18+ Media (Age-Gated)"
+    display_name = "+18 Media"
     accent_color = "#DC2626"
     requires_age_verification = True
     supported_patterns = (
@@ -129,10 +210,11 @@ class AdultMediaDownloader(BaseDownloader):
     )
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
-        title = "18+ Video"
+        fallback_id, fallback_title = _fallback_adult_label(url)
+        title = fallback_title
         thumb: str | None = None
         duration: int | None = None
-        media_id = str(abs(hash(url)))
+        media_id = fallback_id
         try:
             info = await extract_ytdlp_info(url, cookies_file=ctx.cookies_file, proxy_url=ctx.proxy_url)
             media_id = str(info.get("id") or media_id)
@@ -141,13 +223,11 @@ class AdultMediaDownloader(BaseDownloader):
             duration = int(info.get("duration") or 0) or None
         except Exception:
             try:
-                og_title, og_thumb, candidates = await _extract_adult_html_data(url, proxy_url=ctx.proxy_url)
+                og_title, og_thumb, _ = await _extract_adult_html_data(url, proxy_url=ctx.proxy_url)
                 if og_title:
                     title = og_title[:140]
                 if og_thumb:
                     thumb = og_thumb
-                if not og_title and not candidates:
-                    raise RuntimeError("No adult media info extracted")
             except Exception:
                 pass
         return MediaMetadata(

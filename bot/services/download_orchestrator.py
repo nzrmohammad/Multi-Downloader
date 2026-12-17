@@ -64,19 +64,34 @@ async def _telegram_send_with_retry[T](send_fn: Callable[[], Awaitable[T]], *, r
     raise last_exc
 
 
-def format_download_error(exc: Exception) -> str:
-    """Summarize technical upstream errors into clearer actionable Persian guidance."""
-    raw = str(exc).strip() or exc.__class__.__name__
+def sanitize_error_for_user(raw_error: str | None) -> str:
+    """Map technical upstream errors into safe, user-friendly Persian messages without internals."""
+    raw = (raw_error or "").strip()
+    if not raw:
+        return "دریافت این لینک با خطا مواجه شد. لطفاً دوباره تلاش کنید."
     low = raw.lower()
     if "sign in to confirm" in low or "not a bot" in low:
-        return f"محدودیت ضدربات یوتیوب روی IP فعلی رخ داد (پروکسی چرخش داده شد): {raw[:180]}"
-    if "login" in low or "cookies" in low or "private" in low:
-        return f"محتوا خصوصی است یا نیاز به سشن/کوکی معتبر دارد: {raw[:180]}"
-    if "video unavailable" in low or "has been removed" in low or "does not exist" in low:
-        return f"لینک حذف شده یا در مبدأ در دسترس نیست: {raw[:180]}"
-    if "too large" in low or "larger than max-filesize" in low or "حجم فایل" in raw:
-        return raw[:240]
-    return raw[:280]
+        return "محدودیت موقت ضدربات یوتیوب رخ داد؛ لطفاً لحظاتی بعد دوباره تلاش کنید."
+    if "no video could be found" in low or "no media" in low or "no video formats" in low:
+        return "در این لینک ویدیو یا رسانه قابل دانلودی یافت نشد (ممکن است فقط متن یا تصویر باشد)."
+    if any(m in low for m in ("http error 403", "forbidden", "cloudflare", "unable to download webpage", "429", "too many requests")):
+        return "سرور مبدا موقتاً دسترسی را محدود کرده است؛ لطفاً لحظاتی بعد دوباره تلاش کنید یا گزارش خرابی بزنید."
+    if any(m in low for m in ("login", "cookies", "private", "age-restricted", "confirm your age")):
+        return "این محتوا خصوصی یا نیازمند دسترسی ویژه است و در حال حاضر امکان دریافت آن وجود ندارد."
+    if any(m in low for m in ("video unavailable", "has been removed", "does not exist", "404")):
+        return "این محتوا حذف شده یا در مبدأ در دسترس نیست."
+    if "timed out" in low or "timeout" in low:
+        return "پاسخ‌گویی سرور مبدا بیش از حد طول کشید؛ لطفاً دوباره تلاش کنید."
+    if "too large" in low or "larger than max-filesize" in low or "سقف مجاز" in raw:
+        return raw[:220] if "حجم فایل" in raw else "حجم فایل از سقف مجاز پلن شما بیشتر است."
+    if not any(tok in low for tok in ("error:", "http", "exception", "traceback", "yt-dlp", "aria2")):
+        return raw[:220]
+    return "دریافت این لینک با خطا مواجه شد. لطفاً صحت لینک را بررسی کنید یا گزارش خرابی ثبت کنید."
+
+
+def format_download_error(exc: Exception) -> str:
+    """Summarize technical upstream errors into clearer actionable Persian guidance."""
+    return sanitize_error_for_user(str(exc).strip() or exc.__class__.__name__)
 
 
 async def run_with_resilience[T](
@@ -842,26 +857,27 @@ async def execute_download_job(
 
     except Exception as exc:
         logger.exception("Download job %s failed", job_uid)
-        friendly_err = format_download_error(exc)
+        raw_err = (str(exc).strip() or exc.__class__.__name__)[:350]
+        friendly_err = sanitize_error_for_user(raw_err)
         async with session_factory() as err_session:
             dl_repo = DownloadRepository(err_session)
             job = await dl_repo.get_by_uid(job_uid)
             if job is not None:
+                alert_tags: list[str] = []
                 if job.platform == "instagram" and ig_session_id is not None:
+                    alert_tags.append(f"⚠️ خطا در سشن اینستاگرام #{ig_session_id}")
+                if is_ip_block_error(raw_err):
+                    alert_tags.append(f"🛡 محدودیت IP / ضدربات در {escape(job.platform)}")
+                # Avoid double-messaging the admin when ADMIN_CHAT_ID points directly to the same DM
+                if alert_tags and settings.ADMIN_CHAT_ID != job.user_telegram_id:
                     await notify_admin_topic(
                         bot,
                         "ADMIN_TOPIC_ALERTS",
-                        f"⚠️ <b>خطا در سشن اینستاگرام #{ig_session_id}</b>\n<code>{escape(str(exc)[:300])}</code>",
+                        f"{' · '.join(alert_tags)}\n👤 کاربر: <code>{job.user_telegram_id}</code>\n<code>{escape(raw_err[:300])}</code>",
                     )
-                if is_ip_block_error(str(exc)):
-                    await notify_admin_topic(
-                        bot,
-                        "ADMIN_TOPIC_ALERTS",
-                        f"🛡 <b>هشدار محدودیت IP / ضدربات در {escape(job.platform)}</b>\n<code>{escape(str(exc)[:300])}</code>",
-                    )
-                await dl_repo.mark_status(job, "failed", error_message=friendly_err)
+                await dl_repo.mark_status(job, "failed", error_message=raw_err)
                 await refund_job_extra_quota_if_needed(err_session, job)
-                await record_provider_failure(err_session, job.platform, friendly_err, bot=bot)
+                await record_provider_failure(err_session, job.platform, raw_err, bot=bot)
                 await err_session.commit()
                 if cache is not None:
                     await cache.publish_progress(
@@ -873,9 +889,12 @@ async def execute_download_job(
 
                     err_kb = InlineKeyboardBuilder()
                     err_kb.button(text="🚨 گزارش خرابی سرویس به مدیریت", callback_data=f"outage:report:{job.platform}")
+                    user_body = f"❌ <b>خطا در دانلود:</b>\n{escape(friendly_err)}"
+                    if job.user_telegram_id in settings.ADMIN_IDS:
+                        user_body += f"\n\n🔧 <b>جزئیات فنی (ادمین):</b>\n<code>{escape(raw_err[:220])}</code>"
                     await bot.send_message(
                         job.user_telegram_id,
-                        f"❌ <b>خطا در دانلود:</b>\n<code>{escape(friendly_err[:250])}</code>",
+                        user_body,
                         reply_markup=err_kb.as_markup(),
                         parse_mode="HTML",
                     )

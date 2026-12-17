@@ -236,3 +236,37 @@ async def test_twitter_supports_gif_and_adult_html_stream_fallback(tmp_path: Pat
     )
     assert res.file_path.read_bytes() == b"MP4_BYTES"
     assert res.title == "Sample Adult Title"
+
+
+def test_error_sanitization_adult_embed_probe_and_twitter_quote():
+    from bot.downloaders.providers.adult import AdultMediaDownloader, _adult_probe_urls
+    from bot.downloaders.providers.twitter import _normalize_fx_tweet
+    from bot.services.download_orchestrator import sanitize_error_for_user
+
+    ph_msg = sanitize_error_for_user(
+        "ERROR: [PornHub] ph61236b2a89e8f: Unable to download webpage: HTTP Error 403: Forbidden"
+    )
+    assert "ERROR:" not in ph_msg
+    assert "403" not in ph_msg
+    assert "PornHub" not in ph_msg
+
+    tw_msg = sanitize_error_for_user(
+        "ERROR: [twitter] 2133485096229388532: No video could be found in this tweet"
+    )
+    assert "ERROR:" not in tw_msg
+    assert "یافت نشد" in tw_msg
+
+    assert AdultMediaDownloader.display_name == "+18 Media"
+    probes = _adult_probe_urls("https://www.pornhub.com/view_video.php?viewkey=ph61236b2a89e8f")
+    assert probes[0] == "https://www.pornhub.com/embed/ph61236b2a89e8f"
+
+    norm = _normalize_fx_tweet(
+        {
+            "id": "123",
+            "text": "qt",
+            "author": {"screen_name": "u"},
+            "quote": {"media": {"videos": [{"url": "https://video.twimg.com/demo.mp4"}]}},
+        }
+    )
+    assert norm is not None
+    assert norm["videos"][0]["url"] == "https://video.twimg.com/demo.mp4"

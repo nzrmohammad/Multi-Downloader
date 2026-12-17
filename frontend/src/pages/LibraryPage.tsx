@@ -30,7 +30,7 @@ import { SheetModal } from "../components/SheetModal";
 import { StoryCardModal } from "../components/StoryCardModal";
 import { SegmentedBar } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
-import { cleanMediaTitle, fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
+import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
 import type {
@@ -925,7 +925,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     radiusClass="rounded-full"
                     iconSize={11}
                   />
-                  <span>{p.display_name}</span>
+                  <span dir="ltr">{cleanProviderName(p.display_name)}</span>
                   {cnt > 0 && <span class="opacity-75 text-[10.5px]">({cnt})</span>}
                 </button>
               );
@@ -1037,8 +1037,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                         }}
                         class="w-full text-[10.5px] badge-danger rounded-xl px-2.5 py-1 font-semibold flex items-center justify-between gap-1.5 text-start transition active:scale-[0.99]"
                       >
-                        <span dir={me?.is_admin ? "ltr" : undefined} class="truncate">
-                          {me?.is_admin ? job.error_message || t("error_label") : t("lib_job_failed_friendly")}
+                        <span class="truncate">
+                          {job.error_message || t("lib_job_failed_friendly")}
                         </span>
                         <AlertTriangle size={11} class="shrink-0" />
                       </button>
@@ -1147,26 +1147,29 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
       >
         {errorJob && (
           <div class="space-y-3">
-            <div class="notice-danger-box p-3.5 space-y-1.5">
+            <div class="notice-danger-box p-3.5 space-y-2">
               <div class="flex items-center gap-1.5 text-[11px] font-bold text-status-danger">
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div
-                dir={me?.is_admin ? "ltr" : "auto"}
-                class={`text-xs leading-relaxed break-words max-h-40 overflow-y-auto no-scrollbar ${
-                  me?.is_admin ? "font-mono text-[11.5px] select-all" : ""
-                }`}
-              >
-                {me?.is_admin ? errorJob.error_message || t("error_label") : t("lib_job_failed_friendly")}
+              <div dir="auto" class="text-xs leading-relaxed break-words">
+                {errorJob.error_message || t("lib_job_failed_friendly")}
               </div>
+              {me?.is_admin && errorJob.admin_error && (
+                <div
+                  dir="ltr"
+                  class="inset-box rounded-xl p-2 text-[10.5px] font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
+                >
+                  {errorJob.admin_error}
+                </div>
+              )}
             </div>
-            <div class={`grid gap-2 ${me?.is_admin && errorJob.error_message ? "grid-cols-2" : "grid-cols-1"}`}>
-              {me?.is_admin && errorJob.error_message && (
+            <div class={`grid gap-2 ${me?.is_admin && (errorJob.admin_error || errorJob.error_message) ? "grid-cols-2" : "grid-cols-1"}`}>
+              {me?.is_admin && (errorJob.admin_error || errorJob.error_message) && (
                 <button
                   type="button"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(errorJob.error_message!).catch(() => {});
+                    await navigator.clipboard.writeText((errorJob.admin_error || errorJob.error_message)!).catch(() => {});
                     hapticNotify("success");
                     onNotify(t("copied_toast"));
                   }}

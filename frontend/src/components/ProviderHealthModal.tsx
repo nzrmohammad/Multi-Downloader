@@ -4,6 +4,7 @@ import { PlatformBrandTile } from "./PlatformThumb";
 import { SheetModal } from "./SheetModal";
 import { SegmentedBar } from "./settings/SettingControls";
 import { api } from "../lib/api";
+import { cleanProviderName } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { MePayload, ProviderItem } from "../types";
@@ -189,7 +190,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                       radiusClass="rounded-xl"
                       iconSize={15}
                     />
-                    <span class="font-bold truncate">{p.display_name}</span>
+                    <span dir="ltr" class="font-bold truncate">{cleanProviderName(p.display_name)}</span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     {(p.platform_id === "instagram" || p.platform_id === "adult_18") && (
@@ -376,7 +377,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
           }
         }}
         title={t("report_confirm_title")}
-        subtitle={confirmProvider?.display_name}
+        subtitle={cleanProviderName(confirmProvider?.display_name)}
         icon={AlertTriangle}
         iconColor="amber"
         busy={Boolean(reportingId)}
@@ -392,11 +393,11 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                 radiusClass="rounded-xl"
                 iconSize={16}
               />
-              <span class="font-bold text-sm">{confirmProvider.display_name}</span>
+              <span dir="ltr" class="font-bold text-sm">{cleanProviderName(confirmProvider.display_name)}</span>
             </div>
 
             <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-              {t("report_confirm_desc", { name: confirmProvider.display_name })}
+              {t("report_confirm_desc", { name: cleanProviderName(confirmProvider.display_name) })}
             </p>
 
             <input

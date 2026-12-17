@@ -30,6 +30,9 @@ class SessionPoolRepository:
     ) -> ProviderConfig:
         existing = await self.get_provider(platform_id)
         if existing is not None:
+            if existing.display_name != display_name:
+                existing.display_name = display_name
+                await self.session.flush()
             return existing
         cfg = ProviderConfig(
             platform_id=platform_id,

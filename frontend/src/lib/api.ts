@@ -16,12 +16,20 @@ function buildAuthHeaders(isFormData = false): Headers {
   return headers;
 }
 
+export class ApiRequestError extends Error {
+  adminError?: string;
+  constructor(message: string, adminError?: string) {
+    super(message);
+    this.adminError = adminError;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = buildAuthHeaders(options.body instanceof FormData);
   const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({ ok: false, error: "خطای سرور" }));
   if (!res.ok || data.ok === false) {
-    throw new Error(data.error || `HTTP ${res.status}`);
+    throw new ApiRequestError(data.error || `HTTP ${res.status}`, data.admin_error);
   }
   return data as T;
 }

@@ -46,6 +46,17 @@ export function cleanMediaTitle(raw: string | null | undefined): string {
   return candidate;
 }
 
+export function cleanProviderName(raw: string | null | undefined): string {
+  const s = (raw || "")
+    .replace(/\s*\(Age-Gated\)\s*/gi, "")
+    .replace(/\s*\(نیازمند تایید سن\)\s*/g, "")
+    .trim();
+  if (s === "18+ Media" || s.startsWith("18+ ")) {
+    return s.replace(/^18\+/, "+18");
+  }
+  return s;
+}
+
 export function fmtToman(amount: number, lang: "fa" | "en" = "fa"): string {
   return new Intl.NumberFormat(lang === "en" ? "en-US" : "fa-IR").format(Math.round(amount));
 }

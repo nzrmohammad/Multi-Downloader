@@ -35,8 +35,8 @@ import { formatCountdown } from "../components/LuckyWheelModal";
 import { PlatformThumb } from "../components/PlatformThumb";
 import { SheetModal } from "../components/SheetModal";
 import { IosToggleRow } from "../components/settings/SettingControls";
-import { api } from "../lib/api";
-import { cleanMediaTitle, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
+import { api, ApiRequestError } from "../lib/api";
+import { cleanMediaTitle, cleanProviderName, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify, readTelegramClipboardText } from "../lib/telegram";
 import type { QuotaModeId, QuotaStyleId } from "../lib/themePresets";
@@ -142,6 +142,7 @@ export function HomePage({
   const degradedProviders = me.providers.filter((p) => p.is_enabled && p.health_status && p.health_status !== "healthy");
   const hasDownProvider = degradedProviders.some((p) => p.health_status === "down");
   const [lastAnalyzeError, setLastAnalyzeError] = useState<string | null>(null);
+  const [lastAdminAnalyzeError, setLastAdminAnalyzeError] = useState<string | null>(null);
   const [errorModalOpen, setErrorModalOpen] = useState(false);
   const [errorCopied, setErrorCopied] = useState(false);
   const [confirmErrorReport, setConfirmErrorReport] = useState(false);
@@ -183,6 +184,7 @@ export function HomePage({
     setAnalyzing(true);
     setPreview(null);
     setLastAnalyzeError(null);
+    setLastAdminAnalyzeError(null);
     setErrorModalOpen(false);
     setErrorCopied(false);
     setConfirmErrorReport(false);
@@ -205,7 +207,9 @@ export function HomePage({
     } catch (err) {
       hapticNotify("error");
       const msg = (err as Error).message;
+      const adminErr = err instanceof ApiRequestError ? err.adminError || null : null;
       setLastAnalyzeError(msg);
+      setLastAdminAnalyzeError(adminErr);
       setErrorModalOpen(true);
     } finally {
       setAnalyzing(false);
@@ -538,6 +542,7 @@ export function HomePage({
                       setUrl("");
                       setPreview(null);
                       setLastAnalyzeError(null);
+    setLastAdminAnalyzeError(null);
                       urlInputRef.current?.focus();
                     }}
                     aria-label="Clear URL"
@@ -794,19 +799,22 @@ export function HomePage({
             </div>
 
             {/* Error Detail Box */}
-            <div class="notice-danger-box p-3.5 space-y-1.5">
+            <div class="notice-danger-box p-3.5 space-y-2">
               <div class="flex items-center gap-1.5 text-[11px] font-bold text-status-danger">
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div
-                dir={me.is_admin ? "ltr" : "auto"}
-                class={`text-xs leading-relaxed break-words max-h-36 overflow-y-auto no-scrollbar ${
-                  me.is_admin ? "font-mono text-[11.5px] text-[var(--text-primary)] select-all" : "text-[var(--text-primary)]"
-                }`}
-              >
-                {me.is_admin ? lastAnalyzeError : t("analyze_friendly_err_sub")}
+              <div dir="auto" class="text-xs leading-relaxed break-words text-[var(--text-primary)]">
+                {lastAnalyzeError}
               </div>
+              {me.is_admin && lastAdminAnalyzeError && (
+                <div
+                  dir="ltr"
+                  class="inset-box rounded-xl p-2 text-[10.5px] font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
+                >
+                  {lastAdminAnalyzeError}
+                </div>
+              )}
             </div>
 
             {hint?.id === "instagram" && (
@@ -838,7 +846,7 @@ export function HomePage({
                       hapticImpact("medium");
                       try {
                         await api.post(`/api/user/providers/${hint.id}/report-outage`, {
-                          note: lastAnalyzeError,
+                          note: lastAdminAnalyzeError || lastAnalyzeError,
                         });
                         hapticNotify("success");
                         setErrorReported(true);
@@ -868,7 +876,7 @@ export function HomePage({
                     <button
                       type="button"
                       onClick={async () => {
-                        await navigator.clipboard.writeText(lastAnalyzeError).catch(() => {});
+                        await navigator.clipboard.writeText(lastAdminAnalyzeError || lastAnalyzeError).catch(() => {});
                         hapticNotify("success");
                         setErrorCopied(true);
                         onNotify(t("copied_toast"));
@@ -948,7 +956,7 @@ export function HomePage({
       <SheetModal
         open={Boolean(preview)}
         onClose={() => setPreview(null)}
-        title={preview?.display_name || ""}
+        title={cleanProviderName(preview?.display_name) || ""}
         subtitle={preview?.author || undefined}
         badgeText={preview?.duration_sec ? fmtDuration(preview.duration_sec) : undefined}
         icon={
@@ -980,7 +988,7 @@ export function HomePage({
               />
               <div class="min-w-0 flex-1 text-left">
                 <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
-                  <span class="font-bold text-[var(--accent)]">{preview.display_name}</span>
+                  <span dir="ltr" class="font-bold text-[var(--accent)]">{cleanProviderName(preview.display_name)}</span>
                   {preview.duration_sec && <span class="tabular-nums">• {fmtDuration(preview.duration_sec)}</span>}
                 </div>
                 <h3 dir="auto" class="font-bold text-xs sm:text-sm truncate mt-0.5 text-left">

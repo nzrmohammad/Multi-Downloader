@@ -53,6 +53,7 @@ from bot.services.crypto_gateway import create_crypto_invoice, get_enabled_crypt
 from bot.services.download_orchestrator import (
     format_download_error,
     run_with_resilience,
+    sanitize_error_for_user,
     send_cached_or_file,
 )
 from bot.services.engagement_service import (
@@ -431,7 +432,10 @@ async def handle_analyze(request: web.Request) -> web.Response:
             await session.commit()
         except Exception as exc:
             await session.commit()
-            return web.json_response({"ok": False, "error": format_download_error(exc)}, status=400)
+            payload: dict = {"ok": False, "error": format_download_error(exc)}
+            if tg_id in settings.ADMIN_IDS:
+                payload["admin_error"] = str(exc)[:350]
+            return web.json_response(payload, status=400)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -803,6 +807,8 @@ async def handle_list_jobs(request: web.Request) -> web.Response:
         repo = DownloadRepository(session)
         jobs = await repo.list_user_jobs(tg_id, limit=40, platform=platform)
         positions = await repo.get_queue_positions()
+    settings = get_settings()
+    caller_is_admin = tg_id in settings.ADMIN_IDS
     return web.json_response(
         {
             "ok": True,
@@ -824,7 +830,8 @@ async def handle_list_jobs(request: web.Request) -> web.Response:
                     "tags": list((j.options_json or {}).get("tags") or []),
                     "file_size_bytes": j.file_size_bytes,
                     "has_file_id": bool(j.telegram_file_id),
-                    "error_message": j.error_message,
+                    "error_message": sanitize_error_for_user(j.error_message) if j.error_message else None,
+                    "admin_error": j.error_message if (caller_is_admin and j.error_message) else None,
                     "created_at": j.created_at.isoformat(),
                 }
                 for j in jobs

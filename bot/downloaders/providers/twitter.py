@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 
+from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -16,37 +17,82 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.fallback_engine import _stream_to_file
 from bot.downloaders.media_pipeline import convert_media
-from bot.downloaders.providers.direct_file import _assert_safe_redirect_target
+from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
 from bot.downloaders.ytdlp_helper import download_thumbnail, extract_ytdlp_info, run_ytdlp_pipeline
 
 _X_ID_RE = re.compile(r"/status/(\d+)", re.IGNORECASE)
 
 
+def _normalize_fx_tweet(tweet: dict[str, Any]) -> dict[str, Any] | None:
+    media = tweet.get("media") or {}
+    videos = list(media.get("videos") or [])
+    photos = list(media.get("photos") or [])
+    if not videos and not photos:
+        quote = tweet.get("quote") or {}
+        q_media = quote.get("media") or {}
+        videos = list(q_media.get("videos") or [])
+        photos = list(q_media.get("photos") or [])
+    if not videos and not photos:
+        return None
+    author_obj = tweet.get("author") or {}
+    return {
+        "id": str(tweet.get("id") or ""),
+        "text": str(tweet.get("text") or ""),
+        "author": str(author_obj.get("screen_name") or author_obj.get("name") or ""),
+        "videos": [{"url": v.get("url"), "thumbnail_url": v.get("thumbnail_url"), "duration": v.get("duration")} for v in videos if v.get("url")],
+        "photos": [{"url": p.get("url")} for p in photos if p.get("url")],
+    }
+
+
 async def _fetch_fxtwitter(url: str, proxy_url: str | None = None) -> dict[str, Any] | None:
-    """Fallback public FxTwitter API extractor when yt-dlp X guest-token extraction fails."""
+    """Fallback public FxTwitter -> VxTwitter API extractor for X/Twitter media (including NSFW/GIF/Quote)."""
     m = _X_ID_RE.search(url)
     if not m:
         return None
-    api_url = f"https://api.fxtwitter.com/i/status/{m.group(1)}"
-    kwargs: dict[str, Any] = {
-        "timeout": httpx.Timeout(20.0, connect=8.0),
-        "follow_redirects": True,
-        "event_hooks": {"request": [_assert_safe_redirect_target]},
-    }
-    if proxy_url:
-        kwargs["proxy"] = proxy_url
-    try:
-        async with httpx.AsyncClient(**kwargs) as client:
-            resp = await client.get(api_url, headers={"Accept": "application/json"})
-            if resp.status_code != 200:
-                return None
-            payload = resp.json()
-            tweet = payload.get("tweet")
-            return tweet if isinstance(tweet, dict) else None
-    except Exception:
-        return None
+    status_id = m.group(1)
+    async with build_safe_http_client(
+        timeout=httpx.Timeout(18.0, connect=8.0),
+        proxy_url=proxy_url,
+        headers={"Accept": "application/json", "User-Agent": "MediaPulseBot/1.0"},
+    ) as client:
+        try:
+            resp = await client.get(f"https://api.fxtwitter.com/i/status/{status_id}")
+            if resp.status_code == 200:
+                tweet = (resp.json() or {}).get("tweet")
+                if isinstance(tweet, dict):
+                    norm = _normalize_fx_tweet(tweet)
+                    if norm:
+                        return norm
+        except Exception:
+            pass
+
+        try:
+            resp = await client.get(f"https://api.vxtwitter.com/i/status/{status_id}")
+            if resp.status_code == 200:
+                data = resp.json() or {}
+                ext = data.get("media_extended") or []
+                videos = [
+                    {
+                        "url": item.get("url"),
+                        "thumbnail_url": item.get("thumbnail_url"),
+                        "duration": item.get("duration_millis", 0) / 1000 if item.get("duration_millis") else None,
+                    }
+                    for item in ext
+                    if item.get("type") in ("video", "gif") and item.get("url")
+                ]
+                photos = [{"url": item.get("url")} for item in ext if item.get("type") == "image" and item.get("url")]
+                if videos or photos:
+                    return {
+                        "id": str(data.get("tweetID") or status_id),
+                        "text": str(data.get("text") or ""),
+                        "author": str(data.get("user_screen_name") or data.get("user_name") or ""),
+                        "videos": videos,
+                        "photos": photos,
+                    }
+        except Exception:
+            pass
+    return None
 
 
 class TwitterDownloader(BaseDownloader):
@@ -78,12 +124,10 @@ class TwitterDownloader(BaseDownloader):
             tweet = await _fetch_fxtwitter(url, ctx.proxy_url)
             if tweet is None:
                 raise exc
-            media = tweet.get("media") or {}
-            videos = media.get("videos") or []
-            photos = media.get("photos") or []
+            videos = tweet.get("videos") or []
+            photos = tweet.get("photos") or []
             media_id = str(tweet.get("id") or (m.group(1) if m else abs(hash(url))))
-            author_obj = tweet.get("author") or {}
-            author = str(author_obj.get("screen_name") or author_obj.get("name") or "")
+            author = str(tweet.get("author") or "")
             title = str(tweet.get("text") or f"X Media ({author or media_id})")[:140]
             thumb = (videos[0].get("thumbnail_url") if videos else None) or (photos[0].get("url") if photos else None)
             duration = int(videos[0].get("duration") or 0) or None if videos else None
@@ -135,24 +179,25 @@ class TwitterDownloader(BaseDownloader):
             tweet = await _fetch_fxtwitter(req.url, ctx.proxy_url)
             if tweet is None:
                 raise exc
-            media = tweet.get("media") or {}
-            videos = media.get("videos") or []
-            photos = media.get("photos") or []
+            videos = tweet.get("videos") or []
+            photos = tweet.get("photos") or []
             media_url = (videos[0].get("url") if videos else None) or (photos[0].get("url") if photos else None)
             if not media_url:
                 raise exc
             ext = "mp4" if videos else "jpg"
             raw_path = ctx.work_dir / f"fxtwitter.{ext}"
-            kwargs: dict[str, Any] = {
-                "timeout": httpx.Timeout(45.0, connect=10.0),
-                "event_hooks": {"request": [_assert_safe_redirect_target]},
-            }
-            if ctx.proxy_url:
-                kwargs["proxy"] = ctx.proxy_url
-            async with httpx.AsyncClient(**kwargs) as client:
-                await _stream_to_file(client, media_url, raw_path)
-            author_obj = tweet.get("author") or {}
-            author = str(author_obj.get("screen_name") or author_obj.get("name") or "")
+            cap_mb = req.max_file_mb or get_settings().FREE_MAX_FILE_MB
+            async with build_safe_http_client(
+                timeout=httpx.Timeout(45.0, connect=10.0),
+                proxy_url=ctx.proxy_url,
+            ) as client:
+                await stream_url_to_file(
+                    client,
+                    media_url,
+                    raw_path,
+                    max_bytes=max(1, cap_mb) * 1024 * 1024,
+                )
+            author = str(tweet.get("author") or "")
             title = str(tweet.get("text") or "X Media")[:120]
             thumb_url = (videos[0].get("thumbnail_url") if videos else None) or (photos[0].get("url") if photos else None)
             cover = await download_thumbnail(thumb_url, ctx.work_dir / "cover.jpg", proxy_url=ctx.proxy_url)
