@@ -259,6 +259,29 @@ Gluetun natively supports **30+ VPN providers** and custom WireGuard/OpenVPN tun
 | **Custom WireGuard (`.conf`)** | `custom` | Works with *any* VPS, Remnawave/Marzban exit node, or WireGuard provider by mounting `wg0.conf` at `/gluetun/wireguard/wg0.conf` |
 | **Residential / ISP SOCKS5 Proxies** | *(No Gluetun needed)* | Add directly in **Admin -> Pools -> Proxy Rotator** (`socks5://user:pass@ip:port`) — best for Instagram & strict 403 sites |
 
+### Running Multiple VPN Accounts Side-by-Side (Multi-Gluetun Pool)
+A single Gluetun container maintains one VPN tunnel, so [`docker-compose.yml`](docker-compose.yml) also includes an optional second isolated sidecar (**`gluetun-2`**, profile `gluetun2`) with its own `gluetun2_data` volume and internal proxy endpoint at `http://gluetun-2:8888`:
+
+1. Configure your second account in `.env` (for example, **Windscribe** or a **2nd ProtonVPN** account):
+   ```dotenv
+   GLUETUN2_VPN_PROVIDER=windscribe
+   GLUETUN2_VPN_TYPE=wireguard
+   GLUETUN2_WG_PRIVATE_KEY=YOUR_SECOND_WG_PRIVATE_KEY
+   GLUETUN2_WG_ADDRESSES=10.x.x.x/32
+   GLUETUN2_WG_PRESHARED_KEY=
+   GLUETUN2_SERVER_REGIONS=Netherlands
+   ```
+   *(For OpenVPN providers/tiers, set `GLUETUN2_VPN_TYPE=openvpn` with `GLUETUN2_OPENVPN_USER` & `GLUETUN2_OPENVPN_PASSWORD`. For a 2nd ProtonVPN account, set `GLUETUN2_VPN_PROVIDER=protonvpn`, `GLUETUN2_WG_PRIVATE_KEY=...`, `GLUETUN2_FREE_ONLY=on`, and `GLUETUN2_SERVER_COUNTRIES=United States`.)*
+2. Start all tunnels together:
+   ```bash
+   docker compose --profile warp --profile gluetun --profile gluetun2 up -d --build
+   ```
+3. Register all endpoints in **Admin -> Pools -> Proxy Rotator**:
+   - `http://gluetun:8888`
+   - `http://gluetun-2:8888`
+   - `socks5://warp:1080`
+   MediaPulse rotates Round-Robin across every tunnel and automatically quarantines any blocked IP with zero downtime.
+
 ### Additional Anti-Ban Defenses
 - **Browser TLS Impersonation (`curl-cffi`)**: Built into `yt-dlp[curl-cffi]` for Cloudflare/TLS-protected sites alongside HTML embed/stream fallback engines (`cobalt`, `piped`, direct stream extraction).
 - **Automatic Proxy Harvester & Speedtest**: Enable `AUTO_PROXY_FETCH_ENABLED=true` or use **Admin -> Pools -> Auto-Fetch** to periodically refresh verified proxies while keeping manual/sidecar proxies intact.
@@ -271,8 +294,9 @@ Gluetun natively supports **30+ VPN providers** and custom WireGuard/OpenVPN tun
 
 ### Build, Start & Update Commands
 ```bash
-# Full stack build & start (recommended: WARP + Gluetun enabled)
+# Full stack build & start (recommended: WARP + Gluetun, plus optional gluetun2 for multi-account VPN)
 docker compose --profile warp --profile gluetun up -d --build
+docker compose --profile warp --profile gluetun --profile gluetun2 up -d --build
 
 # Start without rebuilding images
 docker compose --profile warp --profile gluetun up -d
@@ -280,17 +304,19 @@ docker compose --profile warp --profile gluetun up -d
 # Rebuild & restart only Bot + Worker after code or frontend updates
 docker compose --profile warp --profile gluetun up -d --build bot worker
 
-# Restart only the VPN container (e.g., after changing PROTON_SERVER_COUNTRIES or key)
+# Restart only a VPN container (e.g., after changing server country or key)
 docker compose --profile warp --profile gluetun up -d --force-recreate gluetun
+docker compose --profile warp --profile gluetun --profile gluetun2 up -d --force-recreate gluetun-2
 
 # Check running containers & healthcheck status
-docker compose --profile warp --profile gluetun ps
+docker compose --profile warp --profile gluetun --profile gluetun2 ps
 ```
 
 ### Viewing Live Logs
 ```bash
 # Follow Gluetun VPN & HTTP proxy logs
 docker compose logs -f --tail=50 gluetun
+docker compose logs -f --tail=50 gluetun-2
 
 # Follow Cloudflare WARP sidecar logs
 docker compose logs -f --tail=50 warp
@@ -309,10 +335,11 @@ docker compose logs -f --tail=50 telegram-bot-api
 ```bash
 # Verify proxy exit IPs from inside the worker container
 docker compose exec worker curl -s -x http://gluetun:8888 https://ifconfig.me; echo
+docker compose exec worker curl -s -x http://gluetun-2:8888 https://ifconfig.me; echo
 docker compose exec worker curl -s --socks5-hostname warp:1080 https://ifconfig.me; echo
 
 # Stop all containers cleanly (preserves PostgreSQL, Redis & Gluetun volumes)
-docker compose --profile warp --profile gluetun down
+docker compose --profile warp --profile gluetun --profile gluetun2 down
 
 # Remove dangling unused Docker build cache / old images safely
 docker image prune -f

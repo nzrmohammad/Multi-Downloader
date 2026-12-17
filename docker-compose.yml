@@ -114,6 +114,31 @@ services:
     volumes:
       - gluetun_data:/gluetun
 
+  gluetun-2:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    profiles: ["gluetun2"]
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      VPN_SERVICE_PROVIDER: ${GLUETUN2_VPN_PROVIDER:-windscribe}
+      VPN_TYPE: ${GLUETUN2_VPN_TYPE:-wireguard}
+      WIREGUARD_PRIVATE_KEY: ${GLUETUN2_WG_PRIVATE_KEY:-}
+      WIREGUARD_ADDRESSES: ${GLUETUN2_WG_ADDRESSES:-}
+      WIREGUARD_PRESHARED_KEY: ${GLUETUN2_WG_PRESHARED_KEY:-}
+      OPENVPN_USER: ${GLUETUN2_OPENVPN_USER:-}
+      OPENVPN_PASSWORD: ${GLUETUN2_OPENVPN_PASSWORD:-}
+      FREE_ONLY: ${GLUETUN2_FREE_ONLY:-on}
+      SERVER_COUNTRIES: ${GLUETUN2_SERVER_COUNTRIES:-}
+      SERVER_REGIONS: ${GLUETUN2_SERVER_REGIONS:-}
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+      TZ: ${TIMEZONE:-Asia/Tehran}
+    volumes:
+      - gluetun2_data:/gluetun
+
 volumes:
   pg_data:
   redis_data:
@@ -122,3 +147,4 @@ volumes:
   app_uploads:
   warp_data:
   gluetun_data:
+  gluetun2_data:
