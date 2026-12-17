@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Bookmark, CloudUpload, Film, Trash2 } from "lucide-preact";
 import { AccordionGroup } from "../../AccordionGroup";
 import { api } from "../../../lib/api";
@@ -22,6 +22,12 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
   const [exportWebhook, setExportWebhook] = useState(me.user.presets?.export_webhook_url || "");
   const [cloudSyncUrl, setCloudSyncUrl] = useState(me.user.presets?.cloud_sync_url || "");
   const [watermark, setWatermark] = useState(me.user.presets?.watermark_text || "");
+
+  useEffect(() => {
+    setExportWebhook(me.user.presets?.export_webhook_url || "");
+    setCloudSyncUrl(me.user.presets?.cloud_sync_url || "");
+    setWatermark(me.user.presets?.watermark_text || "");
+  }, [me.user.presets?.export_webhook_url, me.user.presets?.cloud_sync_url, me.user.presets?.watermark_text]);
 
   async function uploadBrandAsset(kind: "logo" | "intro" | "outro", file: File | undefined) {
     if (!file) return;
@@ -170,7 +176,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <label class="px-3 py-1 rounded-full badge-accent text-[11px] font-bold cursor-pointer">
-                <span>Upload</span>
+                <span>{lang === "en" ? "Upload" : "آپلود"}</span>
                 <input
                   type="file"
                   accept={accept}

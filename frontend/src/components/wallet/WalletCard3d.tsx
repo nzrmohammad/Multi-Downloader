@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { CheckCircle2, Copy, CreditCard, Eye, EyeOff, PhoneCall, RotateCw, Wallet as WalletIcon } from "lucide-preact";
+import { Copy, CreditCard, Crown, Eye, EyeOff, RotateCw, Wallet as WalletIcon, Zap } from "lucide-preact";
 import { fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
@@ -60,7 +60,7 @@ export function WalletCard3d({
           <div class="relative z-10 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <div class="wallet-card-chip" />
-              <span class="text-[11px] font-extrabold tracking-wide opacity-90">{t("wallet_card_title")}</span>
+              <span class="text-[11px] font-bold tracking-wide opacity-90">{t("wallet_card_title")}</span>
             </div>
             <div class="flex items-center gap-2 text-[10px] font-bold opacity-90">
               {onTogglePrivacy && (
@@ -85,9 +85,9 @@ export function WalletCard3d({
           </div>
 
           <div class="relative z-10 py-1 text-center">
-            <div class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums">
+            <div class="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums">
               {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
-              <span class="text-sm font-extrabold opacity-90">{t("toman")}</span>
+              <span class="text-sm font-semibold opacity-90">{t("toman")}</span>
             </div>
             <div class="text-[10px] opacity-80 mt-0.5">{t("wallet_card_subtitle")}</div>
           </div>
@@ -100,7 +100,7 @@ export function WalletCard3d({
               </div>
             </div>
             <span class="px-2 py-0.5 rounded-full bg-[var(--overlay-chip)] text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
-              {me.user.phone_verified ? <CheckCircle2 size={11} /> : <PhoneCall size={11} />}
+              {me.entitlements.is_paid ? <Crown size={11} /> : <Zap size={11} />}
               <span>{me.entitlements.plan_name}</span>
             </span>
           </div>
@@ -125,13 +125,13 @@ export function WalletCard3d({
           <div class="relative z-10 grid grid-cols-2 gap-2 text-center">
             <div class="rounded-xl bg-[var(--overlay-chip)] px-2.5 py-2">
               <div class="text-[9px] opacity-80">{t("wallet_card_total_deposits")}</div>
-              <div class="text-xs font-extrabold mt-0.5 tabular-nums">
+              <div class="text-xs font-bold mt-0.5 tabular-nums">
                 {hideBalance ? "•••••" : fmtToman(totalDeposits, lang)}
               </div>
             </div>
             <div class="rounded-xl bg-[var(--overlay-chip)] px-2.5 py-2">
               <div class="text-[9px] opacity-80">{t("wallet_card_total_spent")}</div>
-              <div class="text-xs font-extrabold mt-0.5 tabular-nums">
+              <div class="text-xs font-bold mt-0.5 tabular-nums">
                 {hideBalance ? "•••••" : fmtToman(totalSpent, lang)}
               </div>
             </div>

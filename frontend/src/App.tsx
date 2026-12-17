@@ -672,7 +672,6 @@ export function App() {
       <BottomNav
         active={tab}
         lang={lang}
-        wheelReady={Boolean(wheelStatus?.can_spin)}
         onSelect={selectTab}
       />
 

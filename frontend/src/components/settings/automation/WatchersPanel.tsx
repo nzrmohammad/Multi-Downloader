@@ -116,7 +116,7 @@ export function WatchersPanel({
       <p class="text-[11px] text-[var(--text-secondary)]">{t("watchers_desc")}</p>
 
       <div class="inset-box p-3 rounded-2xl space-y-2">
-        <div class="text-[11px] font-extrabold text-[var(--accent)]">{t("automation_add_form")}</div>
+        <div class="text-[11px] font-bold text-[var(--accent)]">{t("automation_add_form")}</div>
         <input
           type="url"
           dir="ltr"
@@ -263,9 +263,13 @@ export function WatchersPanel({
                 <button
                   type="button"
                   onClick={async () => {
-                    await api.post(`/api/user/moderation/${m.id}/decide`, { approve: true });
-                    onNotify("✅ در کانال منتشر شد.");
-                    onReloadWatchers();
+                    try {
+                      await api.post(`/api/user/moderation/${m.id}/decide`, { approve: true });
+                      onNotify(lang === "en" ? "✅ Published to channel." : "✅ در کانال منتشر شد.");
+                      onReloadWatchers();
+                    } catch (err) {
+                      onNotify((err as Error).message, true);
+                    }
                   }}
                   class="w-7 h-7 rounded-full badge-success font-bold text-[10px] flex items-center justify-center"
                 >
@@ -274,8 +278,12 @@ export function WatchersPanel({
                 <button
                   type="button"
                   onClick={async () => {
-                    await api.post(`/api/user/moderation/${m.id}/decide`, { approve: false });
-                    onReloadWatchers();
+                    try {
+                      await api.post(`/api/user/moderation/${m.id}/decide`, { approve: false });
+                      onReloadWatchers();
+                    } catch (err) {
+                      onNotify((err as Error).message, true);
+                    }
                   }}
                   class="w-7 h-7 rounded-full badge-danger font-bold text-[10px] flex items-center justify-center"
                 >
@@ -399,8 +407,12 @@ export function WatchersPanel({
                         key={flagKey}
                         type="button"
                         onClick={async () => {
-                          await api.post(`/api/user/watchers/${w.id}/config`, { [flagKey]: !enabled });
-                          onReloadWatchers();
+                          try {
+                            await api.post(`/api/user/watchers/${w.id}/config`, { [flagKey]: !enabled });
+                            onReloadWatchers();
+                          } catch (err) {
+                            onNotify((err as Error).message, true);
+                          }
                         }}
                         class={`px-2.5 py-1.5 rounded-full font-bold ${enabled ? "badge-success" : "badge-muted"}`}
                       >

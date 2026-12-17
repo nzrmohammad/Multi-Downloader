@@ -111,19 +111,19 @@ export function InfoValueRow({
   onEdit,
 }: InfoRowProps) {
   return (
-    <div class="px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-[13px]">
+    <div class="px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-[12.5px]">
       <div class="flex items-center gap-2.5 min-w-0">
         <IosTile color={color} icon={icon} size={13} compact />
-        <span class="font-semibold text-[var(--text-secondary)] truncate">{label}</span>
+        <span class="font-medium text-[var(--text-secondary)] truncate">{label}</span>
       </div>
       <div dir="ltr" class="flex items-center gap-1.5 shrink-0 min-w-0">
         <span
           dir={ltr ? "ltr" : "auto"}
-          class={`font-bold truncate max-w-[185px] tabular-nums ${
+          class={`font-semibold text-[12.5px] truncate max-w-[185px] tabular-nums ${
             accentValue
               ? "text-status-warning"
               : mutedValue
-                ? "text-[var(--text-secondary)] font-medium text-xs"
+                ? "text-[var(--text-secondary)] font-normal text-xs"
                 : "text-[var(--text-primary)]"
           }`}
         >

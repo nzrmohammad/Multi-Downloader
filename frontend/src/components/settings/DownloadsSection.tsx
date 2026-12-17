@@ -1,5 +1,5 @@
-import { useState } from "preact/hooks";
-import { Film, Headphones, Instagram, Music2, PlaySquare, Sliders, Sparkles, Tag, Video, Zap } from "lucide-preact";
+import { useEffect, useState } from "preact/hooks";
+import { Film, Headphones, Instagram, Mic, Music2, PlaySquare, Radio, Sliders, Sparkles, Tag, Video, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { IosTile, type IosTileColor } from "../IosTile";
 import { api } from "../../lib/api";
@@ -18,8 +18,10 @@ const PLATFORM_DEFAULT_OPTIONS: {
   { id: "youtube", label: "YouTube", formats: ["original", "mp4", "mp3"], icon: PlaySquare, color: "pink" },
   { id: "instagram", label: "Instagram", formats: ["original", "mp4", "mp3"], icon: Instagram, color: "violet" },
   { id: "tiktok", label: "TikTok", formats: ["original", "mp4", "mp3"], icon: Video, color: "cyan" },
+  { id: "twitter", label: "Twitter / X", formats: ["original", "mp4", "mp3"], icon: Radio, color: "indigo" },
   { id: "soundcloud", label: "SoundCloud", formats: ["mp3", "m4a", "original"], icon: Headphones, color: "amber" },
   { id: "spotify", label: "Spotify", formats: ["mp3", "flac", "original"], icon: Music2, color: "green" },
+  { id: "clubhouse", label: "Clubhouse", formats: ["mp3", "m4a", "voice"], icon: Mic, color: "amber" },
 ];
 
 interface Props {
@@ -38,6 +40,12 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
   const [captionTpl, setCaptionTpl] = useState(me.user.presets?.caption_template || "");
   const [stripLinks, setStripLinks] = useState(Boolean(me.user.presets?.strip_source_links));
   const [autoSplitPreset, setAutoSplitPreset] = useState(Boolean(me.user.presets?.auto_split));
+
+  useEffect(() => {
+    setCaptionTpl(me.user.presets?.caption_template || "");
+    setStripLinks(Boolean(me.user.presets?.strip_source_links));
+    setAutoSplitPreset(Boolean(me.user.presets?.auto_split));
+  }, [me.user.presets?.caption_template, me.user.presets?.strip_source_links, me.user.presets?.auto_split]);
 
   const platformDefaults = me.user.presets?.platform_defaults || {};
   const presetKeys = ["auto_best", "strip_caption", "privacy_clean"] as const;
@@ -87,7 +95,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
               >
                 <div class="flex items-center gap-2 min-w-0">
                   <IosTile color={plat.color} icon={plat.icon} size={13} />
-                  <span class="font-extrabold truncate">{plat.label}</span>
+                  <span class="font-bold truncate">{plat.label}</span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   {plat.formats.map((fmt) => {
@@ -97,7 +105,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                         key={fmt}
                         type="button"
                         onClick={() => savePlatformDefault(plat.id, fmt)}
-                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10px] font-extrabold uppercase text-center transition ${
+                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10px] font-bold uppercase text-center transition ${
                           active
                             ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm"
                             : "badge-muted"

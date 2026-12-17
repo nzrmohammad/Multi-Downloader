@@ -8,7 +8,8 @@ const DISMISS_KEY = "mp_onboard_dismissed";
 
 interface Props {
   lang: Lang;
-  jobsCount: number;
+  hasAnyJob: boolean;
+  hasDoneJob: boolean;
   wheelSpun: boolean;
   invitedCount: number;
   onFocusUrl: () => void;
@@ -18,7 +19,8 @@ interface Props {
 
 export function DashboardOnboardingCard({
   lang,
-  jobsCount,
+  hasAnyJob,
+  hasDoneJob,
   wheelSpun,
   invitedCount,
   onFocusUrl,
@@ -33,11 +35,11 @@ export function DashboardOnboardingCard({
     }
   });
 
-  if (dismissed || jobsCount > 0) return null;
+  if (dismissed || hasDoneJob) return null;
   const t = createT(lang);
 
   const steps = [
-    { key: "link", done: false, label: t("onboard_step1"), onClick: onFocusUrl },
+    { key: "link", done: hasAnyJob, label: t("onboard_step1"), onClick: onFocusUrl },
     { key: "wheel", done: wheelSpun, label: t("onboard_step2"), onClick: onOpenWheel },
     { key: "ref", done: invitedCount > 0, label: t("onboard_step3"), onClick: onOpenReferral },
   ];

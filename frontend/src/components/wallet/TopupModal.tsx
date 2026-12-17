@@ -38,12 +38,6 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
 
   const [method, setMethod] = useState<TopupMethod>("card");
   const [amount, setAmount] = useState(initialAmount || 100_000);
-
-  useEffect(() => {
-    if (open && initialAmount) {
-      setAmount(initialAmount);
-    }
-  }, [open, initialAmount]);
   const [showWarningDetails, setShowWarningDetails] = useState(false);
   const [cardStep, setCardStep] = useState<"amount" | "invoice">("amount");
   const [trackingCode, setTrackingCode] = useState("");
@@ -57,6 +51,19 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
     wallet_address: string;
     memo: string | null;
   } | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setMethod("card");
+      setCardStep("amount");
+      setCryptoInvoice(null);
+      setTrackingCode("");
+      setShowWarningDetails(false);
+      if (initialAmount) {
+        setAmount(initialAmount);
+      }
+    }
+  }, [open, initialAmount]);
 
   if (!open) return null;
 

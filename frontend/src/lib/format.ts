@@ -160,6 +160,9 @@ export function detectPlatformHint(url: string): { id: string; label: string; co
   if (u.includes("facebook.com") || u.includes("fb.watch")) {
     return { id: "facebook", label: "Facebook", color: "#1877F2" };
   }
+  if (u.includes("clubhouse.com") || u.includes("joinclubhouse.com")) {
+    return { id: "clubhouse", label: "Clubhouse", color: "#F59E0B" };
+  }
   if (u.includes("twitch.tv")) {
     return { id: "twitch", label: "Twitch", color: "#9146FF" };
   }

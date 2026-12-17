@@ -1,5 +1,5 @@
-import { useEffect, useState } from "preact/hooks";
-import { Activity, AlertTriangle, Check, CheckCircle2, Gauge, KeyRound, Lock, RefreshCw, ShieldAlert, Wifi } from "lucide-preact";
+import { useState } from "preact/hooks";
+import { Activity, AlertTriangle, Check, CheckCircle2, KeyRound, Lock, RefreshCw, ShieldAlert } from "lucide-preact";
 import { PlatformBrandTile } from "./PlatformThumb";
 import { SheetModal } from "./SheetModal";
 import { SegmentedBar } from "./settings/SettingControls";
@@ -28,30 +28,12 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [confirmProvider, setConfirmProvider] = useState<ProviderItem | null>(null);
   const [reportNote, setReportNote] = useState("");
-  const [latencyMs, setLatencyMs] = useState<number | null>(null);
-  const [latencyHistory, setLatencyHistory] = useState<number[]>([]);
-  const [probing, setProbing] = useState(false);
   const [filter, setFilter] = useState<HealthFilter>("all");
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
 
   const [igCookie, setIgCookie] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [savingAuth, setSavingAuth] = useState(false);
-
-  async function runLatencyCheck() {
-    setProbing(true);
-    const res = await api.measureLatency();
-    const val = res.ok ? res.ms : -1;
-    setLatencyMs(val);
-    setLatencyHistory((prev) => [...prev.slice(-3), val]);
-    setProbing(false);
-  }
-
-  useEffect(() => {
-    if (open) {
-      runLatencyCheck();
-    }
-  }, [open]);
 
   async function reportOutage(platformId: string, customNote?: string) {
     setReportingId(platformId);
@@ -122,17 +104,6 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
       return aOk - bOk;
     });
 
-  const pingTier =
-    latencyMs === null
-      ? { badge: "badge-muted", label: "..." }
-      : latencyMs < 0
-        ? { badge: "badge-danger", label: "Offline" }
-        : latencyMs < 280
-          ? { badge: "badge-success", label: `${latencyMs}ms · ${t("latency_good")}` }
-          : latencyMs < 700
-            ? { badge: "badge-warning", label: `${latencyMs}ms · ${t("latency_fair")}` }
-            : { badge: "badge-danger", label: `${latencyMs}ms · ${t("latency_poor")}` };
-
   return (
     <>
     <SheetModal
@@ -141,10 +112,26 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
         if (!confirmProvider) onClose();
       }}
       title={t("provider_status_title")}
-      subtitle={t("provider_status_sub")}
+      subtitle={`${t("provider_status_sub")} · (${healthyCount}/${providers.length})`}
       icon={Activity}
       iconColor="cyan"
       maxWidthClass="max-w-[400px]"
+      footer={
+        modalTab === "status" ? (
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              onRefresh();
+              onNotify(lang === "fa" ? "وضعیت سرویس‌ها بروزرسانی شد." : "Provider status refreshed.");
+            }}
+            class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs flex items-center justify-center gap-1.5"
+          >
+            <RefreshCw size={13} />
+            <span>{t("provider_refresh_btn")}</span>
+          </button>
+        ) : undefined
+      }
     >
       <SegmentedBar<ModalTab>
         compact
@@ -158,60 +145,6 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
 
       {modalTab === "status" ? (
         <>
-          {/* Live API Latency + Last 4 Samples */}
-          <div class="inset-box p-3 rounded-2xl space-y-2 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-7 h-7 rounded-2xl ios-tile-blue flex items-center justify-center shrink-0">
-                  <Gauge size={14} />
-                </span>
-                <div class="min-w-0">
-                  <div class="font-bold flex items-center gap-1.5 tabular-nums">
-                    <span>{t("latency_label")}</span>
-                    <span class="text-[10px] text-[var(--text-secondary)]">
-                      ({healthyCount}/{providers.length})
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span dir="auto" class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${pingTier.badge}`}>
-                  {probing ? t("latency_checking") : pingTier.label}
-                </span>
-                <button
-                  type="button"
-                  disabled={probing}
-                  onClick={() => {
-                    hapticImpact("light");
-                    runLatencyCheck();
-                  }}
-                  title={t("latency_check_btn")}
-                  class="w-7 h-7 rounded-full badge-info flex items-center justify-center"
-                >
-                  <Wifi size={12} />
-                </button>
-              </div>
-            </div>
-
-            {latencyHistory.length > 1 && (
-              <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[10px] text-[var(--text-secondary)]">
-                <span>{t("provider_recent_pings")}</span>
-                <div dir="ltr" class="flex items-center gap-1">
-                  {latencyHistory.map((sample, idx) => (
-                    <span
-                      key={`${sample}-${idx}`}
-                      class={`px-1.5 py-0.5 rounded-full font-mono text-[9.5px] tabular-nums ${
-                        sample < 0 ? "badge-danger" : sample < 280 ? "badge-success" : sample < 700 ? "badge-warning" : "badge-danger"
-                      }`}
-                    >
-                      {sample < 0 ? "ERR" : `${sample}ms`}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Health Status Quick Filter */}
           <SegmentedBar<HealthFilter>
             compact
@@ -224,7 +157,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
             ]}
           />
 
-          <div class="space-y-2 max-h-[48vh] min-h-[14rem] overflow-y-auto no-scrollbar">
+          <div class="space-y-2 pb-1">
             {visibleProviders.map((p) => {
               const st = p.health_status || "healthy";
               const isOk = st === "healthy" && p.is_enabled;
@@ -268,7 +201,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                         }}
                         class="px-2 py-0.5 rounded-full badge-info text-[9.5px] font-bold"
                       >
-                        {p.platform_id === "adult_18" ? "18+" : t("health_needs_account")}
+                        <span dir="ltr">{p.platform_id === "adult_18" ? "+18" : t("health_needs_account")}</span>
                       </button>
                     )}
                     <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${badgeClass}`}>
@@ -295,23 +228,9 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
               );
             })}
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              hapticImpact("light");
-              runLatencyCheck();
-              onRefresh();
-              onNotify(lang === "fa" ? "وضعیت سرویس‌ها بروزرسانی شد." : "Provider status refreshed.");
-            }}
-            class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5"
-          >
-            <RefreshCw size={13} />
-            <span>{t("provider_refresh_btn")}</span>
-          </button>
         </>
       ) : (
-        <div class="space-y-3 max-h-[60vh] overflow-y-auto no-scrollbar">
+        <div class="space-y-3 pb-1">
           {/* Platform Account & Auth Requirements Matrix */}
           <div class="inset-box rounded-2xl divide-y divide-[var(--border-subtle)] text-xs overflow-hidden">
             {[

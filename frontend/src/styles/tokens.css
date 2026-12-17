@@ -694,6 +694,25 @@ body {
     border-bottom: none;
   }
 
+  .soft-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    background: var(--bg-inset);
+    overflow: hidden;
+  }
+
+  .soft-grid-4 > div {
+    padding: 0.5rem 0.35rem;
+    text-align: center;
+    border-inline-end: 1px solid var(--border-subtle);
+  }
+
+  .soft-grid-4 > div:last-child {
+    border-inline-end: none;
+  }
+
   .badge-success {
     background: var(--status-success-soft);
     color: var(--status-success);
@@ -1332,6 +1351,10 @@ html.light .skin-swatch-sunset {
 
 html.has-mini-player .scroll-fab-pos {
   bottom: 12.25rem;
+}
+
+html.has-video-player .scroll-fab-pos {
+  bottom: 20rem;
 }
 
 .checkerboard-bg {

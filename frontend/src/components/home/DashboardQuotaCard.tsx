@@ -52,8 +52,8 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
           {t("happy_hour_badge")}
         </span>
       )}
-      <span class="text-[10.5px] px-2.5 py-0.5 rounded-full badge-accent font-extrabold inline-flex items-center gap-1">
-        <Crown size={11} />
+      <span class="text-[10.5px] px-2.5 py-0.5 rounded-full badge-accent font-bold inline-flex items-center gap-1">
+        {me.entitlements.is_paid ? <Crown size={11} /> : <Zap size={11} />}
         <span>{me.entitlements.plan_name}</span>
       </span>
     </div>
@@ -157,13 +157,13 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
             />
           </svg>
           <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-            <span class="text-xl font-black leading-none tabular-nums">
+            <span class="text-xl font-bold leading-none tabular-nums">
               {remaining === null ? "♾" : `${displayPct}%`}
             </span>
             <span class="text-[10px] text-[var(--text-secondary)] mt-1 leading-none">
               {displayLabel}
             </span>
-            <span dir="ltr" class="mt-1.5 px-2 py-0.5 rounded-full inset-box text-[10px] font-extrabold text-[var(--accent)] tabular-nums">
+            <span dir="ltr" class="mt-1.5 px-2 py-0.5 rounded-full inset-box text-[10px] font-bold text-[var(--accent)] tabular-nums">
               {displayRatio}
             </span>
           </div>

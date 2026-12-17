@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, CheckCircle2, Download, Maximize2, Search, Shield, Sliders, Sparkles, User, X } from "lucide-preact";
+import { Check, CheckCircle2, Crown, Download, Maximize2, Search, Shield, Sliders, Sparkles, User, X, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
 import { AccountSection } from "../components/settings/AccountSection";
@@ -231,7 +231,7 @@ export function SettingsPage(props: Props) {
           </span>
         </button>
 
-        <div dir="ltr" class="font-extrabold text-sm flex items-center justify-center gap-1.5 flex-wrap">
+        <div dir="ltr" class="font-bold text-sm flex items-center justify-center gap-1.5 flex-wrap">
           <span>{displayName}</span>
           {me.user.username && (
             <>
@@ -248,8 +248,22 @@ export function SettingsPage(props: Props) {
             <span class="w-2 h-2 rounded-full bg-status-success" />
             <span>{t("account_active_user")}</span>
           </span>
-          <span class="px-3 py-1 rounded-full inset-box text-[11px] font-bold text-status-success inline-flex items-center gap-1">
-            <CheckCircle2 size={12} />
+          <span
+            class={`px-3 py-1 rounded-full inset-box text-[11px] font-bold inline-flex items-center gap-1 ${
+              me.user.phone_verified
+                ? "text-status-success"
+                : me.entitlements.is_paid
+                  ? "text-[var(--accent)]"
+                  : "text-[var(--text-secondary)]"
+            }`}
+          >
+            {me.user.phone_verified ? (
+              <CheckCircle2 size={12} />
+            ) : me.entitlements.is_paid ? (
+              <Crown size={12} />
+            ) : (
+              <Zap size={12} />
+            )}
             <span>{me.user.phone_verified ? t("account_verified_badge") : me.entitlements.plan_name}</span>
           </span>
         </div>

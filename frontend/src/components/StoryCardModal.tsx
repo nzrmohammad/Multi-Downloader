@@ -115,11 +115,11 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
       <div class={`${posterClass} rounded-3xl p-4 text-center space-y-3 relative overflow-hidden`}>
         {/* Header Bar */}
         <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
-          <div class="flex items-center gap-1.5 font-black text-xs">
+          <div class="flex items-center gap-1.5 font-bold text-xs">
             <Zap size={15} class="text-status-info" />
             <span>{me.app_name || "Media Hub"}</span>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full badge-warning text-[10px] font-extrabold inline-flex items-center gap-1">
+          <span class="px-2.5 py-0.5 rounded-full badge-warning text-[10px] font-bold inline-flex items-center gap-1">
             <Sparkles size={10} />
             <span>{me.entitlements.plan_name}</span>
           </span>
@@ -136,9 +136,9 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
               </div>
             )}
           </div>
-          <div class="font-extrabold text-sm flex items-center justify-center gap-1">
+          <div class="font-bold text-sm flex items-center justify-center gap-1">
             <span>{displayName}</span>
-            <CheckCircle2 size={14} class="text-status-success" />
+            {me.user.phone_verified && <CheckCircle2 size={14} class="text-status-success" />}
           </div>
           {me.user.username && (
             <div dir="ltr" class="text-[11px] text-status-info font-mono">
@@ -150,7 +150,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
         {/* Central Stats Card */}
         <div class="story-poster-inset p-3 space-y-1.5">
           <div class="text-[11px] opacity-75">{t("story_metric_label")}</div>
-          <div dir="ltr" class="text-2xl font-black text-status-success tracking-tight">
+          <div dir="ltr" class="text-2xl font-bold text-status-success tracking-tight">
             {report ? fmtBytes(report.total_bytes) : "—"}
           </div>
           <div class="flex items-center justify-center gap-3 text-[11px] pt-1 border-t border-[var(--border-subtle)]">
@@ -173,7 +173,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
             <div class="w-12 h-12 rounded-xl anim-shimmer shrink-0" />
           )}
           <div class="min-w-0 flex-1 space-y-0.5">
-            <div class="font-extrabold text-[11px] truncate">{t("story_promo_title")}</div>
+            <div class="font-bold text-[11px] truncate">{t("story_promo_title")}</div>
             <div class="text-[10.5px] font-bold text-status-success truncate">
               🎁 +{me.referral?.bonus_downloads_per_invite ?? 3} DL · {me.referral?.commission_percent ?? 10}%
             </div>
@@ -187,7 +187,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
           type="button"
           disabled={downloading}
           onClick={downloadPosterPng}
-          class="btn-teal-action py-2.5 px-2 rounded-full font-extrabold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
+          class="btn-teal-action py-2.5 px-2 rounded-full font-bold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
         >
           <Download size={12} />
           <span class="truncate">{t("story_save_btn")}</span>

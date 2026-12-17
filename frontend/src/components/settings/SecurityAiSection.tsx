@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Copy, Download, Film, Image, Key, KeyRound, Loader2, Mic, Scissors, Sparkles, Trash2, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
@@ -30,6 +30,12 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
 
   const [ocrText, setOcrText] = useState<string | null>(null);
   const [cutoutUrl, setCutoutUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (cutoutUrl) URL.revokeObjectURL(cutoutUrl);
+    };
+  }, [cutoutUrl]);
 
   async function savePersonalCookie() {
     if (!igCookie.trim()) return;
@@ -336,7 +342,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
       {(me.entitlements.allow_private_ig || me.adult_enabled) && (
         <AccordionGroup
           title={`${t("ig_cookie_title")}${me.adult_enabled ? ` · ${t("age_verify_title")}` : ""}`}
-          badge={me.user.is_age_verified ? t("age_verified") : "Security"}
+          badge={me.user.is_age_verified ? t("age_verified") : t("security_badge")}
           badgeTone={me.user.is_age_verified ? "success" : "muted"}
           color="pink"
           icon={KeyRound}
@@ -385,19 +391,25 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
                   />
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={saving || !birthDate.trim()}
                     onClick={async () => {
+                      if (!birthDate.trim()) return;
+                      setSaving(true);
+                      hapticImpact("medium");
                       try {
-                        const res = await api.post<{ message: string }>("/api/user/verify-age", { birth_date: birthDate });
+                        const res = await api.post<{ message: string }>("/api/user/verify-age", { birth_date: birthDate.trim() });
+                        setBirthDate("");
                         hapticNotify("success");
                         onNotify(`✅ ${res.message}`);
                         onReloadMe();
                       } catch (err) {
                         hapticNotify("error");
                         onNotify((err as Error).message, true);
+                      } finally {
+                        setSaving(false);
                       }
                     }}
-                    class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0"
+                    class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0 disabled:opacity-50"
                   >
                     {t("submit_btn")}
                   </button>

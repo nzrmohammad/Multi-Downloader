@@ -150,9 +150,9 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
           </div>
 
           <div class="py-1">
-            <div class="text-2xl sm:text-3xl font-black text-status-success tracking-tight tabular-nums">
+            <div class="text-2xl sm:text-3xl font-bold text-status-success tracking-tight tabular-nums">
               {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
-              <span class="text-base font-extrabold">{t("toman")}</span>
+              <span class="text-base font-semibold">{t("toman")}</span>
             </div>
             <p class="text-[11px] text-[var(--text-secondary)] mt-1">{t("wallet_card_subtitle")}</p>
           </div>

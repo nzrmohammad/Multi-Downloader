@@ -69,6 +69,15 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
   }
 
   useEffect(() => {
+    if (open) {
+      setTab("new");
+      setCreatedLink("");
+      setRecipient("");
+      setNote("");
+    }
+  }, [open]);
+
+  useEffect(() => {
     if (open && tab === "history") {
       loadHistory();
     }
@@ -110,7 +119,12 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
       }>("/api/user/gifts/send", {
         gift_type: giftType,
         delivery_mode: giftType === "group_packet" ? "packet" : deliveryMode,
-        amount_toman: giftType === "group_packet" ? packetAmount : walletAmount,
+        amount_toman:
+          giftType === "group_packet"
+            ? packetAmount
+            : giftType === "plan"
+              ? selectedPlan?.price_toman ?? 0
+              : walletAmount,
         plan_id: giftType === "plan" ? selectedPlan?.id : null,
         recipient: recipient.trim(),
         max_claims: giftType === "group_packet" ? packetPeople : 1,
@@ -160,7 +174,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
               hapticImpact("light");
               setTab("new");
             }}
-            class={`py-2 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+            class={`py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition ${
               tab === "new" ? "btn-gift-pink" : "text-[var(--text-secondary)]"
             }`}
           >
@@ -173,7 +187,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
               hapticImpact("light");
               setTab("history");
             }}
-            class={`py-2 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+            class={`py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition ${
               tab === "history" ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
@@ -279,12 +293,12 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                           setSelectedPlanId(p.id);
                         }}
                         dir="ltr"
-                        class={`w-full px-3.5 py-2.5 rounded-2xl border flex items-center justify-between text-left transition ${
-                          active ? "inset-box border-[var(--accent)]" : "inset-box"
+                        class={`w-full px-3.5 py-2.5 rounded-2xl inset-box flex items-center justify-between text-left transition ${
+                          active ? "ring-2 ring-[var(--accent)]" : ""
                         }`}
                       >
                         <div>
-                          <div class="text-xs font-extrabold flex items-center gap-1.5">
+                          <div class="text-xs font-bold flex items-center gap-1.5">
                             <Sparkles size={13} class="text-[var(--accent)]" />
                             <span>{p.name_en || p.name_fa}</span>
                           </div>
@@ -293,7 +307,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                             <span>{p.duration_days} {lang === "fa" ? "روز" : "days"}</span>
                           </div>
                         </div>
-                        <span class="text-xs font-extrabold badge-gift-soft px-2.5 py-1 rounded-full">
+                        <span class="text-xs font-bold badge-gift-soft px-2.5 py-1 rounded-full">
                           {fmtToman(p.price_toman, lang)} {t("toman")}
                         </span>
                       </button>
@@ -443,7 +457,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
             <div class="inset-box px-3.5 py-2.5 rounded-2xl space-y-1.5 text-xs">
               <div class="flex items-center justify-between">
                 <span class="font-bold text-[var(--text-secondary)]">{t("gift_deduct_label")}</span>
-                <span class="font-extrabold badge-gift-soft px-2 py-0.5 rounded-full">
+                <span class="font-bold badge-gift-soft px-2 py-0.5 rounded-full">
                   {fmtToman(totalCost, lang)} {t("toman")}
                 </span>
               </div>
@@ -458,7 +472,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
               ) : totalCost > 0 ? (
                 <div class="flex items-center justify-between text-[11px]">
                   <span class="text-[var(--text-secondary)]">{t("transfer_after_balance")}</span>
-                  <span class="font-extrabold tabular-nums">
+                  <span class="font-bold tabular-nums">
                     {fmtToman(me.wallet.balance - totalCost, lang)} {t("toman")}
                   </span>
                 </div>
@@ -485,7 +499,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                     class="badge-accent py-1.5 px-2.5 rounded-full text-[11px] font-bold flex items-center justify-center gap-1"
                   >
                     <Copy size={11} />
-                    <span>Copy</span>
+                    <span>{t("copy_btn")}</span>
                   </button>
                   <button
                     type="button"
@@ -505,7 +519,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
               type="button"
               disabled={!canSubmit}
               onClick={submitGift}
-              class={`w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+              class={`w-full py-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 ${
                 giftType === "group_packet" ? "btn-teal-action" : "btn-gift-pink"
               }`}
             >
@@ -523,7 +537,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
               history.map((g) => (
                 <div key={g.id} class="inset-box p-3 rounded-2xl flex items-center justify-between gap-2 text-xs">
                   <div class="min-w-0 space-y-0.5">
-                    <div class="font-extrabold flex items-center gap-1.5">
+                    <div class="font-bold flex items-center gap-1.5">
                       <code dir="ltr" class="text-[11px]">{g.code}</code>
                       <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold ${g.status === "claimed" || g.status === "sent" ? "badge-success" : "badge-accent"}`}>
                         {g.claimed_count}/{g.max_claims}
@@ -544,7 +558,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                       class="badge-accent px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 flex items-center gap-1"
                     >
                       <Copy size={11} />
-                      <span>Copy</span>
+                      <span>{t("copy_btn")}</span>
                     </button>
                   )}
                 </div>

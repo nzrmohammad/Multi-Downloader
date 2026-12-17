@@ -31,6 +31,7 @@ const PLATFORM_BRAND_COLOR: Record<string, string> = {
   reddit: "#ff4500",
   facebook: "#1877f2",
   twitch: "#9146ff",
+  clubhouse: "#f59e0b",
   podcasts: "#8b5cf6",
   academy_edu: "#0ea5e9",
   documents: "#059669",
@@ -106,6 +107,7 @@ function BrandGlyph({ platform, size }: { platform: string; size: number }) {
     case "aparat":
       return <PlaySquare size={size} strokeWidth={2} />;
     case "podcasts":
+    case "clubhouse":
       return <Mic size={size} strokeWidth={2} />;
     case "academy_edu":
       return <GraduationCap size={size} strokeWidth={2} />;

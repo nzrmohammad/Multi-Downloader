@@ -1,5 +1,5 @@
 import { useEffect } from "preact/hooks";
-import { Cake, Check, Crown, Flame, Sparkles, X } from "lucide-preact";
+import { Cake, Check, Crown, Flame, Sparkles, X, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact } from "../lib/telegram";
@@ -58,20 +58,22 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
               {photoUrl ? (
                 <img src={photoUrl} alt={displayName} class="w-full h-full object-cover" />
               ) : (
-                <div class="w-full h-full bg-[var(--accent-soft)] flex items-center justify-center text-5xl font-black text-[var(--accent)]">
+                <div class="w-full h-full bg-[var(--accent-soft)] flex items-center justify-center text-5xl font-bold text-[var(--accent)]">
                   {displayName.slice(0, 1).toUpperCase()}
                 </div>
               )}
             </div>
-            <span class="avatar-check-pulse absolute bottom-2 end-2 w-8 h-8 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center shadow-lg">
-              <Check size={15} strokeWidth={3} />
-            </span>
+            {me.user.phone_verified && (
+              <span class="avatar-check-pulse absolute bottom-2 end-2 w-8 h-8 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center shadow-lg">
+                <Check size={15} strokeWidth={3} />
+              </span>
+            )}
           </div>
         </div>
 
         {/* Identity */}
         <div class="space-y-1.5">
-          <div dir="ltr" class="font-black text-base flex items-center justify-center gap-1.5 flex-wrap">
+          <div dir="ltr" class="font-bold text-base flex items-center justify-center gap-1.5 flex-wrap">
             <span>{displayName}</span>
             {me.user.username && (
               <>
@@ -88,7 +90,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
         {/* Status Chips */}
         <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
           <span class="px-2.5 py-1 rounded-full badge-accent inline-flex items-center gap-1">
-            <Crown size={11} />
+            {me.entitlements.is_paid ? <Crown size={11} /> : <Zap size={11} />}
             <span>{me.entitlements.plan_name}</span>
           </span>
           {me.loyalty && (

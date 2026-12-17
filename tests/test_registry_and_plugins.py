@@ -37,6 +37,7 @@ def test_builtin_registry_discovers_all_fifteen_providers():
         "reddit",
         "facebook",
         "twitch",
+        "clubhouse",
         "ytmusic",
         "podcasts",
         "adult_18",
@@ -68,6 +69,8 @@ def test_builtin_registry_discovers_all_fifteen_providers():
         ("https://www.reddit.com/r/python/comments/abc123/cool_video/", "reddit"),
         ("https://www.facebook.com/reel/1234567890/", "facebook"),
         ("https://clips.twitch.tv/FunnyClipName", "twitch"),
+        ("https://www.clubhouse.com/room/abc123XYZ", "clubhouse"),
+        ("https://www.joinclubhouse.com/event/my-event-123", "clubhouse"),
     ],
 )
 def test_registry_matches_urls(url: str, expected: str):

@@ -7,14 +7,13 @@ export type TabId = "home" | "library" | "shop" | "wallet" | "account";
 interface Props {
   active: TabId;
   lang: Lang;
-  wheelReady?: boolean;
   onSelect: (tab: TabId) => void;
 }
 
-export function BottomNav({ active, lang, wheelReady = false, onSelect }: Props) {
+export function BottomNav({ active, lang, onSelect }: Props) {
   const t = createT(lang);
   const items: NavPillItem<TabId>[] = [
-    { id: "home", label: t("nav_home"), icon: LayoutGrid, dot: wheelReady },
+    { id: "home", label: t("nav_home"), icon: LayoutGrid },
     { id: "library", label: t("nav_library"), icon: BarChart3 },
     { id: "shop", label: t("nav_shop"), icon: Store },
     { id: "wallet", label: t("nav_wallet"), icon: Wallet },

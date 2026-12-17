@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import {
+  AlertTriangle,
   Award,
   BarChart3,
   CalendarClock,
@@ -25,6 +26,7 @@ import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
 import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SearchPillInput } from "../components/SearchPillInput";
+import { SheetModal } from "../components/SheetModal";
 import { StoryCardModal } from "../components/StoryCardModal";
 import { SegmentedBar } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
@@ -75,6 +77,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
   const [delayMin, setDelayMin] = useState(30);
   const [scheduledPosts, setScheduledPosts] = useState<ScheduledPostItem[]>([]);
   const [loadedScheduled, setLoadedScheduled] = useState(false);
+  const [errorJob, setErrorJob] = useState<DownloadJobItem | null>(null);
 
   async function loadCollections() {
     try {
@@ -221,7 +224,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <IosTile color="blue" icon={FolderHeart} size={15} />
-          <h2 class="font-extrabold text-sm truncate">{t("library_title")}</h2>
+          <h2 class="font-bold text-sm truncate">{t("library_title")}</h2>
         </div>
         <button
           type="button"
@@ -273,13 +276,18 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               <button
                 type="button"
                 onClick={async () => {
-                  const blob = await api.downloadBlob("/api/user/reports/export.csv");
-                  const u = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = u;
-                  a.download = "mediapulse_history.csv";
-                  a.click();
-                  URL.revokeObjectURL(u);
+                  try {
+                    const blob = await api.downloadBlob("/api/user/reports/export.csv");
+                    const u = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = u;
+                    a.download = "mediapulse_history.csv";
+                    a.click();
+                    URL.revokeObjectURL(u);
+                  } catch (err) {
+                    hapticNotify("error");
+                    onNotify((err as Error).message, true);
+                  }
                 }}
                 class="badge-info py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
@@ -713,12 +721,17 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await api.post<{ is_public: boolean; share_slug: string | null }>(
-                    `/api/user/collections/${activeCol.id}/publish`,
-                    { is_public: !activeCol.is_public },
-                  );
-                  onNotify(res.is_public ? `🌐 منتشر شد (#${res.share_slug})` : "🔒 خصوصی شد");
-                  loadCollections();
+                  try {
+                    const res = await api.post<{ is_public: boolean; share_slug: string | null }>(
+                      `/api/user/collections/${activeCol.id}/publish`,
+                      { is_public: !activeCol.is_public },
+                    );
+                    onNotify(res.is_public ? `🌐 منتشر شد (#${res.share_slug})` : "🔒 خصوصی شد");
+                    loadCollections();
+                  } catch (err) {
+                    hapticNotify("error");
+                    onNotify((err as Error).message, true);
+                  }
                 }}
                 class={`px-2.5 py-1 rounded-xl text-[11px] ${activeCol.is_public ? "badge-accent" : "badge-muted"}`}
               >
@@ -732,6 +745,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     if (playable.length) {
                       setQueueUids(playable.map((j) => j.job_uid));
                       setPlayingJob(playable[0]);
+                    } else {
+                      hapticNotify("warning");
+                      onNotify(t("collection_no_playable"), true);
                     }
                   }}
                   class="px-2.5 py-1 rounded-xl badge-success text-[11px]"
@@ -749,12 +765,17 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             onInput={(e) => setNewColName((e.target as HTMLInputElement).value)}
             onKeyDown={async (e) => {
               if (e.key === "Enter" && newColName.trim()) {
-                const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
-                  name: newColName.trim(),
-                });
-                setNewColName("");
-                setActiveColId(res.collection.id);
-                loadCollections();
+                try {
+                  const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
+                    name: newColName.trim(),
+                  });
+                  setNewColName("");
+                  setActiveColId(res.collection.id);
+                  loadCollections();
+                } catch (err) {
+                  hapticNotify("error");
+                  onNotify((err as Error).message, true);
+                }
               }
             }}
             placeholder={t("collection_new_ph")}
@@ -764,14 +785,19 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             type="button"
             disabled={!newColName.trim()}
             onClick={async () => {
-              const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
-                name: newColName.trim(),
-              });
-              setNewColName("");
-              setActiveColId(res.collection.id);
-              loadCollections();
+              try {
+                const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
+                  name: newColName.trim(),
+                });
+                setNewColName("");
+                setActiveColId(res.collection.id);
+                loadCollections();
+              } catch (err) {
+                hapticNotify("error");
+                onNotify((err as Error).message, true);
+              }
             }}
-            class="btn-teal-action rounded-2xl px-4 py-2 font-extrabold text-xs shrink-0 disabled:opacity-50"
+            class="btn-teal-action rounded-2xl px-4 py-2 font-bold text-xs shrink-0 disabled:opacity-50"
           >
             {t("collection_create_btn")}
           </button>
@@ -1003,25 +1029,19 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                       </div>
                     )}
                     {job.status === "failed" && (
-                      <div class="text-[10.5px] badge-danger rounded-xl px-2.5 py-1 font-semibold flex items-center justify-between gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setErrorJob(job);
+                        }}
+                        class="w-full text-[10.5px] badge-danger rounded-xl px-2.5 py-1 font-semibold flex items-center justify-between gap-1.5 text-start transition active:scale-[0.99]"
+                      >
                         <span dir={me?.is_admin ? "ltr" : undefined} class="truncate">
                           {me?.is_admin ? job.error_message || t("error_label") : t("lib_job_failed_friendly")}
                         </span>
-                        {me?.is_admin && job.error_message && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await navigator.clipboard.writeText(job.error_message!).catch(() => {});
-                              hapticImpact("light");
-                              onNotify(t("copied_toast"));
-                            }}
-                            aria-label={t("copy_error_btn")}
-                            class="shrink-0 p-0.5 rounded hover:opacity-80"
-                          >
-                            <Copy size={11} />
-                          </button>
-                        )}
-                      </div>
+                        <AlertTriangle size={11} class="shrink-0" />
+                      </button>
                     )}
                     {job.status === "cancelled" && (
                       <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
@@ -1053,11 +1073,16 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                         <button
                           type="button"
                           onClick={async () => {
-                            const targetCol = activeCol || collections[0];
-                            await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
-                            hapticNotify("success");
-                            onNotify(`${targetCol.name} ✓`);
-                            loadCollections();
+                            try {
+                              const targetCol = activeCol || collections[0];
+                              await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
+                              hapticNotify("success");
+                              onNotify(`${targetCol.name} ✓`);
+                              loadCollections();
+                            } catch (err) {
+                              hapticNotify("error");
+                              onNotify((err as Error).message, true);
+                            }
                           }}
                           title={t("lib_quick_col_add")}
                           class="w-8 h-8 rounded-full badge-accent flex items-center justify-center"
@@ -1110,6 +1135,58 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
       )}
         </>
       )}
+
+      <SheetModal
+        open={Boolean(errorJob)}
+        onClose={() => setErrorJob(null)}
+        title={t("lib_error_modal_title")}
+        subtitle={errorJob ? cleanMediaTitle(errorJob.title) : undefined}
+        icon={AlertTriangle}
+        iconColor="pink"
+        maxWidthClass="max-w-[400px]"
+      >
+        {errorJob && (
+          <div class="space-y-3">
+            <div class="notice-danger-box p-3.5 space-y-1.5">
+              <div class="flex items-center gap-1.5 text-[11px] font-bold text-status-danger">
+                <AlertTriangle size={13} />
+                <span>{t("analyze_err_detail_label")}</span>
+              </div>
+              <div
+                dir={me?.is_admin ? "ltr" : "auto"}
+                class={`text-xs leading-relaxed break-words max-h-40 overflow-y-auto no-scrollbar ${
+                  me?.is_admin ? "font-mono text-[11.5px] select-all" : ""
+                }`}
+              >
+                {me?.is_admin ? errorJob.error_message || t("error_label") : t("lib_job_failed_friendly")}
+              </div>
+            </div>
+            <div class={`grid gap-2 ${me?.is_admin && errorJob.error_message ? "grid-cols-2" : "grid-cols-1"}`}>
+              {me?.is_admin && errorJob.error_message && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(errorJob.error_message!).catch(() => {});
+                    hapticNotify("success");
+                    onNotify(t("copied_toast"));
+                  }}
+                  class="inset-box py-2.5 px-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Copy size={13} />
+                  <span>{t("copy_error_btn")}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setErrorJob(null)}
+                class="btn-secondary rounded-2xl text-xs"
+              >
+                {t("analyze_err_close_btn")}
+              </button>
+            </div>
+          </div>
+        )}
+      </SheetModal>
     </div>
   );
 }

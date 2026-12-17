@@ -7,10 +7,12 @@ import {
   Clock,
   Crown,
   Flame,
+  Gem,
   HardDrive,
   Lightbulb,
   Lock,
   Send,
+  Shield,
   Sparkles,
   Store,
   Ticket,
@@ -305,6 +307,38 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
             )}
           </div>
 
+          {/* Quick Free vs VIP Comparison Strip */}
+          <div class="glass-card rounded-3xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold flex items-center gap-1.5">
+                <Sparkles size={13} class="text-[var(--accent)]" />
+                <span>{t("shop_compare_title")}</span>
+              </span>
+              {(me.loyalty?.discount_percent || 0) > 0 && (
+                <span class="px-2 py-0.5 rounded-full badge-success text-[10px] font-bold tabular-nums">
+                  {t("shop_loyalty_live", { pct: me.loyalty!.discount_percent })}
+                </span>
+              )}
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[10.5px]">
+              <div class="inset-box rounded-2xl p-2.5 space-y-1">
+                <div class="font-bold text-[var(--text-secondary)]">{t("shop_compare_free")}</div>
+                <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_quota_free")}</div>
+                <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_q_free")}</div>
+                <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_speed_free")}</div>
+              </div>
+              <div class="inset-box rounded-2xl p-2.5 space-y-1 border border-[var(--accent)]">
+                <div class="font-bold text-[var(--accent)] flex items-center gap-1">
+                  <Crown size={11} />
+                  <span>{t("shop_compare_vip")}</span>
+                </div>
+                <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_quota_vip")}</div>
+                <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_q_vip")}</div>
+                <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_speed_vip")}</div>
+              </div>
+            </div>
+          </div>
+
           {me.plans.map((p, idx) => {
             const isCurrent = me.entitlements.is_paid && (me.entitlements.plan_name === p.name_fa || me.entitlements.plan_name === p.name_en);
             const hasLimit = typeof p.max_purchases === "number" && p.max_purchases > 0;
@@ -324,7 +358,15 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
             const englishTitle = p.name_en || p.name_fa;
             const stockPct = hasLimit ? Math.min(100, Math.round(((p.purchases_count || 0) / (p.max_purchases || 1)) * 100)) : 0;
             const discountPct = compareAt && compareAt > finalPrice ? Math.round(((compareAt - finalPrice) / compareAt) * 100) : 0;
+            const loyaltyPct = me.loyalty?.discount_percent || 0;
             const isFeatured = idx === 1 || isCurrent;
+            const tierMeta =
+              idx >= 2 || (p.max_quality === "4k" && idx > 1)
+                ? { ring: "loyalty-ring-diamond", Icon: Gem, label: t("shop_tier_diamond") }
+                : idx === 1 || p.allow_private_ig
+                  ? { ring: "loyalty-ring-gold", Icon: Crown, label: t("shop_tier_gold") }
+                  : { ring: "loyalty-ring-silver", Icon: Shield, label: t("shop_tier_silver") };
+            const TierIcon = tierMeta.Icon;
             const permissions: { key: string; label: string; enabled: boolean }[] = [
               { key: "playlist", label: t("perm_playlist"), enabled: p.allow_playlist ?? true },
               { key: "convert", label: t("perm_convert"), enabled: p.allow_format_convert ?? true },
@@ -340,45 +382,46 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   isFeatured ? "remna-plan-featured" : "remna-plan-card"
                 }`}
               >
+                {/* Restored Top-Left Corner Ribbon Badge */}
+                {ribbon && (
+                  <div class={`shop-ribbon-left z-10 ${hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"}`}>
+                    {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
+                    <span>{ribbon}</span>
+                  </div>
+                )}
+
                 {/* Remnabot-style Plan Header Band */}
-                <div class="remna-plan-header px-4 pt-3.5 pb-3 space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      {ribbon && (
-                        <span
-                          class={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 text-[var(--text-on-accent)] ${
-                            hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"
-                          }`}
-                        >
-                          {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
-                          <span>{ribbon}</span>
+                <div class={`remna-plan-header px-4 pb-3 space-y-2 ${ribbon ? "pt-7" : "pt-3.5"}`}>
+                  {(isCurrent || discountPct > 0 || loyaltyPct > 0) && (
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <div class="flex items-center gap-1.5">
+                        {isCurrent && (
+                          <span class="px-2.5 py-0.5 rounded-full badge-success text-[10px] font-bold inline-flex items-center gap-1">
+                            <CheckCircle2 size={10} />
+                            <span>{t("shop_current_plan")}</span>
+                          </span>
+                        )}
+                        <span class="px-2 py-0.5 rounded-full inset-box text-[9.5px] font-bold text-[var(--text-secondary)]">
+                          {tierMeta.label}
                         </span>
-                      )}
-                      {isCurrent && (
-                        <span class="px-2.5 py-0.5 rounded-full badge-success text-[10px] font-extrabold inline-flex items-center gap-1">
-                          <CheckCircle2 size={10} />
-                          <span>{t("shop_current_plan")}</span>
+                      </div>
+                      {discountPct > 0 && (
+                        <span class="px-2 py-0.5 rounded-full badge-danger text-[10px] font-bold tabular-nums">
+                          {t("shop_discount_off", { pct: discountPct })}
                         </span>
                       )}
                     </div>
-                    {discountPct > 0 && (
-                      <span class="px-2 py-0.5 rounded-full badge-danger text-[10px] font-extrabold tabular-nums">
-                        {t("shop_discount_off", { pct: discountPct })}
-                      </span>
-                    )}
-                  </div>
+                  )}
 
                   <div dir="ltr" class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <IosTile
-                        color={isCurrent ? "green" : idx === 1 ? "violet" : "cyan"}
-                        icon={idx === 1 ? Crown : Award}
-                        size={15}
-                      />
+                      <span class={`w-7 h-7 rounded-xl flex items-center justify-center text-[var(--text-on-accent)] shrink-0 shadow-sm ${tierMeta.ring}`}>
+                        <TierIcon size={14} strokeWidth={2.2} />
+                      </span>
                       <div class="min-w-0">
-                        <div class="font-extrabold text-sm truncate">{englishTitle}</div>
+                        <div class="font-bold text-[13.5px] truncate">{englishTitle}</div>
                         {p.name_fa && p.name_fa !== englishTitle && (
-                          <div dir="rtl" class="text-[10.5px] text-[var(--text-secondary)] font-semibold truncate">
+                          <div dir="rtl" class="text-[10.5px] text-[var(--text-secondary)] truncate">
                             {p.name_fa}
                           </div>
                         )}
@@ -386,16 +429,21 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                     </div>
                     <div dir="rtl" class="shrink-0 text-end">
                       {compareAt && (
-                        <div class="text-[10.5px] text-[var(--text-secondary)] line-through tabular-nums">
+                        <div class="text-[10px] text-[var(--text-secondary)] line-through tabular-nums">
                           {fmtToman(compareAt, lang)}
                         </div>
                       )}
                       <div class="flex items-baseline justify-end gap-1">
-                        <span class="font-extrabold text-lg leading-none text-[var(--accent)] tabular-nums">
+                        <span class="font-bold text-base leading-none text-[var(--accent)] tabular-nums">
                           {fmtToman(finalPrice, lang)}
                         </span>
-                        <span class="text-[11px] font-semibold text-[var(--text-secondary)]">{t("toman")}</span>
+                        <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
                       </div>
+                      {loyaltyPct > 0 && finalPrice < p.price_toman && (
+                        <div class="text-[9.5px] font-semibold text-status-success mt-0.5 tabular-nums">
+                          {t("shop_loyalty_live", { pct: loyaltyPct })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -438,80 +486,65 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                     </div>
                   )}
 
-                  {/* 4 Key Plan Specs (Clean Remnabot Tiles, no /روز) */}
-                  <div class="grid grid-cols-2 gap-2 text-xs">
-                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
-                      <span class="w-7 h-7 rounded-xl badge-accent flex items-center justify-center shrink-0">
-                        <Zap size={13} />
-                      </span>
-                      <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_quota")}</div>
-                        <div class="font-extrabold text-[12px] truncate tabular-nums">
-                          {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
-                        </div>
+                  {/* 4 Key Plan Specs in 1 Single Horizontal Remnabot Line (No /روز) */}
+                  <div class="soft-grid-4">
+                    <div class="min-w-0">
+                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <Zap size={10} class="text-[var(--accent)] shrink-0" />
+                        <span class="truncate">{t("shop_spec_quota")}</span>
+                      </div>
+                      <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                        {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
                       </div>
                     </div>
-                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
-                      <span class="w-7 h-7 rounded-xl badge-info flex items-center justify-center shrink-0">
-                        <Clock size={13} />
-                      </span>
-                      <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_days")}</div>
-                        <div class="font-extrabold text-[12px] truncate tabular-nums">
-                          {p.duration_days} {lang === "en" ? "days" : "روز"}
-                        </div>
+                    <div class="min-w-0">
+                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <Clock size={10} class="text-status-info shrink-0" />
+                        <span class="truncate">{t("shop_spec_days")}</span>
+                      </div>
+                      <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                        {p.duration_days} {lang === "en" ? "d" : "روز"}
                       </div>
                     </div>
-                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
-                      <span class="w-7 h-7 rounded-xl badge-warning flex items-center justify-center shrink-0">
-                        <Sparkles size={13} />
-                      </span>
-                      <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_quality")}</div>
-                        <div class="font-extrabold text-[12px] truncate">{t("max_quality_badge", { q: p.max_quality })}</div>
+                    <div class="min-w-0">
+                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <Sparkles size={10} class="text-status-warning shrink-0" />
+                        <span class="truncate">{t("shop_spec_quality")}</span>
                       </div>
+                      <div class="font-bold text-[11px] mt-0.5 truncate">{p.max_quality}</div>
                     </div>
-                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
-                      <span class="w-7 h-7 rounded-xl badge-success flex items-center justify-center shrink-0">
-                        <HardDrive size={13} />
-                      </span>
-                      <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_size")}</div>
-                        <div class="font-extrabold text-[12px] truncate tabular-nums">{t("max_file_badge", { mb: p.max_file_mb })}</div>
+                    <div class="min-w-0">
+                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <HardDrive size={10} class="text-status-success shrink-0" />
+                        <span class="truncate">{t("shop_spec_size")}</span>
+                      </div>
+                      <div dir="ltr" class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                        {p.max_file_mb}MB
                       </div>
                     </div>
                   </div>
 
-                  {/* Package Permissions Matrix */}
+                  {/* Compact 2-Column Package Permissions Matrix */}
                   <div class="inset-box rounded-2xl px-3 py-2.5 space-y-2">
-                    <div class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+                    <div class="text-[10.5px] font-semibold text-[var(--text-secondary)]">
                       {t("shop_permissions_title")}
                     </div>
-                    <div class="grid grid-cols-1 gap-1.5">
+                    <div class="grid grid-cols-2 gap-x-2 gap-y-1.5">
                       {permissions.map((perm) => (
                         <div
                           key={perm.key}
-                          class={`flex items-center justify-between gap-2 text-[11.5px] ${
-                            perm.enabled ? "text-[var(--text-primary)] font-semibold" : "text-[var(--text-secondary)] opacity-60"
+                          class={`flex items-center gap-1.5 text-[11px] min-w-0 ${
+                            perm.enabled ? "text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)] opacity-55"
                           }`}
                         >
-                          <div class="flex items-center gap-2 min-w-0">
-                            <span
-                              class={`w-4.5 h-4.5 w-[18px] h-[18px] rounded-md flex items-center justify-center shrink-0 ${
-                                perm.enabled ? "badge-success" : "badge-muted"
-                              }`}
-                            >
-                              {perm.enabled ? <Check size={11} strokeWidth={2.8} /> : <Lock size={10} />}
-                            </span>
-                            <span class="truncate">{perm.label}</span>
-                          </div>
                           <span
-                            class={`text-[10px] font-bold shrink-0 ${
-                              perm.enabled ? "text-status-success" : "text-[var(--text-secondary)]"
+                            class={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${
+                              perm.enabled ? "badge-success" : "badge-muted"
                             }`}
                           >
-                            {perm.enabled ? "✓" : "—"}
+                            {perm.enabled ? <Check size={10} strokeWidth={2.8} /> : <Lock size={9} />}
                           </span>
+                          <span class="truncate">{perm.label}</span>
                         </div>
                       ))}
                     </div>
@@ -521,7 +554,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                     type="button"
                     disabled={isUnavailable}
                     onClick={() => handleSelectPlan(p)}
-                    class={`${isFeatured ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-2xl w-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
+                    class={`${isFeatured ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full w-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
                   >
                     <Store size={14} />
                     <span>
@@ -536,44 +569,91 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
       )}
 
       {tab === "addons" && (
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="font-bold text-sm">{t("addons_title")}</div>
-            <span class="text-[11px] px-2.5 py-0.5 rounded-full badge-accent font-bold">
-              {t("addons_remaining", { count: me.entitlements.extra_quota_balance || 0 })}
-            </span>
+        <div class="space-y-3">
+          {/* Remnabot Remaining Extra Downloads Hero Card */}
+          <div class="remna-plan-featured rounded-3xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <IosTile color="amber" icon={Zap} size={16} />
+                <div class="min-w-0">
+                  <div class="font-bold text-[13px] truncate">{t("addon_hero_title")}</div>
+                  <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("addon_hero_sub")}</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full badge-success text-[10px] font-bold shrink-0">
+                {t("addon_no_expiry")} ♾
+              </span>
+            </div>
+            <div class="inset-box rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <span class="text-xs text-[var(--text-secondary)] font-medium">{t("addons_title")}</span>
+              <div class="flex items-baseline gap-1.5 tabular-nums">
+                <span class="text-xl font-bold text-[var(--accent)]">
+                  {fmtToman(me.entitlements.extra_quota_balance || 0, lang)}
+                </span>
+                <span class="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  {t("addon_remaining_unit")}
+                </span>
+              </div>
+            </div>
           </div>
+
           {!me.addon_packs?.length ? (
-            <div class="text-xs text-[var(--text-secondary)] text-center py-4">—</div>
+            <div class="glass-card rounded-3xl p-6 text-xs text-[var(--text-secondary)] text-center">—</div>
           ) : (
-            <div class="grid grid-cols-2 gap-2.5">
-              {me.addon_packs.map((pack) => (
-                <button
-                  key={pack.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    hapticImpact("light");
-                    setConfirmAddon(pack);
-                  }}
-                  class="inset-box p-3.5 rounded-2xl text-start space-y-2 hover:border-[var(--accent)] transition flex flex-col justify-between"
-                >
-                  <div class="space-y-1">
-                    <div class="flex items-center justify-between gap-1">
-                      <span dir="ltr" class="px-2 py-0.5 rounded-full badge-info text-[10px] font-extrabold tabular-nums">
-                        +{pack.downloads_count} DL
-                      </span>
-                      <span class="text-[9.5px] font-bold text-[var(--text-secondary)]">
-                        {t("addon_no_expiry")}
-                      </span>
+            <div class="space-y-2.5">
+              {me.addon_packs.map((pack, idx) => {
+                const perDl = Math.max(1, Math.round(pack.price_toman / Math.max(1, pack.downloads_count)));
+                const packTitle = lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa;
+                const isBest = idx === (me.addon_packs?.length || 1) - 1;
+                return (
+                  <div
+                    key={pack.id}
+                    class={`relative overflow-hidden rounded-3xl ${isBest ? "remna-plan-featured" : "remna-plan-card"}`}
+                  >
+                    <div class="remna-plan-header px-4 py-3 flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <IosTile color={isBest ? "amber" : "cyan"} icon={Zap} size={14} compact />
+                        <div class="min-w-0">
+                          <div class="font-bold text-[13px] truncate">{packTitle}</div>
+                          <div class="flex items-center gap-1.5 mt-0.5">
+                            <span dir="ltr" class="px-2 py-0.5 rounded-full badge-info text-[10px] font-bold tabular-nums">
+                              +{pack.downloads_count} DL
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full badge-success text-[10px] font-bold">
+                              {t("addon_no_expiry")}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="shrink-0 text-end">
+                        <div class="flex items-baseline justify-end gap-1">
+                          <span class="font-bold text-base text-[var(--accent)] tabular-nums">
+                            {fmtToman(pack.price_toman, lang)}
+                          </span>
+                          <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
+                        </div>
+                        <div class="text-[10px] text-[var(--text-secondary)] tabular-nums mt-0.5">
+                          {t("addon_per_dl", { price: fmtToman(perDl, lang) })}
+                        </div>
+                      </div>
                     </div>
-                    <div class="font-bold text-xs pt-0.5">{lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa}</div>
+                    <div class="p-3.5 pt-2.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          hapticImpact("light");
+                          setConfirmAddon(pack);
+                        }}
+                        class={`${isBest ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full w-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50`}
+                      >
+                        <Zap size={13} />
+                        <span>{t("addon_buy_btn")}</span>
+                      </button>
+                    </div>
                   </div>
-                  <div class="text-[11px] text-[var(--accent)] font-extrabold tabular-nums">
-                    {fmtToman(pack.price_toman, lang)} {t("toman")}
-                  </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -599,7 +679,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               placeholder={t("team_add_ph")}
               class="input-base rounded-2xl flex-1"
             />
-            <button type="button" disabled={busy || !teamMemberId.trim()} onClick={addTeamMember} class="btn-teal-action px-4 rounded-full font-extrabold text-xs shrink-0">
+            <button type="button" disabled={busy || !teamMemberId.trim()} onClick={addTeamMember} class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0">
               {t("team_add_btn")}
             </button>
           </div>
@@ -622,7 +702,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
           ) : (
             <div class="inset-box p-4 rounded-2xl text-xs text-[var(--text-secondary)] text-center space-y-1.5">
               <Users size={22} class="mx-auto text-[var(--accent)] opacity-75" />
-              <div>{me.entitlements.is_team_member ? t("team_inherited") : t("plans_title")}</div>
+              <div>{me.entitlements.is_team_member ? t("team_inherited") : t("team_empty_hint")}</div>
             </div>
           )}
         </div>
@@ -709,15 +789,11 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               </div>
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-[var(--text-secondary)]">{t("invoice_quality_row")}</span>
-                <span class="font-bold">
-                  {t("max_quality_badge", { q: checkoutPlan.max_quality })}
-                </span>
+                <span class="font-bold">{checkoutPlan.max_quality}</span>
               </div>
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-[var(--text-secondary)]">{t("invoice_file_limit_row")}</span>
-                <span class="font-bold tabular-nums">
-                  {t("max_file_badge", { mb: checkoutPlan.max_file_mb })}
-                </span>
+                <span dir="ltr" class="font-bold tabular-nums">{checkoutPlan.max_file_mb}MB</span>
               </div>
               {(appliedCoupon || couponInput.trim()) && (
                 <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -748,7 +824,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                       {fmtToman(checkoutPlan.price_toman, lang)}
                     </span>
                   )}
-                  <span class="font-extrabold text-sm text-status-success tabular-nums">
+                  <span class="font-bold text-sm text-status-success tabular-nums">
                     {fmtToman(checkoutPayable, lang)} {t("toman")}
                   </span>
                 </div>
@@ -757,7 +833,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
 
             <div class="inset-box px-3.5 py-2.5 rounded-2xl flex items-center justify-between text-xs">
               <span class="text-[var(--text-secondary)]">{t("checkout_your_balance")}</span>
-              <span class="font-extrabold">
+              <span class="font-bold">
                 {fmtToman(me.wallet.balance, lang)} {t("toman")}
               </span>
             </div>
@@ -786,7 +862,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                     setCheckoutPlan(null);
                     setTopupOpen(true);
                   }}
-                  class="btn-emerald-instant w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5"
+                  class="btn-emerald-instant w-full py-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5"
                 >
                   <Wallet size={14} />
                   <span>{t("shop_topup_shortfall", { amount: `${fmtToman(shortfall, lang)} ${t("toman")}` })}</span>
@@ -796,7 +872,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   type="button"
                   disabled={busy}
                   onClick={() => buyPlan(checkoutPlan.id)}
-                  class="btn-emerald-instant w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  class="btn-emerald-instant w-full py-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   <Wallet size={14} />
                   <span>{t("checkout_wallet_btn")}</span>
@@ -842,11 +918,11 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
             <div class="inset-box divide-y divide-[var(--border-subtle)] rounded-2xl overflow-hidden text-xs">
               <div class="px-3.5 py-2.5 flex items-center justify-between">
                 <span class="text-[var(--text-secondary)]">{t("addon_confirm_badge")}</span>
-                <span dir="ltr" class="font-extrabold text-[var(--accent)] tabular-nums">+{confirmAddon.downloads_count} DL</span>
+                <span dir="ltr" class="font-bold text-[var(--accent)] tabular-nums">+{confirmAddon.downloads_count} DL</span>
               </div>
               <div class="px-3.5 py-2.5 flex items-center justify-between">
                 <span class="text-[var(--text-secondary)]">{t("invoice_payable_row")}</span>
-                <span class="font-extrabold text-status-success tabular-nums">
+                <span class="font-bold text-status-success tabular-nums">
                   {fmtToman(confirmAddon.price_toman, lang)} {t("toman")}
                 </span>
               </div>
@@ -866,7 +942,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   setConfirmAddon(null);
                   setTopupOpen(true);
                 }}
-                class="btn-emerald-instant w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5"
+                class="btn-emerald-instant w-full py-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5"
               >
                 <Wallet size={14} />
                 <span>{t("invoice_topup_cta")}</span>
@@ -876,7 +952,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 type="button"
                 disabled={busy}
                 onClick={() => buyAddon(confirmAddon.id)}
-                class="btn-emerald-instant w-full py-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                class="btn-emerald-instant w-full py-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 <Zap size={14} />
                 <span>{t("addon_confirm_btn")}</span>

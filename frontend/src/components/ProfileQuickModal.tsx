@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { Activity, RefreshCw, Settings2, User, Wallet, Zap } from "lucide-preact";
+import { Activity, RefreshCw, Settings2, User, Wallet } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
 import { ProfileAvatarModal } from "./ProfileAvatarModal";
 import { SheetModal } from "./SheetModal";
@@ -34,17 +34,27 @@ export function ProfileQuickModal({
   const photoUrl = getTelegramUserPhoto();
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const ringCls = loyaltyRingClass(me.loyalty?.points || 0);
+  const planBadge = me.entitlements.is_paid
+    ? me.entitlements.plan_name
+    : lang === "fa"
+      ? "حساب رایگان"
+      : "Free Account";
+  const quotaLabel =
+    me.entitlements.daily_quota === 0
+      ? t("unlimited")
+      : `${me.entitlements.remaining_today ?? me.entitlements.daily_quota} / ${me.entitlements.daily_quota}`;
 
   return (
     <SheetModal
       open={open}
       onClose={onClose}
+      badgeText={planBadge}
       title={t("profile_quick_title")}
       icon={User}
       iconColor="blue"
-      maxWidthClass="max-w-[390px]"
+      maxWidthClass="max-w-[400px]"
     >
-      <div class="inset-box p-3.5 rounded-2xl space-y-3">
+      <div class="inset-box p-4 rounded-2xl space-y-3.5">
         <div dir="ltr" class="flex items-center gap-3">
           <button
             type="button"
@@ -53,51 +63,46 @@ export function ProfileQuickModal({
               setAvatarOpen(true);
             }}
             aria-label="Zoom avatar"
-            class={`w-12 h-12 rounded-full p-0.5 shrink-0 shadow-sm transition active:scale-95 ${ringCls}`}
+            class={`w-13 h-13 w-[52px] h-[52px] rounded-full p-0.5 shrink-0 shadow-sm transition active:scale-95 ${ringCls}`}
           >
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (
-              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-black text-base text-[var(--accent)]">
+              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-bold text-base text-[var(--accent)]">
                 {displayName.slice(0, 1).toUpperCase()}
               </div>
             )}
           </button>
-          <div class="min-w-0 flex-1 space-y-1.5 text-left">
-            <div class="font-extrabold text-sm truncate">
+          <div class="min-w-0 flex-1 text-left">
+            <div class="font-bold text-sm truncate">
               <span>{displayName}</span>
               {me.user.username ? (
                 <>
                   <span class="text-[var(--text-secondary)]"> - </span>
-                  <span class="text-xs font-bold text-[var(--accent)]">@{me.user.username}</span>
+                  <span class="text-xs font-semibold text-[var(--accent)]">@{me.user.username}</span>
                 </>
               ) : (
-                <span class="text-xs font-mono font-bold text-[var(--text-secondary)]"> · #{me.user.telegram_id}</span>
-              )}
-            </div>
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-extrabold inline-flex items-center gap-1">
-                <Zap size={10} class="shrink-0" />
-                <span>{me.entitlements.plan_name}</span>
-              </span>
-              {me.loyalty && (
-                <span class="px-2 py-0.5 rounded-full badge-warning text-[10px] font-bold tabular-nums">
-                  {me.loyalty.tier} · {me.loyalty.points}
-                </span>
+                <span class="text-xs font-mono font-semibold text-[var(--text-secondary)]"> · #{me.user.telegram_id}</span>
               )}
             </div>
           </div>
         </div>
 
-        <div class="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs tabular-nums">
-          <span class="text-[var(--text-secondary)] font-bold">{t("shop_balance_label")}</span>
-          <span class="font-black text-sm text-status-success">
-            {fmtToman(me.wallet.balance, lang)} {t("toman")}
-          </span>
+        <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs tabular-nums">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--text-secondary)] font-semibold">{t("shop_balance_label")}</span>
+            <span class="font-bold text-[13px] text-status-success">
+              {fmtToman(me.wallet.balance, lang)} {t("toman")}
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--text-secondary)] font-semibold">{t("today_quota")}</span>
+            <span class="font-bold text-[12.5px] text-[var(--accent)]">{quotaLabel}</span>
+          </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+      <div class="grid grid-cols-2 gap-2.5 text-xs font-bold pb-1">
         <button
           type="button"
           onClick={() => {
@@ -105,7 +110,7 @@ export function ProfileQuickModal({
             onClose();
             onOpenWallet();
           }}
-          class="btn-emerald-instant py-2.5 rounded-2xl flex items-center justify-center gap-1.5"
+          class="btn-emerald-instant py-3 rounded-2xl flex items-center justify-center gap-1.5"
         >
           <Wallet size={14} />
           <span>{t("profile_quick_topup")}</span>
@@ -117,7 +122,7 @@ export function ProfileQuickModal({
             onClose();
             onOpenHealth();
           }}
-          class="btn-secondary py-2.5 rounded-2xl flex items-center justify-center gap-1.5"
+          class="btn-secondary py-3 rounded-2xl flex items-center justify-center gap-1.5"
         >
           <Activity size={14} class="text-[var(--accent)]" />
           <span>{t("profile_quick_servers")}</span>
@@ -129,7 +134,7 @@ export function ProfileQuickModal({
             onSync();
             onClose();
           }}
-          class="inset-box py-2.5 rounded-2xl flex items-center justify-center gap-1.5"
+          class="inset-box py-3 rounded-2xl flex items-center justify-center gap-1.5"
         >
           <RefreshCw size={13} class="text-[var(--accent)]" />
           <span>{t("profile_quick_refresh")}</span>
@@ -141,7 +146,7 @@ export function ProfileQuickModal({
             onClose();
             onOpenSettings();
           }}
-          class="btn-teal-action py-2.5 rounded-2xl flex items-center justify-center gap-1.5"
+          class="btn-teal-action py-3 rounded-2xl flex items-center justify-center gap-1.5"
         >
           <Settings2 size={14} />
           <span>{t("profile_quick_full")}</span>

@@ -117,7 +117,6 @@ const MANAGED_CLASSES = [
   "dark",
   "light",
   "reduce-motion",
-  "font-display",
   ...THEME_SKINS.map((s) => s.className).filter(Boolean),
   ...CARD_STYLES.map((c) => c.className).filter(Boolean),
   ...GLASS_LEVELS.map((g) => g.className).filter(Boolean),

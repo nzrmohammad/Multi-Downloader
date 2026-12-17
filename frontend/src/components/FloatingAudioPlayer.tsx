@@ -17,11 +17,16 @@ export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onC
     const root = document.documentElement;
     if (job) {
       root.classList.add("has-mini-player");
+      if (job.media_type === "video") {
+        root.classList.add("has-video-player");
+      } else {
+        root.classList.remove("has-video-player");
+      }
     } else {
-      root.classList.remove("has-mini-player");
+      root.classList.remove("has-mini-player", "has-video-player");
     }
-    return () => root.classList.remove("has-mini-player");
-  }, [Boolean(job)]);
+    return () => root.classList.remove("has-mini-player", "has-video-player");
+  }, [Boolean(job), job?.media_type]);
 
   if (!job) return null;
   const t = createT(lang);

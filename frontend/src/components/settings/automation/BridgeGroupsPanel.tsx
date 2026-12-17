@@ -48,7 +48,7 @@ export function BridgeGroupsPanel({
         onToggle={() => onToggleGroup("bridge")}
       >
         <div class="inset-box p-3 rounded-2xl space-y-2">
-          <div class="text-[11px] font-extrabold text-[var(--accent)]">{t("automation_add_form")}</div>
+          <div class="text-[11px] font-bold text-[var(--accent)]">{t("automation_add_form")}</div>
           <div class="grid grid-cols-2 gap-2">
             <input
               type="text"
@@ -89,7 +89,7 @@ export function BridgeGroupsPanel({
                 setBrSrc("");
                 setBrDst("");
                 setBrTpl("");
-                onNotify("✅ پل اتصال کانال ساخته شد!");
+                onNotify(lang === "en" ? "✅ Channel bridge created!" : "✅ پل اتصال کانال ساخته شد!");
                 onReloadWatchers();
               } catch (err) {
                 onNotify((err as Error).message, true);
@@ -99,7 +99,7 @@ export function BridgeGroupsPanel({
             }}
             class="btn-primary rounded-full"
           >
-            + اتصال کانال مبدا به مقصد
+            {lang === "en" ? "+ Connect Source to Target" : "+ اتصال کانال مبدا به مقصد"}
           </button>
         </div>
 
@@ -110,15 +110,19 @@ export function BridgeGroupsPanel({
                 {b.source_chat_id} → {b.target_chat_id}
               </div>
               <div class="text-[10px] text-[var(--text-secondary)]">
-                {b.forwarded_count} فوروارد · {b.is_active ? "فعال" : "متوقف"}
+                {b.forwarded_count} {lang === "en" ? "forwarded" : "فوروارد"} · {b.is_active ? (lang === "en" ? "Active" : "فعال") : (lang === "en" ? "Paused" : "متوقف")}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={async () => {
-                  await api.post(`/api/user/bridges/${b.id}/toggle`);
-                  onReloadWatchers();
+                  try {
+                    await api.post(`/api/user/bridges/${b.id}/toggle`);
+                    onReloadWatchers();
+                  } catch (err) {
+                    onNotify((err as Error).message, true);
+                  }
                 }}
                 class={`px-2.5 py-1 rounded-full text-[10px] font-bold ${b.is_active ? "badge-success" : "badge-muted"}`}
               >
@@ -127,8 +131,12 @@ export function BridgeGroupsPanel({
               <button
                 type="button"
                 onClick={async () => {
-                  await api.del(`/api/user/bridges/${b.id}`);
-                  onReloadWatchers();
+                  try {
+                    await api.del(`/api/user/bridges/${b.id}`);
+                    onReloadWatchers();
+                  } catch (err) {
+                    onNotify((err as Error).message, true);
+                  }
                 }}
                 class="w-8 h-8 rounded-full badge-danger flex items-center justify-center"
               >
@@ -148,7 +156,7 @@ export function BridgeGroupsPanel({
         onToggle={() => onToggleGroup("groups")}
       >
         <div class="inset-box p-3 rounded-2xl space-y-2">
-          <div class="text-[11px] font-extrabold text-[var(--accent)]">{t("automation_add_form")}</div>
+          <div class="text-[11px] font-bold text-[var(--accent)]">{t("automation_add_form")}</div>
           <div class="grid grid-cols-2 gap-2">
             <input
               type="text"
@@ -171,7 +179,7 @@ export function BridgeGroupsPanel({
             dir="ltr"
             value={grpAllowed}
             onInput={(e) => setGrpAllowed((e.target as HTMLInputElement).value)}
-            placeholder="instagram,youtube (خالی = همه)"
+            placeholder={lang === "en" ? "instagram,youtube (empty = all)" : "instagram,youtube (خالی = همه)"}
             class="input-base rounded-2xl"
           />
           <IosToggleRow
@@ -194,7 +202,7 @@ export function BridgeGroupsPanel({
                   max_file_mb: Number(grpMaxMb || 100),
                   vip_only: grpVipOnly,
                 });
-                onNotify("✅ قوانین گروه ذخیره شد!");
+                onNotify(lang === "en" ? "✅ Group rules saved!" : "✅ قوانین گروه ذخیره شد!");
                 onReloadWatchers();
               } catch (err) {
                 onNotify((err as Error).message, true);
@@ -202,7 +210,7 @@ export function BridgeGroupsPanel({
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs"
+            class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs"
           >
             {t("save_btn")}
           </button>

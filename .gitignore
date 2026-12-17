@@ -31,6 +31,7 @@ frontend/node_modules/
 bot/web/dist/
 dist/
 build/
+*.tsbuildinfo
 
 # IDE & OS
 .vscode/

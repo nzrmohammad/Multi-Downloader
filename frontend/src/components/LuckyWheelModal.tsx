@@ -68,6 +68,8 @@ export function LuckyWheelModal({
   const [wonResult, setWonResult] = useState<{ index: number; label: string } | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [showQuests, setShowQuests] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const startYRef = useRef<number | null>(null);
   const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const spinTimerRef = useRef<number | null>(null);
 
@@ -198,19 +200,40 @@ export function LuckyWheelModal({
     <div
       role="dialog"
       aria-modal="true"
-      class="fixed inset-0 z-50 modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto anim-pop"
+      class="fixed inset-0 z-50 modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto anim-pop transition-opacity duration-150"
+      style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget && !spinning) onClose();
       }}
     >
-      <div class="relative w-full max-w-[400px] remna-sheet p-4 sm:p-5 my-auto space-y-3.5 overflow-hidden">
-        <div class="remna-sheet-handle" />
+      <div
+        class="relative w-full max-w-[400px] remna-sheet p-4 sm:p-5 my-auto space-y-3.5 overflow-hidden transition-transform duration-150"
+        style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
+      >
+        <div
+          class="py-1 -my-1 touch-none cursor-grab"
+          onTouchStart={(e) => {
+            if (!spinning && e.touches.length === 1) startYRef.current = e.touches[0].clientY;
+          }}
+          onTouchMove={(e) => {
+            if (startYRef.current === null) return;
+            const delta = Math.max(0, e.touches[0].clientY - startYRef.current);
+            setDragY(delta);
+          }}
+          onTouchEnd={() => {
+            if (dragY > 75 && !spinning) onClose();
+            startYRef.current = null;
+            setDragY(0);
+          }}
+        >
+          <div class="remna-sheet-handle" />
+        </div>
         <canvas ref={confettiCanvasRef} class="pointer-events-none absolute inset-0 w-full h-full z-40" />
 
         {/* Standard Top Header Row (no overlapping close button) */}
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0 space-y-1">
-            <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full badge-warning text-[11px] font-extrabold">
+            <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full badge-warning text-[11px] font-bold">
               <Sparkles size={12} />
               <span>{t("wheel_title")}</span>
             </span>
@@ -392,7 +415,7 @@ export function LuckyWheelModal({
             type="button"
             disabled={spinning || !canSpin}
             onClick={handleSpin}
-            class="wheel-center-btn absolute z-20 text-[11px] font-black"
+            class="wheel-center-btn absolute z-20 text-[11px] font-bold"
           >
             {spinning ? (
               <span>...</span>
@@ -410,7 +433,7 @@ export function LuckyWheelModal({
         {/* Status / Result / Countdown Footer */}
         {wonResult ? (
           <div class="inset-box rounded-2xl p-3 border border-[var(--accent)] text-center space-y-2 anim-pop">
-            <div class="text-xs font-extrabold text-status-success">{t("wheel_congrats_title")}</div>
+            <div class="text-xs font-bold text-status-success">{t("wheel_congrats_title")}</div>
             <div class="text-xs font-bold">
               {t("wheel_today_won")} <span class="text-[var(--accent)]">{wonResult.label}</span>
             </div>
