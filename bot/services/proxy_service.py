@@ -28,18 +28,52 @@ _IP_BLOCK_MARKERS = (
     "not a bot",
     "sign in to confirm",
     "rate limit",
+    "rate-limit",
     "http error 403",
     "forbidden",
     "checkpoint",
     "challenge",
     "proxyerror",
+    "timed out",
+    "timeout",
+    "connection reset",
+    "connection refused",
+    "connection aborted",
+    "unable to download webpage",
+    "ssl",
+    "eof occurred",
+    "http error 5",
+    "502",
+    "503",
+    "504",
+    "network is unreachable",
+    "broken pipe",
+)
+
+_AUTH_SESSION_MARKERS = (
+    "login_required",
+    "login required",
+    "checkpoint",
+    "challenge",
+    "suspended",
+    "cookies",
+    "not logged in",
+    "sign in to confirm",
+    "http error 401",
+    "unauthorized",
 )
 
 
 def is_ip_block_error(error_text: str | None) -> bool:
-    """Detect upstream rate-limits, anti-bot gates, and proxy failures eligible for failover."""
+    """Detect upstream rate-limits, anti-bot gates, timeouts, and proxy failures eligible for failover."""
     low = (error_text or "").lower()
     return any(marker in low for marker in _IP_BLOCK_MARKERS)
+
+
+def is_auth_or_session_error(error_text: str | None) -> bool:
+    """Detect expired cookies, login walls, or checkpointed session failures."""
+    low = (error_text or "").lower()
+    return any(marker in low for marker in _AUTH_SESSION_MARKERS)
 
 
 async def list_proxies(session: AsyncSession) -> list[dict]:

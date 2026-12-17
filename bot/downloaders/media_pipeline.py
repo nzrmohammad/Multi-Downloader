@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 import zipfile
 from pathlib import Path
@@ -37,6 +38,22 @@ async def _run_ffmpeg(args: list[str], timeout_sec: int = 600) -> None:
         raise RuntimeError(f"FFmpeg failed ({proc.returncode}): {err}")
 
 
+def _normalize_jpeg_cover_bytes(cover_path: Path | None) -> bytes | None:
+    """Convert any thumbnail (including WebP/PNG) into clean RGB JPEG bytes for ID3/MP4 tags."""
+    if not cover_path or not cover_path.exists():
+        return None
+    try:
+        with Image.open(cover_path) as im:
+            buf = io.BytesIO()
+            im.convert("RGB").save(buf, format="JPEG", quality=90)
+            return buf.getvalue()
+    except Exception:
+        try:
+            return cover_path.read_bytes()
+        except Exception:
+            return None
+
+
 def embed_audio_metadata(
     audio_path: Path,
     title: str,
@@ -46,7 +63,7 @@ def embed_audio_metadata(
 ) -> None:
     """Embed title, artist, album, and cover art into MP3 or M4A files."""
     ext = audio_path.suffix.lower()
-    cover_bytes = cover_path.read_bytes() if cover_path and cover_path.exists() else None
+    cover_bytes = _normalize_jpeg_cover_bytes(cover_path)
 
     if ext == ".mp3":
         audio = MP3(str(audio_path), ID3=ID3)
@@ -178,6 +195,38 @@ def build_subtitle_filter(srt_path: Path | None) -> str | None:
     return f"subtitles='{escaped}':force_style='FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=2'"
 
 
+async def _probe_has_audio(path: Path, timeout_sec: int = 20) -> bool:
+    """Return True when the media container has at least one audio stream."""
+    proc = await asyncio.create_subprocess_exec(
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "a",
+        "-show_entries",
+        "stream=codec_type",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        str(path),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout_sec)
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        return True
+    if proc.returncode != 0:
+        return True
+    return bool(out.decode(errors="ignore").strip())
+
+
+def _even_dims_vf(vf: str | None) -> str:
+    """Ensure even width and height so libx264 never fails on odd-dimension stories/reels."""
+    return _combine_video_filters(vf, "scale=trunc(iw/2)*2:trunc(ih/2)*2") or "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+
+
 def _combine_video_filters(*filters: str | None) -> str | None:
     active = [f for f in filters if f]
     return ",".join(active) if active else None
@@ -276,6 +325,7 @@ async def stitch_intro_outro(
     clips = [p for p in (intro_path, video_path, outro_path) if p and p.exists()]
     if len(clips) <= 1:
         return video_path
+    all_have_audio = all(await asyncio.gather(*[_probe_has_audio(c) for c in clips]))
     out = work_dir / f"{video_path.stem}_stitched.mp4"
     args: list[str] = []
     fc_parts: list[str] = []
@@ -284,16 +334,24 @@ async def stitch_intro_outro(
         args.extend(["-i", str(clip)])
         fc_parts.append(
             f"[{idx}:v]scale=1280:720:force_original_aspect_ratio=decrease,"
-            f"pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[v{idx}];"
-            f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo[a{idx}]"
+            f"pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[v{idx}]"
         )
-        concat_inputs.append(f"[v{idx}][a{idx}]")
-    fc_parts.append(f"{''.join(concat_inputs)}concat=n={len(clips)}:v=1:a=1[vout][aout]")
+        if all_have_audio:
+            fc_parts.append(f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo[a{idx}]")
+            concat_inputs.append(f"[v{idx}][a{idx}]")
+        else:
+            concat_inputs.append(f"[v{idx}]")
+    if all_have_audio:
+        fc_parts.append(f"{''.join(concat_inputs)}concat=n={len(clips)}:v=1:a=1[vout][aout]")
+        map_args = ["-map", "[vout]", "-map", "[aout]", "-c:a", "aac", "-b:a", "128k"]
+    else:
+        fc_parts.append(f"{''.join(concat_inputs)}concat=n={len(clips)}:v=1:a=0[vout]")
+        map_args = ["-map", "[vout]", "-an"]
     args.extend([
         "-filter_complex", ";".join(fc_parts),
-        "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+        *map_args,
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast", "-crf", "23",
+        "-movflags", "+faststart",
         str(out),
     ])
     await _run_ffmpeg(args)
@@ -325,19 +383,20 @@ async def _finalize_video_pipeline(
     )
     if force_transcode or compress_mb or video_vf or af_filter:
         out = work_dir / out_name
+        has_audio = await _probe_has_audio(working)
         dur = (await _probe_duration(working) or 60.0) if compress_mb else 60.0
         v_args = (
             ["-b:v", f"{max(150, int((compress_mb * 8192) / max(dur, 1.0)) - 96)}k"]
             if (compress_mb and compress_mb > 0)
             else ["-crf", "22"]
         )
-        vf_args = ["-vf", video_vf] if video_vf else []
+        safe_vf = _even_dims_vf(video_vf)
+        audio_args = [*af_args, "-c:a", "aac", "-b:a", audio_bitrate_compressed if compress_mb else "192k"] if has_audio else ["-an"]
         await _run_ffmpeg([
             "-i", str(working),
-            *vf_args,
-            *af_args,
-            "-c:v", "libx264", "-preset", "fast", *v_args,
-            "-c:a", "aac", "-b:a", audio_bitrate_compressed if compress_mb else "192k",
+            "-vf", safe_vf,
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast", *v_args,
+            *audio_args,
             "-movflags", "+faststart",
             str(out),
         ])

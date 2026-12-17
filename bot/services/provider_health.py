@@ -10,11 +10,34 @@ from bot.db.models import utcnow
 from bot.db.repositories.session_repo import SessionPoolRepository
 from bot.services.admin_notifier import notify_admin_topic
 
+_USER_ERROR_MARKERS: tuple[str, ...] = (
+    "حجم فایل",
+    "larger than max-filesize",
+    "too large",
+    "video unavailable",
+    "has been removed",
+    "does not exist",
+    "404 not found",
+    "آدرس مجاز نیست",
+    "آدرس سند ناامن",
+    "ریدایرکت به آدرس شبکه داخلی",
+    "پلتفرم پشتیبانی نمی‌شود",
+)
+
+_OUTAGE_REPORTERS: dict[str, set[int]] = {}
+
+
+def is_user_caused_error(error_msg: str) -> bool:
+    """Return True when failure comes from a bad/oversized user URL rather than provider downtime."""
+    low = (error_msg or "").lower()
+    return any(marker in low for marker in _USER_ERROR_MARKERS)
+
 
 async def record_provider_success(session: AsyncSession, platform_id: str) -> None:
     cfg = await SessionPoolRepository(session).get_provider(platform_id)
     if cfg is None:
         return
+    _OUTAGE_REPORTERS.pop(platform_id, None)
     if cfg.consecutive_failures != 0 or cfg.health_status != "healthy":
         cfg.consecutive_failures = 0
         cfg.health_status = "healthy"
@@ -31,6 +54,8 @@ async def record_provider_failure(
     cfg = await SessionPoolRepository(session).get_provider(platform_id)
     if cfg is None:
         return "healthy"
+    if is_user_caused_error(error_msg):
+        return cfg.health_status
     cfg.consecutive_failures += 1
     cfg.last_error = error_msg[:250]
     cfg.last_error_at = utcnow()
@@ -61,9 +86,14 @@ async def report_user_outage(
 ) -> None:
     cfg = await SessionPoolRepository(session).get_provider(platform_id)
     name = cfg.display_name if cfg else platform_id
-    if cfg is not None and cfg.health_status == "healthy":
+    reporters = _OUTAGE_REPORTERS.setdefault(platform_id, set())
+    reporters.add(reporter_id)
+    if len(reporters) > 100:
+        reporters.clear()
+        reporters.add(reporter_id)
+    if cfg is not None and cfg.health_status == "healthy" and len(reporters) >= 2:
         cfg.health_status = "degraded"
-        cfg.last_error = note[:250] or "گزارش خرابی توسط کاربر"
+        cfg.last_error = note[:250] or "گزارش خرابی توسط کاربران"
         cfg.last_error_at = utcnow()
         await session.flush()
     await notify_admin_topic(
@@ -93,12 +123,17 @@ _CANARY_TARGETS: dict[str, str] = {
     "tiktok": "https://www.tiktok.com/",
     "soundcloud": "https://soundcloud.com/",
     "twitter": "https://x.com/",
+    "reddit": "https://www.reddit.com/",
+    "pinterest": "https://www.pinterest.com/",
+    "aparat": "https://www.aparat.com/",
+    "threads": "https://www.threads.net/",
+    "academy_edu": "https://vimeo.com/",
 }
 
 
-async def default_canary_probe(url: str) -> tuple[bool, str]:
+async def default_canary_probe(url: str, *, proxy_url: str | None = None) -> tuple[bool, str]:
     """Lightweight reachability check for canary targets."""
-    import httpx
+    from bot.downloaders.providers.direct_file import build_safe_http_client
 
     headers = {
         "User-Agent": (
@@ -107,11 +142,11 @@ async def default_canary_probe(url: str) -> tuple[bool, str]:
         )
     }
     try:
-        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers=headers) as client:
+        async with build_safe_http_client(timeout=8.0, proxy_url=proxy_url, headers=headers) as client:
             resp = await client.head(url)
-            if resp.status_code == 405:
+            if resp.status_code >= 400:
                 resp = await client.get(url)
-            if resp.status_code < 500:
+            if resp.status_code < 400:
                 return True, f"HTTP {resp.status_code}"
             return False, f"HTTP {resp.status_code}"
     except Exception as exc:

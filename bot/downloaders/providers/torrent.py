@@ -59,15 +59,22 @@ class MagnetTorrentDownloader(BaseDownloader):
         dl_dir = ctx.work_dir / "torrent_files"
         dl_dir.mkdir(parents=True, exist_ok=True)
 
-        proc = await asyncio.create_subprocess_exec(
+        cmd = [
             aria_bin,
             "--seed-time=0",
+            "--bt-stop-timeout=90",
+            "--bt-detach-seed-only=true",
+            "--enable-dht=true",
             "--max-overall-upload-limit=1K",
             "--summary-interval=0",
             "--follow-torrent=mem",
-            "-d",
-            str(dl_dir),
-            req.url,
+        ]
+        if ctx.proxy_url and ctx.proxy_url.startswith(("http://", "https://")):
+            cmd.append(f"--all-proxy={ctx.proxy_url}")
+        cmd.extend(["-d", str(dl_dir), req.url])
+
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -75,6 +82,7 @@ class MagnetTorrentDownloader(BaseDownloader):
             _, stderr = await asyncio.wait_for(proc.communicate(), timeout=600)
         except TimeoutError as exc:
             proc.kill()
+            await proc.wait()
             raise RuntimeError("زمان مجاز دریافت فایل تورنت به پایان رسید.") from exc
 
         if proc.returncode != 0:

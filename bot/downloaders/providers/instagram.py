@@ -19,6 +19,7 @@ from bot.downloaders.ytdlp_helper import (
     extract_ytdlp_info,
     run_ytdlp_pipeline,
 )
+from bot.services.proxy_service import is_auth_or_session_error, is_ip_block_error
 
 _IG_STORY_OR_HIGHLIGHT_RE = re.compile(r"instagram\.com/(stories|s)/", re.IGNORECASE)
 _IG_SHORTCODE_RE = re.compile(r"instagram\.com/(?:p|reel|reels|tv|stories/[^/]+)/([A-Za-z0-9_-]+)", re.IGNORECASE)
@@ -67,7 +68,9 @@ class InstagramDownloader(BaseDownloader):
             duration = int(first.get("duration") or 0) or None
             author = info.get("uploader") or first.get("uploader") or ""
             media_id = str(info.get("id") or self._extract_id(url))
-        except Exception:
+        except Exception as exc:
+            if is_ip_block_error(str(exc)) or is_auth_or_session_error(str(exc)):
+                raise
             requires_auth = True
             title = "Instagram Media"
             thumb = None
@@ -101,7 +104,11 @@ class InstagramDownloader(BaseDownloader):
         progress: ProgressCallback,
     ) -> DownloadResult:
         await progress(10, "extracting")
-        fmt_spec = "best[height<=720]/best" if req.quality == "720p" else "bestvideo+bestaudio/best"
+        fmt_spec = (
+            "bestvideo[height<=720]+bestaudio/best[height<=720]/best"
+            if req.quality == "720p"
+            else "bestvideo+bestaudio/best"
+        )
         audio_only = req.quality == "audio" or req.target_format in ("mp3", "m4a", "flac", "voice")
         if audio_only and req.target_format == "original":
             req.target_format = "mp3"
@@ -135,15 +142,37 @@ class InstagramDownloader(BaseDownloader):
                         extra_files=files[1:],
                         extra_media_types=types[1:],
                     )
-            except Exception:
-                pass
+            except Exception as car_exc:
+                if is_ip_block_error(str(car_exc)) or is_auth_or_session_error(str(car_exc)):
+                    raise
 
-        return await run_ytdlp_pipeline(
-            req.url,
-            req,
-            ctx,
-            progress,
-            format_spec="bestaudio/best" if audio_only else fmt_spec,
-            default_title="Instagram Media",
-            use_cookies=True,
-        )
+        target_fmt = "bestaudio/best" if audio_only else fmt_spec
+        try:
+            return await run_ytdlp_pipeline(
+                req.url,
+                req,
+                ctx,
+                progress,
+                format_spec=target_fmt,
+                default_title="Instagram Media",
+                use_cookies=True,
+            )
+        except Exception:
+            # Public posts/reels can still succeed anonymously if pool cookies are flagged/stale
+            is_public_url = not _IG_STORY_OR_HIGHLIGHT_RE.search(req.url)
+            if is_public_url and ctx.cookies_file is not None:
+                anon_ctx = DownloadContext(
+                    work_dir=ctx.work_dir,
+                    cookies_file=None,
+                    proxy_url=ctx.proxy_url,
+                )
+                return await run_ytdlp_pipeline(
+                    req.url,
+                    req,
+                    anon_ctx,
+                    progress,
+                    format_spec=target_fmt,
+                    default_title="Instagram Media",
+                    use_cookies=False,
+                )
+            raise

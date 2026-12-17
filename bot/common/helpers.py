@@ -77,3 +77,39 @@ def format_channel_link(channel: str | None) -> str | None:
     if raw.lstrip("-").isdigit():
         return None
     return f"https://t.me/{raw}"
+
+
+_SHORTLINK_HOSTS = frozenset({"t.co", "vt.tiktok.com", "vm.tiktok.com", "instagr.am", "fb.watch"})
+
+
+async def expand_short_url(url: str, proxy_url: str | None = None) -> str:
+    """Resolve known shortlinks (t.co, vt.tiktok.com, instagr.am) with SSRF guard for dedup/cache accuracy."""
+    try:
+        host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+    except Exception:
+        return url
+    if host not in _SHORTLINK_HOSTS:
+        return url
+
+    import httpx
+
+    from bot.downloaders.providers.direct_file import (
+        build_safe_http_client,
+        is_safe_public_url,
+    )
+
+    if not is_safe_public_url(url):
+        return url
+
+    try:
+        async with build_safe_http_client(
+            timeout=httpx.Timeout(5.0, connect=3.0),
+            proxy_url=proxy_url,
+        ) as client:
+            resp = await client.head(url)
+            if resp.status_code >= 400:
+                resp = await client.get(url)
+            resolved = sanitize_url_tracking(str(resp.url))
+            return resolved or url
+    except Exception:
+        return url

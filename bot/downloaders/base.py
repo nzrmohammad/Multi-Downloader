@@ -97,6 +97,8 @@ class DownloadRequest:
     live_duration_sec: int | None = None
     privacy_clean: bool = False
     gif_caption: str | None = None
+    max_file_mb: int | None = None
+    auto_split: bool = False
 
 
 @dataclass(slots=True)

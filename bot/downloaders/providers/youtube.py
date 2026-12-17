@@ -70,10 +70,10 @@ class YouTubeDownloader(BaseDownloader):
         progress: ProgressCallback,
     ) -> DownloadResult:
         q_map = {
-            "4k": "bestvideo[height<=2160]+bestaudio/best",
-            "1080p": "bestvideo[height<=1080]+bestaudio/best",
-            "720p": "bestvideo[height<=720]+bestaudio/best",
-            "360p": "best[height<=360]/best",
+            "4k": "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
+            "1080p": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
+            "720p": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+            "360p": "best[height<=360]/bestvideo[height<=360]+bestaudio/best",
             "best": "bestvideo+bestaudio/best",
         }
         audio_only = req.quality == "audio" or req.target_format in ("mp3", "m4a", "flac", "voice")

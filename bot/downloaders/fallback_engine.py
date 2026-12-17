@@ -6,12 +6,15 @@ import logging
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 
 from bot.config import get_settings
-from bot.downloaders.providers.direct_file import _assert_safe_redirect_target
+from bot.downloaders.providers.direct_file import (
+    build_safe_http_client,
+    stream_url_to_file,
+)
+from bot.downloaders.ytdlp_helper import is_youtube_url
 
 logger = logging.getLogger(__name__)
 MAX_FALLBACK_BYTES = 2 * 1024 * 1024 * 1024  # 2 GiB safety cap
@@ -24,9 +27,9 @@ def _extract_youtube_id(url: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _is_youtube_url(url: str) -> bool:
-    host = (urlparse(url).hostname or "").lower()
-    return any(h in host for h in ("youtube.com", "youtu.be", "music.youtube.com"))
+def _split_instance_urls(raw: str | None) -> list[str]:
+    """Parse comma-separated fallback API URLs cleanly."""
+    return [part.strip() for part in (raw or "").split(",") if part.strip()]
 
 
 def _quality_num(quality: str) -> str:
@@ -43,17 +46,7 @@ async def _stream_to_file(
     *,
     max_bytes: int = MAX_FALLBACK_BYTES,
 ) -> Path:
-    written = 0
-    async with client.stream("GET", media_url, follow_redirects=True) as resp:
-        resp.raise_for_status()
-        with dest.open("wb") as fh:
-            async for chunk in resp.aiter_bytes(chunk_size=128 * 1024):
-                if chunk:
-                    written += len(chunk)
-                    if written > max_bytes:
-                        raise RuntimeError("Fallback file exceeds server safety size cap")
-                    fh.write(chunk)
-    return dest
+    return await stream_url_to_file(client, media_url, dest, max_bytes=max_bytes)
 
 
 async def _try_cobalt(
@@ -157,37 +150,33 @@ async def fetch_via_fallback(
     target_format: str = "mp4",
     proxy_url: str | None = None,
 ) -> tuple[Path, dict[str, Any]] | None:
-    """Attempt external API failover (Cobalt -> Piped for YouTube) when yt-dlp fails."""
+    """Attempt external API failover (Cobalt -> Piped for YouTube) across configured instances."""
     settings = get_settings()
-    cobalt_url = (settings.COBALT_API_URL or "").strip()
-    piped_url = (settings.PIPED_API_URL or "").strip()
-    if not cobalt_url and not (piped_url and _is_youtube_url(url)):
+    cobalt_urls = _split_instance_urls(settings.COBALT_API_URL)
+    piped_urls = _split_instance_urls(settings.PIPED_API_URL) if is_youtube_url(url) else []
+    if not cobalt_urls and not piped_urls:
         return None
 
-    client_kwargs: dict[str, Any] = {
-        "timeout": httpx.Timeout(45.0, connect=10.0),
-        "event_hooks": {"request": [_assert_safe_redirect_target]},
-    }
-    if proxy_url:
-        client_kwargs["proxy"] = proxy_url
-
-    async with httpx.AsyncClient(**client_kwargs) as client:
-        if cobalt_url:
+    async with build_safe_http_client(
+        timeout=httpx.Timeout(45.0, connect=10.0),
+        proxy_url=proxy_url,
+    ) as client:
+        for cobalt_url in cobalt_urls:
             try:
                 res = await _try_cobalt(client, cobalt_url, url, work_dir, quality, target_format)
                 if res is not None:
-                    logger.info("Fallback download succeeded via Cobalt for %s", url)
+                    logger.info("Fallback download succeeded via Cobalt (%s) for %s", cobalt_url, url)
                     return res
             except Exception as exc:
-                logger.warning("Cobalt fallback failed for %s: %s", url, exc)
+                logger.warning("Cobalt fallback (%s) failed for %s: %s", cobalt_url, url, exc)
 
-        if piped_url and _is_youtube_url(url):
+        for piped_url in piped_urls:
             try:
                 res = await _try_piped(client, piped_url, url, work_dir, quality, target_format)
                 if res is not None:
-                    logger.info("Fallback download succeeded via Piped for %s", url)
+                    logger.info("Fallback download succeeded via Piped (%s) for %s", piped_url, url)
                     return res
             except Exception as exc:
-                logger.warning("Piped fallback failed for %s: %s", url, exc)
+                logger.warning("Piped fallback (%s) failed for %s: %s", piped_url, url, exc)
 
     return None

@@ -26,17 +26,24 @@ _SPOTIFY_RE = re.compile(
 _TRACK_LINK_RE = re.compile(r'https://open\.spotify\.com/track/([A-Za-z0-9]+)"[^>]*>([^<]+)<', re.IGNORECASE)
 
 
-async def _fetch_spotify_oembed(url: str) -> dict:
-    async with httpx.AsyncClient(timeout=15.0) as client:
+def _make_spotify_client(proxy_url: str | None = None) -> httpx.AsyncClient:
+    kwargs: dict = {"timeout": 15.0, "follow_redirects": True, "headers": {"User-Agent": "Mozilla/5.0"}}
+    if proxy_url:
+        kwargs["proxy"] = proxy_url
+    return httpx.AsyncClient(**kwargs)
+
+
+async def _fetch_spotify_oembed(url: str, proxy_url: str | None = None) -> dict:
+    async with _make_spotify_client(proxy_url) as client:
         resp = await client.get("https://open.spotify.com/oembed", params={"url": url})
         resp.raise_for_status()
         return resp.json()
 
 
-async def _fetch_spotify_playlist_entries(url: str, limit: int = 25) -> list[PlaylistEntry]:
+async def _fetch_spotify_playlist_entries(url: str, limit: int = 25, proxy_url: str | None = None) -> list[PlaylistEntry]:
     try:
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-            resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
+        async with _make_spotify_client(proxy_url) as client:
+            resp = await client.get(url)
             if resp.status_code != 200:
                 return []
             seen: set[str] = set()
@@ -76,10 +83,10 @@ class SpotifyDownloader(BaseDownloader):
         m = _SPOTIFY_RE.search(url)
         kind = m.group(1).lower() if m else "track"
         media_id = m.group(2) if m else str(abs(hash(url)))
-        meta = await _fetch_spotify_oembed(url)
+        meta = await _fetch_spotify_oembed(url, proxy_url=ctx.proxy_url)
         title = str(meta.get("title") or "Spotify Track")
         thumb = meta.get("thumbnail_url")
-        entries = await _fetch_spotify_playlist_entries(url) if kind in ("album", "playlist") else []
+        entries = await _fetch_spotify_playlist_entries(url, proxy_url=ctx.proxy_url) if kind in ("album", "playlist") else []
         return MediaMetadata(
             platform=self.platform_id,
             media_id=media_id,
@@ -109,14 +116,27 @@ class SpotifyDownloader(BaseDownloader):
         if " - " in meta.title:
             artist, track_title = [p.strip() for p in meta.title.split(" - ", 1)]
 
-        return await run_ytdlp_pipeline(
-            f"ytsearch1:{meta.title} audio",
-            req,
-            ctx,
-            progress,
-            format_spec="bestaudio/best",
-            default_title=track_title,
-            title_override=track_title,
-            artist_override=artist,
-            thumb_override=meta.thumbnail_url,
-        )
+        try:
+            return await run_ytdlp_pipeline(
+                f"ytsearch1:{meta.title} official audio",
+                req,
+                ctx,
+                progress,
+                format_spec="bestaudio/best",
+                default_title=track_title,
+                title_override=track_title,
+                artist_override=artist,
+                thumb_override=meta.thumbnail_url,
+            )
+        except Exception:
+            return await run_ytdlp_pipeline(
+                f"ytsearch1:{meta.title}",
+                req,
+                ctx,
+                progress,
+                format_spec="bestaudio/best",
+                default_title=track_title,
+                title_override=track_title,
+                artist_override=artist,
+                thumb_override=meta.thumbnail_url,
+            )

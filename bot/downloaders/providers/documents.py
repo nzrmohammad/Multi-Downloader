@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -20,7 +21,12 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.providers.direct_file import is_safe_public_url
+from bot.downloaders.providers.direct_file import (
+    build_safe_http_client,
+    is_safe_public_url,
+    sanitize_filename,
+    stream_url_to_file,
+)
 
 _ARXIV_RE = re.compile(r"arxiv\.org/(?:abs|pdf)/([0-9]+\.[0-9]+(?:v\d+)?)", re.IGNORECASE)
 _DOC_EXT_RE = re.compile(r"\.(pdf|epub|docx|pptx|doc|xlsx|txt)(\?.*)?$", re.IGNORECASE)
@@ -48,8 +54,8 @@ class DocumentsDownloader(BaseDownloader):
         if m:
             paper_id = m.group(1)
             return f"https://arxiv.org/pdf/{paper_id}.pdf", f"arxiv_{paper_id}.pdf"
-        path_name = Path(urlparse(url).path).name or "document.pdf"
-        return url, path_name[:80]
+        path_name = sanitize_filename(Path(urlparse(url).path).name, fallback="document.pdf", max_len=80)
+        return url, path_name
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         target_url, filename = self._resolve_doc_url(url)
@@ -74,15 +80,19 @@ class DocumentsDownloader(BaseDownloader):
 
         await progress(20, "downloading")
         dest = ctx.work_dir / filename
-        client_kwargs = {"timeout": httpx.Timeout(45.0, connect=10.0), "follow_redirects": True}
-        if ctx.proxy_url:
-            client_kwargs["proxy"] = ctx.proxy_url
-        async with httpx.AsyncClient(**client_kwargs) as client:
-            async with client.stream("GET", target_url, headers={"User-Agent": "Mozilla/5.0 MediaPulseBot"}) as resp:
-                resp.raise_for_status()
-                with dest.open("wb") as fh:
-                    async for chunk in resp.aiter_bytes(128 * 1024):
-                        if chunk:
-                            fh.write(chunk)
+        cap_mb = req.max_file_mb if (req.max_file_mb and req.max_file_mb > 0 and not req.auto_split) else max(50, get_settings().FREE_MAX_FILE_MB) * 10
+        max_bytes = cap_mb * 1024 * 1024
+        async with build_safe_http_client(
+            timeout=httpx.Timeout(45.0, connect=10.0),
+            proxy_url=ctx.proxy_url,
+            headers={"User-Agent": "Mozilla/5.0 MediaPulseBot"},
+        ) as client:
+            await stream_url_to_file(
+                client,
+                target_url,
+                dest,
+                max_bytes=max_bytes,
+                reject_html=True,
+            )
         await progress(95, "uploading")
         return DownloadResult(file_path=dest, media_type="document", title=filename)

@@ -1,0 +1,198 @@
+"""Unit tests for hardened yt-dlp options, multi-instance fallback, FFmpeg safety, and resilience loops."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from bot.downloaders.base import DownloadContext
+from bot.downloaders.fallback_engine import _split_instance_urls
+from bot.downloaders.media_pipeline import _even_dims_vf, _normalize_jpeg_cover_bytes
+from bot.downloaders.session_pool import InstagramSessionManager
+from bot.downloaders.userbot_pool import TelegramUserbotPool
+from bot.downloaders.ytdlp_helper import _build_ytdlp_base_opts, is_youtube_url
+from bot.services.download_orchestrator import format_download_error, run_with_resilience
+from bot.services.proxy_service import add_proxy, is_auth_or_session_error, is_ip_block_error
+
+
+def test_ytdlp_hardened_opts_and_youtube_clients(tmp_path: Path):
+    direct_opts = _build_ytdlp_base_opts(
+        target_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        max_filesize_bytes=50 * 1024 * 1024,
+    )
+    assert direct_opts["source_address"] == "0.0.0.0"  # nosec B104
+    assert direct_opts["fragment_retries"] == 10
+    assert direct_opts["max_filesize"] == 50 * 1024 * 1024
+    assert direct_opts["extractor_args"]["youtube"]["player_client"] == ["android_vr", "ios", "web"]
+    assert is_youtube_url("https://youtu.be/dQw4w9WgXcQ")
+
+    cookie_file = tmp_path / "yt_cookies.txt"
+    cookie_file.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    proxied_opts = _build_ytdlp_base_opts(
+        cookies_file=cookie_file,
+        proxy_url="socks5://1.2.3.4:1080",
+        target_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    )
+    assert "source_address" not in proxied_opts
+    assert proxied_opts["proxy"] == "socks5://1.2.3.4:1080"
+    assert proxied_opts["extractor_args"]["youtube"]["player_client"] == ["web", "ios"]
+
+
+def test_proxy_and_auth_error_detection_and_fallback_list():
+    assert is_ip_block_error("HTTP Error 429: Too Many Requests")
+    assert is_ip_block_error("ERROR: Unable to download webpage: timed out")
+    assert is_auth_or_session_error("Instagram sent login_required challenge")
+    assert not is_auth_or_session_error("Unsupported URL")
+    assert _split_instance_urls(" https://c1.example , https://c2.example ") == [
+        "https://c1.example",
+        "https://c2.example",
+    ]
+    assert "ضدربات یوتیوب" in format_download_error(RuntimeError("Sign in to confirm you're not a bot"))
+
+
+def test_ffmpeg_even_dimensions_and_webp_cover_normalization(tmp_path: Path):
+    assert "scale=trunc(iw/2)*2:trunc(ih/2)*2" in _even_dims_vf(None)
+    assert _even_dims_vf("drawtext=text='hi'").startswith("drawtext=text='hi',scale=trunc(iw/2)*2")
+
+    webp_path = tmp_path / "cover.jpg"
+    Image.new("RGBA", (32, 32), (20, 40, 80, 255)).save(webp_path, format="WEBP")
+    jpeg_bytes = _normalize_jpeg_cover_bytes(webp_path)
+    assert jpeg_bytes is not None
+    assert jpeg_bytes[:2] == b"\xff\xd8"
+
+
+@pytest.mark.asyncio
+async def test_resilience_rotates_proxy_and_fails_over_ig_session(db_session_factory, tmp_path: Path):
+    async with db_session_factory() as session:
+        await add_proxy(session, "http://8.8.8.8:8080", "p1")
+        await add_proxy(session, "http://8.8.4.4:8080", "p2")
+        mgr = InstagramSessionManager(session)
+        await mgr.save_user_personal_session(901, "expired_personal_sid", "user901")
+        pooled = await mgr.add_ig_session_raw if hasattr(mgr, "add_ig_session_raw") else await mgr.add_admin_session(
+            "pool-1", "poolacc", "pooled_sid"
+        )
+        await session.commit()
+
+        attempts: list[tuple[str | None, str | None]] = []
+
+        async def _op(active_ctx: DownloadContext) -> str:
+            cookie_val = active_ctx.cookies_file.read_text(encoding="utf-8") if active_ctx.cookies_file else ""
+            attempts.append((active_ctx.proxy_url, cookie_val))
+            if len(attempts) == 1:
+                raise RuntimeError("Instagram: login_required")
+            if len(attempts) == 2:
+                raise RuntimeError("HTTP Error 429: Too Many Requests")
+            return "ok"
+
+        ctx = DownloadContext(work_dir=tmp_path)
+        result, used_ig_id = await run_with_resilience(
+            session=session,
+            platform_id="instagram",
+            work_dir=tmp_path,
+            user_id=901,
+            allow_private_ig=True,
+            ctx=ctx,
+            operation=_op,
+        )
+        assert result == "ok"
+        assert used_ig_id == pooled.id
+        assert len(attempts) == 3
+        assert attempts[0][1].strip().endswith("expired_personal_sid")
+        assert "pooled_sid" in (attempts[1][1] or "")
+        assert attempts[1][0] != attempts[2][0]
+
+
+@pytest.mark.asyncio
+async def test_userbot_pool_marks_failure_and_rotates(db_session_factory):
+    async with db_session_factory() as session:
+        pool = TelegramUserbotPool(session)
+        await pool.add_session("ub-1", "str-1")
+        await pool.add_session("ub-2", "str-2")
+        await session.commit()
+
+        first = await pool.acquire_with_id()
+        assert first is not None
+        await pool.report_failure(first[0], "FloodWait 300")
+        second = await pool.acquire_with_id(exclude_ids={first[0]})
+        assert second is not None
+        assert second[0] != first[0]
+
+
+@pytest.mark.asyncio
+async def test_partial_cleanup_dedup_canonicalization_and_user_error_filter(db_session_factory, tmp_path: Path):
+    from unittest.mock import AsyncMock
+
+    from bot.downloaders.providers.direct_file import sanitize_filename
+    from bot.downloaders.registry import get_registry
+    from bot.downloaders.ytdlp_helper import cleanup_partial_files
+    from bot.services.dedup_service import build_dedup_key
+    from bot.services.provider_health import is_user_caused_error, record_provider_failure
+
+    # 1. Partial yt-dlp artifacts are scrubbed cleanly
+    part = tmp_path / "abc.mp4.part"
+    ytdl = tmp_path / "abc.mp4.ytdl"
+    done = tmp_path / "abc.mp4"
+    part.write_bytes(b"123")
+    ytdl.write_bytes(b"456")
+    done.write_bytes(b"ok")
+    cleanup_partial_files(tmp_path)
+    assert not part.exists()
+    assert not ytdl.exists()
+    assert done.exists()
+
+    # 2. Canonical YouTube dedup key matches watch vs shortlink
+    assert build_dedup_key("youtube", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30", "720p", "original") == (
+        build_dedup_key("youtube", "https://youtu.be/dQw4w9WgXcQ?si=xyz", "720p", "original")
+    )
+    assert sanitize_filename("../../etc/passwd") == "passwd"
+
+    # 3. User-caused errors do not trip provider health alarms
+    assert is_user_caused_error("ERROR: Video unavailable. This video has been removed")
+    async with db_session_factory() as session:
+        await get_registry().sync_db_configs(session)
+        await session.commit()
+        bot = AsyncMock()
+        for _ in range(4):
+            status = await record_provider_failure(session, "youtube", "Video unavailable", bot=bot)
+            assert status == "healthy"
+        assert not bot.send_message.called
+
+
+@pytest.mark.asyncio
+async def test_pinterest_audio_failure_does_not_fallback_to_image(tmp_path: Path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from bot.downloaders.base import DownloadRequest
+    from bot.downloaders.providers.pinterest import PinterestDownloader
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("yt-dlp failed")
+
+    monkeypatch.setattr("bot.downloaders.providers.pinterest.run_ytdlp_pipeline", boom)
+    dl = PinterestDownloader()
+    with pytest.raises(RuntimeError, match="استخراج صدا"):
+        await dl.download(
+            DownloadRequest(url="https://www.pinterest.com/pin/123456/", quality="audio", target_format="mp3"),
+            DownloadContext(work_dir=tmp_path),
+            AsyncMock(),
+        )
+
+
+@pytest.mark.asyncio
+async def test_documents_rejects_html_paywall_and_enforces_size_cap(tmp_path: Path):
+    import httpx
+
+    from bot.downloaders.providers.direct_file import stream_url_to_file
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        if "html" in str(request.url):
+            return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, content=b"<html>Login</html>")
+        return httpx.Response(200, headers={"content-type": "application/pdf", "content-length": "5000"}, content=b"x" * 5000)
+
+    transport = httpx.MockTransport(_handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(RuntimeError, match="HTML"):
+            await stream_url_to_file(client, "https://example.org/html.pdf", tmp_path / "a.pdf", max_bytes=1024, reject_html=True)
+        with pytest.raises(RuntimeError, match="سقف مجاز"):
+            await stream_url_to_file(client, "https://example.org/big.pdf", tmp_path / "b.pdf", max_bytes=1024, reject_html=True)

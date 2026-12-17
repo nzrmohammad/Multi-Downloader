@@ -68,8 +68,8 @@ class AcademyEduDownloader(BaseDownloader):
         progress: ProgressCallback,
     ) -> DownloadResult:
         q_map = {
-            "1080p": "bestvideo[height<=1080]+bestaudio/best",
-            "720p": "bestvideo[height<=720]+bestaudio/best",
+            "1080p": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
+            "720p": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
             "best": "bestvideo+bestaudio/best",
         }
         audio_only = req.quality == "audio" or req.target_format in ("mp3", "m4a", "voice")

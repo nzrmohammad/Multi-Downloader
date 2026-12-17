@@ -11,7 +11,7 @@ from pathlib import Path
 
 from bot.config import get_settings
 
-_LAST_DISK_ALERT_AT = 0.0
+_LAST_DISK_ALERT_AT: float | None = None
 
 
 def _memory_stats_mb() -> tuple[int, int]:
@@ -129,7 +129,7 @@ async def enforce_disk_guard(
                 pass
 
         now_ts = time.monotonic()
-        if bot is not None and (now_ts - _LAST_DISK_ALERT_AT) >= 3600:
+        if bot is not None and (_LAST_DISK_ALERT_AT is None or (now_ts - _LAST_DISK_ALERT_AT) >= 3600):
             from bot.services.admin_notifier import notify_admin_topic
 
             _LAST_DISK_ALERT_AT = now_ts

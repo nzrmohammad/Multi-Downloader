@@ -78,6 +78,7 @@ class InstagramSessionManager:
         work_dir: Path,
         user_telegram_id: int,
         prefer_personal: bool = False,
+        exclude_session_ids: set[int] | None = None,
     ) -> AcquiredIGAuth | None:
         if prefer_personal:
             personal = await self.repo.get_user_ig_session(user_telegram_id)
@@ -91,7 +92,11 @@ class InstagramSessionManager:
                     is_user_personal=True,
                 )
 
-        pool_row = await self.repo.pick_available_ig_session()
+        pool_row = (
+            await self.repo.pick_available_ig_session(exclude_ids=exclude_session_ids)
+            if exclude_session_ids
+            else await self.repo.pick_available_ig_session()
+        )
         if pool_row is None:
             return None
         raw = decrypt_secret(pool_row.encrypted_cookies, self.secret)

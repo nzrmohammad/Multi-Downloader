@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from bot.common.helpers import sanitize_url_tracking
 from bot.db.repositories.download_repo import DownloadRepository
 
 _CUSTOM_OPT_KEYS = (
@@ -43,8 +46,33 @@ def is_dedup_eligible(platform: str, opts: dict[str, Any] | None) -> bool:
     return not any(bool(data.get(k)) for k in _CUSTOM_OPT_KEYS)
 
 
-def build_dedup_key(platform: str, source_url: str, quality: str, target_format: str) -> str:
-    return f"{platform}|{source_url.strip()}|{quality}|{target_format}"
+_YT_ID_RE = re.compile(r"(?:youtu\.be/|shorts/|live/|embed/)([A-Za-z0-9_-]{11})")
+
+
+def _canonical_dedup_url(platform: str, source_url: str) -> str:
+    cleaned = sanitize_url_tracking(source_url.strip())
+    if platform == "youtube":
+        parsed = urlparse(cleaned)
+        qs_v = parse_qs(parsed.query).get("v")
+        vid = qs_v[0] if qs_v else None
+        if not vid:
+            m = _YT_ID_RE.search(cleaned)
+            vid = m.group(1) if m else None
+        if vid:
+            return f"yt:{vid}"
+    return cleaned.rstrip("/")
+
+
+def build_dedup_key(
+    platform: str,
+    source_url: str,
+    quality: str,
+    target_format: str,
+    media_id: str | None = None,
+) -> str:
+    canon = _canonical_dedup_url(platform, source_url)
+    identity = media_id.strip() if media_id and canon == sanitize_url_tracking(source_url.strip()).rstrip("/") else canon
+    return f"{platform}|{identity}|{quality}|{target_format}"
 
 
 def register_inflight_leader(key: str) -> bool:
@@ -69,7 +97,7 @@ async def wait_for_inflight_leader(
     leader_uid: str,
     key: str,
     *,
-    timeout_sec: float = 90.0,
+    timeout_sec: float = 240.0,
 ) -> DedupResult | None:
     """Wait for a concurrent in-flight download leader (in-memory first, DB fallback)."""
     fut = _INFLIGHT_FUTURES.get(key)

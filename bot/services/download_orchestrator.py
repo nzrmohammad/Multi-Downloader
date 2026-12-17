@@ -5,6 +5,7 @@ import asyncio
 import logging
 import shutil
 import uuid
+from collections.abc import Awaitable, Callable
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -12,10 +13,12 @@ from typing import Any
 from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
+from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter
 from aiogram.types import FSInputFile, InputMediaPhoto, InputMediaVideo
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.common.formatting import fmt_bytes, progress_bar, render_custom_caption
+from bot.common.helpers import expand_short_url
 from bot.config import get_settings
 from bot.db.repositories.download_repo import DownloadRepository
 from bot.db.repositories.user_repo import UserRepository
@@ -30,6 +33,7 @@ from bot.services.cloud_export_service import build_signed_export_url, push_job_
 from bot.services.provider_health import record_provider_failure, record_provider_success
 from bot.services.proxy_service import (
     acquire_healthy_proxy,
+    is_auth_or_session_error,
     is_ip_block_error,
     report_proxy_outcome,
 )
@@ -38,6 +42,139 @@ from bot.services.sticker_pack_service import add_sticker_to_user_pack
 
 logger = logging.getLogger(__name__)
 _BACKGROUND_TASKS: set[asyncio.Task[None]] = set()
+
+
+async def _telegram_send_with_retry[T](send_fn: Callable[[], Awaitable[T]], *, retries: int = 3) -> T:
+    """Retry transient Telegram Bot API network errors and flood-wait delays cleanly."""
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            return await send_fn()
+        except TelegramRetryAfter as exc:
+            last_exc = exc
+            if attempt + 1 >= retries:
+                raise
+            await asyncio.sleep(min(30.0, float(exc.retry_after) + 0.5))
+        except (TelegramNetworkError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt + 1 >= retries:
+                raise
+            await asyncio.sleep(1.5 * (attempt + 1))
+    assert last_exc is not None
+    raise last_exc
+
+
+def format_download_error(exc: Exception) -> str:
+    """Summarize technical upstream errors into clearer actionable Persian guidance."""
+    raw = str(exc).strip() or exc.__class__.__name__
+    low = raw.lower()
+    if "sign in to confirm" in low or "not a bot" in low:
+        return f"محدودیت ضدربات یوتیوب روی IP فعلی رخ داد (پروکسی چرخش داده شد): {raw[:180]}"
+    if "login" in low or "cookies" in low or "private" in low:
+        return f"محتوا خصوصی است یا نیاز به سشن/کوکی معتبر دارد: {raw[:180]}"
+    if "video unavailable" in low or "has been removed" in low or "does not exist" in low:
+        return f"لینک حذف شده یا در مبدأ در دسترس نیست: {raw[:180]}"
+    if "too large" in low or "larger than max-filesize" in low or "حجم فایل" in raw:
+        return raw[:240]
+    return raw[:280]
+
+
+async def run_with_resilience[T](
+    *,
+    session: AsyncSession,
+    platform_id: str,
+    work_dir: Path,
+    user_id: int,
+    allow_private_ig: bool,
+    ctx: DownloadContext,
+    operation: Callable[[DownloadContext], Awaitable[T]],
+    on_retry: Callable[[int, str], Awaitable[None]] | None = None,
+    max_proxy_hops: int = 3,
+) -> tuple[T, int | None]:
+    """Shared DRY proxy-rotation, IG cookie failover, and TG userbot failover wrapper for analyze & download."""
+    ig_mgr = InstagramSessionManager(session) if platform_id == "instagram" else None
+    ub_pool = TelegramUserbotPool(session) if platform_id == "telegram" else None
+    ig_session_id: int | None = None
+    tg_session_id: int | None = None
+    tried_ig_ids: set[int] = set()
+    tried_tg_ids: set[int] = set()
+    tried_proxies: set[str] = set()
+
+    if ig_mgr is not None and ctx.cookies_file is None:
+        auth = await ig_mgr.acquire_for_job(work_dir, user_id, prefer_personal=allow_private_ig)
+        if auth is not None:
+            ig_session_id = auth.session_id
+            ctx.cookies_file = auth.cookies_file
+            if auth.proxy_url:
+                ctx.proxy_url = auth.proxy_url
+            if ig_session_id is not None:
+                tried_ig_ids.add(ig_session_id)
+
+    if ub_pool is not None and not ctx.userbot_session_string:
+        acquired = await ub_pool.acquire_with_id()
+        if acquired is not None:
+            tg_session_id, ctx.userbot_session_string = acquired
+            tried_tg_ids.add(tg_session_id)
+
+    if not ctx.proxy_url:
+        ctx.proxy_url = await acquire_healthy_proxy(session)
+
+    proxy_hops = 0
+    ig_switched = False
+    while True:
+        if ctx.proxy_url:
+            tried_proxies.add(ctx.proxy_url)
+        try:
+            res = await operation(ctx)
+            if ctx.proxy_url:
+                await report_proxy_outcome(session, ctx.proxy_url, success=True)
+            return res, ig_session_id
+        except Exception as exc:
+            err_str = str(exc)
+
+            if ig_mgr is not None and is_auth_or_session_error(err_str) and not ig_switched:
+                if ig_session_id is not None:
+                    await ig_mgr.report_failure(ig_session_id, err_str)
+                fallback_auth = await ig_mgr.acquire_for_job(
+                    work_dir,
+                    user_id,
+                    prefer_personal=False,
+                    exclude_session_ids=tried_ig_ids,
+                )
+                if fallback_auth is not None:
+                    ig_session_id = fallback_auth.session_id
+                    if ig_session_id is not None:
+                        tried_ig_ids.add(ig_session_id)
+                    ctx.cookies_file = fallback_auth.cookies_file
+                    if fallback_auth.proxy_url:
+                        ctx.proxy_url = fallback_auth.proxy_url
+                    ig_switched = True
+                    continue
+
+            if ub_pool is not None and tg_session_id is not None and any(
+                m in err_str.lower() for m in ("floodwait", "authkey", "revoked", "deactivated", "session")
+            ):
+                await ub_pool.report_failure(tg_session_id, err_str)
+                next_ub = await ub_pool.acquire_with_id(exclude_ids=tried_tg_ids)
+                if next_ub is not None:
+                    tg_session_id, ctx.userbot_session_string = next_ub
+                    tried_tg_ids.add(tg_session_id)
+                    continue
+
+            if is_ip_block_error(err_str) and proxy_hops < max_proxy_hops:
+                proxy_hops += 1
+                if ctx.proxy_url:
+                    await report_proxy_outcome(session, ctx.proxy_url, success=False, error_msg=err_str)
+                next_proxy = await acquire_healthy_proxy(session, exclude_urls=tried_proxies)
+                if next_proxy and next_proxy not in tried_proxies:
+                    ctx.proxy_url = next_proxy
+                    if on_retry is not None:
+                        await on_retry(15, "rotating_proxy")
+                    continue
+
+            if ig_mgr is not None and ig_session_id is not None and is_auth_or_session_error(err_str):
+                await ig_mgr.report_failure(ig_session_id, err_str)
+            raise
 
 
 def build_bot_instance() -> Bot:
@@ -385,7 +522,12 @@ async def execute_download_job(
                     )
                     return
 
-            # 1b. In-Flight Deduplication: share active concurrent identical download
+            # 1b. Normalize known shortlinks so dedup/cache match canonical target URLs
+            source_url = await expand_short_url(job.source_url)
+            if source_url != job.source_url:
+                job.source_url = source_url
+
+            # 1c. In-Flight Deduplication: share active concurrent identical download
             from bot.services.dedup_service import (
                 DedupResult,
                 build_dedup_key,
@@ -437,30 +579,10 @@ async def execute_download_job(
                 tg_api_hash=settings.TG_API_HASH,
             )
 
-            # Acquire IG session pool or personal IG cookie if Instagram
-            if job.platform == "instagram":
-                ig_mgr = InstagramSessionManager(session)
-                auth = await ig_mgr.acquire_for_job(
-                    work_dir,
-                    user_id,
-                    prefer_personal=ent.allow_private_ig,
-                )
-                if auth is not None:
-                    ig_session_id = auth.session_id
-                    ctx.cookies_file = auth.cookies_file
-                    ctx.proxy_url = auth.proxy_url
-
-            # Acquire MTProto userbot if Telegram
-            if job.platform == "telegram":
-                ub_pool = TelegramUserbotPool(session)
-                ctx.userbot_session_string = await ub_pool.acquire_session_string()
-
-            if not ctx.proxy_url:
-                ctx.proxy_url = await acquire_healthy_proxy(session)
-
             await dl_repo.mark_status(job, "downloading", progress=10)
             await session.commit()
 
+            auto_split_enabled = bool(opts.get("auto_split") or user_presets.get("auto_split"))
             req = DownloadRequest(
                 url=job.source_url,
                 quality=job.quality,
@@ -478,33 +600,24 @@ async def execute_download_job(
                 live_duration_sec=opts.get("live_duration_sec"),
                 privacy_clean=bool(opts.get("privacy_clean", False)),
                 gif_caption=opts.get("gif_caption"),
+                max_file_mb=ent.max_file_mb,
+                auto_split=auto_split_enabled,
             )
 
             async def _run_single_download(cur_provider: Any, cur_req: DownloadRequest, cur_ctx: DownloadContext) -> DownloadResult:
-                tried_proxies: set[str] = set()
-                while True:
-                    if cur_ctx.proxy_url:
-                        tried_proxies.add(cur_ctx.proxy_url)
-                    try:
-                        dl_res = await cur_provider.download(cur_req, cur_ctx, _publish)
-                        if cur_ctx.proxy_url:
-                            await report_proxy_outcome(session, cur_ctx.proxy_url, success=True)
-                        return dl_res
-                    except Exception as dl_exc:
-                        if not is_ip_block_error(str(dl_exc)):
-                            raise
-                        if cur_ctx.proxy_url:
-                            await report_proxy_outcome(
-                                session,
-                                cur_ctx.proxy_url,
-                                success=False,
-                                error_msg=str(dl_exc),
-                            )
-                        next_proxy = await acquire_healthy_proxy(session, exclude_urls=tried_proxies)
-                        if not next_proxy or next_proxy in tried_proxies:
-                            raise
-                        cur_ctx.proxy_url = next_proxy
-                        await _publish(15, "rotating_proxy")
+                nonlocal ig_session_id
+                dl_res, used_ig_id = await run_with_resilience(
+                    session=session,
+                    platform_id=cur_provider.platform_id,
+                    work_dir=cur_ctx.work_dir,
+                    user_id=user_id,
+                    allow_private_ig=ent.allow_private_ig,
+                    ctx=cur_ctx,
+                    operation=lambda active_ctx: cur_provider.download(cur_req, active_ctx, _publish),
+                    on_retry=_publish,
+                )
+                ig_session_id = used_ig_id
+                return dl_res
 
             batch_urls: list[str] = list(opts.get("batch_urls") or [])
             if batch_urls and job.target_format == "zip":
@@ -551,7 +664,9 @@ async def execute_download_job(
                         media_group.append(InputMediaPhoto(media=inp, caption=item_cap, parse_mode="HTML"))
                     else:
                         media_group.append(InputMediaVideo(media=inp, caption=item_cap, parse_mode="HTML"))
-                sent_msgs = await bot.send_media_group(target_chat_id, media=media_group)
+                sent_msgs = await _telegram_send_with_retry(
+                    lambda: bot.send_media_group(target_chat_id, media=media_group)
+                )
                 first_msg = sent_msgs[0]
                 first_fid = (
                     first_msg.video.file_id
@@ -597,13 +712,15 @@ async def execute_download_job(
                     first_fid: str | None = None
                     for p_idx, p_path in enumerate(parts, 1):
                         p_cap = f"{caption}\n📦 پارت {p_idx}/{len(parts)}" if not strip_caption else f"📦 Part {p_idx}/{len(parts)}"
-                        pfid, _ = await _send_media_with_id(
-                            bot,
-                            target_chat_id,
-                            "document",
-                            FSInputFile(str(p_path)),
-                            caption=p_cap,
-                            protect_content=is_adult,
+                        pfid, _ = await _telegram_send_with_retry(
+                            lambda p=p_path, c=p_cap: _send_media_with_id(
+                                bot,
+                                target_chat_id,
+                                "document",
+                                FSInputFile(str(p)),
+                                caption=c,
+                                protect_content=is_adult,
+                            )
                         )
                         if first_fid is None:
                             first_fid = pfid
@@ -642,17 +759,19 @@ async def execute_download_job(
                 )
 
             thumb_input = FSInputFile(str(result.thumbnail_path)) if result.thumbnail_path and result.thumbnail_path.exists() else None
-            file_id, sent_msg_id = await _send_media_with_id(
-                bot,
-                target_chat_id,
-                result.media_type,
-                FSInputFile(str(result.file_path)),
-                caption=caption if (not strip_caption or is_adult) else "",
-                title=result.title,
-                performer=result.performer,
-                duration=result.duration_sec,
-                thumb=thumb_input,
-                protect_content=is_adult,
+            file_id, sent_msg_id = await _telegram_send_with_retry(
+                lambda: _send_media_with_id(
+                    bot,
+                    target_chat_id,
+                    result.media_type,
+                    FSInputFile(str(result.file_path)),
+                    caption=caption if (not strip_caption or is_adult) else "",
+                    title=result.title,
+                    performer=result.performer,
+                    duration=result.duration_sec,
+                    thumb=thumb_input,
+                    protect_content=is_adult,
+                )
             )
 
             if is_adult:
@@ -723,12 +842,12 @@ async def execute_download_job(
 
     except Exception as exc:
         logger.exception("Download job %s failed", job_uid)
+        friendly_err = format_download_error(exc)
         async with session_factory() as err_session:
             dl_repo = DownloadRepository(err_session)
             job = await dl_repo.get_by_uid(job_uid)
             if job is not None:
                 if job.platform == "instagram" and ig_session_id is not None:
-                    await InstagramSessionManager(err_session).report_failure(ig_session_id, str(exc))
                     await notify_admin_topic(
                         bot,
                         "ADMIN_TOPIC_ALERTS",
@@ -740,14 +859,14 @@ async def execute_download_job(
                         "ADMIN_TOPIC_ALERTS",
                         f"🛡 <b>هشدار محدودیت IP / ضدربات در {escape(job.platform)}</b>\n<code>{escape(str(exc)[:300])}</code>",
                     )
-                await dl_repo.mark_status(job, "failed", error_message=str(exc))
+                await dl_repo.mark_status(job, "failed", error_message=friendly_err)
                 await refund_job_extra_quota_if_needed(err_session, job)
-                await record_provider_failure(err_session, job.platform, str(exc), bot=bot)
+                await record_provider_failure(err_session, job.platform, friendly_err, bot=bot)
                 await err_session.commit()
                 if cache is not None:
                     await cache.publish_progress(
                         job.user_telegram_id,
-                        {"job_uid": job_uid, "progress": 0, "status": "failed", "error": str(exc)},
+                        {"job_uid": job_uid, "progress": 0, "status": "failed", "error": friendly_err},
                     )
                 try:
                     from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -756,7 +875,7 @@ async def execute_download_job(
                     err_kb.button(text="🚨 گزارش خرابی سرویس به مدیریت", callback_data=f"outage:report:{job.platform}")
                     await bot.send_message(
                         job.user_telegram_id,
-                        f"❌ <b>خطا در دانلود:</b>\n<code>{escape(str(exc)[:250])}</code>",
+                        f"❌ <b>خطا در دانلود:</b>\n<code>{escape(friendly_err[:250])}</code>",
                         reply_markup=err_kb.as_markup(),
                         parse_mode="HTML",
                     )

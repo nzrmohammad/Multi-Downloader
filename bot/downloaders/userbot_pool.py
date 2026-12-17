@@ -23,11 +23,32 @@ class TelegramUserbotPool:
         encrypted = encrypt_secret(session_string.strip(), self.settings.SESSION_ENCRYPTION_KEY)
         return await self.repo.add_tg_userbot(label, encrypted, phone_hint)
 
-    async def acquire_session_string(self) -> str | None:
-        row = await self.repo.pick_tg_userbot()
+    async def acquire_with_id(self, *, exclude_ids: set[int] | None = None) -> tuple[int, str] | None:
+        row = (
+            await self.repo.pick_tg_userbot(exclude_ids=exclude_ids)
+            if exclude_ids
+            else await self.repo.pick_tg_userbot()
+        )
         if row is None:
             return None
-        return decrypt_secret(row.encrypted_session_string, self.settings.SESSION_ENCRYPTION_KEY)
+        return row.id, decrypt_secret(row.encrypted_session_string, self.settings.SESSION_ENCRYPTION_KEY)
+
+    async def acquire_session_string(self) -> str | None:
+        acquired = await self.acquire_with_id()
+        return acquired[1] if acquired is not None else None
+
+    async def report_failure(self, session_id: int | None, error_msg: str) -> None:
+        if session_id is None:
+            return
+        low = error_msg.lower()
+        status = (
+            "floodwait"
+            if "floodwait" in low
+            else "revoked"
+            if any(k in low for k in ("authkey", "revoked", "deactivated", "banned"))
+            else "error"
+        )
+        await self.repo.mark_tg_userbot_status(session_id, status=status)
 
 
 async def download_via_userbot(

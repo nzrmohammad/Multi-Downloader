@@ -65,6 +65,6 @@ class TikTokDownloader(BaseDownloader):
             req,
             ctx,
             progress,
-            format_spec="bestaudio/best" if audio_only else "bestvideo+bestaudio/best",
+            format_spec="bestaudio/best" if audio_only else "bestvideo+bestaudio/best[ext=mp4]/best",
             default_title="TikTok Video",
         )

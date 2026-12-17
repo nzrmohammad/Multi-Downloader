@@ -12,7 +12,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from bot.common.helpers import sanitize_url_tracking
+from bot.common.helpers import expand_short_url, sanitize_url_tracking
 from bot.config import get_settings
 from bot.db.repositories.download_repo import DownloadRepository
 from bot.db.repositories.session_repo import SessionPoolRepository
@@ -50,7 +50,11 @@ from bot.services.cloud_export_service import (
     verify_export_token,
 )
 from bot.services.crypto_gateway import create_crypto_invoice, get_enabled_crypto_coins
-from bot.services.download_orchestrator import send_cached_or_file
+from bot.services.download_orchestrator import (
+    format_download_error,
+    run_with_resilience,
+    send_cached_or_file,
+)
 from bot.services.engagement_service import (
     create_shared_payment_link,
     create_support_ticket,
@@ -62,7 +66,6 @@ from bot.services.image_tools import extract_text_ocr, remove_image_background
 from bot.services.loyalty_service import get_user_loyalty_status
 from bot.services.music_search import search_music
 from bot.services.provider_health import report_user_outage
-from bot.services.proxy_service import acquire_healthy_proxy
 from bot.services.purchase_service import compute_coupon_discount, purchase_subscription
 from bot.services.quota_service import resolve_entitlements
 from bot.services.referral_service import (
@@ -409,20 +412,26 @@ async def handle_analyze(request: web.Request) -> web.Response:
         work_dir = settings.temp_dir_path / f"probe_{uuid.uuid4().hex[:8]}"
         work_dir.mkdir(parents=True, exist_ok=True)
         try:
-            ctx = DownloadContext(work_dir=work_dir)
-            if provider.platform_id == "instagram":
-                auth = await InstagramSessionManager(session).acquire_for_job(
-                    work_dir, tg_id, prefer_personal=ent.allow_private_ig
-                )
-                if auth:
-                    ctx.cookies_file = auth.cookies_file
-                    ctx.proxy_url = auth.proxy_url
-            if not ctx.proxy_url:
-                ctx.proxy_url = await acquire_healthy_proxy(session)
-            meta = await provider.extract(url, ctx)
+            url = await expand_short_url(url)
+            provider = get_registry().match_url(url) or provider
+            ctx = DownloadContext(
+                work_dir=work_dir,
+                tg_api_id=settings.TG_API_ID,
+                tg_api_hash=settings.TG_API_HASH,
+            )
+            meta, _ = await run_with_resilience(
+                session=session,
+                platform_id=provider.platform_id,
+                work_dir=work_dir,
+                user_id=tg_id,
+                allow_private_ig=ent.allow_private_ig,
+                ctx=ctx,
+                operation=lambda active_ctx: provider.extract(url, active_ctx),
+            )
             await session.commit()
         except Exception as exc:
-            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+            await session.commit()
+            return web.json_response({"ok": False, "error": format_download_error(exc)}, status=400)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
 

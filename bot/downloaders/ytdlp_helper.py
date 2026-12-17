@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import importlib.util
 import random
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
-import httpx
 import yt_dlp
 
 from bot.config import get_settings
@@ -27,22 +28,93 @@ _DESKTOP_USER_AGENTS: tuple[str, ...] = (
 )
 
 
+_IGNORED_WORK_SUFFIXES = (".txt", ".part", ".ytdl")
+_OG_TAG_RE_FMT = r'<meta\s+(?:property|name)=["\']og:{tag}["\']\s+content=["\']([^"\']+)["\']'
+
+
+def cleanup_partial_files(work_dir: Path) -> None:
+    """Remove leftover incomplete yt-dlp fragments (.part / .ytdl) before fallback or retry."""
+    if not work_dir.exists():
+        return
+    for pattern in ("*.part", "*.ytdl"):
+        for leftover in work_dir.glob(pattern):
+            leftover.unlink(missing_ok=True)
+
+
+async def fetch_og_metadata(
+    url: str,
+    *,
+    proxy_url: str | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """Fetch OpenGraph (title, image_url, video_url) safely as a light scrape fallback."""
+    from bot.downloaders.providers.direct_file import build_safe_http_client
+
+    async with build_safe_http_client(
+        timeout=12.0,
+        proxy_url=proxy_url,
+        headers={"User-Agent": random.choice(_DESKTOP_USER_AGENTS)},  # nosec B311
+    ) as client:
+        resp = await client.get(url)
+        body = resp.text
+
+    def _og(tag: str) -> str | None:
+        m = re.search(_OG_TAG_RE_FMT.format(tag=tag), body, re.IGNORECASE)
+        if not m:
+            return None
+        return html.unescape(m.group(1)).strip() or None
+
+    return _og("title"), _og("image"), _og("video")
+
+
+def is_youtube_url(url: str) -> bool:
+    """Return True when url targets YouTube or YouTube Music."""
+    host = (urlparse(url).hostname or "").lower()
+    return any(h in host for h in ("youtube.com", "youtu.be", "music.youtube.com"))
+
+
+def _resolve_youtube_cookies(target_url: str, cookies_file: Path | None) -> Path | None:
+    """Use configured YOUTUBE_COOKIES_FILE for YouTube URLs when no provider cookie is passed."""
+    if cookies_file is not None or not is_youtube_url(target_url):
+        return cookies_file
+    yt_cookie_cfg = get_settings().YOUTUBE_COOKIES_FILE.strip()
+    if yt_cookie_cfg:
+        yt_path = Path(yt_cookie_cfg)
+        if yt_path.exists():
+            return yt_path
+    return None
+
+
+def _exp_http_backoff(n: int) -> float:
+    return min(8.0, 1.5**n)
+
+
+def _exp_fragment_backoff(n: int) -> float:
+    return min(6.0, 1.2**n)
+
+
 def _build_ytdlp_base_opts(
     *,
     cookies_file: Path | None = None,
     proxy_url: str | None = None,
     allow_playlist: bool = False,
+    target_url: str = "",
+    max_filesize_bytes: int | None = None,
 ) -> dict[str, Any]:
     """Build hardened, rate-limit-friendly yt-dlp base options shared across extract/download paths."""
     settings = get_settings()
+    resolved_cookies = _resolve_youtube_cookies(target_url, cookies_file) if target_url else cookies_file
     opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
         "noplaylist": not allow_playlist,
         "socket_timeout": 30,
-        "retries": 3,
-        "extractor_retries": 3,
-        "fragment_retries": 3,
+        "retries": 5,
+        "extractor_retries": 5,
+        "fragment_retries": 10,
+        "retry_sleep_functions": {
+            "http": _exp_http_backoff,
+            "fragment": _exp_fragment_backoff,
+        },
         "http_headers": {
             "User-Agent": random.choice(_DESKTOP_USER_AGENTS),  # nosec B311
             "Accept-Language": "en-US,en;q=0.9",
@@ -50,10 +122,18 @@ def _build_ytdlp_base_opts(
     }
     if settings.YTDLP_SLEEP_REQUESTS > 0:
         opts["sleep_interval_requests"] = settings.YTDLP_SLEEP_REQUESTS
-    if cookies_file and cookies_file.exists():
-        opts["cookiefile"] = str(cookies_file)
+    if resolved_cookies and resolved_cookies.exists():
+        opts["cookiefile"] = str(resolved_cookies)
     if proxy_url:
         opts["proxy"] = proxy_url
+    else:
+        # Force IPv4 when connecting directly to prevent datacenter IPv6 rate-limits
+        opts["source_address"] = "0.0.0.0"  # nosec B104
+    if target_url and is_youtube_url(target_url):
+        clients = ["web", "ios"] if (resolved_cookies and resolved_cookies.exists()) else ["android_vr", "ios", "web"]
+        opts["extractor_args"] = {"youtube": {"player_client": clients}}
+    if max_filesize_bytes and max_filesize_bytes > 0:
+        opts["max_filesize"] = max_filesize_bytes
     if importlib.util.find_spec("curl_cffi") is not None:
         try:
             from yt_dlp.networking.impersonate import ImpersonateTarget
@@ -74,6 +154,7 @@ async def extract_ytdlp_info(
         cookies_file=cookies_file,
         proxy_url=proxy_url,
         allow_playlist=allow_playlist,
+        target_url=url,
     )
     opts["skip_download"] = True
 
@@ -137,10 +218,12 @@ async def download_carousel_ytdlp(
         cookies_file=cookies_file,
         proxy_url=proxy_url,
         allow_playlist=True,
+        target_url=url,
     )
     opts["outtmpl"] = str(work_dir / "%(autonumber)03d_%(id)s.%(ext)s")
     opts["format"] = "bestvideo+bestaudio/best"
     opts["merge_output_format"] = "mp4"
+    opts["ignoreerrors"] = "only_download"
 
     def _run() -> dict[str, Any]:
         with yt_dlp.YoutubeDL(opts) as ydl:
@@ -151,7 +234,7 @@ async def download_carousel_ytdlp(
         [
             p
             for p in work_dir.iterdir()
-            if p.is_file() and not p.name.endswith(".txt") and p.name != "cover.jpg"
+            if p.is_file() and p.suffix.lower() not in _IGNORED_WORK_SUFFIXES and p.name != "cover.jpg"
         ],
         key=lambda p: p.name,
     )
@@ -167,6 +250,7 @@ async def download_with_ytdlp(
     progress_cb: ProgressCallback | None = None,
     extract_audio_fmt: str | None = None,
     live_duration_sec: int | None = None,
+    max_filesize_bytes: int | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     loop = asyncio.get_running_loop()
 
@@ -186,6 +270,8 @@ async def download_with_ytdlp(
         cookies_file=cookies_file,
         proxy_url=proxy_url,
         allow_playlist=False,
+        target_url=target,
+        max_filesize_bytes=max_filesize_bytes,
     )
     opts["outtmpl"] = out_tmpl
     opts["format"] = format_spec
@@ -218,25 +304,35 @@ async def download_with_ytdlp(
     filepath, info = await asyncio.to_thread(_run)
     path = Path(filepath)
     if not path.exists():
-        # Fallback: pick newest media file in work_dir
+        cleanup_partial_files(work_dir)
+        # Fallback: pick newest complete media file in work_dir
         candidates = sorted(
-            [p for p in work_dir.iterdir() if p.is_file() and not p.name.endswith(".txt")],
+            [p for p in work_dir.iterdir() if p.is_file() and p.suffix.lower() not in _IGNORED_WORK_SUFFIXES],
             key=lambda p: p.stat().st_mtime,
             reverse=True,
         )
         if not candidates:
+            if max_filesize_bytes and max_filesize_bytes > 0:
+                limit_mb = max(1, max_filesize_bytes // (1024 * 1024))
+                raise RuntimeError(f"حجم فایل بیشتر از سقف مجاز پلن شما ({limit_mb} MB) است.")
             raise FileNotFoundError("Downloaded file not found in work directory")
         path = candidates[0]
     return path, info
 
 
-async def download_thumbnail(url: str | None, dest_path: Path) -> Path | None:
+async def download_thumbnail(
+    url: str | None,
+    dest_path: Path,
+    proxy_url: str | None = None,
+) -> Path | None:
     if not url:
         return None
+    from bot.downloaders.providers.direct_file import build_safe_http_client
+
     try:
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+        async with build_safe_http_client(timeout=15.0, proxy_url=proxy_url) as client:
             resp = await client.get(url)
-            if resp.status_code == 200 and resp.content:
+            if resp.status_code == 200 and resp.content and len(resp.content) <= 15 * 1024 * 1024:
                 dest_path.write_bytes(resp.content)
                 return dest_path
     except Exception:
@@ -360,20 +456,13 @@ async def run_ytdlp_pipeline(
     use_cookies: bool = False,
 ) -> DownloadResult:
     """Shared DRY download -> thumbnail -> optional subtitles -> FFmpeg convert -> DownloadResult pipeline."""
-    from urllib.parse import urlparse
-
-    from bot.config import get_settings
     from bot.downloaders.fallback_engine import fetch_via_fallback
 
     await progress(12, "extracting")
-    cookies = ctx.cookies_file if use_cookies else None
-    if cookies is None:
-        host = (urlparse(target_url).hostname or "").lower()
-        yt_cookie_cfg = get_settings().YOUTUBE_COOKIES_FILE.strip()
-        if yt_cookie_cfg and any(h in host for h in ("youtube.com", "youtu.be", "music.youtube.com")):
-            yt_path = Path(yt_cookie_cfg)
-            if yt_path.exists():
-                cookies = yt_path
+    cookies = _resolve_youtube_cookies(target_url, ctx.cookies_file if use_cookies else None)
+    max_filesize_bytes: int | None = None
+    if req.max_file_mb and req.max_file_mb > 0 and not req.compress_mb and not req.auto_split:
+        max_filesize_bytes = int(req.max_file_mb) * 1024 * 1024
 
     try:
         raw_path, info = await download_with_ytdlp(
@@ -384,8 +473,10 @@ async def run_ytdlp_pipeline(
             proxy_url=ctx.proxy_url,
             progress_cb=progress,
             live_duration_sec=req.live_duration_sec,
+            max_filesize_bytes=max_filesize_bytes,
         )
     except Exception as ytdlp_exc:
+        cleanup_partial_files(ctx.work_dir)
         fallback_res = await fetch_via_fallback(
             target_url,
             ctx.work_dir,
@@ -398,7 +489,11 @@ async def run_ytdlp_pipeline(
         raw_path, info = fallback_res
     title = (title_override or str(info.get("title") or default_title))[:120]
     artist = artist_override if artist_override is not None else str(info.get("uploader") or info.get("creator") or "")
-    cover = await download_thumbnail(thumb_override or info.get("thumbnail"), ctx.work_dir / "cover.jpg")
+    cover = await download_thumbnail(
+        thumb_override or info.get("thumbnail"),
+        ctx.work_dir / "cover.jpg",
+        proxy_url=ctx.proxy_url,
+    )
 
     sub_path: Path | None = None
     if req.burn_subtitles:

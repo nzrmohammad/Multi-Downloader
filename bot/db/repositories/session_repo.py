@@ -65,18 +65,22 @@ class SessionPoolRepository:
         await self.session.flush()
         return row
 
-    async def pick_available_ig_session(self) -> IGSession | None:
+    async def pick_available_ig_session(
+        self,
+        *,
+        exclude_ids: set[int] | None = None,
+    ) -> IGSession | None:
         now = utcnow()
-        res = await self.session.execute(
-            select(IGSession)
-            .where(
-                or_(
-                    IGSession.status == "healthy",
-                    (IGSession.status == "cooldown") & (IGSession.cooldown_until <= now),
-                )
+        stmt = select(IGSession).where(
+            or_(
+                IGSession.status == "healthy",
+                (IGSession.status == "cooldown") & (IGSession.cooldown_until <= now),
             )
-            .order_by(IGSession.last_used_at.asc().nullsfirst(), IGSession.request_count.asc())
-            .limit(1)
+        )
+        if exclude_ids:
+            stmt = stmt.where(IGSession.id.not_in(exclude_ids))
+        res = await self.session.execute(
+            stmt.order_by(IGSession.last_used_at.asc().nullsfirst(), IGSession.request_count.asc()).limit(1)
         )
         row = res.scalar_one_or_none()
         if row is not None:
@@ -149,18 +153,25 @@ class SessionPoolRepository:
         res = await self.session.execute(select(TGUserbotSession).order_by(TGUserbotSession.id.asc()))
         return list(res.scalars().all())
 
-    async def pick_tg_userbot(self) -> TGUserbotSession | None:
+    async def pick_tg_userbot(self, *, exclude_ids: set[int] | None = None) -> TGUserbotSession | None:
+        stmt = select(TGUserbotSession).where(TGUserbotSession.status == "healthy")
+        if exclude_ids:
+            stmt = stmt.where(TGUserbotSession.id.not_in(exclude_ids))
         res = await self.session.execute(
-            select(TGUserbotSession)
-            .where(TGUserbotSession.status == "healthy")
-            .order_by(TGUserbotSession.last_used_at.asc().nullsfirst())
-            .limit(1)
+            stmt.order_by(TGUserbotSession.last_used_at.asc().nullsfirst()).limit(1)
         )
         row = res.scalar_one_or_none()
         if row is not None:
             row.last_used_at = utcnow()
             await self.session.flush()
         return row
+
+    async def mark_tg_userbot_status(self, session_id: int, status: str = "error") -> None:
+        res = await self.session.execute(select(TGUserbotSession).where(TGUserbotSession.id == session_id))
+        row = res.scalar_one_or_none()
+        if row is not None:
+            row.status = status[:24]
+            await self.session.flush()
 
     async def add_tg_userbot(self, label: str, encrypted_session: str, phone_hint: str | None = None) -> TGUserbotSession:
         row = TGUserbotSession(

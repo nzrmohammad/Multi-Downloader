@@ -76,8 +76,11 @@ def test_ytdlp_providers_use_shared_dry_pipeline():
 
 
 def test_workspace_rules_gitignore_and_skills_present():
-    assert (ROOT / "AGENTS.md").is_file()
     assert (ROOT / ".gitignore").is_file()
+    # AGENTS.md and .agents/ are intentionally untracked via .gitignore; verify them when present locally.
+    if not ((ROOT / "AGENTS.md").is_file() or (ROOT / ".agents").is_dir()):
+        return
+    assert (ROOT / "AGENTS.md").is_file()
     skills_dir = ROOT / ".agents" / "skills"
     expected_skills = {
         "aiogram-framework",

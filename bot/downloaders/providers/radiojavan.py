@@ -1,10 +1,7 @@
 """RadioJavan MP3, podcast & music video downloader plugin."""
 from __future__ import annotations
 
-import html
 import re
-
-import httpx
 
 from bot.downloaders.base import (
     BaseDownloader,
@@ -16,14 +13,12 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import fetch_og_metadata, run_ytdlp_pipeline
 
 _RJ_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:radiojavan\.com|rj\.app)/(?:mp3s/mp3|podcasts/podcast|videos/video|song|m|v)/([A-Za-z0-9\-_]+)",
     re.IGNORECASE,
 )
-_OG_TITLE_RE = re.compile(r'<meta\s+property="og:title"\s+content="([^"]+)"', re.IGNORECASE)
-_OG_IMG_RE = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"', re.IGNORECASE)
 
 
 class RadioJavanDownloader(BaseDownloader):
@@ -47,14 +42,11 @@ class RadioJavanDownloader(BaseDownloader):
         title = media_id.replace("-", " ").title()
         thumb = None
         try:
-            async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
-                r = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
-                tm = _OG_TITLE_RE.search(r.text)
-                im = _OG_IMG_RE.search(r.text)
-                if tm:
-                    title = html.unescape(tm.group(1)).split("|")[0].strip()[:120]
-                if im:
-                    thumb = html.unescape(im.group(1))
+            og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=ctx.proxy_url)
+            if og_title:
+                title = og_title.split("|")[0].strip()[:120] or title
+            if og_thumb:
+                thumb = og_thumb
         except Exception:
             pass
 

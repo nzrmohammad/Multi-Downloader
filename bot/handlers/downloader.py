@@ -21,7 +21,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.common.formatting import fmt_duration
-from bot.common.helpers import extract_all_urls, extract_first_url
+from bot.common.helpers import expand_short_url, extract_all_urls, extract_first_url
 from bot.config import get_settings
 from bot.db.repositories.download_repo import DownloadRepository
 from bot.db.repositories.session_repo import SessionPoolRepository
@@ -30,10 +30,13 @@ from bot.downloaders.base import DownloadContext
 from bot.downloaders.registry import get_registry
 from bot.downloaders.session_pool import InstagramSessionManager
 from bot.locales.texts import t
-from bot.services.download_orchestrator import execute_download_job
+from bot.services.download_orchestrator import execute_download_job, run_with_resilience
 from bot.services.menu import is_channel_member
-from bot.services.proxy_service import acquire_healthy_proxy
-from bot.services.quota_service import consume_extra_quota_if_needed, resolve_entitlements
+from bot.services.quota_service import (
+    consume_extra_quota_if_needed,
+    resolve_entitlements,
+    user_quota_lock,
+)
 from bot.states.wallet import UserIGCookieStates
 
 router = Router(name="downloader")
@@ -86,37 +89,43 @@ async def enqueue_download(
     lang: str = "fa",
     quota_ent: Any = None,
 ) -> str:
-    if enforce_cap:
-        await check_user_queue_cap(session, user_id, priority=priority, lang=lang)
-    dl_repo = DownloadRepository(session)
-    job_uid = uuid.uuid4().hex[:16]
-    opts = dict(options_json or {})
-    if quota_ent is not None and await consume_extra_quota_if_needed(session, user_id, quota_ent):
-        opts["consumed_extra_quota"] = True
-    if priority:
-        opts["priority"] = True
-    if "tags" not in opts:
-        from bot.services.creative_studio import infer_media_tags
+    async with user_quota_lock(user_id):
+        if enforce_cap:
+            await check_user_queue_cap(session, user_id, priority=priority, lang=lang)
+        dl_repo = DownloadRepository(session)
+        settings = get_settings()
+        if quota_ent is not None and quota_ent.daily_quota > 0:
+            fresh_used = await dl_repo.count_today_usage(user_id, settings.TIMEZONE)
+            if fresh_used >= quota_ent.daily_quota and quota_ent.extra_quota_balance <= 0:
+                raise QueueCapError(t(lang, "quota_exceeded"))
+        job_uid = uuid.uuid4().hex[:16]
+        opts = dict(options_json or {})
+        if quota_ent is not None and await consume_extra_quota_if_needed(session, user_id, quota_ent):
+            opts["consumed_extra_quota"] = True
+        if priority:
+            opts["priority"] = True
+        if "tags" not in opts:
+            from bot.services.creative_studio import infer_media_tags
 
-        opts["tags"] = infer_media_tags(platform, target_format, title=title)
-    await dl_repo.create_job(
-        job_uid=job_uid,
-        user_telegram_id=user_id,
-        platform=platform,
-        source_url=url,
-        quality=quality,
-        target_format=target_format,
-        media_id=media_id,
-        title=title,
-        thumbnail_url=thumbnail_url,
-        options_json=opts,
-    )
-    from bot.services.streak_service import record_daily_activity
+            opts["tags"] = infer_media_tags(platform, target_format, title=title)
+        await dl_repo.create_job(
+            job_uid=job_uid,
+            user_telegram_id=user_id,
+            platform=platform,
+            source_url=url,
+            quality=quality,
+            target_format=target_format,
+            media_id=media_id,
+            title=title,
+            thumbnail_url=thumbnail_url,
+            options_json=opts,
+        )
+        from bot.services.streak_service import record_daily_activity
 
-    owner = await UserRepository(session).get_by_telegram_id(user_id)
-    if owner is not None:
-        await record_daily_activity(session, owner, bot=bot)
-    await session.commit()
+        owner = await UserRepository(session).get_by_telegram_id(user_id)
+        if owner is not None:
+            await record_daily_activity(session, owner, bot=bot)
+        await session.commit()
 
     arq_pool = getattr(bot, "arq_pool", None)
     if arq_pool is not None:
@@ -474,7 +483,7 @@ async def handle_url_message(
         await _enqueue_batch_urls(message, bot, session, user, all_urls, is_group=is_group)
         return
 
-    url = all_urls[0]
+    url = await expand_short_url(all_urls[0])
 
     settings = get_settings()
     is_group = message.chat.type in ("group", "supergroup")
@@ -548,17 +557,20 @@ async def handle_url_message(
     work_dir = settings.temp_dir_path / f"probe_{uuid.uuid4().hex[:8]}"
     work_dir.mkdir(parents=True, exist_ok=True)
     try:
-        ctx = DownloadContext(work_dir=work_dir)
-        if provider.platform_id == "instagram":
-            auth = await InstagramSessionManager(session).acquire_for_job(
-                work_dir, user.telegram_id, prefer_personal=ent.allow_private_ig
-            )
-            if auth:
-                ctx.cookies_file = auth.cookies_file
-                ctx.proxy_url = auth.proxy_url
-        if not ctx.proxy_url:
-            ctx.proxy_url = await acquire_healthy_proxy(session)
-        meta = await provider.extract(url, ctx)
+        ctx = DownloadContext(
+            work_dir=work_dir,
+            tg_api_id=settings.TG_API_ID,
+            tg_api_hash=settings.TG_API_HASH,
+        )
+        meta, _ = await run_with_resilience(
+            session=session,
+            platform_id=provider.platform_id,
+            work_dir=work_dir,
+            user_id=user.telegram_id,
+            allow_private_ig=ent.allow_private_ig,
+            ctx=ctx,
+            operation=lambda active_ctx: provider.extract(url, active_ctx),
+        )
     except Exception:
         meta = None
     finally:

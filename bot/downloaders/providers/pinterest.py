@@ -1,12 +1,11 @@
 """Pinterest image & video pin downloader plugin."""
 from __future__ import annotations
 
-import html
 import re
-from pathlib import Path
 
 import httpx
 
+from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -18,11 +17,14 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.media_pipeline import convert_media
-from bot.downloaders.ytdlp_helper import download_with_ytdlp, extract_ytdlp_info
+from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
+from bot.downloaders.ytdlp_helper import (
+    extract_ytdlp_info,
+    fetch_og_metadata,
+    run_ytdlp_pipeline,
+)
 
 _PIN_ID_RE = re.compile(r"/pin/(\d+)", re.IGNORECASE)
-_OG_IMAGE_RE = re.compile(r'<meta\s+(?:property|name)="og:image"\s+content="([^"]+)"', re.IGNORECASE)
-_OG_TITLE_RE = re.compile(r'<meta\s+(?:property|name)="og:title"\s+content="([^"]+)"', re.IGNORECASE)
 
 
 class PinterestDownloader(BaseDownloader):
@@ -51,14 +53,14 @@ class PinterestDownloader(BaseDownloader):
             title = str(info.get("title") or title)[:140]
             thumb = info.get("thumbnail")
         except Exception:
-            async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
-                r = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
-                tm = _OG_TITLE_RE.search(r.text)
-                im = _OG_IMAGE_RE.search(r.text)
-                if tm:
-                    title = html.unescape(tm.group(1))[:140]
-                if im:
-                    thumb = html.unescape(im.group(1))
+            try:
+                og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=ctx.proxy_url)
+                if og_title:
+                    title = og_title[:140]
+                if og_thumb:
+                    thumb = og_thumb
+            except Exception:
+                pass
 
         return MediaMetadata(
             platform=self.platform_id,
@@ -78,35 +80,56 @@ class PinterestDownloader(BaseDownloader):
         ctx: DownloadContext,
         progress: ProgressCallback,
     ) -> DownloadResult:
-        await progress(15, "extracting")
+        audio_only = req.quality == "audio" or req.target_format in ("mp3", "m4a", "voice")
+        if audio_only and req.target_format == "original":
+            req.target_format = "mp3"
         try:
-            raw_path, info = await download_with_ytdlp(
+            return await run_ytdlp_pipeline(
                 req.url,
-                ctx.work_dir,
-                format_spec="bestvideo+bestaudio/best",
-                proxy_url=ctx.proxy_url,
-                progress_cb=progress,
+                req,
+                ctx,
+                progress,
+                format_spec="bestaudio/best" if audio_only else "bestvideo+bestaudio/best",
+                default_title="Pinterest Video",
             )
-            title = str(info.get("title") or "Pinterest Video")[:120]
-            final_path, media_type = await convert_media(
-                raw_path,
-                req.target_format,
-                ctx.work_dir,
-                title=title,
-                trim_start=req.trim_start,
-                trim_end=req.trim_end,
-                compress_mb=req.compress_mb,
-            )
-            return DownloadResult(file_path=final_path, media_type=media_type, title=title)
         except Exception as exc:
-            # Fallback to high-res image pin download
+            if audio_only:
+                raise RuntimeError("استخراج صدا از این پین امکان‌پذیر نبود (احتمالاً پین تصویری است).") from exc
+
+            og_title: str | None = None
+            og_thumb: str | None = None
+            og_video: str | None = None
+            try:
+                og_title, og_thumb, og_video = await fetch_og_metadata(req.url, proxy_url=ctx.proxy_url)
+            except Exception:
+                pass
             meta = req.metadata or await self.extract(req.url, ctx)
-            if not meta.thumbnail_url:
+            media_url = og_video or og_thumb or meta.thumbnail_url
+            if not media_url:
                 raise RuntimeError("رسانه‌ای در این پین یافت نشد.") from exc
-            img_path = ctx.work_dir / f"{meta.media_id}.jpg"
-            async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-                resp = await client.get(meta.thumbnail_url)
-                resp.raise_for_status()
-                Path(img_path).write_bytes(resp.content)
+
+            is_vid = bool(og_video and media_url == og_video)
+            raw_path = ctx.work_dir / f"{meta.media_id}.{'mp4' if is_vid else 'jpg'}"
+            cap_mb = req.max_file_mb or get_settings().FREE_MAX_FILE_MB
+            max_bytes = max(1, cap_mb) * 1024 * 1024
+            async with build_safe_http_client(timeout=httpx.Timeout(30.0, connect=10.0), proxy_url=ctx.proxy_url) as client:
+                await stream_url_to_file(client, media_url, raw_path, max_bytes=max_bytes, reject_html=True)
+
+            final_title = (og_title or meta.title)[:120]
+            if is_vid or req.target_format not in ("original", ""):
+                final_path, media_type = await convert_media(
+                    raw_path,
+                    req.target_format,
+                    ctx.work_dir,
+                    title=final_title,
+                    trim_start=req.trim_start,
+                    trim_end=req.trim_end,
+                    compress_mb=req.compress_mb,
+                    watermark_text=req.watermark_text,
+                    privacy_clean=req.privacy_clean,
+                )
+                await progress(95, "uploading")
+                return DownloadResult(file_path=final_path, media_type=media_type, title=final_title)
+
             await progress(95, "uploading")
-            return DownloadResult(file_path=img_path, media_type="photo", title=meta.title)
+            return DownloadResult(file_path=raw_path, media_type="photo", title=final_title)

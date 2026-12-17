@@ -1,10 +1,7 @@
 """Apple Music downloader plugin: iTunes Lookup/OG metadata + Hi-Res audio matching + cover tagging."""
 from __future__ import annotations
 
-import html
 import re
-
-import httpx
 
 from bot.downloaders.base import (
     BaseDownloader,
@@ -17,23 +14,26 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import run_ytdlp_pipeline
+from bot.downloaders.providers.direct_file import build_safe_http_client
+from bot.downloaders.ytdlp_helper import fetch_og_metadata, run_ytdlp_pipeline
 
 _APPLE_RE = re.compile(
     r"(?:https?://)?music\.apple\.com/[a-z]{2}/(album|song|playlist)/[^/]+/([A-Za-z0-9.\-]+)(?:\?i=(\d+))?",
     re.IGNORECASE,
 )
-_OG_TITLE_RE = re.compile(r'<meta\s+property="og:title"\s+content="([^"]+)"', re.IGNORECASE)
-_OG_IMAGE_RE = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"', re.IGNORECASE)
 
 
-async def _lookup_apple_music(url: str) -> tuple[str, str, str | None, list[PlaylistEntry]]:
+async def _lookup_apple_music(
+    url: str,
+    *,
+    proxy_url: str | None = None,
+) -> tuple[str, str, str | None, list[PlaylistEntry]]:
     m = _APPLE_RE.search(url)
     kind = m.group(1).lower() if m else "song"
     track_id = m.group(3) or (m.group(2) if m and m.group(2).isdigit() else None)
     if track_id:
         try:
-            async with httpx.AsyncClient(timeout=12.0) as client:
+            async with build_safe_http_client(timeout=12.0, proxy_url=proxy_url) as client:
                 params = {"id": track_id}
                 if kind == "album" and not m.group(3):
                     params["entity"] = "song"
@@ -65,14 +65,8 @@ async def _lookup_apple_music(url: str) -> tuple[str, str, str | None, list[Play
         except Exception:
             pass
 
-    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-        resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
-        body = resp.text
-        tm = _OG_TITLE_RE.search(body)
-        im = _OG_IMAGE_RE.search(body)
-        title = html.unescape(tm.group(1)) if tm else "Apple Music Track"
-        thumb = html.unescape(im.group(1)) if im else None
-        return title, "", thumb, []
+    og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=proxy_url)
+    return og_title or "Apple Music Track", "", og_thumb, []
 
 
 class AppleMusicDownloader(BaseDownloader):
@@ -91,7 +85,7 @@ class AppleMusicDownloader(BaseDownloader):
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         m = _APPLE_RE.search(url)
         media_id = (m.group(3) or m.group(2)) if m else str(abs(hash(url)))
-        title, artist, thumb, entries = await _lookup_apple_music(url)
+        title, artist, thumb, entries = await _lookup_apple_music(url, proxy_url=ctx.proxy_url)
         full_title = f"{artist} - {title}" if artist else title
         return MediaMetadata(
             platform=self.platform_id,

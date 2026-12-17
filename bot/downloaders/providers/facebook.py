@@ -13,7 +13,11 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import extract_ytdlp_info, run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import (
+    extract_ytdlp_info,
+    fetch_og_metadata,
+    run_ytdlp_pipeline,
+)
 
 
 class FacebookDownloader(BaseDownloader):
@@ -32,15 +36,34 @@ class FacebookDownloader(BaseDownloader):
     )
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
-        info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
+        title = "Facebook Video"
+        thumb = None
+        author = ""
+        duration = None
+        media_id = str(abs(hash(url)))
+        try:
+            info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
+            media_id = str(info.get("id") or media_id)
+            title = str(info.get("title") or title)[:140]
+            author = str(info.get("uploader") or "")
+            thumb = info.get("thumbnail")
+            duration = int(info.get("duration") or 0) or None
+        except Exception:
+            try:
+                og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=ctx.proxy_url)
+                if og_title:
+                    title = og_title[:140]
+                thumb = og_thumb
+            except Exception:
+                pass
         return MediaMetadata(
             platform=self.platform_id,
-            media_id=str(info.get("id") or abs(hash(url))),
-            title=str(info.get("title") or "Facebook Video")[:140],
+            media_id=media_id,
+            title=title,
             source_url=url,
-            author=str(info.get("uploader") or ""),
-            thumbnail_url=info.get("thumbnail"),
-            duration_sec=int(info.get("duration") or 0) or None,
+            author=author,
+            thumbnail_url=thumb,
+            duration_sec=duration,
             qualities=[
                 QualityOption(id="best", label="بهترین کیفیت HD", ext="mp4"),
                 QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3"),
@@ -61,6 +84,6 @@ class FacebookDownloader(BaseDownloader):
             req,
             ctx,
             progress,
-            format_spec="bestaudio/best" if audio_only else "bestvideo+bestaudio/best",
+            format_spec="bestaudio/best" if audio_only else "bestvideo+bestaudio/best[ext=mp4]/best",
             default_title="Facebook Video",
         )

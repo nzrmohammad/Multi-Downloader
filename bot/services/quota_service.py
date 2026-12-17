@@ -1,6 +1,7 @@
 """Subscription, Happy Hour, and free-tier quota enforcement."""
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -18,6 +19,18 @@ from bot.db.repositories.user_repo import UserRepository
 QUALITY_RANK = {"360p": 1, "480p": 2, "720p": 3, "1080p": 4, "1440p": 5, "4k": 6, "2160p": 6, "best": 4}
 _HAPPY_HOUR_KEY = "happy_hour_config"
 _DEFAULT_HAPPY_HOUR = {"enabled": False, "start_hour": 2, "end_hour": 7, "mode": "free"}
+_USER_QUOTA_LOCKS: dict[int, asyncio.Lock] = {}
+
+
+def user_quota_lock(telegram_id: int) -> asyncio.Lock:
+    """Return an asyncio lock per Telegram user to serialize concurrent quota checks/debits."""
+    if len(_USER_QUOTA_LOCKS) > 5000:
+        _USER_QUOTA_LOCKS.clear()
+    lock = _USER_QUOTA_LOCKS.get(telegram_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _USER_QUOTA_LOCKS[telegram_id] = lock
+    return lock
 
 
 async def get_happy_hour_config(session: AsyncSession) -> dict[str, Any]:
