@@ -421,6 +421,9 @@ html.reduce-motion .status-dot-pulse::after,
 html.reduce-motion .avatar-check-pulse,
 html.reduce-motion .avatar-lightbox-halo,
 html.reduce-motion .avatar-lightbox-ring,
+html.reduce-motion .avatar-orbit-ring,
+html.reduce-motion .avatar-lightbox-float,
+html.reduce-motion .avatar-card-sheen::after,
 html.reduce-motion .shop-ribbon-left::after,
 html.reduce-motion .progress-shimmer::after {
   animation: none;
@@ -1421,6 +1424,35 @@ html.has-video-player .scroll-fab-pos {
   }
 }
 
+@keyframes mpAvatarFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes mpAvatarOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes mpCardSheen {
+  0% {
+    transform: translateX(-140%) rotate(18deg);
+  }
+  45%,
+  100% {
+    transform: translateX(240%) rotate(18deg);
+  }
+}
+
 .avatar-lightbox-halo {
   position: absolute;
   inset: -4px;
@@ -1428,6 +1460,32 @@ html.has-video-player .scroll-fab-pos {
   background: conic-gradient(from 0deg, var(--accent), var(--status-info), var(--status-success), var(--accent));
   filter: blur(18px);
   animation: mpAvatarHalo 6s linear infinite;
+}
+
+.avatar-orbit-ring {
+  position: absolute;
+  inset: -9px;
+  border-radius: 9999px;
+  border: 1.5px dashed var(--accent-border);
+  opacity: 0.85;
+  pointer-events: none;
+  animation: mpAvatarOrbit 18s linear infinite;
+}
+
+.avatar-lightbox-float {
+  animation: mpAvatarFloat 4.2s ease-in-out infinite;
+}
+
+.avatar-card-sheen::after {
+  content: "";
+  position: absolute;
+  top: -35%;
+  left: -30%;
+  width: 45%;
+  height: 170%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  pointer-events: none;
+  animation: mpCardSheen 4.8s ease-in-out infinite;
 }
 
 .avatar-lightbox-ring {

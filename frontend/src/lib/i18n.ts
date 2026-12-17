@@ -505,7 +505,7 @@ const FA = {
   // Visual UX polish batch 2
   profile_quick_title: "خلاصه وضعیت حساب",
   profile_quick_refresh: "بروزرسانی اطلاعات",
-  profile_quick_servers: "سلامت سرورها و پینگ",
+  profile_quick_servers: "سلامت سرویس‌ها",
   profile_quick_full: "تنظیمات کامل حساب",
   profile_quick_topup: "شارژ سریع کیف پول",
   dash_recent_title: "آخرین دانلودهای شما",
@@ -1235,7 +1235,7 @@ const EN: Record<keyof typeof FA, string> = {
 
   profile_quick_title: "Account Quick Overview",
   profile_quick_refresh: "Sync Data",
-  profile_quick_servers: "Server Health & Ping",
+  profile_quick_servers: "Service Health",
   profile_quick_full: "Full Account Settings",
   profile_quick_topup: "Quick Top Up",
   dash_recent_title: "Recent Downloads",

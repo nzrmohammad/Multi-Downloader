@@ -349,7 +349,7 @@ export function HomePage({
     <div class="space-y-3.5">
       {/* Quick Actions Pills (Wheel + Services with live pulsing LED) */}
       {(onOpenWheel || onOpenHealth) && (
-        <div class="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
+        <div class="grid grid-cols-2 gap-2">
           {onOpenWheel && (
             <button
               type="button"
@@ -357,16 +357,16 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
                 <span class="w-5 h-5 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
                   <Sparkles size={11} />
                 </span>
-                <span>{t("dash_wheel_card")}</span>
+                <span class="truncate">{t("dash_wheel_card")}</span>
               </span>
               {wheelStatus?.can_spin ? (
-                <span class="status-dot-pulse status-dot-ok" />
+                <span class="status-dot-pulse status-dot-ok shrink-0" />
               ) : (
                 <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9px] font-mono font-bold tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
@@ -381,16 +381,16 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenHealth();
               }}
-              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap">
+              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
                 <span class="w-5 h-5 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
                   <Activity size={11} />
                 </span>
-                <span>{t("dash_services_short")}</span>
+                <span class="truncate">{t("dash_services_short")}</span>
               </span>
               <span
-                class={`status-dot-pulse ${
+                class={`status-dot-pulse shrink-0 ${
                   hasDownProvider
                     ? "status-dot-down"
                     : degradedProviders.length > 0
@@ -515,7 +515,7 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              <div class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5">
+              <div dir="ltr" class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5">
                 <Link2 size={15} class="text-[var(--text-secondary)] ms-2 shrink-0" />
                 <input
                   ref={urlInputRef}
@@ -551,10 +551,11 @@ export function HomePage({
                   type="button"
                   onClick={handlePaste}
                   title={t("paste_title")}
-                  class="px-2.5 py-2 rounded-xl badge-accent font-bold text-[11px] flex items-center gap-1 hover:opacity-85 transition shrink-0"
+                  aria-label={t("paste_title")}
+                  class="px-2.5 py-1.5 rounded-xl badge-accent font-bold text-[11px] flex items-center gap-1 hover:opacity-85 transition shrink-0"
                 >
-                  <ClipboardPaste size={14} />
-                  <span class="hidden sm:inline">{t("dash_paste_btn")}</span>
+                  <ClipboardPaste size={13} />
+                  <span>{t("dash_paste_btn")}</span>
                 </button>
               </div>
 

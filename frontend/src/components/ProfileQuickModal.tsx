@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { Activity, RefreshCw, Settings2, User, Wallet } from "lucide-preact";
+import { Activity, Check, Copy, RefreshCw, Settings2, User, Wallet } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
 import { ProfileAvatarModal } from "./ProfileAvatarModal";
 import { SheetModal } from "./SheetModal";
@@ -17,6 +17,7 @@ interface Props {
   onOpenWallet: () => void;
   onOpenHealth: () => void;
   onOpenSettings: () => void;
+  onNotify?: (msg: string) => void;
 }
 
 export function ProfileQuickModal({
@@ -28,9 +29,11 @@ export function ProfileQuickModal({
   onOpenWallet,
   onOpenHealth,
   onOpenSettings,
+  onNotify,
 }: Props) {
   const t = createT(lang);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const photoUrl = getTelegramUserPhoto();
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const ringCls = loyaltyRingClass(me.loyalty?.points || 0);
@@ -44,6 +47,21 @@ export function ProfileQuickModal({
       ? t("unlimited")
       : `${me.entitlements.remaining_today ?? me.entitlements.daily_quota} / ${me.entitlements.daily_quota}`;
 
+  function copyAccountSummary() {
+    hapticImpact("light");
+    const lines = [
+      `${displayName}${me.user.username ? ` (@${me.user.username})` : ""}`,
+      `ID: ${me.user.telegram_id}`,
+      `${t("wallet_balance")}: ${fmtToman(me.wallet.balance, lang)} ${t("toman")}`,
+      `${t("today_quota")}: ${quotaLabel}`,
+      `${t("profile_account_type")}: ${planBadge}`,
+    ].join("\n");
+    navigator.clipboard.writeText(lines).catch(() => {});
+    setCopied(true);
+    onNotify?.(t("copied_toast"));
+    window.setTimeout(() => setCopied(false), 1800);
+  }
+
   return (
     <SheetModal
       open={open}
@@ -53,7 +71,7 @@ export function ProfileQuickModal({
       iconColor="blue"
       maxWidthClass="max-w-[400px]"
     >
-      <div class="inset-box p-4 rounded-2xl space-y-3.5">
+      <div class="inset-box p-4 rounded-2xl space-y-3.5 select-text">
         <div dir="ltr" class="flex items-center gap-3">
           <button
             type="button"
@@ -72,7 +90,7 @@ export function ProfileQuickModal({
               </div>
             )}
           </button>
-          <div class="min-w-0 flex-1 text-left">
+          <div class="min-w-0 flex-1 text-left select-text">
             <div class="font-bold text-sm truncate text-[var(--text-primary)]">
               <span>{displayName}</span>
               {me.user.username ? (
@@ -85,9 +103,20 @@ export function ProfileQuickModal({
               )}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={copyAccountSummary}
+            aria-label={t("copy_btn")}
+            title={t("copy_btn")}
+            class={`w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0 transition active:scale-95 ${
+              copied ? "badge-success" : "badge-accent"
+            }`}
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+          </button>
         </div>
 
-        <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs tabular-nums">
+        <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs tabular-nums select-text">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[var(--text-secondary)] font-medium">{t("wallet_balance")}</span>
             <span class="font-bold text-[13px] text-status-success">
@@ -101,8 +130,8 @@ export function ProfileQuickModal({
           <div class="flex items-center justify-between gap-2">
             <span class="text-[var(--text-secondary)] font-medium">{t("profile_account_type")}</span>
             <span
-              class={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                me.entitlements.is_paid ? "badge-accent" : "badge-muted text-[var(--text-primary)]"
+              class={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border-0 ${
+                me.entitlements.is_paid ? "badge-accent" : "bg-[var(--bg-inset)] text-[var(--text-primary)]"
               }`}
             >
               {planBadge}

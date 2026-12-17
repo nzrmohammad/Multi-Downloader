@@ -693,6 +693,7 @@ export function App() {
         }}
         onOpenWallet={() => selectTab("wallet")}
         onOpenHealth={() => setHealthModalOpen(true)}
+        onNotify={notify}
         onOpenSettings={() => {
           setAccountSection("account");
           selectTab("account");

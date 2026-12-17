@@ -176,36 +176,40 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
 
       <div class="grid grid-cols-2 gap-2.5">
         <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("quota_used_today")}</div>
-            <div class="font-bold text-sm text-[var(--accent)] tabular-nums mt-0.5">
-              {used}
+          <div class="flex items-center gap-2 min-w-0">
+            <IosTile color="green" icon={BarChart3} size={14} />
+            <div class="min-w-0">
+              <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("quota_used_today")}</div>
+              <div class="font-bold text-sm text-[var(--accent)] tabular-nums mt-0.5">
+                {used}
+              </div>
             </div>
           </div>
-          <IosTile color="green" icon={BarChart3} size={14} />
         </div>
 
         <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
-              {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
-            </div>
-            <div
-              dir={me.entitlements.expires_at ? undefined : "ltr"}
-              class={`font-bold text-xs truncate text-[var(--text-primary)] tabular-nums mt-0.5 ${
-                me.entitlements.expires_at ? "" : "inline-block"
-              }`}
-            >
-              {me.entitlements.expires_at
-                ? fmtJalaliDate(me.entitlements.expires_at, lang)
-                : `+${me.entitlements.extra_quota_balance || 0}`}
+          <div class="flex items-center gap-2 min-w-0">
+            <IosTile
+              color={me.entitlements.expires_at ? "amber" : "indigo"}
+              icon={me.entitlements.expires_at ? Clock : Sparkles}
+              size={14}
+            />
+            <div class="min-w-0">
+              <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
+              </div>
+              <div
+                dir={me.entitlements.expires_at ? undefined : "ltr"}
+                class={`font-bold text-xs truncate text-[var(--text-primary)] tabular-nums mt-0.5 ${
+                  me.entitlements.expires_at ? "" : "inline-block"
+                }`}
+              >
+                {me.entitlements.expires_at
+                  ? fmtJalaliDate(me.entitlements.expires_at, lang)
+                  : `+${me.entitlements.extra_quota_balance || 0}`}
+              </div>
             </div>
           </div>
-          <IosTile
-            color={me.entitlements.expires_at ? "amber" : "indigo"}
-            icon={me.entitlements.expires_at ? Clock : Sparkles}
-            size={14}
-          />
         </div>
       </div>
 

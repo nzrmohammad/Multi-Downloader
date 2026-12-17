@@ -1,5 +1,5 @@
 import { useEffect } from "preact/hooks";
-import { Cake, Check, Crown, Flame, Sparkles, X, Zap } from "lucide-preact";
+import { Cake, Check, Crown, Flame, X, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
 import { createT, type Lang } from "../lib/i18n";
 import { acquireBodyScrollLock, bindTelegramBackButton, hapticImpact } from "../lib/telegram";
@@ -41,7 +41,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
       onClick={onClose}
     >
       <div
-        class="relative w-full max-w-[340px] glass-card rounded-[2rem] p-6 text-center space-y-4 overflow-hidden"
+        class="avatar-card-sheen relative w-full max-w-[348px] glass-card rounded-[2rem] p-6 text-center space-y-4 overflow-hidden select-text"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -51,14 +51,15 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             onClose();
           }}
           aria-label="Close"
-          class="absolute top-3.5 end-3.5 w-8 h-8 rounded-full badge-muted flex items-center justify-center z-10"
+          class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full badge-muted flex items-center justify-center z-10"
         >
           <X size={15} />
         </button>
 
-        {/* Ambient Lightbox Aura */}
-        <div class="relative mx-auto w-48 h-48 flex items-center justify-center">
+        {/* Ambient Lightbox Aura & Orbital Ring */}
+        <div class="relative mx-auto w-48 h-48 flex items-center justify-center avatar-lightbox-float">
           <div class="avatar-lightbox-halo" />
+          <div class="avatar-orbit-ring" />
           <div class={`avatar-lightbox-ring relative w-44 h-44 rounded-full p-1 shadow-2xl ${ringCls}`}>
             <div class="w-full h-full rounded-full overflow-hidden bg-[var(--bg-surface)] flex items-center justify-center">
               {photoUrl ? (
@@ -70,7 +71,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
               )}
             </div>
             {me.user.phone_verified && (
-              <span class="avatar-check-pulse absolute bottom-2 end-2 w-8 h-8 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center shadow-lg">
+              <span class="avatar-check-pulse absolute bottom-2 right-2 w-8 h-8 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center shadow-lg">
                 <Check size={15} strokeWidth={3} />
               </span>
             )}
@@ -93,35 +94,27 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
           </div>
         </div>
 
-        {/* Status Chips */}
-        <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
-          <span class="px-2.5 py-1 rounded-full badge-accent inline-flex items-center gap-1">
+        {/* Single-row Status Chips (Plan + Birthday + Streak) */}
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] font-bold">
+          <span class="px-2.5 py-1 rounded-full badge-accent inline-flex items-center gap-1 whitespace-nowrap">
             {me.entitlements.is_paid ? <Crown size={11} /> : <Zap size={11} />}
             <span>{me.entitlements.plan_name}</span>
           </span>
-          {me.loyalty && (
-            <span class="px-2.5 py-1 rounded-full badge-warning inline-flex items-center gap-1 tabular-nums">
-              <Sparkles size={11} />
-              <span>
-                {lang === "en" ? me.loyalty.label_en : me.loyalty.label_fa} · {me.loyalty.points}
-              </span>
-            </span>
-          )}
-          {me.streak && me.streak.days > 0 && (
-            <span class="px-2.5 py-1 rounded-full badge-success inline-flex items-center gap-1 tabular-nums">
-              <Flame size={11} />
-              <span>
-                {me.streak.days} {lang === "fa" ? "روز زنجیره" : "d streak"}
-              </span>
-            </span>
-          )}
           {me.birthday?.birth_date && (
-            <span class="px-2.5 py-1 rounded-full badge-ig inline-flex items-center gap-1">
+            <span class="px-2.5 py-1 rounded-full badge-ig inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
               <Cake size={11} />
               <span>
                 {me.birthday.is_today
                   ? t("bday_today_badge")
                   : `${me.birthday.birth_date}`}
+              </span>
+            </span>
+          )}
+          {me.streak && me.streak.days > 0 && (
+            <span class="px-2.5 py-1 rounded-full badge-success inline-flex items-center gap-1 tabular-nums whitespace-nowrap">
+              <Flame size={11} />
+              <span>
+                {me.streak.days} {lang === "fa" ? "روز زنجیره" : "d streak"}
               </span>
             </span>
           )}

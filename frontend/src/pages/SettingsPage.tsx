@@ -223,15 +223,15 @@ export function SettingsPage(props: Props) {
               </div>
             )}
           </div>
-          <span class="avatar-check-pulse absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center">
+          <span class="avatar-check-pulse absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center">
             <Check size={11} strokeWidth={3} />
           </span>
-          <span class="absolute -top-0.5 -start-0.5 w-5 h-5 rounded-full glass-card border border-[var(--border-subtle)] text-[var(--text-secondary)] flex items-center justify-center opacity-85 group-hover:opacity-100">
+          <span class="absolute -top-0.5 -left-0.5 w-5 h-5 rounded-full glass-card border border-[var(--border-subtle)] text-[var(--text-secondary)] flex items-center justify-center opacity-85 group-hover:opacity-100">
             <Maximize2 size={9} />
           </span>
         </button>
 
-        <div dir="ltr" class="font-bold text-sm flex items-center justify-center gap-1.5 flex-wrap">
+        <div dir="ltr" class="font-bold text-sm flex items-center justify-center gap-1.5 flex-wrap select-text">
           <span>{displayName}</span>
           {me.user.username && (
             <>
@@ -327,7 +327,7 @@ export function SettingsPage(props: Props) {
             key={id}
             type="button"
             onClick={() => switchTab(id)}
-            class={`rounded-2xl py-2 px-0.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
+            class={`rounded-2xl py-2 px-0.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-semibold transition ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >

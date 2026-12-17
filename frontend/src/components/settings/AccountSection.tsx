@@ -600,8 +600,8 @@ export function AccountSection({
         <div class="flex items-center gap-3 min-w-0">
           <IosTile color="cyan" icon={Activity} size={17} />
           <div class="min-w-0">
-            <div class="font-semibold text-[13px] leading-snug truncate">{t("provider_status_title")}</div>
-            <div class="text-[11px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">{t("provider_status_sub")}</div>
+            <div class="font-bold text-[14px] leading-snug truncate">{t("provider_status_title")}</div>
+            <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">{t("provider_status_sub")}</div>
           </div>
         </div>
         <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
