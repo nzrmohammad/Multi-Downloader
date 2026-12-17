@@ -732,6 +732,11 @@ const FA = {
   security_badge: "امنیت",
   collection_no_playable: "فایل صوتی یا ویدیویی قابل پخشی در این پلی‌لیست وجود ندارد.",
   lib_error_modal_title: "جزئیات خطای دانلود",
+  shop_features_btn: "ویژگی‌ها",
+  shop_features_modal_sub: "امکانات، سقف‌ها و دسترسی‌های کامل بسته",
+  shop_perm_included: "فعال",
+  shop_perm_locked: "ندارد",
+  profile_account_type: "نوع حساب",
 } as const;
 
 const EN: Record<keyof typeof FA, string> = {
@@ -1454,6 +1459,11 @@ const EN: Record<keyof typeof FA, string> = {
   security_badge: "Security",
   collection_no_playable: "No playable audio or video items in this playlist.",
   lib_error_modal_title: "Download Error Details",
+  shop_features_btn: "Features",
+  shop_features_modal_sub: "Full package specs & permissions",
+  shop_perm_included: "Included",
+  shop_perm_locked: "Locked",
+  profile_account_type: "Account Type",
 };
 
 export type TranslationKey = keyof typeof FA;

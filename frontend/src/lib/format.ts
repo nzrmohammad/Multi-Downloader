@@ -62,6 +62,15 @@ export function fmtBytes(bytes: number): string {
   return `${i >= 2 ? val.toFixed(1) : Math.round(val)} ${units[i]}`;
 }
 
+export function fmtMbLimit(mb: number): string {
+  if (!mb || mb <= 0) return "—";
+  if (mb >= 1000) {
+    const gb = mb % 1024 === 0 ? mb / 1024 : mb / 1000;
+    return `${Number(gb.toFixed(1))}GB`;
+  }
+  return `${mb}MB`;
+}
+
 export function fmtDuration(sec: number | null): string {
   if (!sec || sec <= 0) return "";
   const m = Math.floor(sec / 60);

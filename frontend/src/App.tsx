@@ -26,6 +26,7 @@ import {
 import {
   ACCENT_SWATCHES,
   applyDocumentTheme,
+  resolveAccentTokens,
   THEME_SKINS,
   WALLET_CARD_COLORS,
   type CardStyleId,
@@ -256,8 +257,19 @@ export function App() {
 
   useEffect(() => {
     applyDocumentTheme({ theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
-    const accentSoft = ACCENT_SWATCHES.find((s) => s.hex === accent)?.soft;
-    writeCachedJson(BOOT_KEY, { theme, accent, accentSoft, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
+    const resolvedAccent = resolveAccentTokens(accent, theme);
+    writeCachedJson(BOOT_KEY, {
+      theme,
+      accent: resolvedAccent.hex,
+      accentSoft: resolvedAccent.soft,
+      font,
+      skin,
+      cardStyle,
+      glassLevel,
+      textScale,
+      reduceMotion,
+      lang,
+    });
   }, [theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang]);
 
   useEffect(() => {

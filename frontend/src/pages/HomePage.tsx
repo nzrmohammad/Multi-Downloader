@@ -389,17 +389,15 @@ export function HomePage({
                 </span>
                 <span>{t("dash_services_short")}</span>
               </span>
-              <span class="px-2 py-1 rounded-full inset-box flex items-center justify-center shrink-0">
-                <span
-                  class={`status-dot-pulse ${
-                    hasDownProvider
-                      ? "status-dot-down"
-                      : degradedProviders.length > 0
-                        ? "status-dot-warn"
-                        : "status-dot-ok"
-                  }`}
-                />
-              </span>
+              <span
+                class={`status-dot-pulse ${
+                  hasDownProvider
+                    ? "status-dot-down"
+                    : degradedProviders.length > 0
+                      ? "status-dot-warn"
+                      : "status-dot-ok"
+                }`}
+              />
             </button>
           )}
         </div>
@@ -971,6 +969,7 @@ export function HomePage({
         }
         iconColor={preview?.platform === "instagram" ? "pink" : "blue"}
         busy={submitting}
+        headerLtr
         maxWidthClass="max-w-[440px]"
       >
         {preview && (

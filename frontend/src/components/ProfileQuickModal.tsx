@@ -48,7 +48,6 @@ export function ProfileQuickModal({
     <SheetModal
       open={open}
       onClose={onClose}
-      badgeText={planBadge}
       title={t("profile_quick_title")}
       icon={User}
       iconColor="blue"
@@ -63,7 +62,7 @@ export function ProfileQuickModal({
               setAvatarOpen(true);
             }}
             aria-label="Zoom avatar"
-            class={`w-13 h-13 w-[52px] h-[52px] rounded-full p-0.5 shrink-0 shadow-sm transition active:scale-95 ${ringCls}`}
+            class={`w-[52px] h-[52px] rounded-full p-0.5 shrink-0 shadow-sm transition active:scale-95 ${ringCls}`}
           >
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
@@ -74,7 +73,7 @@ export function ProfileQuickModal({
             )}
           </button>
           <div class="min-w-0 flex-1 text-left">
-            <div class="font-bold text-sm truncate">
+            <div class="font-bold text-sm truncate text-[var(--text-primary)]">
               <span>{displayName}</span>
               {me.user.username ? (
                 <>
@@ -90,14 +89,24 @@ export function ProfileQuickModal({
 
         <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs tabular-nums">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[var(--text-secondary)] font-semibold">{t("shop_balance_label")}</span>
+            <span class="text-[var(--text-secondary)] font-medium">{t("wallet_balance")}</span>
             <span class="font-bold text-[13px] text-status-success">
               {fmtToman(me.wallet.balance, lang)} {t("toman")}
             </span>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[var(--text-secondary)] font-semibold">{t("today_quota")}</span>
-            <span class="font-bold text-[12.5px] text-[var(--accent)]">{quotaLabel}</span>
+            <span class="text-[var(--text-secondary)] font-medium">{t("today_quota")}</span>
+            <span class="font-bold text-[12.5px] text-[var(--text-primary)]">{quotaLabel}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--text-secondary)] font-medium">{t("profile_account_type")}</span>
+            <span
+              class={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                me.entitlements.is_paid ? "badge-accent" : "badge-muted text-[var(--text-primary)]"
+              }`}
+            >
+              {planBadge}
+            </span>
           </div>
         </div>
       </div>

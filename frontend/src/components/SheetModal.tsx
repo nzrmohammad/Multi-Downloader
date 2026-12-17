@@ -13,6 +13,7 @@ interface Props {
   iconColor?: IosTileColor;
   busy?: boolean;
   maxWidthClass?: string;
+  headerLtr?: boolean;
   footer?: ComponentChildren;
   children: ComponentChildren;
 }
@@ -27,6 +28,7 @@ export function SheetModal({
   iconColor = "blue",
   busy = false,
   maxWidthClass = "max-w-[420px]",
+  headerLtr = false,
   footer,
   children,
 }: Props) {
@@ -77,8 +79,8 @@ export function SheetModal({
           >
             <div class="remna-sheet-handle" />
           </div>
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
+          <div dir={headerLtr ? "ltr" : undefined} class="flex items-start justify-between gap-2">
+            <div class={`flex items-center gap-2.5 min-w-0 ${headerLtr ? "text-left" : ""}`}>
               {icon && <IosTile color={iconColor} icon={icon} size={17} />}
               <div class="min-w-0 space-y-0.5">
                 {badgeText && (

@@ -10,6 +10,7 @@ import {
   Gem,
   HardDrive,
   Lightbulb,
+  ListChecks,
   Lock,
   Send,
   Shield,
@@ -26,7 +27,7 @@ import { IosTile } from "../components/IosTile";
 import { SheetModal } from "../components/SheetModal";
 import { TopupModal } from "../components/wallet/TopupModal";
 import { api } from "../lib/api";
-import { fmtToman } from "../lib/format";
+import { fmtMbLimit, fmtToman } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { AddonPackItem, MePayload, PlanItem } from "../types";
@@ -48,6 +49,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
   const [couponPreview, setCouponPreview] = useState<{ discount_percent: number; discount_amount: number } | null>(null);
   const [teamMemberId, setTeamMemberId] = useState("");
   const [suggestPlan, setSuggestPlan] = useState<PlanItem | null>(null);
+  const [detailPlan, setDetailPlan] = useState<PlanItem | null>(null);
   const [checkoutPlan, setCheckoutPlan] = useState<PlanItem | null>(null);
   const [confirmAddon, setConfirmAddon] = useState<AddonPackItem | null>(null);
   const [topupOpen, setTopupOpen] = useState(false);
@@ -247,66 +249,6 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
 
       {tab === "plans" && (
         <div class="space-y-3">
-          {/* Coupon Input Row + Apply Pill (above plans for instant live discount preview) */}
-          <div class="glass-card rounded-3xl p-3 space-y-2">
-            <div class="flex items-center gap-2">
-              <input
-                type="text"
-                dir={couponInput ? "ltr" : undefined}
-                value={couponInput}
-                onInput={(e) => setCouponInput((e.target as HTMLInputElement).value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && couponInput.trim()) {
-                    applyCouponCode(couponInput);
-                  }
-                }}
-                placeholder={t("shop_coupon_ph")}
-                class={`input-base rounded-2xl flex-1 text-xs text-start ${couponInput ? "font-mono" : ""}`}
-              />
-              {appliedCoupon ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAppliedCoupon("");
-                    setCouponInput("");
-                    setCouponPreview(null);
-                  }}
-                  class="px-3 py-2.5 rounded-full badge-danger font-bold text-xs flex items-center gap-1 shrink-0"
-                >
-                  <X size={13} />
-                  <span>{appliedCoupon}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!couponInput.trim() || busy}
-                  onClick={() => applyCouponCode(couponInput)}
-                  class="btn-teal-action px-4 py-2.5 rounded-full font-extrabold text-xs flex items-center gap-1 shrink-0 disabled:opacity-50"
-                >
-                  <Zap size={13} />
-                  <span>{t("shop_coupon_apply")}</span>
-                </button>
-              )}
-            </div>
-
-            {quickSavedCoupon && !appliedCoupon && (
-              <div class="inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                <span class="flex items-center gap-1.5 font-bold truncate">
-                  <Ticket size={13} class="text-status-danger shrink-0" />
-                  <code dir="ltr" class="font-mono truncate">{quickSavedCoupon}</code>
-                </span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => applyCouponCode(quickSavedCoupon)}
-                  class="px-3 py-1 rounded-full badge-accent font-extrabold shrink-0"
-                >
-                  {t("shop_coupon_use")}
-                </button>
-              </div>
-            )}
-          </div>
-
           {/* Quick Free vs VIP Comparison Strip */}
           <div class="glass-card rounded-3xl p-3 space-y-2">
             <div class="flex items-center justify-between gap-2">
@@ -327,7 +269,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                 <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_q_free")}</div>
                 <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_speed_free")}</div>
               </div>
-              <div class="inset-box rounded-2xl p-2.5 space-y-1 border border-[var(--accent)]">
+              <div class="inset-box rounded-2xl p-2.5 space-y-1 border border-[var(--accent-border)]">
                 <div class="font-bold text-[var(--accent)] flex items-center gap-1">
                   <Crown size={11} />
                   <span>{t("shop_compare_vip")}</span>
@@ -367,13 +309,6 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                   ? { ring: "loyalty-ring-gold", Icon: Crown, label: t("shop_tier_gold") }
                   : { ring: "loyalty-ring-silver", Icon: Shield, label: t("shop_tier_silver") };
             const TierIcon = tierMeta.Icon;
-            const permissions: { key: string; label: string; enabled: boolean }[] = [
-              { key: "playlist", label: t("perm_playlist"), enabled: p.allow_playlist ?? true },
-              { key: "convert", label: t("perm_convert"), enabled: p.allow_format_convert ?? true },
-              { key: "ig", label: t("perm_private_ig"), enabled: Boolean(p.allow_private_ig) },
-              { key: "ai", label: t("perm_ai_tools"), enabled: Boolean(p.allow_ai_tools) },
-              { key: "vip", label: t("perm_vip_queue"), enabled: Boolean(p.priority_queue) },
-            ];
 
             return (
               <div
@@ -420,11 +355,6 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                       </span>
                       <div class="min-w-0">
                         <div class="font-bold text-[13.5px] truncate">{englishTitle}</div>
-                        {p.name_fa && p.name_fa !== englishTitle && (
-                          <div dir="rtl" class="text-[10.5px] text-[var(--text-secondary)] truncate">
-                            {p.name_fa}
-                          </div>
-                        )}
                       </div>
                     </div>
                     <div dir="rtl" class="shrink-0 text-end">
@@ -519,52 +449,100 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
                         <span class="truncate">{t("shop_spec_size")}</span>
                       </div>
                       <div dir="ltr" class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
-                        {p.max_file_mb}MB
+                        {fmtMbLimit(p.max_file_mb)}
                       </div>
                     </div>
                   </div>
 
-                  {/* Compact 2-Column Package Permissions Matrix */}
-                  <div class="inset-box rounded-2xl px-3 py-2.5 space-y-2">
-                    <div class="text-[10.5px] font-semibold text-[var(--text-secondary)]">
-                      {t("shop_permissions_title")}
-                    </div>
-                    <div class="grid grid-cols-2 gap-x-2 gap-y-1.5">
-                      {permissions.map((perm) => (
-                        <div
-                          key={perm.key}
-                          class={`flex items-center gap-1.5 text-[11px] min-w-0 ${
-                            perm.enabled ? "text-[var(--text-primary)] font-medium" : "text-[var(--text-secondary)] opacity-55"
-                          }`}
-                        >
-                          <span
-                            class={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${
-                              perm.enabled ? "badge-success" : "badge-muted"
-                            }`}
-                          >
-                            {perm.enabled ? <Check size={10} strokeWidth={2.8} /> : <Lock size={9} />}
-                          </span>
-                          <span class="truncate">{perm.label}</span>
-                        </div>
-                      ))}
-                    </div>
+                  {/* Clean Action Row: Features Modal Button + Buy CTA */}
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticImpact("light");
+                        setDetailPlan(p);
+                      }}
+                      class="px-3.5 py-2.5 rounded-full inset-box text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition active:scale-[0.98]"
+                    >
+                      <ListChecks size={14} class="text-[var(--accent)]" />
+                      <span>{t("shop_features_btn")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isUnavailable}
+                      onClick={() => handleSelectPlan(p)}
+                      class={`${isFeatured ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full flex-1 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
+                    >
+                      <Store size={14} />
+                      <span>
+                        {isUnavailable ? t("shop_sold_out") : isCurrent ? t("shop_renew_current") : t("shop_buy_now")}
+                      </span>
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={isUnavailable}
-                    onClick={() => handleSelectPlan(p)}
-                    class={`${isFeatured ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full w-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
-                  >
-                    <Store size={14} />
-                    <span>
-                      {isUnavailable ? t("shop_sold_out") : isCurrent ? t("shop_renew_current") : t("shop_buy_now")}
-                    </span>
-                  </button>
                 </div>
               </div>
             );
           })}
+
+          {/* Coupon Input Row + Apply Pill (at bottom of plans list) */}
+          <div class="glass-card rounded-3xl p-3 space-y-2">
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                dir={couponInput ? "ltr" : undefined}
+                value={couponInput}
+                onInput={(e) => setCouponInput((e.target as HTMLInputElement).value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && couponInput.trim()) {
+                    applyCouponCode(couponInput);
+                  }
+                }}
+                placeholder={t("shop_coupon_ph")}
+                class={`input-base rounded-2xl flex-1 text-xs text-start ${couponInput ? "font-mono" : ""}`}
+              />
+              {appliedCoupon ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedCoupon("");
+                    setCouponInput("");
+                    setCouponPreview(null);
+                  }}
+                  class="px-3 py-2.5 rounded-full badge-danger font-bold text-xs flex items-center gap-1 shrink-0"
+                >
+                  <X size={13} />
+                  <span>{appliedCoupon}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!couponInput.trim() || busy}
+                  onClick={() => applyCouponCode(couponInput)}
+                  class="btn-teal-action px-4 py-2.5 rounded-full font-bold text-xs flex items-center gap-1 shrink-0 disabled:opacity-50"
+                >
+                  <Zap size={13} />
+                  <span>{t("shop_coupon_apply")}</span>
+                </button>
+              )}
+            </div>
+
+            {quickSavedCoupon && !appliedCoupon && (
+              <div class="inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                <span class="flex items-center gap-1.5 font-bold truncate">
+                  <Ticket size={13} class="text-status-danger shrink-0" />
+                  <code dir="ltr" class="font-mono truncate">{quickSavedCoupon}</code>
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => applyCouponCode(quickSavedCoupon)}
+                  class="px-3 py-1 rounded-full badge-accent font-bold shrink-0"
+                >
+                  {t("shop_coupon_use")}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -793,7 +771,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
               </div>
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-[var(--text-secondary)]">{t("invoice_file_limit_row")}</span>
-                <span dir="ltr" class="font-bold tabular-nums">{checkoutPlan.max_file_mb}MB</span>
+                <span dir="ltr" class="font-bold tabular-nums">{fmtMbLimit(checkoutPlan.max_file_mb)}</span>
               </div>
               {(appliedCoupon || couponInput.trim()) && (
                 <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -971,6 +949,108 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
         onReloadMe={onReloadMe}
         onNotify={onNotify}
       />
+
+      {/* Plan Full Features & Permissions Modal */}
+      <SheetModal
+        open={Boolean(detailPlan)}
+        onClose={() => setDetailPlan(null)}
+        title={detailPlan ? detailPlan.name_en || detailPlan.name_fa : ""}
+        subtitle={t("shop_features_modal_sub")}
+        icon={ListChecks}
+        iconColor="cyan"
+        maxWidthClass="max-w-[400px]"
+        footer={
+          detailPlan ? (
+            <button
+              type="button"
+              onClick={() => {
+                const chosen = detailPlan;
+                setDetailPlan(null);
+                handleSelectPlan(chosen);
+              }}
+              class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs flex items-center justify-center gap-1.5"
+            >
+              <Store size={14} />
+              <span>{t("shop_buy_now")}</span>
+            </button>
+          ) : undefined
+        }
+      >
+        {detailPlan && (
+          <div class="space-y-3 pb-1">
+            <div class="inset-box rounded-2xl p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-xs text-[var(--text-secondary)]">{t("invoice_payable_row")}</span>
+                <span class="font-bold text-sm text-[var(--accent)] tabular-nums">
+                  {fmtToman(calcFinalPrice(detailPlan), lang)} {t("toman")}
+                </span>
+              </div>
+              <p class="text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
+                {lang === "en" ? detailPlan.description_en || detailPlan.description_fa : detailPlan.description_fa}
+              </p>
+            </div>
+
+            <div class="soft-grid-4">
+              <div class="min-w-0">
+                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_quota")}</div>
+                <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                  {detailPlan.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: detailPlan.daily_quota })}
+                </div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_days")}</div>
+                <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                  {detailPlan.duration_days} {lang === "en" ? "d" : "روز"}
+                </div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_quality")}</div>
+                <div class="font-bold text-[11px] mt-0.5 truncate">{detailPlan.max_quality}</div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_size")}</div>
+                <div dir="ltr" class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                  {fmtMbLimit(detailPlan.max_file_mb)}
+                </div>
+              </div>
+            </div>
+
+            <div class="inset-box rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+              {(
+                [
+                  { key: "playlist", label: t("perm_playlist"), enabled: detailPlan.allow_playlist ?? true },
+                  { key: "convert", label: t("perm_convert"), enabled: detailPlan.allow_format_convert ?? true },
+                  { key: "ig", label: t("perm_private_ig"), enabled: Boolean(detailPlan.allow_private_ig) },
+                  { key: "ai", label: t("perm_ai_tools"), enabled: Boolean(detailPlan.allow_ai_tools) },
+                  { key: "vip", label: t("perm_vip_queue"), enabled: Boolean(detailPlan.priority_queue) },
+                ] as const
+              ).map((perm) => (
+                <div key={perm.key} class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      class={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
+                        perm.enabled ? "badge-success" : "badge-muted"
+                      }`}
+                    >
+                      {perm.enabled ? <Check size={12} strokeWidth={2.6} /> : <Lock size={11} />}
+                    </span>
+                    <span class={perm.enabled ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-secondary)]"}>
+                      {perm.label}
+                    </span>
+                  </div>
+                  <span
+                    class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      perm.enabled ? "badge-success" : "badge-muted"
+                    }`}
+                  >
+                    {perm.enabled ? t("shop_perm_included") : t("shop_perm_locked")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </SheetModal>
     </div>
   );
 }
