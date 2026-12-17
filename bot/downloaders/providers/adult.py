@@ -281,7 +281,7 @@ class AdultMediaDownloader(BaseDownloader):
                 ctx,
                 progress,
                 format_spec=fmt_spec,
-                default_title="18+ Video",
+                default_title="+18 Video",
                 use_cookies=bool(ctx.cookies_file),
             )
         except Exception as primary_exc:

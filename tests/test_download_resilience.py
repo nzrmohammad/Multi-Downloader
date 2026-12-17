@@ -270,18 +270,19 @@ def test_error_sanitization_adult_embed_probe_and_twitter_quote():
 
 
 @pytest.mark.asyncio
-async def test_resilience_falls_back_to_direct_server_ip_on_proxy_403(db_session_factory, tmp_path: Path):
+async def test_resilience_keeps_proxy_and_never_uses_direct_ip(db_session_factory, tmp_path: Path):
     seen_proxies: list[str | None] = []
 
     async with db_session_factory() as session:
-        await add_proxy(session, "socks5://127.0.0.1:40000", "warp")
+        await add_proxy(session, "socks5://127.0.0.1:40000", "p1")
+        await add_proxy(session, "socks5://127.0.0.1:40001", "p2")
         await session.commit()
 
         async def _op(active_ctx: DownloadContext) -> str:
             seen_proxies.append(active_ctx.proxy_url)
-            if active_ctx.proxy_url is not None:
+            if active_ctx.proxy_url == "socks5://127.0.0.1:40000":
                 raise RuntimeError("HTTP Error 403: Forbidden")
-            return "direct-ok"
+            return "proxy-ok"
 
         ctx = DownloadContext(work_dir=tmp_path)
         res, _ = await run_with_resilience(
@@ -293,5 +294,5 @@ async def test_resilience_falls_back_to_direct_server_ip_on_proxy_403(db_session
             ctx=ctx,
             operation=_op,
         )
-        assert res == "direct-ok"
-        assert seen_proxies == ["socks5://127.0.0.1:40000", None]
+        assert res == "proxy-ok"
+        assert None not in seen_proxies

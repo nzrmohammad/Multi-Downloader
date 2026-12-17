@@ -39,7 +39,7 @@ export function cleanMediaTitle(raw: string | null | undefined): string {
   const s = (raw || "").replace(/\s*\(نیازمند سشن لاگین\)\s*/g, "").trim();
   if (!s) return "";
   const cleaned = s.replace(/\s*-\s*https?:\/\/\S+$/i, "").trim();
-  const candidate = cleaned || s;
+  const candidate = (cleaned || s).replace(/\b18\+/g, "+18");
   if (/^https?:\/\//i.test(candidate)) {
     return summarizeRawUrl(candidate);
   }

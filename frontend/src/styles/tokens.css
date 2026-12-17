@@ -836,9 +836,9 @@ body {
   }
 
   .shop-ribbon-left,
-  .shop-ribbon-right {
+  .shop-ribbon-right,
+  .shop-ribbon-bottom-left {
     position: absolute;
-    top: 0;
     padding: 0.25rem 0.75rem;
     font-size: 0.65rem;
     font-weight: 800;
@@ -850,13 +850,25 @@ body {
   }
 
   .shop-ribbon-left {
+    top: 0;
     left: 0;
     border-bottom-right-radius: 1rem;
   }
 
   .shop-ribbon-right {
+    top: 0;
     right: 0;
     border-bottom-left-radius: 1rem;
+  }
+
+  .shop-ribbon-bottom-left {
+    bottom: 0;
+    left: 0;
+    border-top-right-radius: 1rem;
+  }
+
+  .shop-ribbon-danger {
+    background: linear-gradient(135deg, var(--status-danger), var(--tile-pink));
   }
 
   .shop-ribbon-left::after,

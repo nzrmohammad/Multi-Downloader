@@ -204,17 +204,32 @@ export function openTelegramInvoice(url: string, onStatus?: (status: string) => 
 }
 
 export async function readTelegramClipboardText(): Promise<string> {
-  const wa = getWebApp();
-  if (typeof wa?.readTextFromClipboard === "function") {
+  // Fire browser Clipboard API synchronously inside the click gesture before any await
+  const browserPromise: Promise<string> = (() => {
     try {
-      const nativeText = await new Promise<string>((resolve) => {
-        let settled = false;
-        const timer = window.setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            resolve("");
-          }
-        }, 1200);
+      if (navigator.clipboard?.readText) {
+        return navigator.clipboard.readText().then((t) => (t || "").trim()).catch(() => "");
+      }
+    } catch {
+      // ignore synchronous denial
+    }
+    return Promise.resolve("");
+  })();
+
+  const wa = getWebApp();
+  const tgPromise: Promise<string> = (() => {
+    if (typeof wa?.readTextFromClipboard !== "function") {
+      return Promise.resolve("");
+    }
+    return new Promise<string>((resolve) => {
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve("");
+        }
+      }, 900);
+      try {
         wa.readTextFromClipboard?.((txt: string) => {
           if (!settled) {
             settled = true;
@@ -222,18 +237,18 @@ export async function readTelegramClipboardText(): Promise<string> {
             resolve((txt || "").trim());
           }
         });
-      });
-      if (nativeText) return nativeText;
-    } catch {
-      // fall through to browser clipboard API
-    }
-  }
-  try {
-    if (navigator.clipboard?.readText) {
-      return (await navigator.clipboard.readText()).trim();
-    }
-  } catch {
-    // clipboard read permission blocked
-  }
-  return "";
+      } catch {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve("");
+        }
+      }
+    });
+  })();
+
+  const browserText = await browserPromise;
+  if (browserText) return browserText;
+  const tgText = await tgPromise;
+  return tgText;
 }

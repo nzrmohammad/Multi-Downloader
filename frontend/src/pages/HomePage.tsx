@@ -33,7 +33,7 @@ import { DashboardQueueAndMixes } from "../components/home/DashboardQueueAndMixe
 import { DashboardQuotaCard } from "../components/home/DashboardQuotaCard";
 import { HappyHourBanner } from "../components/HappyHourBanner";
 import { formatCountdown } from "../components/LuckyWheelModal";
-import { PlatformThumb } from "../components/PlatformThumb";
+import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SheetModal } from "../components/SheetModal";
 import { IosToggleRow } from "../components/settings/SettingControls";
 import { api, ApiRequestError } from "../lib/api";
@@ -571,6 +571,15 @@ export function HomePage({
                   dir="ltr"
                   value={url}
                   onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData("text")?.trim();
+                    if (pasted && (/^https?:\/\//i.test(pasted) || /^@[A-Za-z0-9._]{2,30}$/.test(pasted))) {
+                      window.setTimeout(() => {
+                        setUrl(pasted);
+                        analyzeUrl(pasted);
+                      }, 10);
+                    }
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && url.trim() && !analyzing) {
                       e.preventDefault();
@@ -727,24 +736,46 @@ export function HomePage({
                   placeholder={t("music_placeholder")}
                   class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
+                {musicQuery.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMusicQuery("");
+                      setMusicHits([]);
+                    }}
+                    aria-label="Clear search"
+                    class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={searchingMusic}
                   onClick={runMusicSearch}
                   title={t("search_btn")}
                   aria-label={t("search_btn")}
-                  class="p-2.5 rounded-xl bg-[var(--accent-solid)] text-[var(--text-on-accent)] shrink-0 transition active:scale-[0.96] disabled:opacity-50"
+                  class="w-8 h-8 rounded-xl bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center shrink-0 transition active:scale-[0.96] disabled:opacity-50"
                 >
-                  {searchingMusic ? <Loader2 size={16} class="animate-spin" /> : <Search size={16} />}
+                  {searchingMusic ? <Loader2 size={15} class="animate-spin" /> : <Search size={15} />}
                 </button>
               </div>
 
               {musicHits.length > 0 && (
-                <div class="space-y-2 pt-1">
+                <div dir="ltr" class="space-y-2 pt-1">
                   {musicHits.map((hit) => (
-                    <div key={hit.id} class="inset-box rounded-2xl flex items-center justify-between gap-2 p-2.5">
+                    <div key={hit.id} class="inset-box rounded-2xl flex items-center justify-between gap-2.5 p-2.5 text-left">
+                      <PlatformBrandTile
+                        platform={hit.kind === "video" ? "youtube" : hit.kind === "podcast" ? "podcasts" : hit.kind === "docs" ? "documents" : "spotify"}
+                        accentColor="var(--accent)"
+                        sizeClass="w-8 h-8"
+                        radiusClass="rounded-xl"
+                        iconSize={15}
+                      />
                       <div class="min-w-0 flex-1">
-                        <div class="text-xs font-bold truncate">{cleanMediaTitle(hit.title)}</div>
+                        <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-xs font-bold truncate">
+                          {cleanMediaTitle(hit.title)}
+                        </div>
                         <div class="text-[11px] text-[var(--text-secondary)] truncate">
                           {hit.artist} {hit.duration_sec ? `• ${fmtDuration(hit.duration_sec)}` : ""}
                         </div>
@@ -771,33 +802,54 @@ export function HomePage({
               )}
 
               {trending.length > 0 && musicHits.length === 0 && (
-                <div class="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
-                  <div class="text-[11px] font-bold flex items-center gap-1 text-status-warning">
-                    <Flame size={13} />
-                    <span>{t("trending_title")}</span>
+                <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold flex items-center gap-1.5 text-status-warning">
+                      <Flame size={13} />
+                      <span>{t("trending_title")}</span>
+                    </span>
+                    <span class="text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
+                      {trending.slice(0, 6).length}×
+                    </span>
                   </div>
-                  <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                    {trending.slice(0, 6).map((tr) => (
-                      <button
-                        key={tr.source_url}
-                        type="button"
-                        onClick={() => {
-                          setMode("link");
-                          setUrl(tr.source_url);
-                          analyzeUrl(tr.source_url);
-                        }}
-                        class="shrink-0 w-40 inset-box rounded-2xl p-2.5 text-start space-y-1"
-                      >
-                        <div dir="auto" class="text-[11px] font-bold truncate">
-                          {cleanMediaTitle(tr.title)}
-                        </div>
-                        <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] uppercase tabular-nums flex items-center gap-1">
-                          <span class="truncate">{tr.platform}</span>
-                          <span>·</span>
-                          <span>{tr.count}×</span>
-                        </div>
-                      </button>
-                    ))}
+                  <div
+                    dir="ltr"
+                    class={`grid gap-2 ${trending.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
+                  >
+                    {trending.slice(0, 6).map((tr) => {
+                      const trProv = me.providers.find((p) => p.platform_id === tr.platform);
+                      const trColor = trProv?.accent_color || "var(--accent)";
+                      return (
+                        <button
+                          key={tr.source_url}
+                          type="button"
+                          onClick={() => {
+                            setMode("link");
+                            setUrl(tr.source_url);
+                            analyzeUrl(tr.source_url);
+                          }}
+                          class="inset-box rounded-2xl p-2.5 flex items-center gap-2.5 text-left transition active:scale-[0.98] min-w-0"
+                        >
+                          <PlatformBrandTile
+                            platform={tr.platform}
+                            accentColor={trColor}
+                            sizeClass="w-8 h-8"
+                            radiusClass="rounded-xl"
+                            iconSize={15}
+                          />
+                          <div class="min-w-0 flex-1">
+                            <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-[11.5px] font-bold truncate">
+                              {cleanMediaTitle(tr.title)}
+                            </div>
+                            <div class="text-[10px] text-[var(--text-secondary)] uppercase tabular-nums flex items-center gap-1 mt-0.5">
+                              <span class="truncate">{trProv ? cleanProviderName(trProv.display_name) : tr.platform}</span>
+                              <span>·</span>
+                              <span class="text-[var(--accent)] font-bold">{tr.count}×</span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -969,9 +969,16 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
             const matchedProv = providers.find((p) => p.platform_id === job.platform);
             const platformBadgeLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
             const platformColor = matchedProv?.accent_color || "var(--accent)";
-            const ribbonCls = badgeSide === "left" ? "shop-ribbon-left" : "shop-ribbon-right";
+            const isLeftRibbon = badgeSide === "left";
+            const ribbonCls = isLeftRibbon ? "shop-ribbon-left" : "shop-ribbon-right";
+            const isFailed = job.status === "failed";
             return (
-              <div key={job.job_uid} class="relative overflow-hidden glass-card rounded-3xl p-3.5 pt-7 space-y-2.5">
+              <div
+                key={job.job_uid}
+                class={`relative overflow-hidden glass-card rounded-3xl px-3.5 py-3 space-y-2.5 ${
+                  isFailed ? "pb-8" : ""
+                }`}
+              >
                 {/* Flush Corner Platform Ribbon Badge */}
                 <div
                   dir="ltr"
@@ -988,10 +995,30 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                   <span>{platformBadgeLabel}</span>
                 </div>
 
-                {/* Card Body: Info on Right (RTL start), 56px Thumbnail on Left */}
+                {/* Flush Bottom-Left Corner Error Ribbon */}
+                {isFailed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      setErrorJob(job);
+                    }}
+                    dir="ltr"
+                    class="shop-ribbon-bottom-left shop-ribbon-danger z-10 shadow-sm transition active:scale-[0.97]"
+                  >
+                    <AlertTriangle size={10} class="shrink-0" />
+                    <span>{job.error_message || "Error"}</span>
+                  </button>
+                )}
+
+                {/* Card Body: Info on Right (RTL start), 56px Thumbnail lifted high on Left */}
                 <div dir="rtl" class="flex items-start justify-between gap-3">
-                  <div class="min-w-0 flex-1 space-y-1.5 text-start">
-                    <div dir="auto" class="font-bold text-xs leading-snug truncate">
+                  <div class={`min-w-0 flex-1 space-y-1.5 text-start ${isLeftRibbon ? "pt-1" : "pt-5"}`}>
+                    <div
+                      dir="auto"
+                      style={{ unicodeBidi: "plaintext" }}
+                      class="font-bold text-xs leading-snug truncate"
+                    >
                       {cleanTitle}
                     </div>
 
@@ -1007,42 +1034,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                       <span>{fmtJalaliDate(job.created_at, lang)}</span>
                     </div>
 
-                    {(job.status === "failed" || (job.tags && job.tags.length > 0)) && (
-                      <div dir="ltr" class="flex items-center justify-start gap-1.5 flex-wrap pt-0.5">
-                        {job.status === "failed" && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticImpact("light");
-                              setErrorJob(job);
-                            }}
-                            class="inline-flex items-center gap-1 text-[10.5px] badge-danger rounded-full px-2.5 py-0.5 font-bold transition active:scale-[0.98]"
-                          >
-                            <AlertTriangle size={11} class="shrink-0" />
-                            <span>{job.error_message || "Error"}</span>
-                          </button>
-                        )}
-                        {(job.tags || []).slice(0, 3).map((tg) => {
-                          const label = tg.startsWith("#") ? tg : `#${tg}`;
-                          return (
-                            <button
-                              key={tg}
-                              type="button"
-                              onClick={() => setSearchQuery(tg)}
-                              class="text-[10px] px-2 py-0.5 rounded-full badge-muted font-semibold"
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
                     {job.status === "cancelled" && (
                       <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
                     )}
                   </div>
 
-                  <div class="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0">
+                  <div class={`relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 ${isLeftRibbon ? "mt-5" : "-mt-0.5"}`}>
                     <PlatformThumb
                       platform={job.platform}
                       thumbnailUrl={job.thumbnail_url}
