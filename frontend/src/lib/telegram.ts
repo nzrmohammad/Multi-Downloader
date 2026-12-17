@@ -21,6 +21,7 @@ interface TgWebApp {
   };
   openTelegramLink?: (url: string) => void;
   openInvoice?: (url: string, cb?: (status: string) => void) => void;
+  readTextFromClipboard?: (callback: (text: string) => void) => void;
   HapticFeedback?: {
     impactOccurred: (style: "light" | "medium" | "heavy") => void;
     notificationOccurred: (type: "error" | "success" | "warning") => void;
@@ -200,4 +201,39 @@ export function openTelegramInvoice(url: string, onStatus?: (status: string) => 
   } else {
     window.open(url, "_blank");
   }
+}
+
+export async function readTelegramClipboardText(): Promise<string> {
+  const wa = getWebApp();
+  if (typeof wa?.readTextFromClipboard === "function") {
+    try {
+      const nativeText = await new Promise<string>((resolve) => {
+        let settled = false;
+        const timer = window.setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve("");
+          }
+        }, 1200);
+        wa.readTextFromClipboard?.((txt: string) => {
+          if (!settled) {
+            settled = true;
+            window.clearTimeout(timer);
+            resolve((txt || "").trim());
+          }
+        });
+      });
+      if (nativeText) return nativeText;
+    } catch {
+      // fall through to browser clipboard API
+    }
+  }
+  try {
+    if (navigator.clipboard?.readText) {
+      return (await navigator.clipboard.readText()).trim();
+    }
+  } catch {
+    // clipboard read permission blocked
+  }
+  return "";
 }

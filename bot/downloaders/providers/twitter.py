@@ -62,7 +62,7 @@ class TwitterDownloader(BaseDownloader):
         supports_audio=True,
         supports_playlist=False,
         supports_auth_options=False,
-        supported_formats=("original", "mp4", "mp3", "m4a", "voice", "video_note"),
+        supported_formats=("original", "mp4", "gif", "mp3", "m4a", "voice", "video_note", "webm_sticker"),
     )
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:

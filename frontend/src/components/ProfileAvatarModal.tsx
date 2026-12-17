@@ -37,11 +37,11 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
 
   return (
     <div
-      class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xl flex items-center justify-center p-5 anim-pop"
+      class="fixed inset-0 z-50 avatar-lightbox-backdrop flex items-center justify-center p-5 anim-pop"
       onClick={onClose}
     >
       <div
-        class="avatar-card-sheen relative w-full max-w-[348px] glass-card rounded-[2rem] p-6 text-center space-y-4 overflow-hidden select-text"
+        class="avatar-card-sheen avatar-lightbox-card relative w-full max-w-[348px] rounded-[2rem] p-6 text-center space-y-4 overflow-hidden select-text"
         onClick={(e) => e.stopPropagation()}
       >
         <button

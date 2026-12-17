@@ -345,9 +345,9 @@ html.card-solid .ios-glass-pill {
 
 html.card-solid .app-header {
   margin-inline: -0.875rem;
-  margin-top: -0.75rem;
-  margin-bottom: 0.875rem;
-  padding: 0.55rem 0.95rem;
+  margin-top: -0.625rem;
+  margin-bottom: 0.45rem;
+  padding: 0.5rem 0.95rem;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -1242,8 +1242,8 @@ html.light .ambient-orb {
   top: 0;
   z-index: 30;
   margin-inline: -0.875rem;
-  margin-top: -0.75rem;
-  padding: 0.75rem 0.875rem 0.5rem;
+  margin-top: -0.625rem;
+  padding: 0.625rem 0.875rem 0.35rem;
 }
 
 html:not(.card-solid) .app-header-sticky {
@@ -1453,6 +1453,28 @@ html.has-video-player .scroll-fab-pos {
   }
 }
 
+.avatar-lightbox-backdrop {
+  background: rgba(4, 7, 15, 0.76);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+html.light .avatar-lightbox-backdrop {
+  background: rgba(15, 23, 42, 0.52);
+}
+
+.avatar-lightbox-card {
+  background: rgba(17, 24, 39, 0.94);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 55px -16px rgba(0, 0, 0, 0.72);
+}
+
+html.light .avatar-lightbox-card {
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 24px 55px -16px rgba(15, 23, 42, 0.28);
+}
+
 .avatar-lightbox-halo {
   position: absolute;
   inset: -4px;
@@ -1460,6 +1482,11 @@ html.has-video-player .scroll-fab-pos {
   background: conic-gradient(from 0deg, var(--accent), var(--status-info), var(--status-success), var(--accent));
   filter: blur(18px);
   animation: mpAvatarHalo 6s linear infinite;
+}
+
+html.light .avatar-lightbox-halo {
+  filter: blur(20px) saturate(1.45);
+  opacity: 0.72;
 }
 
 .avatar-orbit-ring {

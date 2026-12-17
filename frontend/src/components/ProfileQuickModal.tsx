@@ -130,8 +130,8 @@ export function ProfileQuickModal({
           <div class="flex items-center justify-between gap-2">
             <span class="text-[var(--text-secondary)] font-medium">{t("profile_account_type")}</span>
             <span
-              class={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border-0 ${
-                me.entitlements.is_paid ? "badge-accent" : "bg-[var(--bg-inset)] text-[var(--text-primary)]"
+              class={`font-bold text-[12.5px] ${
+                me.entitlements.is_paid ? "text-[var(--accent)]" : "text-[var(--text-primary)]"
               }`}
             >
               {planBadge}

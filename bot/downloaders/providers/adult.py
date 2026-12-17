@@ -1,8 +1,13 @@
 """Age-gated 18+ media downloader plugin (disabled by default via ADULT_ENABLED=false)."""
 from __future__ import annotations
 
+import html
 import re
+from urllib.parse import urljoin, urlparse
 
+import httpx
+
+from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -13,7 +18,85 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import extract_ytdlp_info, run_ytdlp_pipeline
+from bot.downloaders.media_pipeline import convert_media
+from bot.downloaders.providers.direct_file import (
+    build_safe_http_client,
+    is_safe_public_url,
+    stream_url_to_file,
+)
+from bot.downloaders.ytdlp_helper import (
+    cleanup_partial_files,
+    download_thumbnail,
+    extract_ytdlp_info,
+    run_ytdlp_pipeline,
+)
+
+_AGE_BYPASS_COOKIES = {
+    "age_verified": "1",
+    "accessAgeDisclaimerPH": "1",
+    "platform": "pc",
+    "over18": "1",
+}
+
+_STREAM_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r'html5player\.setVideoUrlHigh\(["\']([^"\']+)["\']\)', re.I),
+    re.compile(r'html5player\.setVideoHLS\(["\']([^"\']+)["\']\)', re.I),
+    re.compile(r'html5player\.setVideoUrlLow\(["\']([^"\']+)["\']\)', re.I),
+    re.compile(r'"contentUrl"\s*:\s*"([^"]+)"', re.I),
+    re.compile(r'"videoUrl"\s*:\s*"([^"]+)"', re.I),
+    re.compile(r'<meta\s+(?:property|name)=["\']og:video(?::secure_url|:url)?["\']\s+content=["\']([^"\']+)["\']', re.I),
+    re.compile(r'<source[^>]+src=["\']([^"\']+\.(?:mp4|webm|m3u8)[^"\']*)["\']', re.I),
+    re.compile(r'https?://[^\s"\'<>\\]+\.(?:mp4|m3u8)(?:\?[^\s"\'<>\\]*)?', re.I),
+)
+
+
+async def _extract_adult_html_data(
+    url: str,
+    *,
+    proxy_url: str | None = None,
+) -> tuple[str | None, str | None, list[str]]:
+    """Fallback HTML/player/JSON-LD scraper for 18+ pages when yt-dlp fails."""
+    origin = f"{urlparse(url).scheme}://{urlparse(url).netloc}/"
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+        ),
+        "Referer": origin,
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    async with build_safe_http_client(
+        timeout=httpx.Timeout(20.0, connect=8.0),
+        proxy_url=proxy_url,
+        headers=headers,
+    ) as client:
+        resp = await client.get(url, cookies=_AGE_BYPASS_COOKIES)
+        resp.raise_for_status()
+        body = resp.text
+
+    def _meta(tag: str) -> str | None:
+        m = re.search(rf'<meta\s+(?:property|name)=["\']{tag}["\']\s+content=["\']([^"\']+)["\']', body, re.I)
+        return html.unescape(m.group(1)).strip() if m else None
+
+    title = _meta("og:title")
+    if not title:
+        tm = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
+        title = html.unescape(tm.group(1)).strip() if tm else None
+    thumb = _meta("og:image")
+
+    candidates: list[str] = []
+    seen: set[str] = set()
+    for pat in _STREAM_PATTERNS:
+        for match in pat.finditer(body):
+            raw = match.group(1) if pat.groups else match.group(0)
+            cleaned = html.unescape(raw).replace(r"\/", "/").strip()
+            if not cleaned:
+                continue
+            resolved = urljoin(url, cleaned)
+            if resolved not in seen and is_safe_public_url(resolved):
+                seen.add(resolved)
+                candidates.append(resolved)
+    return title, thumb, candidates
 
 
 class AdultMediaDownloader(BaseDownloader):
@@ -46,14 +129,34 @@ class AdultMediaDownloader(BaseDownloader):
     )
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
-        info = await extract_ytdlp_info(url, cookies_file=ctx.cookies_file, proxy_url=ctx.proxy_url)
+        title = "18+ Video"
+        thumb: str | None = None
+        duration: int | None = None
+        media_id = str(abs(hash(url)))
+        try:
+            info = await extract_ytdlp_info(url, cookies_file=ctx.cookies_file, proxy_url=ctx.proxy_url)
+            media_id = str(info.get("id") or media_id)
+            title = str(info.get("title") or title)[:140]
+            thumb = info.get("thumbnail")
+            duration = int(info.get("duration") or 0) or None
+        except Exception:
+            try:
+                og_title, og_thumb, candidates = await _extract_adult_html_data(url, proxy_url=ctx.proxy_url)
+                if og_title:
+                    title = og_title[:140]
+                if og_thumb:
+                    thumb = og_thumb
+                if not og_title and not candidates:
+                    raise RuntimeError("No adult media info extracted")
+            except Exception:
+                pass
         return MediaMetadata(
             platform=self.platform_id,
-            media_id=str(info.get("id") or abs(hash(url))),
-            title=str(info.get("title") or "18+ Video")[:140],
+            media_id=media_id,
+            title=title,
             source_url=url,
-            thumbnail_url=info.get("thumbnail"),
-            duration_sec=int(info.get("duration") or 0) or None,
+            thumbnail_url=thumb,
+            duration_sec=duration,
             requires_auth=True,
             qualities=[
                 QualityOption(id="1080p", label="1080p HD", ext="mp4"),
@@ -68,17 +171,89 @@ class AdultMediaDownloader(BaseDownloader):
         ctx: DownloadContext,
         progress: ProgressCallback,
     ) -> DownloadResult:
+        audio_only = req.quality == "audio" or req.target_format in ("mp3", "m4a", "voice")
+        if audio_only and req.target_format == "original":
+            req.target_format = "mp3"
         q_map = {
-            "1080p": "best[height<=1080]/best",
-            "720p": "best[height<=720]/best",
-            "480p": "best[height<=480]/best",
+            "1080p": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
+            "720p": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+            "480p": "bestvideo[height<=480]+bestaudio/best[height<=480]/best",
         }
-        return await run_ytdlp_pipeline(
-            req.url,
-            req,
-            ctx,
-            progress,
-            format_spec=q_map.get(req.quality, "best[height<=720]/best"),
-            default_title="18+ Video",
-            use_cookies=bool(ctx.cookies_file),
-        )
+        fmt_spec = "bestaudio/best" if audio_only else q_map.get(req.quality, "bestvideo[height<=720]+bestaudio/best[height<=720]/best")
+        try:
+            return await run_ytdlp_pipeline(
+                req.url,
+                req,
+                ctx,
+                progress,
+                format_spec=fmt_spec,
+                default_title="18+ Video",
+                use_cookies=bool(ctx.cookies_file),
+            )
+        except Exception as primary_exc:
+            cleanup_partial_files(ctx.work_dir)
+            try:
+                og_title, og_thumb, candidates = await _extract_adult_html_data(req.url, proxy_url=ctx.proxy_url)
+            except Exception:
+                raise primary_exc from None
+            if not candidates:
+                raise primary_exc
+
+            cap_mb = req.max_file_mb or get_settings().FREE_MAX_FILE_MB
+            max_bytes = max(1, cap_mb) * 1024 * 1024
+            final_title = (og_title or "18+ Video")[:120]
+
+            for stream_url in candidates[:4]:
+                try:
+                    if ".m3u8" in stream_url.lower():
+                        return await run_ytdlp_pipeline(
+                            stream_url,
+                            req,
+                            ctx,
+                            progress,
+                            format_spec="best/bestvideo+bestaudio",
+                            default_title=final_title,
+                            title_override=final_title,
+                            thumb_override=og_thumb,
+                            use_cookies=False,
+                        )
+                    ext = "webm" if ".webm" in stream_url.lower() else "mp4"
+                    raw_path = ctx.work_dir / f"adult_fallback.{ext}"
+                    async with build_safe_http_client(
+                        timeout=httpx.Timeout(60.0, connect=10.0),
+                        proxy_url=ctx.proxy_url,
+                        headers={"Referer": req.url, "User-Agent": "Mozilla/5.0"},
+                    ) as client:
+                        await stream_url_to_file(
+                            client,
+                            stream_url,
+                            raw_path,
+                            max_bytes=max_bytes,
+                            reject_html=True,
+                        )
+                    cover = await download_thumbnail(og_thumb, ctx.work_dir / "cover.jpg", proxy_url=ctx.proxy_url)
+                    final_path, media_type = await convert_media(
+                        raw_path,
+                        req.target_format,
+                        ctx.work_dir,
+                        title=final_title,
+                        cover_path=cover,
+                        trim_start=req.trim_start,
+                        trim_end=req.trim_end,
+                        compress_mb=req.compress_mb,
+                        watermark_text=req.watermark_text,
+                        audio_fx=req.audio_fx,
+                        privacy_clean=req.privacy_clean,
+                        gif_caption=req.gif_caption,
+                    )
+                    await progress(95, "uploading")
+                    return DownloadResult(
+                        file_path=final_path,
+                        media_type=media_type,
+                        title=final_title,
+                        thumbnail_path=cover,
+                    )
+                except Exception:
+                    cleanup_partial_files(ctx.work_dir)
+                    continue
+            raise primary_exc

@@ -38,7 +38,7 @@ import { IosToggleRow } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
 import { cleanMediaTitle, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { hapticImpact, hapticNotify } from "../lib/telegram";
+import { hapticImpact, hapticNotify, readTelegramClipboardText } from "../lib/telegram";
 import type { QuotaModeId, QuotaStyleId } from "../lib/themePresets";
 import type {
   AnalyzedMedia,
@@ -167,15 +167,14 @@ export function HomePage({
 
   async function handlePaste() {
     hapticImpact("light");
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text) {
-        setUrl(text.trim());
-        await analyzeUrl(text.trim());
-      }
-    } catch {
-      onNotify(t("paste_hint"));
+    const text = await readTelegramClipboardText();
+    if (text) {
+      setUrl(text);
+      await analyzeUrl(text);
+      return;
     }
+    urlInputRef.current?.focus();
+    onNotify(t("paste_hint"));
   }
 
   async function analyzeUrl(targetUrl = url) {
@@ -552,10 +551,9 @@ export function HomePage({
                   onClick={handlePaste}
                   title={t("paste_title")}
                   aria-label={t("paste_title")}
-                  class="px-2.5 py-1.5 rounded-xl badge-accent font-bold text-[11px] flex items-center gap-1 hover:opacity-85 transition shrink-0"
+                  class="w-8 h-8 rounded-xl badge-accent flex items-center justify-center hover:opacity-85 transition shrink-0"
                 >
-                  <ClipboardPaste size={13} />
-                  <span>{t("dash_paste_btn")}</span>
+                  <ClipboardPaste size={15} />
                 </button>
               </div>
 

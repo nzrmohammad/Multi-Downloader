@@ -196,3 +196,43 @@ async def test_documents_rejects_html_paywall_and_enforces_size_cap(tmp_path: Pa
             await stream_url_to_file(client, "https://example.org/html.pdf", tmp_path / "a.pdf", max_bytes=1024, reject_html=True)
         with pytest.raises(RuntimeError, match="سقف مجاز"):
             await stream_url_to_file(client, "https://example.org/big.pdf", tmp_path / "b.pdf", max_bytes=1024, reject_html=True)
+
+
+@pytest.mark.asyncio
+async def test_twitter_supports_gif_and_adult_html_stream_fallback(tmp_path: Path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from bot.downloaders.base import DownloadRequest
+    from bot.downloaders.providers.adult import AdultMediaDownloader
+    from bot.downloaders.providers.twitter import TwitterDownloader
+
+    tw = TwitterDownloader()
+    assert "gif" in tw.capabilities.supported_formats
+
+    async def ytdlp_boom(*args, **kwargs):
+        raise RuntimeError("403 forbidden")
+
+    async def fake_adult_html(url: str, *, proxy_url=None):
+        return ("Sample Adult Title", "https://cdn.example.org/thumb.jpg", ["https://cdn.example.org/video.mp4"])
+
+    async def fake_stream(client, url, dest, **kwargs):
+        dest.write_bytes(b"MP4_BYTES")
+        return dest
+
+    async def fake_convert(raw_path, target_format, work_dir, **kwargs):
+        return raw_path, "video"
+
+    monkeypatch.setattr("bot.downloaders.providers.adult.run_ytdlp_pipeline", ytdlp_boom)
+    monkeypatch.setattr("bot.downloaders.providers.adult._extract_adult_html_data", fake_adult_html)
+    monkeypatch.setattr("bot.downloaders.providers.adult.stream_url_to_file", fake_stream)
+    monkeypatch.setattr("bot.downloaders.providers.adult.download_thumbnail", AsyncMock(return_value=None))
+    monkeypatch.setattr("bot.downloaders.providers.adult.convert_media", fake_convert)
+
+    dl = AdultMediaDownloader()
+    res = await dl.download(
+        DownloadRequest(url="https://www.xvideos.com/video12345/demo", quality="720p", target_format="mp4"),
+        DownloadContext(work_dir=tmp_path),
+        AsyncMock(),
+    )
+    assert res.file_path.read_bytes() == b"MP4_BYTES"
+    assert res.title == "Sample Adult Title"
