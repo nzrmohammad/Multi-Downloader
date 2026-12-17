@@ -1011,34 +1011,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                   </button>
                 )}
 
-                {/* Card Body: Info on Right (RTL start), 56px Thumbnail lifted high on Left */}
-                <div dir="rtl" class="flex items-start justify-between gap-3">
-                  <div class={`min-w-0 flex-1 space-y-1.5 text-start ${isLeftRibbon ? "pt-1" : "pt-5"}`}>
-                    <div
-                      dir="auto"
-                      style={{ unicodeBidi: "plaintext" }}
-                      class="font-bold text-xs leading-snug truncate"
-                    >
-                      {cleanTitle}
-                    </div>
-
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap tabular-nums">
-                      <span>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
-                      {job.file_size_bytes > 0 && (
-                        <>
-                          <span>·</span>
-                          <span dir="ltr">{fmtBytes(job.file_size_bytes)}</span>
-                        </>
-                      )}
-                      <span>·</span>
-                      <span>{fmtJalaliDate(job.created_at, lang)}</span>
-                    </div>
-
-                    {job.status === "cancelled" && (
-                      <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
-                    )}
-                  </div>
-
+                {/* Card Body: 56px Thumbnail on Left, Title lifted up + Date/Size directly beneath */}
+                <div dir="ltr" class="flex items-start gap-3">
                   <div class={`relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 ${isLeftRibbon ? "mt-5" : "-mt-0.5"}`}>
                     <PlatformThumb
                       platform={job.platform}
@@ -1060,6 +1034,32 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                       >
                         {isPlayingThis ? <Pause size={16} /> : <Play size={16} />}
                       </button>
+                    )}
+                  </div>
+
+                  <div class={`min-w-0 flex-1 space-y-1 text-left ${isLeftRibbon ? "pt-1" : "pt-0.5"}`}>
+                    <div class={`font-bold text-xs leading-snug truncate ${!isLeftRibbon ? "pr-20" : ""}`}>
+                      <bdi>{cleanTitle}</bdi>
+                    </div>
+
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap tabular-nums">
+                      <span dir="rtl">{fmtJalaliDate(job.created_at, lang)}</span>
+                      {job.file_size_bytes > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>{fmtBytes(job.file_size_bytes)}</span>
+                        </>
+                      )}
+                      {job.target_format && job.target_format !== "original" && (
+                        <>
+                          <span>·</span>
+                          <span dir="rtl">{FORMAT_LABELS[job.target_format] || job.target_format}</span>
+                        </>
+                      )}
+                    </div>
+
+                    {job.status === "cancelled" && (
+                      <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
                     )}
                   </div>
                 </div>

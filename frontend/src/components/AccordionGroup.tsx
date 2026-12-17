@@ -46,7 +46,7 @@ export function AccordionGroup({
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <IosTile color={color} icon={icon} size={17} />
           <div class="min-w-0 flex-1">
-            <div class="font-bold text-[14px] leading-snug truncate">{title}</div>
+            <div class="font-bold text-[15.5px] leading-snug truncate">{title}</div>
             {subtitle && (
               <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">{subtitle}</div>
             )}

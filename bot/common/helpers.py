@@ -1,8 +1,16 @@
 """Common helper utilities."""
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
+from collections.abc import Awaitable, Callable
+from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter
+
+logger = logging.getLogger(__name__)
 
 URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 SEPARATOR = "━━━━━━━━━━━━━━━━━━"
@@ -113,3 +121,36 @@ async def expand_short_url(url: str, proxy_url: str | None = None) -> str:
             return resolved or url
     except Exception:
         return url
+
+
+async def telegram_call_with_retry[T](send_fn: Callable[[], Awaitable[T]], *, retries: int = 3) -> T:
+    """Retry transient Telegram Bot API network resets and flood-wait delays cleanly."""
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            return await send_fn()
+        except TelegramRetryAfter as exc:
+            last_exc = exc
+            if attempt + 1 >= retries:
+                raise
+            await asyncio.sleep(min(30.0, float(exc.retry_after) + 0.5))
+        except (TelegramNetworkError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt + 1 >= retries:
+                raise
+            await asyncio.sleep(1.5 * (attempt + 1))
+    assert last_exc is not None
+    raise last_exc
+
+
+async def resolve_bot_username(bot: Any, *, retries: int = 2) -> str:
+    """Safely resolve and cache Bot username with transient retry and empty fallback."""
+    if bot is None:
+        return ""
+    try:
+        me_obj = await telegram_call_with_retry(bot.me, retries=retries)
+        uname = getattr(me_obj, "username", "")
+        return uname.strip() if isinstance(uname, str) else ""
+    except Exception as exc:
+        logger.warning("Could not resolve bot username from Telegram API: %s", exc)
+        return ""

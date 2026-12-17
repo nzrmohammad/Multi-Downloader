@@ -12,7 +12,13 @@ from pathlib import Path
 
 from aiohttp import web
 
-from bot.common.helpers import expand_short_url, sanitize_url_tracking
+from bot.common.helpers import (
+    expand_short_url,
+    sanitize_url_tracking,
+)
+from bot.common.helpers import (
+    resolve_bot_username as _resolve_bot_username,
+)
 from bot.config import get_settings
 from bot.db.repositories.download_repo import DownloadRepository
 from bot.db.repositories.session_repo import SessionPoolRepository
@@ -165,17 +171,6 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_get("/api/user/tickets", handle_list_tickets)
     app.router.add_post("/api/user/tickets", handle_create_ticket)
     app.router.add_get("/api/user/progress", handle_progress_sse)
-
-
-async def _resolve_bot_username(bot) -> str:
-    if bot is None:
-        return ""
-    try:
-        me_obj = await bot.me()
-        uname = getattr(me_obj, "username", "")
-        return uname if isinstance(uname, str) else ""
-    except Exception:
-        return ""
 
 
 async def handle_me(request: web.Request) -> web.Response:

@@ -222,6 +222,7 @@ async def scheduled_publisher_loop(session_factory: async_sessionmaker[AsyncSess
 
 
 async def canary_health_loop(session_factory: async_sessionmaker[AsyncSession], bot: Bot) -> None:
+    from bot.config import get_settings
     from bot.services.provider_health import run_synthetic_canary_check
     from bot.services.telemetry_service import enforce_disk_guard
 
@@ -229,9 +230,10 @@ async def canary_health_loop(session_factory: async_sessionmaker[AsyncSession], 
         await asyncio.sleep(3600)  # hourly synthetic canary + disk guard
         try:
             await enforce_disk_guard(bot=bot)
-            async with session_factory() as session:
-                await run_synthetic_canary_check(session, bot=bot)
-                await session.commit()
+            if get_settings().CANARY_ALERTS_ENABLED:
+                async with session_factory() as session:
+                    await run_synthetic_canary_check(session, bot=bot)
+                    await session.commit()
         except asyncio.CancelledError:
             raise
         except Exception as exc:

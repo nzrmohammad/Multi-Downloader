@@ -296,3 +296,51 @@ async def test_resilience_keeps_proxy_and_never_uses_direct_ip(db_session_factor
         )
         assert res == "proxy-ok"
         assert None not in seen_proxies
+
+
+@pytest.mark.asyncio
+async def test_resolve_bot_username_retries_and_build_bot_proxy(monkeypatch):
+    from types import SimpleNamespace
+
+    from aiogram.exceptions import TelegramNetworkError
+    from aiogram.methods import GetMe
+
+    from bot.common.helpers import resolve_bot_username
+    from bot.services.download_orchestrator import build_bot_instance
+
+    monkeypatch.setattr("asyncio.sleep", lambda _s: _noop_coro())
+
+    async def _noop_coro():
+        return None
+
+    calls = 0
+
+    class _FlakyBot:
+        async def me(self):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise TelegramNetworkError(method=GetMe(), message="Connection reset by peer")
+            return SimpleNamespace(username="mediapulse_test_bot")
+
+    assert await resolve_bot_username(_FlakyBot()) == "mediapulse_test_bot"
+    assert calls == 2
+
+    class _DownBot:
+        async def me(self):
+            raise TelegramNetworkError(method=GetMe(), message="Connection reset by peer")
+
+    assert await resolve_bot_username(_DownBot()) == ""
+
+    fake_settings = SimpleNamespace(
+        TELEGRAM_LOCAL_API_ENABLED=False,
+        TELEGRAM_API_URL="",
+        TELEGRAM_PROXY_URL="http://gluetun:8888",
+        BOT_TOKEN="123456:TEST_TOKEN",
+    )
+    monkeypatch.setattr("bot.services.download_orchestrator.get_settings", lambda: fake_settings)
+    bot = build_bot_instance()
+    try:
+        assert getattr(bot.session, "_proxy", None) == "http://gluetun:8888"
+    finally:
+        await bot.session.close()

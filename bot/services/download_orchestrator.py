@@ -14,12 +14,17 @@ from typing import Any
 from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
-from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter
 from aiogram.types import FSInputFile, InputMediaPhoto, InputMediaVideo
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.common.formatting import fmt_bytes, progress_bar, render_custom_caption
-from bot.common.helpers import expand_short_url
+from bot.common.helpers import (
+    expand_short_url,
+    resolve_bot_username,
+)
+from bot.common.helpers import (
+    telegram_call_with_retry as _telegram_send_with_retry,
+)
 from bot.config import get_settings
 from bot.db.repositories.download_repo import DownloadRepository
 from bot.db.repositories.user_repo import UserRepository
@@ -43,26 +48,6 @@ from bot.services.sticker_pack_service import add_sticker_to_user_pack
 
 logger = logging.getLogger(__name__)
 _BACKGROUND_TASKS: set[asyncio.Task[None]] = set()
-
-
-async def _telegram_send_with_retry[T](send_fn: Callable[[], Awaitable[T]], *, retries: int = 3) -> T:
-    """Retry transient Telegram Bot API network errors and flood-wait delays cleanly."""
-    last_exc: Exception | None = None
-    for attempt in range(retries):
-        try:
-            return await send_fn()
-        except TelegramRetryAfter as exc:
-            last_exc = exc
-            if attempt + 1 >= retries:
-                raise
-            await asyncio.sleep(min(30.0, float(exc.retry_after) + 0.5))
-        except (TelegramNetworkError, TimeoutError, OSError) as exc:
-            last_exc = exc
-            if attempt + 1 >= retries:
-                raise
-            await asyncio.sleep(1.5 * (attempt + 1))
-    assert last_exc is not None
-    raise last_exc
 
 
 def sanitize_error_for_user(raw_error: str | None) -> str:
@@ -198,12 +183,18 @@ async def run_with_resilience[T](
 
 
 def build_bot_instance() -> Bot:
-    """Create aiogram Bot configured for Local Bot API Server when enabled."""
+    """Create aiogram Bot configured for Local Bot API Server or optional HTTP proxy."""
     settings = get_settings()
     if settings.TELEGRAM_LOCAL_API_ENABLED and settings.TELEGRAM_API_URL.strip():
         api_server = TelegramAPIServer.from_base(settings.TELEGRAM_API_URL.strip())
         session = AiohttpSession(api=api_server)
         return Bot(token=settings.BOT_TOKEN, session=session)
+    proxy_url = settings.TELEGRAM_PROXY_URL.strip()
+    if proxy_url:
+        try:
+            return Bot(token=settings.BOT_TOKEN, session=AiohttpSession(proxy=proxy_url))
+        except RuntimeError as exc:
+            logger.warning("Ignoring TELEGRAM_PROXY_URL=%r (%s); falling back to direct connection", proxy_url, exc)
     return Bot(token=settings.BOT_TOKEN)
 
 
@@ -417,13 +408,15 @@ async def _deliver_reused_media(
     status_message_id: int | None,
 ) -> None:
     """Shared DRY delivery path for MediaCache and In-Flight Deduplication hits."""
-    await send_cached_or_file(
-        bot,
-        target_chat_id,
-        media_type,
-        telegram_file_id,
-        caption=caption,
-        title=title,
+    await _telegram_send_with_retry(
+        lambda: send_cached_or_file(
+            bot,
+            target_chat_id,
+            media_type,
+            telegram_file_id,
+            caption=caption,
+            title=title,
+        )
     )
     await dl_repo.mark_status(
         job,
@@ -503,7 +496,7 @@ async def execute_download_job(
             user_presets = dict(owner.presets_json or {}) if owner else {}
 
             is_adult = job.platform == "adult_18"
-            bot_uname = (await bot.me()).username or ""
+            bot_uname = await resolve_bot_username(bot)
             caption = render_custom_caption(
                 raw_title=job.title or "Media",
                 platform=job.platform,

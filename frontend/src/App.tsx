@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Crown, Headphones, Lock, Moon, RefreshCw, Sun, WifiOff, Wrench } from "lucide-preact";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { IosTile } from "./components/IosTile";
+import { LanguageFlag } from "./components/LanguageFlag";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
 import { ProviderHealthModal } from "./components/ProviderHealthModal";
@@ -480,7 +481,7 @@ export function App() {
             aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
             class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition flex items-center justify-center"
           >
-            <span class="text-base leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
+            <LanguageFlag lang={lang} />
           </button>
         </div>
       </header>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { AlertTriangle, CheckCircle2, Moon, ShieldCheck, Sun } from "lucide-preact";
 import { AdminBottomNav, type AdminSubTab } from "./components/AdminBottomNav";
 import { IosTile } from "./components/IosTile";
+import { LanguageFlag } from "./components/LanguageFlag";
 import { ScrollTopButton } from "./components/ScrollTopButton";
 import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
@@ -152,7 +153,7 @@ export function AdminApp() {
             aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
             class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition flex items-center justify-center"
           >
-            <span class="text-base leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
+            <LanguageFlag lang={lang} />
           </button>
         </div>
       </header>

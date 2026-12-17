@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.common.formatting import render_custom_caption
+from bot.common.helpers import resolve_bot_username
 from bot.db.models import ChannelBridgeRule
 
 logger = logging.getLogger(__name__)
@@ -133,11 +134,7 @@ async def process_incoming_channel_post(
         return 0
 
     raw_caption = message.caption or message.text or ""
-    bot_uname = ""
-    try:
-        bot_uname = (await bot.me()).username or ""
-    except Exception:
-        pass
+    bot_uname = await resolve_bot_username(bot)
 
     forwarded = 0
     for rule in rules:

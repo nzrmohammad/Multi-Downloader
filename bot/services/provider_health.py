@@ -153,6 +153,9 @@ async def default_canary_probe(url: str, *, proxy_url: str | None = None) -> tup
         return False, str(exc)[:180]
 
 
+_LAST_CANARY_MSG_IDS: dict[int, int] = {}
+
+
 async def run_synthetic_canary_check(
     session: AsyncSession,
     bot: Bot | None = None,
@@ -160,7 +163,11 @@ async def run_synthetic_canary_check(
     probe_fn=None,
 ) -> dict[str, dict[str, str | bool]]:
     """Probe major enabled platforms proactively and alert admins on degradation."""
+    from bot.config import get_settings
+    from bot.services.proxy_service import acquire_healthy_proxy
+
     probe = probe_fn or default_canary_probe
+    proxy_url = None if probe_fn is not None else await acquire_healthy_proxy(session)
     configs = await SessionPoolRepository(session).list_providers()
     results: dict[str, dict[str, str | bool]] = {}
     degraded: list[str] = []
@@ -168,7 +175,10 @@ async def run_synthetic_canary_check(
     for cfg in configs:
         if not cfg.is_enabled or cfg.platform_id not in _CANARY_TARGETS:
             continue
-        ok, detail = await probe(_CANARY_TARGETS[cfg.platform_id])
+        if probe_fn is not None:
+            ok, detail = await probe(_CANARY_TARGETS[cfg.platform_id])
+        else:
+            ok, detail = await probe(_CANARY_TARGETS[cfg.platform_id], proxy_url=proxy_url)
         results[cfg.platform_id] = {"ok": ok, "detail": detail}
         if ok:
             await record_provider_success(session, cfg.platform_id)
@@ -176,10 +186,20 @@ async def run_synthetic_canary_check(
             await record_provider_failure(session, cfg.platform_id, f"Canary: {detail}", bot=bot)
             degraded.append(f"{cfg.display_name} ({detail})")
 
-    if degraded and bot is not None:
-        await notify_admin_topic(
-            bot,
-            "ADMIN_TOPIC_ALERTS",
-            "🧪 <b>هشدار تست سلامت خودکار (Canary Check)</b>\n" + "\n".join(f"• {escape(d)}" for d in degraded),
-        )
+    if bot is not None:
+        admin_chat_id = get_settings().ADMIN_CHAT_ID
+        prev_msg_id = _LAST_CANARY_MSG_IDS.pop(admin_chat_id, None) if admin_chat_id else None
+        if prev_msg_id and admin_chat_id:
+            try:
+                await bot.delete_message(admin_chat_id, prev_msg_id)
+            except Exception:
+                pass
+        if degraded:
+            new_msg_id = await notify_admin_topic(
+                bot,
+                "ADMIN_TOPIC_ALERTS",
+                "🧪 <b>هشدار تست سلامت خودکار (Canary Check)</b>\n" + "\n".join(f"• {escape(d)}" for d in degraded),
+            )
+            if isinstance(new_msg_id, int) and admin_chat_id:
+                _LAST_CANARY_MSG_IDS[admin_chat_id] = new_msg_id
     return results

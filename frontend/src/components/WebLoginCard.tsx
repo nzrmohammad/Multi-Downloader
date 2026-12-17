@@ -1,6 +1,7 @@
 import { KeyRound, ShieldCheck } from "lucide-preact";
 import { createT, type Lang } from "../lib/i18n";
 import { IosTile } from "./IosTile";
+import { LanguageFlag } from "./LanguageFlag";
 
 interface Props {
   lang: Lang;
@@ -45,7 +46,7 @@ export function WebLoginCard({
               aria-label="Language"
               class="w-8 h-8 rounded-full inset-box flex items-center justify-center shrink-0"
             >
-              <span class="text-base leading-none">{lang === "fa" ? "🇮🇷" : "🇺🇸"}</span>
+              <LanguageFlag lang={lang} />
             </button>
           )}
         </div>

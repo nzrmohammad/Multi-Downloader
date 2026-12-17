@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_SECRET: str = ""
     TELEGRAM_API_URL: str = "http://127.0.0.1:8081"
     TELEGRAM_LOCAL_API_ENABLED: bool = False
+    TELEGRAM_PROXY_URL: str = ""
     ADMIN_IDS: list[int] = []
     ADMIN_CHAT_ID: int = 0
 
@@ -131,6 +132,7 @@ class Settings(BaseSettings):
     )
     YTDLP_SLEEP_REQUESTS: float = 0.75
     PROXY_COOLDOWN_SECONDS: int = 300
+    CANARY_ALERTS_ENABLED: bool = False
 
     @field_validator("ADMIN_IDS", mode="before")
     @classmethod

@@ -155,6 +155,31 @@ async def test_synthetic_canary_health_check(db_session_factory):
         assert yt_cfg.consecutive_failures == 1
 
 
+@pytest.mark.asyncio
+async def test_canary_check_deletes_previous_alert_message(db_session_factory, monkeypatch):
+    from bot.services.provider_health import _LAST_CANARY_MSG_IDS
+
+    _LAST_CANARY_MSG_IDS.clear()
+    monkeypatch.setattr(get_settings(), "ADMIN_CHAT_ID", -100777888)
+
+    async def always_fail_probe(url: str):
+        if "reddit.com" in url:
+            return False, "HTTP 403"
+        return True, "HTTP 200"
+
+    async with db_session_factory() as session:
+        await get_registry().sync_db_configs(session)
+        await session.commit()
+
+        fake_bot = AsyncMock()
+        fake_bot.send_message.side_effect = [SimpleNamespace(message_id=101), SimpleNamespace(message_id=102)]
+
+        await run_synthetic_canary_check(session, bot=fake_bot, probe_fn=always_fail_probe)
+        await run_synthetic_canary_check(session, bot=fake_bot, probe_fn=always_fail_probe)
+        fake_bot.delete_message.assert_awaited_once_with(-100777888, 101)
+        assert _LAST_CANARY_MSG_IDS[-100777888] == 102
+
+
 def test_extract_all_urls_deduplicates_and_cleans_tracking():
     raw = (
         "Check these out:\n"

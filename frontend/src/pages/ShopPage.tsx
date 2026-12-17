@@ -315,6 +315,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                 ? p.price_toman
                 : null;
             const ribbon = p.badge_text || (hasLimit ? t("shop_limited_badge") : idx === 0 ? t("shop_badge_value") : idx === 1 ? t("shop_badge_popular") : null);
+            const ribbonTone = hasLimit || idx === 1 ? "popular" : "value";
             const englishTitle = p.name_en || p.name_fa;
             const stockPct = hasLimit ? Math.min(100, Math.round(((p.purchases_count || 0) / (p.max_purchases || 1)) * 100)) : 0;
             const discountPct = compareAt && compareAt > finalPrice ? Math.round(((compareAt - finalPrice) / compareAt) * 100) : 0;
@@ -339,7 +340,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   <div
                     class={`${
                       badgeSide === "right" ? "shop-ribbon-right" : "shop-ribbon-left"
-                    } z-10 ${hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"}`}
+                    } z-10 ${ribbonTone === "popular" ? "shop-ribbon-popular" : "shop-ribbon-value"}`}
                   >
                     {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
                     <span>{ribbon}</span>
@@ -492,7 +493,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                       type="button"
                       disabled={isUnavailable}
                       onClick={() => handleSelectPlan(p)}
-                      class={`${isFeatured ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full flex-1 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
+                      class={`${ribbon && ribbonTone === "value" ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full flex-1 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
                     >
                       <Store size={14} />
                       <span>
