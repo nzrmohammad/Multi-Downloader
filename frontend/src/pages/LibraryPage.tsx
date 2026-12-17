@@ -964,10 +964,84 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
             const isPlayingThis = playingJob?.job_uid === job.job_uid;
             const playable = isPlayableMedia(job);
             const cleanTitle = cleanMediaTitle(job.title);
+            const matchedProv = providers.find((p) => p.platform_id === job.platform);
+            const platformBadgeLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
+            const platformColor = matchedProv?.accent_color || "var(--accent)";
             return (
               <div key={job.job_uid} class="glass-card rounded-3xl p-3.5 space-y-2.5">
-                {/* Top Row: 56px Thumbnail with Play Overlay + Clean Title + Metadata */}
-                <div class="flex items-center gap-3">
+                {/* Top Row: Platform Badge + Title on Right (RTL start), 56px Thumbnail on Left */}
+                <div dir="rtl" class="flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1 space-y-1.5 text-start">
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        dir="ltr"
+                        class="inline-flex items-center gap-1.5 ps-1 pe-2.5 py-0.5 rounded-full text-[10.5px] font-bold border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-primary)] max-w-full"
+                      >
+                        <PlatformBrandTile
+                          platform={job.platform}
+                          accentColor={platformColor}
+                          sizeClass="w-4 h-4"
+                          radiusClass="rounded-full"
+                          iconSize={9}
+                        />
+                        <span class="truncate">{platformBadgeLabel}</span>
+                      </span>
+                      <span class="text-[10px] text-[var(--text-secondary)] tabular-nums shrink-0">
+                        {fmtJalaliDate(job.created_at, lang)}
+                      </span>
+                    </div>
+
+                    <div dir="auto" class="font-bold text-xs leading-snug truncate">
+                      {cleanTitle}
+                    </div>
+
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap tabular-nums">
+                      <span>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
+                      {job.file_size_bytes > 0 && (
+                        <>
+                          <span>·</span>
+                          <span dir="ltr">{fmtBytes(job.file_size_bytes)}</span>
+                        </>
+                      )}
+                    </div>
+
+                    {job.tags && job.tags.length > 0 && (
+                      <div class="flex flex-wrap gap-1 pt-0.5">
+                        {job.tags.slice(0, 3).map((tg) => {
+                          const label = tg.startsWith("#") ? tg : `#${tg}`;
+                          return (
+                            <button
+                              key={tg}
+                              type="button"
+                              dir="ltr"
+                              onClick={() => setSearchQuery(tg)}
+                              class="text-[10px] px-2 py-0.5 rounded-full badge-muted font-semibold"
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {job.status === "failed" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setErrorJob(job);
+                        }}
+                        class="inline-flex items-center gap-1.5 text-[10.5px] badge-danger rounded-full px-2.5 py-0.5 font-bold transition active:scale-[0.98]"
+                      >
+                        <AlertTriangle size={11} class="shrink-0" />
+                        <span dir="ltr">{job.error_message || "Error"}</span>
+                      </button>
+                    )}
+                    {job.status === "cancelled" && (
+                      <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
+                    )}
+                  </div>
+
                   <div class="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0">
                     <PlatformThumb
                       platform={job.platform}
@@ -989,62 +1063,6 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                       >
                         {isPlayingThis ? <Pause size={16} /> : <Play size={16} />}
                       </button>
-                    )}
-                  </div>
-
-                  <div class="min-w-0 flex-1 space-y-1">
-                    <div dir="auto" class="font-bold text-xs truncate">
-                      {cleanTitle}
-                    </div>
-                    <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] flex items-center justify-start gap-1.5 flex-wrap tabular-nums">
-                      <span class="uppercase font-bold text-[var(--accent)]">{job.platform}</span>
-                      <span>·</span>
-                      <span>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
-                      {job.file_size_bytes > 0 && (
-                        <>
-                          <span>·</span>
-                          <span>{fmtBytes(job.file_size_bytes)}</span>
-                        </>
-                      )}
-                      <span>·</span>
-                      <span>{fmtJalaliDate(job.created_at, lang)}</span>
-                    </div>
-                    {/* Line 3: Hashtags aligned Left with # on the Left */}
-                    {job.tags && job.tags.length > 0 && (
-                      <div dir="ltr" class="flex flex-wrap justify-start gap-1 pt-0.5">
-                        {job.tags.slice(0, 3).map((tg) => {
-                          const label = tg.startsWith("#") ? tg : `#${tg}`;
-                          return (
-                            <button
-                              key={tg}
-                              type="button"
-                              dir="ltr"
-                              onClick={() => setSearchQuery(tg)}
-                              class="text-[10.5px] px-2 py-0.5 rounded-full badge-muted font-semibold"
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {job.status === "failed" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          hapticImpact("light");
-                          setErrorJob(job);
-                        }}
-                        class="w-full text-[10.5px] badge-danger rounded-xl px-2.5 py-1 font-semibold flex items-center justify-between gap-1.5 text-start transition active:scale-[0.99]"
-                      >
-                        <span class="truncate">
-                          {job.error_message || t("lib_job_failed_friendly")}
-                        </span>
-                        <AlertTriangle size={11} class="shrink-0" />
-                      </button>
-                    )}
-                    {job.status === "cancelled" && (
-                      <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
                     )}
                   </div>
                 </div>
@@ -1152,16 +1170,21 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div dir="auto" class="text-xs leading-relaxed break-words">
-                {errorJob.error_message || t("lib_job_failed_friendly")}
+              <div dir="ltr" class="text-xs font-bold leading-relaxed break-words">
+                {errorJob.error_message || "Error"}
               </div>
               {me?.is_admin && errorJob.admin_error && (
-                <div
-                  dir="ltr"
-                  class="inset-box rounded-xl p-2 text-[10.5px] font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
-                >
-                  {errorJob.admin_error}
-                </div>
+                <details class="inset-box rounded-xl p-2 text-[10.5px]">
+                  <summary class="cursor-pointer font-bold text-[var(--text-secondary)]">
+                    {lang === "fa" ? "جزئیات فنی (ادمین)" : "Admin Details"}
+                  </summary>
+                  <div
+                    dir="ltr"
+                    class="mt-1.5 font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
+                  >
+                    {errorJob.admin_error}
+                  </div>
+                </details>
               )}
             </div>
             <div class={`grid gap-2 ${me?.is_admin && (errorJob.admin_error || errorJob.error_message) ? "grid-cols-2" : "grid-cols-1"}`}>

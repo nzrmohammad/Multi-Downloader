@@ -487,7 +487,7 @@ async def handle_download(request: web.Request) -> web.Response:
     media_id = body.get("media_id")
     title = body.get("title")
     thumbnail_url = body.get("thumbnail_url")
-    options_json = {}
+    options_json: dict = {"source": "miniapp"}
     if body.get("trim_start") is not None:
         options_json["trim_start"] = max(0, int(body["trim_start"]))
     if body.get("trim_end") is not None:
@@ -649,6 +649,7 @@ async def handle_download_batch(request: web.Request) -> web.Response:
                     title=f"Playlist ZIP ({len(urls)} items)",
                     strip_caption=strip_caption,
                     options_json={
+                        "source": "miniapp",
                         "batch_urls": urls,
                         "batch_inner_format": target_format,
                         "privacy_clean": bool((user.presets_json or {}).get("privacy_clean", False)),
@@ -685,6 +686,7 @@ async def handle_download_batch(request: web.Request) -> web.Response:
                 title=item.get("title"),
                 thumbnail_url=item.get("thumbnail_url"),
                 strip_caption=strip_caption,
+                options_json={"source": "miniapp"},
                 priority=cur_ent.priority_queue,
                 enforce_cap=False,
                 lang=user.language or "fa",

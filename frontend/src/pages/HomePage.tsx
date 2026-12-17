@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Cake,
   Check,
+  CheckCircle2,
   CheckSquare,
   ClipboardPaste,
   Copy,
@@ -149,6 +150,27 @@ export function HomePage({
   const [reportingError, setReportingError] = useState(false);
   const [errorReported, setErrorReported] = useState(false);
   const [claimingBday, setClaimingBday] = useState(false);
+  const [trackingJob, setTrackingJob] = useState<{
+    job_uid: string;
+    platform: string;
+    display_name: string;
+    accent_color: string;
+    title: string;
+    thumbnail_url: string | null;
+    source_url: string;
+    batch_count?: number;
+  } | null>(null);
+
+  const trackedJob = trackingJob ? jobs.find((j) => j.job_uid === trackingJob.job_uid) : undefined;
+  const trackedTerminal = trackedJob ? ["done", "failed", "cancelled"].includes(trackedJob.status) : false;
+
+  useEffect(() => {
+    if (!trackingJob || trackedTerminal) return;
+    const timer = window.setInterval(() => {
+      onRefreshJobs();
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [trackingJob?.job_uid, trackedTerminal]);
 
   async function handleClaimBirthday() {
     setClaimingBday(true);
@@ -257,8 +279,9 @@ export function HomePage({
     setSubmitting(true);
     hapticImpact("medium");
     try {
-      await api.post("/api/user/download", {
-        url: url.trim(),
+      const submittedUrl = url.trim();
+      const dlRes = await api.post<{ ok: boolean; job_uid: string }>("/api/user/download", {
+        url: submittedUrl,
         quality: selectedQuality,
         target_format: selectedFormat,
         media_id: preview.media_id,
@@ -278,7 +301,15 @@ export function HomePage({
         use_intro_outro: useIntroOutro,
       });
       hapticNotify("success");
-      onNotify(t("queued_toast"));
+      setTrackingJob({
+        job_uid: dlRes.job_uid,
+        platform: preview.platform,
+        display_name: cleanProviderName(preview.display_name),
+        accent_color: preview.accent_color || "var(--accent)",
+        title: preview.title,
+        thumbnail_url: preview.thumbnail_url,
+        source_url: submittedUrl,
+      });
       setPreview(null);
       setUrl("");
       setTrimStart("");
@@ -304,15 +335,29 @@ export function HomePage({
     setSubmitting(true);
     hapticImpact("medium");
     try {
+      const submittedUrl = url.trim();
       const chosen = preview.entries.filter((e) => selectedEntries.has(e.id));
-      const res = await api.post<{ count: number }>("/api/user/download-batch", {
+      const res = await api.post<{ count: number; job_uids?: string[] }>("/api/user/download-batch", {
         items: chosen,
         quality: selectedQuality,
         target_format: selectedFormat === "original" ? "mp3" : selectedFormat,
         pack_zip: packZip,
       });
       hapticNotify("success");
-      onNotify(t("batch_queued_toast", { count: res.count }));
+      if (res.job_uids && res.job_uids.length > 0) {
+        setTrackingJob({
+          job_uid: res.job_uids[0],
+          platform: preview.platform,
+          display_name: cleanProviderName(preview.display_name),
+          accent_color: preview.accent_color || "var(--accent)",
+          title: preview.title,
+          thumbnail_url: preview.thumbnail_url,
+          source_url: submittedUrl,
+          batch_count: res.count,
+        });
+      } else {
+        onNotify(t("batch_queued_toast", { count: res.count }));
+      }
       setPreview(null);
       setUrl("");
       onRefreshJobs();
@@ -804,16 +849,21 @@ export function HomePage({
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div dir="auto" class="text-xs leading-relaxed break-words text-[var(--text-primary)]">
+              <div dir="ltr" class="text-xs font-bold leading-relaxed break-words text-[var(--text-primary)]">
                 {lastAnalyzeError}
               </div>
               {me.is_admin && lastAdminAnalyzeError && (
-                <div
-                  dir="ltr"
-                  class="inset-box rounded-xl p-2 text-[10.5px] font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
-                >
-                  {lastAdminAnalyzeError}
-                </div>
+                <details class="inset-box rounded-xl p-2 text-[10.5px]">
+                  <summary class="cursor-pointer font-bold text-[var(--text-secondary)]">
+                    {lang === "fa" ? "جزئیات فنی (ادمین)" : "Admin Details"}
+                  </summary>
+                  <div
+                    dir="ltr"
+                    class="mt-1.5 font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
+                  >
+                    {lastAdminAnalyzeError}
+                  </div>
+                </details>
               )}
             </div>
 
@@ -958,7 +1008,6 @@ export function HomePage({
         onClose={() => setPreview(null)}
         title={cleanProviderName(preview?.display_name) || ""}
         subtitle={preview?.author || undefined}
-        badgeText={preview?.duration_sec ? fmtDuration(preview.duration_sec) : undefined}
         icon={
           preview?.platform === "instagram"
             ? Instagram
@@ -1171,6 +1220,218 @@ export function HomePage({
           )}
           </div>
         )}
+      </SheetModal>
+
+      {/* Live Download Progress & Result Sheet Modal */}
+      <SheetModal
+        open={Boolean(trackingJob)}
+        onClose={() => setTrackingJob(null)}
+        title={
+          trackedJob?.status === "done"
+            ? lang === "fa"
+              ? "ارسال با موفقیت انجام شد"
+              : "Delivered Successfully"
+            : trackedJob?.status === "failed"
+              ? lang === "fa"
+                ? "خطا در پردازش دانلود"
+                : "Download Failed"
+              : lang === "fa"
+                ? "در حال دانلود و آماده‌سازی..."
+                : "Downloading & Processing..."
+        }
+        subtitle={trackingJob?.display_name}
+        icon={
+          trackedJob?.status === "done"
+            ? CheckCircle2
+            : trackedJob?.status === "failed"
+              ? AlertTriangle
+              : Download
+        }
+        iconColor={trackedJob?.status === "done" ? "green" : trackedJob?.status === "failed" ? "pink" : "blue"}
+        maxWidthClass="max-w-[420px]"
+      >
+        {trackingJob && (() => {
+          const st = trackedJob?.status || "queued";
+          const pct = st === "done" ? 100 : Math.max(8, trackedJob?.progress ?? 10);
+          const stageLabel =
+            st === "done"
+              ? lang === "fa"
+                ? "ارسال به تلگرام تکمیل شد"
+                : "Sent to Telegram"
+              : st === "failed"
+                ? trackedJob?.error_message || "Error"
+                : st === "cancelled"
+                  ? t("cancelled_label")
+                  : st === "uploading"
+                    ? lang === "fa"
+                      ? "در حال ارسال به تلگرام..."
+                      : "Uploading to Telegram..."
+                    : st === "converting"
+                      ? lang === "fa"
+                        ? "در حال تبدیل و پردازش..."
+                        : "Converting media..."
+                      : st === "extracting"
+                        ? lang === "fa"
+                          ? "در حال استخراج اطلاعات..."
+                          : "Extracting stream..."
+                        : st === "downloading"
+                          ? lang === "fa"
+                            ? "در حال دریافت فایل..."
+                            : "Downloading..."
+                          : lang === "fa"
+                            ? "در صف پردازش..."
+                            : "In queue...";
+
+          return (
+            <div class="space-y-3.5">
+              <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-center gap-3">
+                <PlatformThumb
+                  platform={trackingJob.platform}
+                  thumbnailUrl={trackingJob.thumbnail_url}
+                  title={cleanMediaTitle(trackingJob.title)}
+                  accentColor={trackingJob.accent_color}
+                  sizeClass="w-12 h-12"
+                  iconSize={22}
+                />
+                <div class="min-w-0 flex-1 text-left">
+                  <div class="text-[11px] font-bold text-[var(--accent)] truncate">
+                    {trackingJob.display_name}
+                    {trackingJob.batch_count && trackingJob.batch_count > 1 ? ` · ${trackingJob.batch_count} items` : ""}
+                  </div>
+                  <div dir="auto" class="font-bold text-xs truncate mt-0.5 text-[var(--text-primary)]">
+                    {cleanMediaTitle(trackingJob.title)}
+                  </div>
+                </div>
+              </div>
+
+              {st === "failed" ? (
+                <div class="notice-danger-box p-3.5 space-y-2">
+                  <div class="flex items-center justify-between gap-2 text-xs font-bold text-status-danger">
+                    <span class="inline-flex items-center gap-1.5">
+                      <AlertTriangle size={14} />
+                      <span>{trackedJob?.error_message || "Error"}</span>
+                    </span>
+                  </div>
+                  {me.is_admin && trackedJob?.admin_error && (
+                    <details class="inset-box rounded-xl p-2 text-[10.5px]">
+                      <summary class="cursor-pointer font-bold text-[var(--text-secondary)]">
+                        {lang === "fa" ? "جزئیات فنی (ادمین)" : "Admin Details"}
+                      </summary>
+                      <div
+                        dir="ltr"
+                        class="mt-1.5 font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
+                      >
+                        {trackedJob.admin_error}
+                      </div>
+                    </details>
+                  )}
+                </div>
+              ) : st === "done" ? (
+                <div class="inset-box p-3.5 rounded-2xl flex items-center gap-2.5 text-xs font-bold text-status-success">
+                  <CheckCircle2 size={18} class="shrink-0" />
+                  <span>
+                    {lang === "fa"
+                      ? "فایل با موفقیت به چت تلگرام شما ارسال شد."
+                      : "File was sent to your Telegram chat."}
+                  </span>
+                </div>
+              ) : (
+                <div class="inset-box p-3.5 rounded-2xl space-y-2.5">
+                  <div class="flex items-center justify-between gap-2 text-xs font-bold">
+                    <span class="inline-flex items-center gap-1.5 text-[var(--text-primary)]">
+                      {st !== "cancelled" && <Loader2 size={14} class="animate-spin text-[var(--accent)]" />}
+                      <span>{stageLabel}</span>
+                    </span>
+                    <span dir="ltr" class="tabular-nums text-[var(--accent)]">
+                      {pct}%
+                    </span>
+                  </div>
+                  <div class="h-2.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                    <div
+                      class="h-full rounded-full progress-shimmer transition-all duration-300"
+                      style={{
+                        width: `${pct}%`,
+                        background: "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div class={`grid gap-2 ${st === "failed" || st === "done" ? "grid-cols-2" : "grid-cols-2"}`}>
+                {!trackedTerminal ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={cancellingUid === trackingJob.job_uid}
+                      onClick={async () => {
+                        await cancelQueuedJob(trackingJob.job_uid);
+                        setTrackingJob(null);
+                      }}
+                      class="badge-danger py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5"
+                    >
+                      <X size={13} />
+                      <span>{t("queue_cancel")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTrackingJob(null)}
+                      class="btn-secondary rounded-2xl text-xs"
+                    >
+                      {t("analyze_err_close_btn")}
+                    </button>
+                  </>
+                ) : st === "failed" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const retryUrl = trackingJob.source_url;
+                        setTrackingJob(null);
+                        setUrl(retryUrl);
+                        analyzeUrl(retryUrl);
+                      }}
+                      class="btn-teal-action py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw size={13} />
+                      <span>{t("analyze_err_retry_btn")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTrackingJob(null)}
+                      class="btn-secondary rounded-2xl text-xs"
+                    >
+                      {t("analyze_err_close_btn")}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {onOpenArchive && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTrackingJob(null);
+                          onOpenArchive();
+                        }}
+                        class="btn-teal-action py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <ListMusic size={13} />
+                        <span>{t("nav_library")}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTrackingJob(null)}
+                      class={`btn-secondary rounded-2xl text-xs ${onOpenArchive ? "" : "col-span-2"}`}
+                    >
+                      {t("analyze_err_close_btn")}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </SheetModal>
 
       <DashboardQueueAndMixes

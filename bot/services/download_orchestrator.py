@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import shutil
 import uuid
 from collections.abc import Awaitable, Callable
@@ -65,32 +66,36 @@ async def _telegram_send_with_retry[T](send_fn: Callable[[], Awaitable[T]], *, r
 
 
 def sanitize_error_for_user(raw_error: str | None) -> str:
-    """Map technical upstream errors into safe, user-friendly Persian messages without internals."""
+    """Return a minimal Error + code label for end users while keeping full details admin-only."""
     raw = (raw_error or "").strip()
     if not raw:
-        return "دریافت این لینک با خطا مواجه شد. لطفاً دوباره تلاش کنید."
+        return "Error"
     low = raw.lower()
     if "sign in to confirm" in low or "not a bot" in low:
-        return "محدودیت موقت ضدربات یوتیوب رخ داد؛ لطفاً لحظاتی بعد دوباره تلاش کنید."
+        return "Error · Bot Check"
     if "no video could be found" in low or "no media" in low or "no video formats" in low:
-        return "در این لینک ویدیو یا رسانه قابل دانلودی یافت نشد (ممکن است فقط متن یا تصویر باشد)."
-    if any(m in low for m in ("http error 403", "forbidden", "cloudflare", "unable to download webpage", "429", "too many requests")):
-        return "سرور مبدا موقتاً دسترسی را محدود کرده است؛ لطفاً لحظاتی بعد دوباره تلاش کنید یا گزارش خرابی بزنید."
+        return "Error · No Media"
+    if "429" in low or "too many requests" in low or "rate limit" in low:
+        return "Error · 429"
+    if any(m in low for m in ("http error 403", "403", "forbidden", "cloudflare", "unable to download webpage")):
+        return "Error · 403"
     if any(m in low for m in ("login", "cookies", "private", "age-restricted", "confirm your age")):
-        return "این محتوا خصوصی یا نیازمند دسترسی ویژه است و در حال حاضر امکان دریافت آن وجود ندارد."
+        return "Error · Auth"
     if any(m in low for m in ("video unavailable", "has been removed", "does not exist", "404")):
-        return "این محتوا حذف شده یا در مبدأ در دسترس نیست."
+        return "Error · 404"
     if "timed out" in low or "timeout" in low:
-        return "پاسخ‌گویی سرور مبدا بیش از حد طول کشید؛ لطفاً دوباره تلاش کنید."
-    if "too large" in low or "larger than max-filesize" in low or "سقف مجاز" in raw:
-        return raw[:220] if "حجم فایل" in raw else "حجم فایل از سقف مجاز پلن شما بیشتر است."
-    if not any(tok in low for tok in ("error:", "http", "exception", "traceback", "yt-dlp", "aria2")):
-        return raw[:220]
-    return "دریافت این لینک با خطا مواجه شد. لطفاً صحت لینک را بررسی کنید یا گزارش خرابی ثبت کنید."
+        return "Error · Timeout"
+    if "too large" in low or "larger than max-filesize" in low or "سقف مجاز" in raw or "حجم فایل" in raw:
+        return "Error · Size Limit"
+    code_match = re.search(r"\bHTTP\s*Error\s*(\d{3})\b|\b([45]\d{2})\b", raw, re.I)
+    if code_match:
+        code = code_match.group(1) or code_match.group(2)
+        return f"Error · {code}"
+    return "Error"
 
 
 def format_download_error(exc: Exception) -> str:
-    """Summarize technical upstream errors into clearer actionable Persian guidance."""
+    """Return compact user-safe error summary."""
     return sanitize_error_for_user(str(exc).strip() or exc.__class__.__name__)
 
 
@@ -880,26 +885,33 @@ async def execute_download_job(
                 await record_provider_failure(err_session, job.platform, raw_err, bot=bot)
                 await err_session.commit()
                 if cache is not None:
-                    await cache.publish_progress(
-                        job.user_telegram_id,
-                        {"job_uid": job_uid, "progress": 0, "status": "failed", "error": friendly_err},
-                    )
-                try:
-                    from aiogram.utils.keyboard import InlineKeyboardBuilder
-
-                    err_kb = InlineKeyboardBuilder()
-                    err_kb.button(text="🚨 گزارش خرابی سرویس به مدیریت", callback_data=f"outage:report:{job.platform}")
-                    user_body = f"❌ <b>خطا در دانلود:</b>\n{escape(friendly_err)}"
+                    progress_payload: dict[str, Any] = {
+                        "job_uid": job_uid,
+                        "progress": 0,
+                        "status": "failed",
+                        "error": friendly_err,
+                    }
                     if job.user_telegram_id in settings.ADMIN_IDS:
-                        user_body += f"\n\n🔧 <b>جزئیات فنی (ادمین):</b>\n<code>{escape(raw_err[:220])}</code>"
-                    await bot.send_message(
-                        job.user_telegram_id,
-                        user_body,
-                        reply_markup=err_kb.as_markup(),
-                        parse_mode="HTML",
-                    )
-                except Exception:
-                    pass
+                        progress_payload["admin_error"] = raw_err
+                    await cache.publish_progress(job.user_telegram_id, progress_payload)
+                is_miniapp_job = (job.options_json or {}).get("source") == "miniapp"
+                if not is_miniapp_job:
+                    try:
+                        from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+                        err_kb = InlineKeyboardBuilder()
+                        err_kb.button(text="🚨 گزارش خرابی سرویس به مدیریت", callback_data=f"outage:report:{job.platform}")
+                        user_body = f"❌ <b>خطا در دانلود:</b> <code>{escape(friendly_err)}</code>"
+                        if job.user_telegram_id in settings.ADMIN_IDS:
+                            user_body += f"\n\n🔧 <b>جزئیات فنی (ادمین):</b>\n<code>{escape(raw_err[:220])}</code>"
+                        await bot.send_message(
+                            job.user_telegram_id,
+                            user_body,
+                            reply_markup=err_kb.as_markup(),
+                            parse_mode="HTML",
+                        )
+                    except Exception:
+                        pass
     finally:
         if is_dedup_leader and dedup_key:
             from bot.services.dedup_service import resolve_inflight_leader

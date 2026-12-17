@@ -48,7 +48,7 @@ def test_proxy_and_auth_error_detection_and_fallback_list():
         "https://c1.example",
         "https://c2.example",
     ]
-    assert "ضدربات یوتیوب" in format_download_error(RuntimeError("Sign in to confirm you're not a bot"))
+    assert format_download_error(RuntimeError("Sign in to confirm you're not a bot")) == "Error · Bot Check"
 
 
 def test_ffmpeg_even_dimensions_and_webp_cover_normalization(tmp_path: Path):
@@ -246,15 +246,12 @@ def test_error_sanitization_adult_embed_probe_and_twitter_quote():
     ph_msg = sanitize_error_for_user(
         "ERROR: [PornHub] ph61236b2a89e8f: Unable to download webpage: HTTP Error 403: Forbidden"
     )
-    assert "ERROR:" not in ph_msg
-    assert "403" not in ph_msg
-    assert "PornHub" not in ph_msg
+    assert ph_msg == "Error · 403"
 
     tw_msg = sanitize_error_for_user(
         "ERROR: [twitter] 2133485096229388532: No video could be found in this tweet"
     )
-    assert "ERROR:" not in tw_msg
-    assert "یافت نشد" in tw_msg
+    assert tw_msg == "Error · No Media"
 
     assert AdultMediaDownloader.display_name == "+18 Media"
     probes = _adult_probe_urls("https://www.pornhub.com/view_video.php?viewkey=ph61236b2a89e8f")
