@@ -137,3 +137,32 @@ def require_admin(request: web.Request) -> dict:
             content_type="application/json",
         )
     return user
+
+
+async def resolve_request_admin_role(request: web.Request, user_id: int) -> str | None:
+    """Resolve effective admin RBAC role from .env ADMIN_IDS or delegated StoreSettings."""
+    from bot.services.app_settings_service import get_store_settings, resolve_admin_role
+
+    env_ids = get_settings().ADMIN_IDS
+    if user_id in env_ids:
+        return "superadmin"
+    sf = request.app.get("session_factory")
+    if sf is None:
+        return None
+    async with sf() as session:
+        store = await get_store_settings(session)
+    return resolve_admin_role(user_id, env_admin_ids=env_ids, delegated_roles=store.admin_roles)
+
+
+async def require_admin_access(request: web.Request, scope: str | None = None) -> dict:
+    """Enforce admin RBAC (superadmin from .env or delegated finance/support sub-admin)."""
+    from bot.services.app_settings_service import has_admin_permission
+
+    user = require_user(request)
+    role = await resolve_request_admin_role(request, int(user["id"]))
+    if not has_admin_permission(role, scope):
+        raise web.HTTPForbidden(
+            text=json.dumps({"ok": False, "error": "Admin access required"}),
+            content_type="application/json",
+        )
+    return {**user, "admin_role": role}

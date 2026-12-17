@@ -52,6 +52,67 @@ async def handle_health(_: web.Request) -> web.Response:
     return web.json_response({"ok": True, "service": get_settings().APP_NAME})
 
 
+async def handle_metrics(request: web.Request) -> web.Response:
+    """Prometheus text metrics endpoint protected by StoreSettings.metrics_token when configured."""
+    import hmac
+
+    from sqlalchemy import func, select
+
+    from bot.db.models import DownloadJob, TopupRequest, User, UserSubscription
+    from bot.services.app_settings_service import get_store_settings
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        store = await get_store_settings(session)
+        token = store.metrics_token.strip()
+        if token:
+            auth_hdr = request.headers.get("Authorization", "")
+            supplied = auth_hdr.removeprefix("Bearer ").strip() if auth_hdr.startswith("Bearer ") else ""
+            if not supplied or not hmac.compare_digest(supplied, token):
+                return web.Response(text="Unauthorized", status=401)
+        total_users = int((await session.execute(select(func.count(User.id)))).scalar_one() or 0)
+        active_subs = int(
+            (await session.execute(select(func.count(UserSubscription.id)).where(UserSubscription.status == "active"))).scalar_one()
+            or 0
+        )
+        pending_topups = int(
+            (await session.execute(select(func.count(TopupRequest.id)).where(TopupRequest.status == "pending"))).scalar_one()
+            or 0
+        )
+        queued_jobs = int(
+            (
+                await session.execute(
+                    select(func.count(DownloadJob.id)).where(
+                        DownloadJob.status.in_(("queued", "downloading", "converting", "uploading"))
+                    )
+                )
+            ).scalar_one()
+            or 0
+        )
+        done_jobs = int(
+            (await session.execute(select(func.count(DownloadJob.id)).where(DownloadJob.status == "done"))).scalar_one() or 0
+        )
+
+    lines = [
+        "# HELP mediapulse_users_total Total registered users",
+        "# TYPE mediapulse_users_total gauge",
+        f"mediapulse_users_total {total_users}",
+        "# HELP mediapulse_active_subscriptions Active paid subscriptions",
+        "# TYPE mediapulse_active_subscriptions gauge",
+        f"mediapulse_active_subscriptions {active_subs}",
+        "# HELP mediapulse_pending_topups Pending card-to-card topup requests",
+        "# TYPE mediapulse_pending_topups gauge",
+        f"mediapulse_pending_topups {pending_topups}",
+        "# HELP mediapulse_jobs_active Active download jobs",
+        "# TYPE mediapulse_jobs_active gauge",
+        f"mediapulse_jobs_active {queued_jobs}",
+        "# HELP mediapulse_jobs_done_total Completed download jobs",
+        "# TYPE mediapulse_jobs_done_total counter",
+        f"mediapulse_jobs_done_total {done_jobs}",
+    ]
+    return web.Response(text="\n".join(lines) + "\n", content_type="text/plain", charset="utf-8")
+
+
 async def handle_spa_index(_: web.Request) -> web.StreamResponse:
     index_file = DIST_DIR / "index.html"
     if index_file.exists():
@@ -100,13 +161,19 @@ def create_web_app(session_factory, bot, cache=None) -> web.Application:
     app["session_factory"] = session_factory
     app["bot"] = bot
     app["cache"] = cache
+    uploads_dir = Path("data/uploads")
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    app["uploads_dir"] = uploads_dir
 
     app.router.add_get("/health", handle_health)
+    app.router.add_get("/metrics", handle_metrics)
     app.router.add_get("/manifest.webmanifest", handle_pwa_manifest)
     app.router.add_get("/sw.js", handle_pwa_sw)
     setup_user_routes(app)
     setup_admin_routes(app)
     setup_reseller_routes(app)
+
+    app.router.add_static("/media/uploads/", uploads_dir, show_index=False)
 
     assets_dir = DIST_DIR / "assets"
     if assets_dir.exists():
@@ -119,5 +186,5 @@ def create_web_app(session_factory, bot, cache=None) -> web.Application:
     app.router.add_get("/admin", handle_spa_admin)
     app.router.add_get("/admin/{tail:.*}", handle_spa_admin)
     app.router.add_get("/", handle_spa_index)
-    app.router.add_get("/{tail:(?!api/|webhook/|health).*}", handle_spa_index)
+    app.router.add_get("/{tail:(?!api/|webhook/|health|metrics|media/).*}", handle_spa_index)
     return app

@@ -2,16 +2,20 @@ import { useEffect, useState } from "preact/hooks";
 import {
   Activity,
   Award,
+  BookOpen,
   CheckCircle2,
   Clock,
   Copy,
+  ExternalLink,
   Flame,
   Gift,
+  Globe,
   Mail,
   Phone,
   QrCode,
   Share2,
   Trophy,
+  Tv,
   User,
   Users,
   X,
@@ -56,7 +60,13 @@ export function AccountSection({
   const t = createT(lang);
   const [storyOpen, setStoryOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
+  const [guidesOpen, setGuidesOpen] = useState(false);
+  const [proxiesOpen, setProxiesOpen] = useState(false);
+  const [copiedProxyId, setCopiedProxyId] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
+
+  const activeTutorials = (me.visual_tutorials || []).filter((tItem) => tItem.active);
+  const activeProxies = (me.telegram_proxies || []).filter((px) => px.active);
   const [qrUrl, setQrUrl] = useState("");
   const [emailInput, setEmailInput] = useState(me.user.email || "");
   const [editingEmail, setEditingEmail] = useState(false);
@@ -608,6 +618,152 @@ export function AccountSection({
           {me.providers.filter((p) => p.is_enabled).length} ✓
         </span>
       </button>
+
+      {/* 6. Visual Tutorials & Tutorial Channel */}
+      {(activeTutorials.length > 0 || Boolean(me.tutorial_channel_url)) && (
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setGuidesOpen(true);
+          }}
+          class="w-full glass-card rounded-3xl px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <IosTile color="blue" icon={BookOpen} size={17} />
+            <div class="min-w-0">
+              <div class="font-bold text-[14px] leading-snug truncate">آموزش استفاده و راهنمای تصویری</div>
+              <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">
+                {activeTutorials.length > 0
+                  ? `${activeTutorials.length} آموزش گام‌به‌گام دانلود`
+                  : "مشاهده کانال رسمی آموزش و ترفندها"}
+              </div>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-bold shrink-0 whitespace-nowrap">
+            {activeTutorials.length > 0 ? `${activeTutorials.length} راهنما` : "کانال"}
+          </span>
+        </button>
+      )}
+
+      {/* 7. Telegram MTProto Proxies */}
+      {activeProxies.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setProxiesOpen(true);
+          }}
+          class="w-full glass-card rounded-3xl px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <IosTile color="violet" icon={Globe} size={17} />
+            <div class="min-w-0">
+              <div class="font-bold text-[14px] leading-snug truncate">پروکسی‌های اختصاصی تلگرام</div>
+              <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">
+                اتصال سریع و رایگان در صورت اختلال اینترنت
+              </div>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
+            {activeProxies.length} سرور
+          </span>
+        </button>
+      )}
+
+      <SheetModal
+        open={guidesOpen}
+        onClose={() => setGuidesOpen(false)}
+        title="آموزش‌های گام‌به‌گام"
+        icon={BookOpen}
+        iconColor="blue"
+      >
+        <div class="space-y-3 text-xs">
+          {me.tutorial_channel_url && (
+            <button
+              type="button"
+              onClick={() => {
+                const raw = me.tutorial_channel_url || "";
+                const href = raw.startsWith("@")
+                  ? `https://t.me/${raw.slice(1)}`
+                  : raw.startsWith("http")
+                    ? raw
+                    : `https://t.me/${raw}`;
+                openTelegramUrl(href);
+              }}
+              class="btn-primary w-full py-2.5 rounded-2xl font-bold flex items-center justify-center gap-2"
+            >
+              <Tv size={14} />
+              <span>مشاهده کانال آموزش در تلگرام</span>
+              <ExternalLink size={13} />
+            </button>
+          )}
+          {activeTutorials.map((tut, idx) => (
+            <div key={tut.id} class="inset-box p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-xs">
+                  {idx + 1}. {tut.title || "راهنما"}
+                </div>
+                {tut.tag && <span class="badge-info px-2 py-0.5 rounded-lg text-[10px] font-bold">{tut.tag}</span>}
+              </div>
+              {tut.image_url && (
+                <img
+                  src={tut.image_url}
+                  alt={tut.title}
+                  class="w-full max-h-64 object-contain rounded-2xl bg-[var(--bg-surface)]"
+                />
+              )}
+              {tut.description && (
+                <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
+                  {tut.description}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </SheetModal>
+
+      <SheetModal
+        open={proxiesOpen}
+        onClose={() => setProxiesOpen(false)}
+        title="پروکسی‌های تلگرام"
+        icon={Globe}
+        iconColor="violet"
+      >
+        <div class="space-y-2.5 text-xs">
+          {activeProxies.map((px) => (
+            <div key={px.id} class="inset-box p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-xs truncate">{px.title}</div>
+                <div class="text-[10px] font-mono text-[var(--text-secondary)] truncate mt-0.5" dir="ltr">
+                  {px.url}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(px.url).catch(() => {});
+                    setCopiedProxyId(px.id);
+                    setTimeout(() => setCopiedProxyId(null), 1500);
+                  }}
+                  class="glass-card p-2 rounded-xl"
+                >
+                  {copiedProxyId === px.id ? <CheckCircle2 size={14} class="text-status-success" /> : <Copy size={14} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openTelegramUrl(px.url)}
+                  class="btn-primary px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                >
+                  <span>اتصال</span>
+                  <ExternalLink size={12} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </SheetModal>
 
       <StoryCardModal
         open={storyOpen}

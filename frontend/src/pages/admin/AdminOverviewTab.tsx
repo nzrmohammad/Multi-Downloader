@@ -4,7 +4,6 @@ import {
   BarChart3,
   Cog,
   Cpu,
-  Download,
   FileSpreadsheet,
   FlaskConical,
   HardDrive,
@@ -15,11 +14,11 @@ import {
   Server,
   ShieldCheck,
   Trash2,
-  Upload,
   Users,
   X,
 } from "lucide-preact";
 import { AccordionGroup } from "../../components/AccordionGroup";
+import { BackupRestorePanel } from "../../components/admin/BackupRestorePanel";
 import { IosTile } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
 import { api } from "../../lib/api";
@@ -32,7 +31,6 @@ import type {
   AdminDetailedReport,
   AdminOverview,
   AdminQueueJobItem,
-  BackupPreviewInfo,
   ServerTelemetry,
 } from "../../types";
 
@@ -71,10 +69,6 @@ export function AdminOverviewTab({
     telemetry && telemetry.ram_total_mb > 0
       ? Math.min(100, Math.round((telemetry.ram_used_mb / telemetry.ram_total_mb) * 100))
       : 0;
-  const [backupFile, setBackupFile] = useState<File | null>(null);
-  const [backupPassword, setBackupPassword] = useState("");
-  const [backupPreview, setBackupPreview] = useState<BackupPreviewInfo | null>(null);
-  const [backupBusy, setBackupBusy] = useState(false);
 
   const healthyCount = data.providers.filter((p) => !p.health_status || p.health_status === "healthy").length;
 
@@ -86,29 +80,6 @@ export function AdminOverviewTab({
       await onReload();
     } catch (err) {
       onNotify((err as Error).message, true);
-    }
-  }
-
-  async function runRestore(mode: "merge" | "replace") {
-    if (!backupFile) return;
-    setBackupBusy(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", backupFile);
-      fd.append("mode", mode);
-      if (backupPassword.trim()) fd.append("password", backupPassword.trim());
-      const res = await api.upload<{ total_restored: number }>("/api/admin/backup/restore", fd);
-      onNotify(
-        mode === "merge"
-          ? `✅ بازیابی Merge انجام شد (${res.total_restored} رکورد)`
-          : `⚠️ جایگزینی کامل انجام شد (${res.total_restored} رکورد)`,
-      );
-      setBackupPreview(null);
-      await onReload();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    } finally {
-      setBackupBusy(false);
     }
   }
 
@@ -477,114 +448,7 @@ export function AdminOverviewTab({
         open={openGroup === "backup"}
         onToggle={() => toggleGroup("backup")}
       >
-        <div class="space-y-2.5">
-          <button
-            type="button"
-            disabled={backupBusy}
-            onClick={async () => {
-              setBackupBusy(true);
-              try {
-                const q = backupPassword.trim() ? `?password=${encodeURIComponent(backupPassword.trim())}` : "";
-                const blob = await api.downloadBlob(`/api/admin/backup/download${q}`);
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "mediapulse_backup.zip";
-                a.click();
-                URL.revokeObjectURL(url);
-                onNotify("✅ فایل بکاپ رمزنگاری‌شده دانلود شد.");
-              } catch (err) {
-                onNotify((err as Error).message, true);
-              } finally {
-                setBackupBusy(false);
-              }
-            }}
-            class="btn-primary py-2.5 rounded-2xl text-xs flex items-center justify-center gap-1.5"
-          >
-            <Download size={14} />
-            <span>دانلود بکاپ کامل (.zip)</span>
-          </button>
-
-          <div class="grid grid-cols-2 gap-2">
-            <input
-              type="password"
-              value={backupPassword}
-              onInput={(e) => setBackupPassword((e.target as HTMLInputElement).value)}
-              placeholder="رمز دلخواه (اختیاری)"
-              class="input-base py-2 text-xs"
-            />
-            <label class="input-base py-2 text-center cursor-pointer truncate text-xs flex items-center justify-center gap-1.5">
-              <Upload size={13} class="text-[var(--accent)] shrink-0" />
-              <span class="truncate">{backupFile ? backupFile.name : "انتخاب فایل (.zip)"}</span>
-              <input
-                type="file"
-                accept=".zip,application/zip"
-                class="hidden"
-                onChange={(e) => {
-                  const f = (e.target as HTMLInputElement).files?.[0] || null;
-                  setBackupFile(f);
-                  setBackupPreview(null);
-                }}
-              />
-            </label>
-          </div>
-
-          {backupFile && (
-            <div class="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                disabled={backupBusy}
-                onClick={async () => {
-                  setBackupBusy(true);
-                  try {
-                    const fd = new FormData();
-                    fd.append("file", backupFile);
-                    if (backupPassword.trim()) fd.append("password", backupPassword.trim());
-                    const info = await api.upload<{ ok: boolean } & BackupPreviewInfo>("/api/admin/backup/preview", fd);
-                    setBackupPreview(info);
-                    onNotify(`🔍 پیش‌نمایش سالم: ${info.total_records} رکورد`);
-                  } catch (err) {
-                    onNotify((err as Error).message, true);
-                  } finally {
-                    setBackupBusy(false);
-                  }
-                }}
-                class="btn-secondary py-2 rounded-2xl text-[11px]"
-              >
-                پیش‌نمایش
-              </button>
-              <button
-                type="button"
-                disabled={backupBusy}
-                onClick={() => runRestore("merge")}
-                class="badge-success py-2 rounded-2xl text-[11px] font-bold"
-              >
-                بازیابی Merge
-              </button>
-              <button
-                type="button"
-                disabled={backupBusy}
-                onClick={() => runRestore("replace")}
-                class="badge-danger py-2 rounded-2xl text-[11px] font-bold"
-              >
-                جایگزینی کامل
-              </button>
-            </div>
-          )}
-
-          {backupPreview && (
-            <div class="inset-box p-3 rounded-2xl text-[11px] space-y-1">
-              <div>
-                تاریخ: <b>{backupPreview.exported_at}</b> · مجموع: <b class="tabular-nums">{backupPreview.total_records}</b> · SHA-256:{" "}
-                {backupPreview.checksum_verified ? "✅" : "⚠️"}
-              </div>
-              <div class="text-[var(--text-secondary)] truncate">
-                کاربران: {backupPreview.counts.users || 0} · پلن‌ها: {backupPreview.counts.plans || 0} · سفارش‌ها:{" "}
-                {backupPreview.counts.orders || 0}
-              </div>
-            </div>
-          )}
-        </div>
+        <BackupRestorePanel onReload={onReload} onNotify={onNotify} />
       </AccordionGroup>
 
       {/* 6. Admin Audit Log */}

@@ -19,21 +19,38 @@ from bot.services.admin_notifier import notify_admin_topic
 logger = logging.getLogger(__name__)
 
 
-def get_enabled_crypto_coins() -> list[dict]:
-    settings = get_settings()
-    if not settings.CRYPTO_ENABLED:
+def _coins_from_settings(cfg) -> list[dict]:
+    if not getattr(cfg, "crypto_enabled", getattr(cfg, "CRYPTO_ENABLED", False)):
         return []
     coins: list[dict] = []
-    if settings.TON_WALLET_ADDRESS.strip() and settings.TON_RATE_TOMAN > 0:
-        coins.append({"coin": "TON", "rate_toman": settings.TON_RATE_TOMAN, "address": settings.TON_WALLET_ADDRESS.strip()})
-    if settings.TRX_WALLET_ADDRESS.strip() and settings.TRX_RATE_TOMAN > 0:
-        coins.append({"coin": "TRX", "rate_toman": settings.TRX_RATE_TOMAN, "address": settings.TRX_WALLET_ADDRESS.strip()})
+    ton_on = getattr(cfg, "ton_enabled", True)
+    ton_addr = str(getattr(cfg, "ton_wallet_address", getattr(cfg, "TON_WALLET_ADDRESS", "")) or "").strip()
+    ton_rate = int(getattr(cfg, "ton_rate_toman", getattr(cfg, "TON_RATE_TOMAN", 0)) or 0)
+    if ton_on and ton_addr and ton_rate > 0:
+        coins.append({"coin": "TON", "rate_toman": ton_rate, "address": ton_addr})
+
+    trx_on = getattr(cfg, "trx_enabled", True)
+    trx_addr = str(getattr(cfg, "trx_wallet_address", getattr(cfg, "TRX_WALLET_ADDRESS", "")) or "").strip()
+    trx_rate = int(getattr(cfg, "trx_rate_toman", getattr(cfg, "TRX_RATE_TOMAN", 0)) or 0)
+    if trx_on and trx_addr and trx_rate > 0:
+        coins.append({"coin": "TRX", "rate_toman": trx_rate, "address": trx_addr})
     return coins
+
+
+def get_enabled_crypto_coins() -> list[dict]:
+    return _coins_from_settings(get_settings())
+
+
+async def get_enabled_crypto_coins_async(session: AsyncSession) -> list[dict]:
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    return _coins_from_settings(store)
 
 
 async def create_crypto_invoice(session: AsyncSession, telegram_id: int, coin: str, amount_toman: int) -> CryptoInvoice:
     coin_u = coin.upper().strip()
-    coins = {c["coin"]: c for c in get_enabled_crypto_coins()}
+    coins = {c["coin"]: c for c in await get_enabled_crypto_coins_async(session)}
     if coin_u not in coins:
         raise ValueError(f"ارز {coin_u} در حال حاضر فعال نیست.")
 
@@ -125,8 +142,11 @@ async def _fetch_trx_incoming(address: str) -> list[dict]:
 
 async def poll_crypto_invoices_once(session: AsyncSession, bot: Bot | None = None) -> int:
     """Check pending TON/TRX invoices against blockchain APIs and credit matching wallets."""
+    from bot.services.app_settings_service import get_store_settings
+
     settings = get_settings()
-    if not settings.CRYPTO_ENABLED:
+    store = await get_store_settings(session)
+    if not store.crypto_enabled:
         return 0
     now = utcnow()
     res = await session.execute(
@@ -189,12 +209,20 @@ async def poll_crypto_invoices_once(session: AsyncSession, bot: Bot | None = Non
                 continue
             used_hashes.add(matched_hash)
             await session.refresh(inv)
+            from bot.services.app_settings_service import apply_wallet_topup_bonus
+
             wallet = await wallet_repo.adjust_balance(
                 inv.user_telegram_id,
                 inv.amount_toman,
                 kind="crypto",
                 reference=f"{inv.coin}:{matched_hash[:24]}",
                 note=f"واریز {inv.expected_coin_amount} {inv.coin}",
+            )
+            await apply_wallet_topup_bonus(
+                session,
+                inv.user_telegram_id,
+                inv.amount_toman,
+                f"{inv.coin}:{matched_hash[:24]}",
             )
             paid_count += 1
             if bot is not None:

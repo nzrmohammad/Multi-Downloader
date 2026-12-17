@@ -1,0 +1,335 @@
+"""Tests for runtime Admin StoreSettings API, RBAC, logo upload, topic test, SMS webhook headers, and /metrics."""
+from __future__ import annotations
+
+from io import BytesIO
+from unittest.mock import AsyncMock
+
+import pytest
+from aiohttp import FormData
+from aiohttp.test_utils import TestClient, TestServer
+from PIL import Image
+
+from bot.config import get_settings
+from bot.db.repositories.wallet_repo import WalletRepository
+from bot.web.server import create_web_app
+from tests.test_security_and_session_pool import _build_init_data
+
+
+def _png_bytes() -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (16, 16), color=(10, 120, 220)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_admin_settings_crud_validation_and_runtime_propagation(db_session_factory, monkeypatch, tmp_path):
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    monkeypatch.setenv("ADMIN_CHAT_ID", "-1001234567890")
+    get_settings.cache_clear()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    app["uploads_dir"] = tmp_path / "uploads"
+
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
+    user_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 777, "first_name": "User"})}
+
+    async with TestClient(TestServer(app)) as client:
+        # Non-admin denied
+        r_forbid = await client.get("/api/admin/settings", headers=user_headers)
+        assert r_forbid.status == 403
+
+        # Fetch defaults
+        r_get = await client.get("/api/admin/settings", headers=admin_headers)
+        assert r_get.status == 200
+        init_cfg = (await r_get.json())["settings"]
+        assert init_cfg["history_page_size"] == 15
+
+        # Validation: min > max topup rejected
+        r_bad_minmax = await client.post(
+            "/api/admin/settings",
+            headers=admin_headers,
+            json={"topup_min_amount": 500_000, "topup_max_amount": 100_000},
+        )
+        assert r_bad_minmax.status == 400
+
+        # Validation: invalid timezone rejected
+        r_bad_tz = await client.post(
+            "/api/admin/settings",
+            headers=admin_headers,
+            json={"timezone": "Invalid/Nowhere"},
+        )
+        assert r_bad_tz.status == 400
+
+        # Validation: invalid TON address rejected
+        r_bad_ton = await client.post(
+            "/api/admin/settings",
+            headers=admin_headers,
+            json={"ton_wallet_address": "not-a-ton-wallet"},
+        )
+        assert r_bad_ton.status == 400
+
+        # Valid update including runtime SMS, Card, Crypto, Topic, RBAC & Metrics token
+        r_save = await client.post(
+            "/api/admin/settings",
+            headers=admin_headers,
+            json={
+                "app_name": "MediaPulse Pro",
+                "timezone": "Asia/Tehran",
+                "history_page_size": 25,
+                "card_number": "6219861819547695",
+                "card_holder": "Test Holder",
+                "card_blubank_color": "blue",
+                "card_require_phone_verification": False,
+                "card_auto_enabled": True,
+                "sms_forwarder_app": "forapp",
+                "sms_webhook_secret": "forapp-secret-xyz",
+                "crypto_enabled": True,
+                "ton_enabled": True,
+                "ton_wallet_address": "UQDRW8BgQwwhTvo_Vi9m3j0Bmv2FAn_test1234567890123",
+                "ton_rate_toman": 240_000,
+                "stars_enabled": True,
+                "stars_rate_toman": 2_000,
+                "topic_topups": 2,
+                "metrics_token": "prom-secret-99",
+                "admin_roles": {"777": "superadmin"},
+                "platform_maintenance_enabled": True,
+                "platform_maintenance_targets": ["instagram"],
+                "platform_maintenance_message": "IG slow",
+            },
+        )
+        assert r_save.status == 200
+        saved = (await r_save.json())["settings"]
+        assert saved["app_name"] == "MediaPulse Pro"
+        assert saved["card_bank_name"] == "بلوبانک (سامان)"
+
+        # User /me reflects runtime overrides + delegated superadmin role for 777
+        r_me = await client.get("/api/user/me", headers=user_headers)
+        assert r_me.status == 200
+        me_json = await r_me.json()
+        assert me_json["app_name"] == "MediaPulse Pro"
+        assert me_json["is_admin"] is True
+        assert me_json["admin_role"] == "superadmin"
+        assert me_json["wallet"]["card_number"] == "6219861819547695"
+        assert me_json["wallet"]["card_require_phone_verification"] is False
+        assert me_json["wallet"]["stars_rate_toman"] == 2_000
+        assert any(c["coin"] == "TON" for c in me_json["wallet"]["crypto_coins"])
+        assert me_json["system_status"]["platform_maintenance_enabled"] is True
+
+        # Delegated sub-admin can also access /api/admin/settings
+        r_sub = await client.get("/api/admin/settings", headers=user_headers)
+        assert r_sub.status == 200
+
+        # Topic test sends HTML message to ADMIN_CHAT_ID + message_thread_id=2
+        r_topic = await client.post(
+            "/api/admin/settings/test-topic",
+            headers=admin_headers,
+            json={"kind": "topups"},
+        )
+        assert r_topic.status == 200
+        assert fake_bot.send_message.called
+        assert fake_bot.send_message.call_args.kwargs["message_thread_id"] == 2
+
+        # ForApp X-API-Key header works on bank-sms webhook using runtime DB secret
+        async with db_session_factory() as session:
+            topup = await WalletRepository(session).create_topup(777, 120_000)
+            await session.commit()
+            topup_id = topup.id
+
+        r_sms = await client.post(
+            "/api/webhooks/bank-sms",
+            headers={"X-API-Key": "forapp-secret-xyz"},
+            json={"message": "واریز مبلغ 1,200,000 ریال"},
+        )
+        assert r_sms.status == 200
+        sms_json = await r_sms.json()
+        assert sms_json["matched"] is True
+        assert sms_json["topup_id"] == topup_id
+
+        # Prometheus /metrics respects Bearer token
+        r_m_unauth = await client.get("/metrics")
+        assert r_m_unauth.status == 401
+        r_m_ok = await client.get("/metrics", headers={"Authorization": "Bearer prom-secret-99"})
+        assert r_m_ok.status == 200
+        assert "mediapulse_users_total" in await r_m_ok.text()
+
+        # Upload and delete store logo
+        fd = FormData()
+        fd.add_field("file", _png_bytes(), filename="logo.png", content_type="image/png")
+        r_logo = await client.post("/api/admin/settings/upload-logo", headers=admin_headers, data=fd)
+        assert r_logo.status == 200
+        logo_url = (await r_logo.json())["logo_url"]
+        assert logo_url.startswith("/media/uploads/store_logo.png")
+
+        r_del_logo = await client.post("/api/admin/settings/delete-logo", headers=admin_headers)
+        assert r_del_logo.status == 200
+
+    get_settings.cache_clear()
+
+
+
+@pytest.mark.asyncio
+async def test_phase2_sales_promotions_referral_loyalty_and_tutorials(db_session_factory, monkeypatch, tmp_path):
+    from datetime import timedelta
+
+    from bot.db.models import SubscriptionPlan, utcnow
+    from bot.db.repositories.user_repo import UserRepository
+    from bot.services.app_settings_service import update_store_settings
+    from bot.services.loyalty_service import get_user_loyalty_status
+    from bot.services.purchase_service import purchase_subscription
+    from bot.services.referral_service import apply_referral_signup
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    app["uploads_dir"] = tmp_path / "uploads"
+
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
+    buyer_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 888, "first_name": "Buyer"})}
+
+    async with db_session_factory() as session:
+        await UserRepository(session).get_or_create(880, full_name="Inviter")
+        buyer_user = await UserRepository(session).get_or_create(888, full_name="Buyer")
+        await apply_referral_signup(session, buyer_user, 880)
+        plan = SubscriptionPlan(
+            slug="vip_test_flash",
+            name_fa="وی‌آی‌پی تست",
+            name_en="VIP Test",
+            duration_days=30,
+            price_toman=100_000,
+            daily_quota=50,
+            max_file_mb=2000,
+            max_quality="4k",
+            is_active=True,
+        )
+        session.add(plan)
+        await session.commit()
+        plan_id = plan.id
+
+    async with TestClient(TestServer(app)) as client:
+        # 1) Upload and delete tutorial image (converted to WebP)
+        fd = FormData()
+        fd.add_field("file", _png_bytes(), filename="guide.png", content_type="image/png")
+        r_up = await client.post("/api/admin/settings/upload-media", headers=admin_headers, data=fd)
+        assert r_up.status == 200
+        media_url = (await r_up.json())["url"]
+        assert media_url.startswith("/media/uploads/tut_") and media_url.endswith(".webp")
+
+        # 2) Configure Flash Sale, Wallet Happy Hour Bonus, Partner Referral Tiers, Loyalty, Birthday, Tutorials, Proxies
+        future_iso = (utcnow() + timedelta(hours=3)).isoformat()
+        r_cfg = await client.post(
+            "/api/admin/settings",
+            headers=admin_headers,
+            json={
+                "flash_sale_enabled": True,
+                "flash_sale_discount_pct": 20,
+                "flash_sale_min_price_toman": 50_000,
+                "flash_sale_title": "حراج تست",
+                "flash_sale_ends_at": future_iso,
+                "wallet_bonus_enabled": True,
+                "wallet_bonus_percent": 15,
+                "wallet_bonus_min_amount": 50_000,
+                "wallet_bonus_ends_at": future_iso,
+                "referral_enabled": True,
+                "referral_commission_percent": 10,
+                "referral_renew_commission_enabled": False,
+                "referral_partner_tiers_enabled": True,
+                "referral_partner_only_paying": False,
+                "referral_partner_tiers": [
+                    {"min_invites": 1, "percent": 25},
+                ],
+                "loyalty_enabled": False,
+                "birthday": {
+                    "enabled": True,
+                    "bonus_downloads": 7,
+                    "discount_percent": 30,
+                    "wallet_bonus_toman": 10_000,
+                    "require_paid_order": False,
+                    "custom_message": "تولدت مبارک {first_name}! {bonus_downloads} دانلود هدیه",
+                },
+                "tutorial_channel_url": "https://t.me/mediapulse_guides",
+                "visual_tutorials": [
+                    {
+                        "id": "t_1",
+                        "title": "آموزش اول",
+                        "tag": "YouTube",
+                        "description": "گام اول",
+                        "image_url": media_url,
+                        "active": True,
+                    }
+                ],
+                "telegram_proxies": [
+                    {"id": "px1", "title": "آلمان ۱", "url": "https://t.me/proxy?server=1.2.3.4&port=443&secret=ee12", "active": True},
+                    {"id": "px2", "title": "بد", "url": "http://invalid-proxy.example", "active": True},
+                ],
+            },
+        )
+        assert r_cfg.status == 200
+        cfg_json = (await r_cfg.json())["settings"]
+        assert cfg_json["birthday"]["custom_message"].startswith("تولدت مبارک")
+        # Invalid proxy URL was dropped by sanitizer
+        assert len(cfg_json["telegram_proxies"]) == 1
+
+        # 3) Check /api/user/me exposes active flash_sale, wallet_bonus, tutorials, and valid proxy
+        r_me = await client.get("/api/user/me", headers=buyer_headers)
+        assert r_me.status == 200
+        me_data = await r_me.json()
+        assert me_data["flash_sale"]["active"] is True
+        assert me_data["flash_sale"]["discount_pct"] == 20
+        assert me_data["wallet_bonus"]["active"] is True
+        assert me_data["wallet_bonus"]["percent"] == 15
+        assert me_data["tutorial_channel_url"] == "https://t.me/mediapulse_guides"
+        assert len(me_data["visual_tutorials"]) == 1
+        assert len(me_data["telegram_proxies"]) == 1
+
+        # 4) Delete uploaded media cleanly
+        r_del = await client.post("/api/admin/settings/delete-media", headers=admin_headers, json={"url": media_url})
+        assert r_del.status == 200
+
+    # 5) Wallet Happy Hour bonus credits +15% on approved topup, then Flash Sale + Partner Tier + no-renew check
+    async with db_session_factory() as session:
+        wrepo = WalletRepository(session)
+        topup = await wrepo.create_topup(888, 200_000)
+        await wrepo.resolve_topup(topup, approved=True, admin_id=555)
+        await session.commit()
+
+        buyer_wallet = await wrepo.get_wallet(888)
+        assert buyer_wallet.balance == 230_000  # 200k + 15% happy hour bonus
+
+        # First purchase uses 20% flash sale -> 80,000, loyalty disabled -> 0%, inviter gets 25% partner tier = 20,000
+        p1 = await purchase_subscription(session, telegram_id=888, plan_id=plan_id)
+        assert p1.ok is True
+        assert p1.final_amount == 80_000
+        inviter_wallet = await wrepo.get_wallet(880)
+        assert inviter_wallet.balance == 20_000
+
+        # Second purchase (renewal) should NOT award commission because referral_renew_commission_enabled=False
+        p2 = await purchase_subscription(session, telegram_id=888, plan_id=plan_id)
+        assert p2.ok is True
+        inviter_wallet_after = await wrepo.get_wallet(880)
+        assert inviter_wallet_after.balance == 20_000
+
+        # Loyalty disabled check + re-enabled check with custom tiers
+        loy_off = await get_user_loyalty_status(session, 888)
+        assert loy_off["enabled"] is False
+        assert loy_off["discount_percent"] == 0
+
+        await update_store_settings(
+            session,
+            {
+                "loyalty_enabled": True,
+                "loyalty_tiers": [
+                    {"id": "bronze", "min_points": 0, "discount_percent": 12},
+                ],
+            },
+        )
+        loy_custom = await get_user_loyalty_status(session, 888)
+        assert loy_custom["enabled"] is True
+        assert loy_custom["discount_percent"] == 12
+        await session.commit()
+
+    get_settings.cache_clear()

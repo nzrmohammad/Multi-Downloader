@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.config import get_settings
-from bot.db.models import Coupon, SubscriptionPlan, utcnow
+from bot.db.models import Coupon, Order, SubscriptionPlan, utcnow
 from bot.db.repositories.subscription_repo import SubscriptionRepository
 from bot.db.repositories.user_repo import UserRepository
 from bot.db.repositories.wallet_repo import WalletRepository
+from bot.services.app_settings_service import get_active_flash_sale, get_store_settings
+from bot.services.referral_service import resolve_inviter_commission_percent
 
 
 @dataclass(slots=True)
@@ -72,15 +73,24 @@ async def purchase_subscription(
     if plan.max_purchases is not None and plan.purchases_count >= plan.max_purchases:
         return PurchaseResult(ok=False, message="ظرفیت فروش این بسته محدود به اتمام رسیده است.")
 
+    store = await get_store_settings(session)
+    flash = get_active_flash_sale(store)
+    effective_base_price = plan.price_toman
     discount = 0
+    if flash["active"] and plan.price_toman > 0 and plan.price_toman >= int(flash["min_price_toman"]):
+        flash_disc = (plan.price_toman * int(flash["discount_pct"])) // 100
+        discount = min(plan.price_toman, max(0, flash_disc))
+        effective_base_price = max(0, plan.price_toman - discount)
+
     applied_coupon: Coupon | None = None
     if coupon_code and coupon_code.strip():
         applied_coupon = await sub_repo.get_coupon(coupon_code)
         if applied_coupon is None:
             return PurchaseResult(ok=False, message="کد تخفیف معتبر نیست.")
-        discount, err = compute_coupon_discount(plan.price_toman, applied_coupon, telegram_id=telegram_id)
+        cp_disc, err = compute_coupon_discount(effective_base_price, applied_coupon, telegram_id=telegram_id)
         if err:
             return PurchaseResult(ok=False, message=err)
+        discount = min(plan.price_toman, discount + cp_disc)
 
     from bot.services.loyalty_service import get_user_loyalty_status
 
@@ -138,6 +148,17 @@ async def purchase_subscription(
                 new_balance=wallet.balance,
             )
 
+    prior_paid_count = int(
+        (
+            await session.execute(
+                select(func.count(Order.id)).where(
+                    Order.user_telegram_id == telegram_id,
+                    Order.amount > 0,
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
     sub = await sub_repo.activate_plan(telegram_id, plan)
     order = await sub_repo.create_order(
         telegram_id=telegram_id,
@@ -147,19 +168,25 @@ async def purchase_subscription(
         coupon_code=applied_coupon.code if applied_coupon else None,
     )
 
-    # Referral commission (configured % to inviter)
-    comm_pct = max(0, min(100, int(get_settings().REFERRAL_COMMISSION_PERCENT)))
+    # Referral commission (tier-aware & renewal-aware)
     user = await user_repo.get_by_telegram_id(telegram_id)
-    if user and user.referred_by_id and final_amount > 0 and comm_pct > 0:
-        commission = (final_amount * comm_pct) // 100
-        if commission > 0:
-            await wallet_repo.adjust_balance(
-                user.referred_by_id,
-                commission,
-                kind="referral",
-                reference=f"order:{order.id}",
-                note=f"پورسانت معرفی کاربر {telegram_id}",
-            )
+    if user and user.referred_by_id and final_amount > 0:
+        comm_pct = await resolve_inviter_commission_percent(
+            session,
+            user.referred_by_id,
+            store,
+            is_renewal=prior_paid_count > 0,
+        )
+        if comm_pct > 0:
+            commission = (final_amount * comm_pct) // 100
+            if commission > 0:
+                await wallet_repo.adjust_balance(
+                    user.referred_by_id,
+                    commission,
+                    kind="referral",
+                    reference=f"order:{order.id}",
+                    note=f"پورسانت معرفی کاربر {telegram_id}",
+                )
 
     await session.flush()
     return PurchaseResult(

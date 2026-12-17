@@ -68,11 +68,11 @@ async def set_happy_hour_config(
     return norm
 
 
-def is_happy_hour_active(cfg: dict[str, Any], *, now: datetime | None = None) -> bool:
+def is_happy_hour_active(cfg: dict[str, Any], *, now: datetime | None = None, tz_name: str | None = None) -> bool:
     """Return True if local hour falls inside the configured Happy Hour window."""
     if not cfg.get("enabled"):
         return False
-    tz = ZoneInfo(get_settings().TIMEZONE or "Asia/Tehran")
+    tz = ZoneInfo(tz_name or get_settings().TIMEZONE or "Asia/Tehran")
     local_dt = now.astimezone(tz) if now is not None else datetime.now(tz)
     h = local_dt.hour
     start_h = int(cfg.get("start_hour", 2)) % 24
@@ -131,14 +131,17 @@ async def resolve_entitlements(
     *,
     now: datetime | None = None,
 ) -> EffectiveEntitlements:
+    from bot.services.app_settings_service import get_store_settings
+
     settings = get_settings()
+    store = await get_store_settings(session)
     sub_repo = SubscriptionRepository(session)
     dl_repo = DownloadRepository(session)
     user = await UserRepository(session).get_by_telegram_id(telegram_id)
     bonus = user.bonus_daily_downloads if user else 0
     extra_bal = user.extra_quota_balance if user else 0
 
-    used_today = await dl_repo.count_today_usage(telegram_id, settings.TIMEZONE)
+    used_today = await dl_repo.count_today_usage(telegram_id, store.timezone)
     active = await sub_repo.get_active_subscription(telegram_id)
     is_team_member = False
     if active is None:
@@ -152,11 +155,11 @@ async def resolve_entitlements(
                 is_team_member = True
 
     hh_cfg = await get_happy_hour_config(session)
-    hh_active = is_happy_hour_active(hh_cfg, now=now)
+    hh_active = is_happy_hour_active(hh_cfg, now=now, tz_name=store.timezone)
     hh_mode = str(hh_cfg.get("mode") or "free") if hh_active else ""
 
     if active is None:
-        daily = settings.FREE_DAILY_QUOTA + bonus
+        daily = store.free_daily_quota + bonus
         if hh_active:
             daily = 0 if hh_mode == "free" else (daily * 2)
         return EffectiveEntitlements(
@@ -165,8 +168,8 @@ async def resolve_entitlements(
             daily_quota=daily,
             used_today=used_today,
             extra_quota_balance=extra_bal,
-            max_file_mb=settings.FREE_MAX_FILE_MB,
-            max_quality=settings.FREE_MAX_QUALITY,
+            max_file_mb=store.free_max_file_mb,
+            max_quality=store.free_max_quality,
             allow_playlist=False,
             allow_format_convert=True,
             allow_private_ig=False,

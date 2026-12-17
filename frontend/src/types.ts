@@ -72,9 +72,15 @@ export interface LedgerItem {
 
 export interface WalletInfo {
   balance: number;
+  card_enabled?: boolean;
   card_number: string;
   card_holder: string;
   bank_name: string | null;
+  card_graphical_view_enabled?: boolean;
+  card_template?: string;
+  card_blubank_color?: string;
+  card_require_phone_verification?: boolean;
+  card_manual_receipt_enabled?: boolean;
   min_topup: number;
   max_topup: number;
   stars_enabled?: boolean;
@@ -162,9 +168,12 @@ export interface ReferralSummary {
   telegram_id: number;
   invite_link: string;
   invited_count: number;
+  paying_invited_count?: number;
   commission_earned_toman: number;
   bonus_downloads_per_invite: number;
   commission_percent: number;
+  partner_tier_label?: string | null;
+  referral_enabled?: boolean;
   milestones?: { target: number; bonus_downloads: number; reached: boolean; claimed: boolean }[];
 }
 
@@ -192,6 +201,7 @@ export interface ReferralLeaderboardItem {
 }
 
 export interface LoyaltyInfo {
+  enabled?: boolean;
   tier: string;
   label_fa: string;
   label_en: string;
@@ -199,6 +209,37 @@ export interface LoyaltyInfo {
   points: number;
   downloads_count: number;
   next_target_points: number | null;
+}
+
+export interface FlashSaleBanner {
+  active: boolean;
+  discount_pct: number;
+  min_price_toman: number;
+  title: string;
+  ends_at: string;
+}
+
+export interface WalletBonusBanner {
+  active: boolean;
+  percent: number;
+  min_amount: number;
+  ends_at: string;
+}
+
+export interface VisualTutorialItem {
+  id: string;
+  title: string;
+  tag: string;
+  description: string;
+  image_url: string;
+  active: boolean;
+}
+
+export interface TelegramProxyItem {
+  id: string;
+  title: string;
+  url: string;
+  active: boolean;
 }
 
 export interface TeamMemberItem {
@@ -264,8 +305,14 @@ export interface WheelStatusPayload {
 export interface MePayload {
   ok: boolean;
   app_name: string;
+  store_logo_url?: string;
+  invoice_company_name?: string;
+  support_contact?: string;
+  support_direct_enabled?: boolean;
+  history_page_size?: number;
   bot_username?: string;
   is_admin: boolean;
+  admin_role?: "superadmin" | "finance" | "support" | null;
   adult_enabled?: boolean;
   user: UserInfo;
   entitlements: Entitlements;
@@ -278,6 +325,11 @@ export interface MePayload {
   loyalty?: LoyaltyInfo;
   streak?: StreakInfo;
   birthday?: BirthdayInfo;
+  flash_sale?: FlashSaleBanner;
+  wallet_bonus?: WalletBonusBanner;
+  tutorial_channel_url?: string;
+  visual_tutorials?: VisualTutorialItem[];
+  telegram_proxies?: TelegramProxyItem[];
   team_members?: TeamMemberItem[];
   system_status?: {
     maintenance_mode: boolean;
@@ -287,6 +339,9 @@ export interface MePayload {
     invite_only: boolean;
     invite_authorized: boolean;
     vip_only_mode: boolean;
+    platform_maintenance_enabled?: boolean;
+    platform_maintenance_targets?: string[];
+    platform_maintenance_message?: string;
   };
 }
 
@@ -652,4 +707,126 @@ export interface UserGiftItem {
   note: string;
   share_url: string;
   created_at: string;
+}
+
+export type AdminRoleId = "superadmin" | "finance" | "support";
+
+export interface PartnerTierConfig {
+  min_invites: number;
+  percent: number;
+}
+
+export interface LoyaltyTierConfig {
+  id: string;
+  label_fa: string;
+  label_en: string;
+  min_points: number;
+  discount_percent: number;
+}
+
+export interface AdminBirthdayConfig {
+  enabled: boolean;
+  bonus_downloads: number;
+  discount_percent: number;
+  wallet_bonus_toman: number;
+  require_paid_order: boolean;
+  custom_message: string;
+}
+
+export interface AdminStoreSettings {
+  app_name: string;
+  invoice_company_name: string;
+  store_logo_url: string;
+  timezone: string;
+  history_page_size: number;
+  support_direct_enabled: boolean;
+  support_contact: string;
+  join_gate_enabled: boolean;
+  join_gate_channel: string;
+  free_daily_quota: number;
+  free_max_quality: string;
+  free_max_file_mb: number;
+  group_mode_enabled: boolean;
+  adult_enabled: boolean;
+  topic_topups: number | null;
+  topic_orders: number | null;
+  topic_support: number | null;
+  topic_alerts: number | null;
+  topic_backups: number | null;
+  topic_reports: number | null;
+  topic_crypto: number | null;
+  topic_errors: number | null;
+  topic_sms_logs: number | null;
+  archive_channel_id: number;
+  archive_topic_id: number | null;
+  auto_clean_reports: boolean;
+  secondary_backup_channel: string;
+  backup_keep_count: number;
+  platform_maintenance_enabled: boolean;
+  platform_maintenance_targets: string[];
+  platform_maintenance_message: string;
+  admin_roles: Record<string, AdminRoleId>;
+  immutable_admin_ids?: number[];
+  metrics_token: string;
+  card_enabled: boolean;
+  card_holder: string;
+  card_number: string;
+  card_bank_name?: string | null;
+  card_graphical_view_enabled: boolean;
+  card_template: "blubank" | "classic" | "minimal";
+  card_blubank_color: string;
+  topup_min_amount: number;
+  topup_max_amount: number;
+  card_require_phone_verification: boolean;
+  card_phone_iran_only: boolean;
+  card_auto_enabled: boolean;
+  card_manual_receipt_enabled: boolean;
+  sms_forwarder_app: "forapp" | "sms_forwarder" | "auto";
+  sms_webhook_secret: string;
+  stars_enabled: boolean;
+  stars_rate_toman: number;
+  crypto_enabled: boolean;
+  ton_enabled: boolean;
+  ton_wallet_address: string;
+  ton_rate_toman: number;
+  trx_enabled: boolean;
+  trx_wallet_address: string;
+  trx_rate_toman: number;
+  usdt_rate_toman: number;
+  crypto_auto_rate_sync_enabled: boolean;
+  crypto_auto_rate_max_delta_pct: number;
+  // Phase 2 — Sales & Growth
+  referral_enabled: boolean;
+  referral_bonus_downloads: number;
+  referral_commission_percent: number;
+  referral_renew_commission_enabled: boolean;
+  referral_partner_tiers_enabled: boolean;
+  referral_partner_only_paying: boolean;
+  referral_partner_tiers: PartnerTierConfig[];
+  loyalty_enabled: boolean;
+  loyalty_tiers: LoyaltyTierConfig[];
+  flash_sale_enabled: boolean;
+  flash_sale_discount_pct: number;
+  flash_sale_min_price_toman: number;
+  flash_sale_title: string;
+  flash_sale_ends_at: string;
+  wallet_bonus_enabled: boolean;
+  wallet_bonus_percent: number;
+  wallet_bonus_min_amount: number;
+  wallet_bonus_ends_at: string;
+  birthday?: AdminBirthdayConfig;
+  default_birthday_template?: string;
+  // Phase 2 — App & Tutorials
+  tutorial_channel_url: string;
+  visual_tutorials: VisualTutorialItem[];
+  telegram_proxies: TelegramProxyItem[];
+}
+
+export interface CryptoLiveRatesPayload {
+  ok: boolean;
+  usdt: { price: number | null; source: string };
+  ton: { price: number | null; source: string };
+  trx: { price: number | null; source: string };
+  suggested_stars_toman: number | null;
+  error?: string;
 }

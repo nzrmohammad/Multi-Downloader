@@ -38,6 +38,12 @@ from bot.services.addons_and_reseller import (
 )
 from bot.services.admin_notifier import notify_admin_topic
 from bot.services.age_gate import verify_jalali_age_18_plus
+from bot.services.app_settings_service import (
+    get_active_flash_sale,
+    get_active_wallet_bonus,
+    get_store_settings,
+    resolve_admin_role,
+)
 from bot.services.bank_bins import lookup_bank_name
 from bot.services.birthday_service import (
     claim_birthday_gift,
@@ -55,7 +61,7 @@ from bot.services.cloud_export_service import (
     sync_file_to_cloud_url,
     verify_export_token,
 )
-from bot.services.crypto_gateway import create_crypto_invoice, get_enabled_crypto_coins
+from bot.services.crypto_gateway import create_crypto_invoice, get_enabled_crypto_coins_async
 from bot.services.download_orchestrator import (
     format_download_error,
     run_with_resilience,
@@ -198,10 +204,13 @@ async def handle_me(request: web.Request) -> web.Response:
 
         streak_res = await record_daily_activity(session, user, bot=bot)
         streak_info = streak_res["streak"]
+        store = await get_store_settings(session)
         ent = await resolve_entitlements(session, tg_id)
         wallet = await wallet_repo.get_wallet(tg_id)
-        ledger = await wallet_repo.list_ledger(tg_id, limit=10)
+        ledger = await wallet_repo.list_ledger(tg_id, limit=store.history_page_size)
         reseller_keys = await list_reseller_keys(session, tg_id)
+        crypto_coins = await get_enabled_crypto_coins_async(session)
+        admin_role = resolve_admin_role(tg_id, env_admin_ids=settings.ADMIN_IDS, delegated_roles=store.admin_roles)
 
         bot_uname = await _resolve_bot_username(bot)
         ref_summary = await get_referral_summary(session, tg_id, bot_uname)
@@ -267,7 +276,7 @@ async def handle_me(request: web.Request) -> web.Response:
                 "providers": get_registry().describe_all(
                     providers_db,
                     health_map=health_db,
-                    include_adult=settings.ADULT_ENABLED,
+                    include_adult=store.adult_enabled,
                 ),
             }
             if cache is not None:
@@ -278,10 +287,16 @@ async def handle_me(request: web.Request) -> web.Response:
     return web.json_response(
         {
             "ok": True,
-            "app_name": settings.APP_NAME,
+            "app_name": store.app_name,
+            "store_logo_url": store.store_logo_url,
+            "invoice_company_name": store.invoice_company_name,
+            "support_contact": store.support_contact,
+            "support_direct_enabled": store.support_direct_enabled,
+            "history_page_size": store.history_page_size,
             "bot_username": bot_uname,
-            "is_admin": tg_id in settings.ADMIN_IDS,
-            "adult_enabled": settings.ADULT_ENABLED,
+            "is_admin": admin_role is not None,
+            "admin_role": admin_role,
+            "adult_enabled": store.adult_enabled,
             "user": {
                 "telegram_id": user.telegram_id,
                 "username": user.username,
@@ -316,14 +331,20 @@ async def handle_me(request: web.Request) -> web.Response:
             },
             "wallet": {
                 "balance": wallet.balance,
-                "card_number": settings.CARD_NUMBER,
-                "card_holder": settings.CARD_HOLDER,
-                "bank_name": lookup_bank_name(settings.CARD_NUMBER, user.language),
-                "min_topup": settings.TOPUP_MIN_AMOUNT,
-                "max_topup": settings.TOPUP_MAX_AMOUNT,
-                "stars_enabled": settings.STARS_ENABLED,
-                "stars_rate_toman": settings.STARS_RATE_TOMAN,
-                "crypto_coins": get_enabled_crypto_coins(),
+                "card_enabled": store.card_enabled,
+                "card_number": store.card_number,
+                "card_holder": store.card_holder,
+                "bank_name": lookup_bank_name(store.card_number, user.language),
+                "card_graphical_view_enabled": store.card_graphical_view_enabled,
+                "card_template": store.card_template,
+                "card_blubank_color": store.card_blubank_color,
+                "card_require_phone_verification": store.card_require_phone_verification,
+                "card_manual_receipt_enabled": store.card_manual_receipt_enabled,
+                "min_topup": store.topup_min_amount,
+                "max_topup": store.topup_max_amount,
+                "stars_enabled": store.stars_enabled,
+                "stars_rate_toman": store.stars_rate_toman,
+                "crypto_coins": crypto_coins,
                 "ledger": [
                     {
                         "id": entry.id,
@@ -340,6 +361,11 @@ async def handle_me(request: web.Request) -> web.Response:
             "loyalty": loyalty_info,
             "streak": streak_info,
             "birthday": birthday_info,
+            "flash_sale": get_active_flash_sale(store),
+            "wallet_bonus": get_active_wallet_bonus(store),
+            "tutorial_channel_url": store.tutorial_channel_url,
+            "visual_tutorials": store.visual_tutorials,
+            "telegram_proxies": store.telegram_proxies,
             "system_status": {
                 "maintenance_mode": bool(access_policy.get("maintenance_mode")),
                 "maintenance_message": str(access_policy.get("maintenance_message") or ""),
@@ -348,6 +374,9 @@ async def handle_me(request: web.Request) -> web.Response:
                 "invite_only": bool(access_policy.get("invite_only")),
                 "invite_authorized": bool(invite_authorized),
                 "vip_only_mode": bool(access_policy.get("vip_only_mode")),
+                "platform_maintenance_enabled": store.platform_maintenance_enabled,
+                "platform_maintenance_targets": store.platform_maintenance_targets,
+                "platform_maintenance_message": store.platform_maintenance_message,
             },
             "team_members": team_members,
             "plans": catalog["plans"],
@@ -1406,24 +1435,32 @@ async def handle_buy_plan(request: web.Request) -> web.Response:
 async def handle_create_topup(request: web.Request) -> web.Response:
     tg_user = require_user(request)
     tg_id = int(tg_user["id"])
-    settings = get_settings()
     body = await request.json()
     amount = int(body.get("amount") or 0)
     tracking_code = str(body.get("tracking_code") or "").strip()[:64]
     card_last4 = str(body.get("card_last4") or "").strip()[:4] or None
 
-    if amount < settings.TOPUP_MIN_AMOUNT or amount > settings.TOPUP_MAX_AMOUNT:
-        return web.json_response({"ok": False, "error": "مبلغ خارج از بازه مجاز است."}, status=400)
-
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
+        store = await get_store_settings(session)
+        if not store.card_enabled or not store.card_manual_receipt_enabled:
+            return web.json_response({"ok": False, "error": "درگاه کارت‌به‌کارت در حال حاضر غیرفعال است."}, status=403)
+        if amount < store.topup_min_amount or (store.topup_max_amount > 0 and amount > store.topup_max_amount):
+            return web.json_response({"ok": False, "error": "مبلغ خارج از بازه مجاز است."}, status=400)
         user = await UserRepository(session).get_or_create(tg_id)
-        if not user.phone_number:
+        if store.card_require_phone_verification and not user.phone_number:
             return web.json_response(
                 {"ok": False, "error": "ابتدا شماره تماس خود را در ربات تأیید کنید.", "needs_phone": True},
                 status=403,
             )
+        if store.card_require_phone_verification and store.card_phone_iran_only and user.phone_number:
+            digits = "".join(ch for ch in user.phone_number if ch.isdigit())
+            if not (digits.startswith("98") or digits.startswith("09")):
+                return web.json_response(
+                    {"ok": False, "error": "شارژ کارت‌به‌کارت فقط برای شماره‌های ایران (+98) مجاز است."},
+                    status=403,
+                )
         wallet_repo = WalletRepository(session)
         if await wallet_repo.count_pending_topups(tg_id) >= 3:
             return web.json_response({"ok": False, "error": "حداکثر ۳ فیش در انتظار مجاز است."}, status=400)
@@ -1486,14 +1523,22 @@ async def handle_wallet_transfer(request: web.Request) -> web.Response:
 async def handle_stars_invoice(request: web.Request) -> web.Response:
     tg_user = require_user(request)
     tg_id = int(tg_user["id"])
-    settings = get_settings()
-    if not settings.STARS_ENABLED or settings.STARS_RATE_TOMAN <= 0:
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        store = await get_store_settings(session)
+    if not store.stars_enabled or store.stars_rate_toman <= 0:
         return web.json_response({"ok": False, "error": "Telegram Stars غیرفعال است."}, status=403)
     body = await request.json()
     stars = max(1, min(100_000, int(body.get("stars") or 50)))
     bot = request.app["bot"]
-    url = await create_stars_invoice_link(bot, tg_id, stars)
-    return web.json_response({"ok": True, "invoice_url": url, "toman_credit": stars * settings.STARS_RATE_TOMAN})
+    url = await create_stars_invoice_link(
+        bot,
+        tg_id,
+        stars,
+        stars_rate_toman=store.stars_rate_toman,
+        app_name=store.app_name,
+    )
+    return web.json_response({"ok": True, "invoice_url": url, "toman_credit": stars * store.stars_rate_toman})
 
 
 async def handle_crypto_invoice(request: web.Request) -> web.Response:
@@ -1792,17 +1837,19 @@ async def handle_create_ticket(request: web.Request) -> web.Response:
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
+        store = await get_store_settings(session)
         tk = await create_support_ticket(session, tg_id, subject, message)
         await session.commit()
 
-    await notify_admin_topic(
-        bot,
-        "ADMIN_TOPIC_SUPPORT",
-        f"🎫 <b>تیکت پشتیبانی جدید #{tk.id}</b>\n"
-        f"👤 کاربر: <code>{tg_id}</code>\n"
-        f"📌 موضوع: <b>{subject}</b>\n"
-        f"💬 پیام: {message[:500]}",
-    )
+    if store.support_direct_enabled:
+        await notify_admin_topic(
+            bot,
+            "ADMIN_TOPIC_SUPPORT",
+            f"🎫 <b>تیکت پشتیبانی جدید #{tk.id}</b>\n"
+            f"👤 کاربر: <code>{tg_id}</code>\n"
+            f"📌 موضوع: <b>{subject}</b>\n"
+            f"💬 پیام: {message[:500]}",
+        )
     return web.json_response({"ok": True, "ticket_id": tk.id})
 
 

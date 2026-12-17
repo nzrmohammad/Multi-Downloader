@@ -20,12 +20,20 @@ from bot.services.bank_sms_parser import normalize_digits
 logger = logging.getLogger(__name__)
 
 BIRTHDAY_CONFIG_KEY = "birthday_reward_config"
+DEFAULT_BIRTHDAY_TEMPLATE = (
+    "🎂 <b>زادروزتان فرخنده و مبارک باد!</b> 🎉\n\n"
+    "{first_name} عزیز، سالروز تولدتان را صمیمانه تبریک می‌گوییم! 🌸\n\n"
+    "🎁 هدیه تولد شما: +{bonus_downloads} دانلود رایگان، {wallet_bonus} تومان شارژ هدیه "
+    "و کد تخفیف {discount_pct}%:\n<code>{coupon_code}</code>\n\n"
+    "با آرزوی بهترین لحظه‌ها و دانلودهای پرسرعت 💫"
+)
 DEFAULT_BIRTHDAY_CONFIG: dict[str, Any] = {
     "enabled": True,
     "bonus_downloads": 10,
     "discount_percent": 25,
     "wallet_bonus_toman": 15_000,
     "require_paid_order": False,
+    "custom_message": "",
 }
 
 
@@ -127,6 +135,7 @@ async def set_birthday_reward_config(
     discount_percent: int | None = None,
     wallet_bonus_toman: int | None = None,
     require_paid_order: bool | None = None,
+    custom_message: str | None = None,
 ) -> dict[str, Any]:
     cfg = await get_birthday_reward_config(session)
     if enabled is not None:
@@ -139,6 +148,8 @@ async def set_birthday_reward_config(
         cfg["wallet_bonus_toman"] = max(0, min(5_000_000, int(wallet_bonus_toman)))
     if require_paid_order is not None:
         cfg["require_paid_order"] = bool(require_paid_order)
+    if custom_message is not None:
+        cfg["custom_message"] = str(custom_message).strip()[:1200]
 
     row = (await session.execute(select(AppSetting).where(AppSetting.key == BIRTHDAY_CONFIG_KEY))).scalar_one_or_none()
     if row is None:
@@ -251,22 +262,38 @@ async def claim_birthday_gift(
     await session.flush()
 
     if bot is not None:
-        gift_lines = []
-        if bonus_dl > 0:
-            gift_lines.append(f"⚡ <b>+{bonus_dl} دانلود هدیه</b> به سهمیه شما اضافه شد")
-        if wallet_gift > 0:
-            gift_lines.append(f"💰 <b>{wallet_gift:,} تومان شارژ هدیه</b> به کیف پول شما واریز شد")
-        if coupon_code:
-            gift_lines.append(
-                f"🎟 <b>کد تخفیف اختصاصی {discount_pct}% (اعتبار ۷ روز):</b>\n<code>{coupon_code}</code>"
+        custom_tpl = str(cfg.get("custom_message") or "").strip()
+        if custom_tpl:
+            class _SafeFmt(dict):
+                def __missing__(self, key: str) -> str:
+                    return ""
+
+            msg = custom_tpl.format_map(
+                _SafeFmt(
+                    first_name=user.full_name or "دوست عزیز",
+                    bonus_downloads=bonus_dl,
+                    discount_pct=discount_pct,
+                    coupon_code=coupon_code or "—",
+                    wallet_bonus=f"{wallet_gift:,}",
+                )
             )
-        body = "\n".join(gift_lines) if gift_lines else "🎁 یک پکیج هدیه تولد برایتان فعال شد!"
-        msg = (
-            "🎂 <b>زادروزتان فرخنده و مبارک باد!</b> 🎉\n\n"
-            f"{user.full_name or 'دوست عزیز'}، سالروز تولدتان را صمیمانه تبریک می‌گوییم! 🌸\n\n"
-            f"{body}\n\n"
-            "با آرزوی بهترین لحظه‌ها و دانلودهای پرسرعت 💫"
-        )
+        else:
+            gift_lines = []
+            if bonus_dl > 0:
+                gift_lines.append(f"⚡ <b>+{bonus_dl} دانلود هدیه</b> به سهمیه شما اضافه شد")
+            if wallet_gift > 0:
+                gift_lines.append(f"💰 <b>{wallet_gift:,} تومان شارژ هدیه</b> به کیف پول شما واریز شد")
+            if coupon_code:
+                gift_lines.append(
+                    f"🎟 <b>کد تخفیف اختصاصی {discount_pct}% (اعتبار ۷ روز):</b>\n<code>{coupon_code}</code>"
+                )
+            body = "\n".join(gift_lines) if gift_lines else "🎁 یک پکیج هدیه تولد برایتان فعال شد!"
+            msg = (
+                "🎂 <b>زادروزتان فرخنده و مبارک باد!</b> 🎉\n\n"
+                f"{user.full_name or 'دوست عزیز'}، سالروز تولدتان را صمیمانه تبریک می‌گوییم! 🌸\n\n"
+                f"{body}\n\n"
+                "با آرزوی بهترین لحظه‌ها و دانلودهای پرسرعت 💫"
+            )
         try:
             await bot.send_message(user.telegram_id, msg, parse_mode="HTML")
         except Exception as exc:

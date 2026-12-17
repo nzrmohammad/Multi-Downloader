@@ -7,10 +7,10 @@ from aiogram import Bot
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.config import get_settings
-from bot.db.models import GiftCode, GiftRedemption, User, WalletLedger, utcnow
+from bot.db.models import GiftCode, GiftRedemption, Order, User, WalletLedger, utcnow
 from bot.db.repositories.subscription_repo import SubscriptionRepository
 from bot.db.repositories.user_repo import UserRepository
+from bot.services.app_settings_service import StoreSettings, get_store_settings
 
 REFERRAL_MILESTONES: tuple[tuple[int, int], ...] = (
     (5, 10),
@@ -67,6 +67,48 @@ async def check_and_award_referral_milestones(
     return total_awarded
 
 
+async def count_partner_referrals(
+    session: AsyncSession,
+    inviter_id: int,
+    *,
+    only_paying: bool = True,
+) -> int:
+    if not only_paying:
+        return await _count_invited(session, inviter_id)
+    stmt = (
+        select(func.count(func.distinct(Order.user_telegram_id)))
+        .join(User, User.telegram_id == Order.user_telegram_id)
+        .where(User.referred_by_id == inviter_id, Order.amount > 0)
+    )
+    return int((await session.execute(stmt)).scalar_one() or 0)
+
+
+async def resolve_inviter_commission_percent(
+    session: AsyncSession,
+    inviter_id: int,
+    store: StoreSettings | None = None,
+    *,
+    is_renewal: bool = False,
+) -> int:
+    """Resolve effective referral commission % considering renew toggle and 4-tier partner rules."""
+    cfg = store or await get_store_settings(session)
+    if not cfg.referral_enabled:
+        return 0
+    if is_renewal and not cfg.referral_renew_commission_enabled:
+        return 0
+    pct = max(0, min(50, int(cfg.referral_commission_percent)))
+    if cfg.referral_partner_tiers_enabled and cfg.referral_partner_tiers:
+        cnt = await count_partner_referrals(
+            session,
+            inviter_id,
+            only_paying=cfg.referral_partner_only_paying,
+        )
+        for tier in sorted(cfg.referral_partner_tiers, key=lambda x: int(x.get("min_invites", 0))):
+            if cnt >= int(tier.get("min_invites", 0)):
+                pct = max(pct, min(50, int(tier.get("percent", 0))))
+    return pct
+
+
 async def apply_referral_signup(
     session: AsyncSession,
     new_user: User,
@@ -76,14 +118,16 @@ async def apply_referral_signup(
     """Link new user to inviter by Telegram ID and award signup + milestone rewards."""
     if new_user.referred_by_id is not None or inviter_id == new_user.telegram_id:
         return False
+    store = await get_store_settings(session)
+    if not store.referral_enabled:
+        return False
     user_repo = UserRepository(session)
     inviter = await user_repo.get_by_telegram_id(inviter_id)
     if inviter is None or inviter.is_banned:
         return False
 
-    settings = get_settings()
     new_user.referred_by_id = inviter.telegram_id
-    bonus = max(0, settings.REFERRAL_SIGNUP_BONUS_DOWNLOADS)
+    bonus = max(0, store.referral_bonus_downloads)
     if bonus > 0:
         inviter.extra_quota_balance += bonus
     await session.flush()
@@ -111,8 +155,9 @@ async def get_referral_summary(
     telegram_id: int,
     bot_username: str = "",
 ) -> dict:
-    settings = get_settings()
+    store = await get_store_settings(session)
     invited_count = await _count_invited(session, telegram_id)
+    eff_comm_pct = await resolve_inviter_commission_percent(session, telegram_id, store, is_renewal=False)
     commission_earned = int(
         (
             await session.execute(
@@ -138,11 +183,14 @@ async def get_referral_summary(
     uname = bot_username.lstrip("@") or "YourBot"
     return {
         "telegram_id": telegram_id,
+        "referral_enabled": store.referral_enabled,
         "invite_link": f"https://t.me/{uname}?start=ref_{telegram_id}",
         "invited_count": invited_count,
         "commission_earned_toman": commission_earned,
-        "bonus_downloads_per_invite": settings.REFERRAL_SIGNUP_BONUS_DOWNLOADS,
-        "commission_percent": settings.REFERRAL_COMMISSION_PERCENT,
+        "bonus_downloads_per_invite": store.referral_bonus_downloads,
+        "commission_percent": eff_comm_pct,
+        "partner_tiers_enabled": store.referral_partner_tiers_enabled,
+        "partner_tiers": store.referral_partner_tiers if store.referral_partner_tiers_enabled else [],
         "milestones": milestones,
     }
 

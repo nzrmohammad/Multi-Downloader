@@ -1,7 +1,7 @@
 """Subscription plans, orders, coupons, and active user subscriptions."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -91,7 +91,8 @@ class SubscriptionRepository:
         current = await self.get_active_subscription(telegram_id)
         if current and current[0].plan_id == plan.id:
             sub = current[0]
-            base_time = max(sub.expires_at, now)
+            sub_exp = sub.expires_at.replace(tzinfo=timezone.utc) if sub.expires_at.tzinfo is None else sub.expires_at
+            base_time = max(sub_exp, now)
             sub.expires_at = base_time + timedelta(days=plan.duration_days)
             sub.reminded_before_expiry = False
         else:

@@ -108,6 +108,11 @@ async def get_unjoined_channels(
 
     targets: list[dict] = []
     req = settings.REQUIRED_CHANNEL.strip()
+    if session is not None:
+        from bot.services.app_settings_service import get_store_settings
+
+        store = await get_store_settings(session)
+        req = store.join_gate_channel.strip() if store.join_gate_enabled else ""
     if req:
         targets.append(
             {

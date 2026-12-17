@@ -835,6 +835,13 @@ body {
     align-items: center;
   }
 
+  .nav-grid-6 {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.1rem;
+    align-items: center;
+  }
+
   .shop-ribbon-left,
   .shop-ribbon-right,
   .shop-ribbon-bottom-left {
@@ -1248,6 +1255,30 @@ html.light .ambient-orb {
 }
 .wallet-tint-crimson {
   background: linear-gradient(135deg, #881337 0%, #e11d48 52%, #f43f5e 100%);
+}
+.wallet-tint-blue {
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 52%, #38bdf8 100%);
+}
+.wallet-tint-green {
+  background: linear-gradient(135deg, #065f46 0%, #10b981 52%, #34d399 100%);
+}
+.wallet-tint-red {
+  background: linear-gradient(135deg, #7f1d1d 0%, #dc2626 52%, #fb7185 100%);
+}
+.wallet-tint-yellow {
+  background: linear-gradient(135deg, #713f12 0%, #ca8a04 52%, #facc15 100%);
+}
+.wallet-tint-purple {
+  background: linear-gradient(135deg, #4c1d95 0%, #7c3aed 52%, #a855f7 100%);
+}
+.wallet-tint-rose {
+  background: linear-gradient(135deg, #831843 0%, #db2777 52%, #f472b6 100%);
+}
+.wallet-tint-magenta {
+  background: linear-gradient(135deg, #701a75 0%, #c026d3 52%, #e879f9 100%);
+}
+.wallet-tint-black {
+  background: linear-gradient(135deg, #09090b 0%, #18181b 52%, #27272a 100%);
 }
 
 .happy-hour-banner {

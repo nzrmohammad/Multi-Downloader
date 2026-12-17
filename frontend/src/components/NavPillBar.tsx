@@ -17,9 +17,10 @@ interface Props<T extends string> {
 }
 
 export function NavPillBar<T extends string>({ items, active, onSelect, iconSize = 18 }: Props<T>) {
+  const gridClass = items.length >= 6 ? "nav-grid-6" : "nav-grid-5";
   return (
     <nav class="app-bottom-nav fixed bottom-3 inset-x-3 z-40 max-w-lg mx-auto ios-glass-pill px-2 py-1.5">
-      <div class="nav-grid-5">
+      <div class={gridClass}>
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = active === item.id;

@@ -2,12 +2,18 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
+import secrets
+import time
 from datetime import timedelta
 from html import escape
+from io import BytesIO
+from pathlib import Path
 
 from aiohttp import web
 from sqlalchemy import select
 
+from bot.common.helpers import resolve_bot_username
 from bot.config import get_settings
 from bot.db.models import (
     AdminLog,
@@ -29,14 +35,27 @@ from bot.downloaders.registry import get_registry
 from bot.downloaders.session_pool import InstagramSessionManager
 from bot.downloaders.userbot_pool import TelegramUserbotPool
 from bot.services.admin_notifier import notify_admin_topic
+from bot.services.app_settings_service import (
+    TOPIC_ATTR_MAP,
+    TOPIC_TEST_LABELS,
+    get_store_settings,
+    update_store_settings,
+)
 from bot.services.backup_service import (
     build_encrypted_backup_bytes,
     preview_encrypted_backup,
     restore_encrypted_backup,
 )
+from bot.services.bank_bins import lookup_bank_name
 from bot.services.bank_sms_parser import parse_deposit_sms
+from bot.services.birthday_service import (
+    DEFAULT_BIRTHDAY_TEMPLATE,
+    get_birthday_reward_config,
+    set_birthday_reward_config,
+)
 from bot.services.engagement_service import list_tickets
 from bot.services.menu import add_sponsor_channel, delete_sponsor_channel, get_sponsor_channels
+from bot.services.nobitex_service import fetch_live_crypto_rates, sync_crypto_rates_once
 from bot.services.provider_health import reset_provider_health
 from bot.services.proxy_service import (
     add_proxy,
@@ -60,7 +79,7 @@ from bot.services.reports_service import (
 )
 from bot.services.retention_service import run_winback_offers_once
 from bot.services.telemetry_service import cleanup_temp_dir_now, collect_server_telemetry
-from bot.web.auth import require_admin
+from bot.web.auth import require_admin, require_admin_access
 
 
 def setup_admin_routes(app: web.Application) -> None:
@@ -125,6 +144,15 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/access-policy", handle_update_access_policy)
     app.router.add_post("/api/admin/access-policy/invites", handle_admin_create_invite)
     app.router.add_post("/api/admin/access-policy/waitlist/{tg_id}/decide", handle_admin_decide_waitlist)
+    app.router.add_get("/api/admin/settings", handle_get_admin_settings)
+    app.router.add_post("/api/admin/settings", handle_update_admin_settings)
+    app.router.add_post("/api/admin/settings/test-topic", handle_test_admin_topic)
+    app.router.add_post("/api/admin/settings/upload-logo", handle_upload_store_logo)
+    app.router.add_post("/api/admin/settings/delete-logo", handle_delete_store_logo)
+    app.router.add_post("/api/admin/settings/upload-media", handle_upload_admin_media)
+    app.router.add_post("/api/admin/settings/delete-media", handle_delete_admin_media)
+    app.router.add_get("/api/admin/settings/crypto-rates", handle_get_crypto_rates)
+    app.router.add_post("/api/admin/settings/sync-rates", handle_sync_crypto_rates)
 
     app.router.add_post("/api/webhooks/bank-sms", handle_bank_sms_webhook)
 
@@ -321,11 +349,18 @@ async def handle_decide_topup(request: web.Request) -> web.Response:
 
 
 async def handle_bank_sms_webhook(request: web.Request) -> web.Response:
-    settings = get_settings()
-    if not settings.CARD_AUTO_ENABLED or not settings.SMS_WEBHOOK_SECRET:
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        store = await get_store_settings(session)
+    if not store.card_auto_enabled or not store.sms_webhook_secret:
         return web.json_response({"ok": False, "error": "Auto SMS disabled"}, status=403)
-    secret = request.headers.get("X-SMS-Secret") or request.query.get("secret", "")
-    if secret != settings.SMS_WEBHOOK_SECRET:
+    secret = (
+        request.headers.get("X-SMS-Secret")
+        or request.headers.get("X-API-Key")
+        or request.headers.get("X-SMS-Token")
+        or request.query.get("secret", "")
+    )
+    if not secret or not hmac.compare_digest(secret, store.sms_webhook_secret):
         return web.json_response({"ok": False, "error": "Invalid secret"}, status=401)
 
     body = await request.json()
@@ -535,6 +570,7 @@ async def handle_set_birthday_config(request: web.Request) -> web.Response:
             discount_percent=body.get("discount_percent"),
             wallet_bonus_toman=body.get("wallet_bonus_toman"),
             require_paid_order=body.get("require_paid_order"),
+            custom_message=body.get("custom_message"),
         )
         await session.commit()
     return web.json_response({"ok": True, "config": cfg})
@@ -1280,4 +1316,339 @@ async def handle_admin_decide_waitlist(request: web.Request) -> web.Response:
         ok = await decide_waitlist(session, tg_id, approved=approved, bot=bot)
         await session.commit()
     return web.json_response({"ok": ok})
+
+
+async def handle_get_admin_settings(request: web.Request) -> web.Response:
+    await require_admin_access(request, "superadmin_only")
+    sf = request.app["session_factory"]
+    bot = request.app.get("bot")
+    async with sf() as session:
+        store = await get_store_settings(session)
+        birthday_cfg = await get_birthday_reward_config(session)
+    payload = store.to_dict()
+    payload["card_bank_name"] = lookup_bank_name(store.card_number, "fa")
+    payload["immutable_admin_ids"] = list(get_settings().ADMIN_IDS)
+    payload["bot_username"] = await resolve_bot_username(bot)
+    payload["birthday"] = birthday_cfg
+    payload["default_birthday_template"] = DEFAULT_BIRTHDAY_TEMPLATE
+    return web.json_response({"ok": True, "settings": payload})
+
+
+async def handle_update_admin_settings(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request, "superadmin_only")
+    body = await request.json()
+    if not isinstance(body, dict):
+        return web.json_response({"ok": False, "error": "ساختار JSON نامعتبر است."}, status=400)
+    birthday_patch = body.pop("birthday", None) if isinstance(body.get("birthday"), dict) else None
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            updated, warnings = await update_store_settings(session, body)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+        if birthday_patch is not None:
+            birthday_cfg = await set_birthday_reward_config(
+                session,
+                enabled=birthday_patch.get("enabled"),
+                bonus_downloads=birthday_patch.get("bonus_downloads"),
+                discount_percent=birthday_patch.get("discount_percent"),
+                wallet_bonus_toman=birthday_patch.get("wallet_bonus_toman"),
+                require_paid_order=birthday_patch.get("require_paid_order"),
+                custom_message=birthday_patch.get("custom_message"),
+            )
+        else:
+            birthday_cfg = await get_birthday_reward_config(session)
+
+        sensitive = {"sms_webhook_secret", "metrics_token", "ton_wallet_address", "trx_wallet_address"}
+        changed_safe = [k for k in body.keys() if k not in sensitive]
+        if birthday_patch is not None:
+            changed_safe.append("birthday")
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="update_settings",
+                target="store_settings",
+                details={"keys": changed_safe, "sensitive_changed": any(k in body for k in sensitive)},
+            )
+        )
+        await session.commit()
+
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    payload = updated.to_dict()
+    payload["card_bank_name"] = lookup_bank_name(updated.card_number, "fa")
+    payload["immutable_admin_ids"] = list(get_settings().ADMIN_IDS)
+    payload["birthday"] = birthday_cfg
+    payload["default_birthday_template"] = DEFAULT_BIRTHDAY_TEMPLATE
+    return web.json_response({"ok": True, "settings": payload, "warnings": warnings})
+
+
+async def handle_test_admin_topic(request: web.Request) -> web.Response:
+    await require_admin_access(request, "superadmin_only")
+    body = await request.json()
+    kind = str((body or {}).get("kind") or "").strip().lower()
+    label = TOPIC_TEST_LABELS.get(kind)
+    topic_attr = TOPIC_ATTR_MAP.get(kind)
+    if not label or not topic_attr:
+        return web.json_response({"ok": False, "error": "نوع تاپیک نامعتبر است."}, status=400)
+
+    settings = get_settings()
+    bot = request.app.get("bot")
+    if not bot or not settings.ADMIN_CHAT_ID:
+        return web.json_response(
+            {"ok": False, "error": "گروه مدیریت (ADMIN_CHAT_ID) یا ربات پیکربندی نشده است."},
+            status=400,
+        )
+
+    raw_id = (body or {}).get("topic_id")
+    topic_id: int | None = None
+    if raw_id is not None and str(raw_id).strip().isdigit():
+        parsed = int(str(raw_id).strip())
+        if parsed > 0:
+            topic_id = parsed
+    if topic_id is None:
+        sf = request.app["session_factory"]
+        async with sf() as session:
+            from bot.services.app_settings_service import resolve_topic_id
+
+            topic_id = await resolve_topic_id(session, topic_attr)
+    if not topic_id:
+        return web.json_response(
+            {"ok": False, "error": f"شناسه عددی معتبری برای «{label}» وارد نشده است."},
+            status=400,
+        )
+
+    msg_text = (
+        f"🔔 <b>تست اتصال تاپیک</b>\n"
+        f"بخش: <b>{escape(label)}</b>\n"
+        f"شناسه تاپیک: <code>{topic_id}</code>"
+    )
+    try:
+        await bot.send_message(
+            settings.ADMIN_CHAT_ID,
+            msg_text,
+            parse_mode="HTML",
+            message_thread_id=topic_id,
+        )
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": f"خطا در ارسال به تاپیک {topic_id}: {exc}"}, status=400)
+    return web.json_response(
+        {"ok": True, "topic_id": topic_id, "message": f"پیام تست به «{label}» ({topic_id}) ارسال شد."}
+    )
+
+
+async def _read_multipart_image(
+    request: web.Request,
+    *,
+    max_bytes: int,
+    empty_msg: str,
+    size_msg: str,
+) -> bytes:
+    """Read an uploaded image field from a multipart request within size limits."""
+    reader = await request.multipart()
+    img_bytes = b""
+    while True:
+        part = await reader.next()
+        if part is None:
+            break
+        if part.name in ("file", "image"):
+            img_bytes = await part.read(decode=False)
+            if len(img_bytes) > max_bytes:
+                raise ValueError(size_msg)
+    if not img_bytes:
+        raise ValueError(empty_msg)
+    return img_bytes
+
+
+async def handle_upload_store_logo(request: web.Request) -> web.Response:
+    from PIL import Image, UnidentifiedImageError
+
+    admin = await require_admin_access(request, "superadmin_only")
+    try:
+        img_bytes = await _read_multipart_image(
+            request,
+            max_bytes=5 * 1024 * 1024,
+            empty_msg="فایل لوگو انتخاب نشده است.",
+            size_msg="حجم لوگو نباید بیشتر از ۵ مگابایت باشد.",
+        )
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    uploads_base = Path(request.app.get("uploads_dir") or "data/uploads")
+
+    def _validate_and_save() -> str | None:
+        ext_map = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}
+        Image.MAX_IMAGE_PIXELS = 25_000_000
+        try:
+            with Image.open(BytesIO(img_bytes)) as img:
+                img.verify()
+            with Image.open(BytesIO(img_bytes)) as img:
+                fmt = (img.format or "").upper()
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
+            return None
+        ext = ext_map.get(fmt)
+        if not ext:
+            return None
+        uploads_base.mkdir(parents=True, exist_ok=True)
+        for old in uploads_base.glob("store_logo.*"):
+            if old.is_file():
+                old.unlink(missing_ok=True)
+        (uploads_base / f"store_logo.{ext}").write_bytes(img_bytes)
+        return ext
+
+    safe_ext = await asyncio.to_thread(_validate_and_save)
+    if not safe_ext:
+        return web.json_response(
+            {"ok": False, "error": "فقط فرمت‌های معتبر PNG، JPEG و WEBP مجاز هستند."},
+            status=400,
+        )
+
+    logo_url = f"/media/uploads/store_logo.{safe_ext}?v={int(time.time())}"
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await update_store_settings(session, {"store_logo_url": logo_url})
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="upload_store_logo",
+                target="branding",
+                details={"logo_url": logo_url},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "logo_url": logo_url})
+
+
+async def handle_delete_store_logo(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request, "superadmin_only")
+    uploads_base = Path(request.app.get("uploads_dir") or "data/uploads")
+
+    def _remove_files() -> None:
+        if uploads_base.exists():
+            for old in uploads_base.glob("store_logo.*"):
+                if old.is_file():
+                    old.unlink(missing_ok=True)
+
+    await asyncio.to_thread(_remove_files)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await update_store_settings(session, {"store_logo_url": ""})
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="delete_store_logo",
+                target="branding",
+                details={},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_upload_admin_media(request: web.Request) -> web.Response:
+    """Validate, auto-orient, resize, and store an uploaded tutorial image as WebP."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    admin = await require_admin_access(request, "superadmin_only")
+    try:
+        img_bytes = await _read_multipart_image(
+            request,
+            max_bytes=8 * 1024 * 1024,
+            empty_msg="فایل تصویر انتخاب نشده است.",
+            size_msg="حجم تصویر نباید بیشتر از ۸ مگابایت باشد.",
+        )
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    uploads_base = Path(request.app.get("uploads_dir") or "data/uploads")
+
+    def _convert_and_save() -> str | None:
+        Image.MAX_IMAGE_PIXELS = 25_000_000
+        try:
+            with Image.open(BytesIO(img_bytes)) as raw:
+                raw.verify()
+            with Image.open(BytesIO(img_bytes)) as img:
+                oriented = ImageOps.exif_transpose(img)
+                if oriented.mode not in ("RGB", "RGBA"):
+                    oriented = oriented.convert("RGBA" if "transparency" in oriented.info else "RGB")
+                oriented.thumbnail((1280, 2200))
+                uploads_base.mkdir(parents=True, exist_ok=True)
+                filename = f"tut_{secrets.token_hex(8)}.webp"
+                oriented.save(uploads_base / filename, format="WEBP", quality=82, method=4)
+                return filename
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
+            return None
+
+    filename = await asyncio.to_thread(_convert_and_save)
+    if not filename:
+        return web.json_response(
+            {"ok": False, "error": "فرمت تصویر معتبر نیست (PNG، JPEG یا WEBP مجاز است)."},
+            status=400,
+        )
+
+    url = f"/media/uploads/{filename}"
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="upload_tutorial_media",
+                target="visual_tutorials",
+                details={"url": url},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "url": url})
+
+
+async def handle_delete_admin_media(request: web.Request) -> web.Response:
+    """Safely remove a previously uploaded tutorial WebP asset."""
+    admin = await require_admin_access(request, "superadmin_only")
+    body = await request.json()
+    raw_url = str((body or {}).get("url") or "").strip().split("?", 1)[0]
+    filename = raw_url.rsplit("/", 1)[-1]
+    if not (filename.startswith("tut_") and filename.endswith(".webp") and "/" not in filename and "\\" not in filename):
+        return web.json_response({"ok": False, "error": "نام فایل نامعتبر است."}, status=400)
+
+    uploads_base = Path(request.app.get("uploads_dir") or "data/uploads").resolve()
+    target = (uploads_base / filename).resolve()
+    if target.parent != uploads_base:
+        return web.json_response({"ok": False, "error": "مسیر فایل غیرمجاز است."}, status=400)
+
+    def _unlink() -> None:
+        if target.is_file():
+            target.unlink(missing_ok=True)
+
+    await asyncio.to_thread(_unlink)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="delete_tutorial_media",
+                target="visual_tutorials",
+                details={"filename": filename},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_get_crypto_rates(request: web.Request) -> web.Response:
+    await require_admin_access(request, "superadmin_only")
+    force = request.query.get("force") in ("1", "true", "yes")
+    res = await fetch_live_crypto_rates(force_refresh=force)
+    return web.json_response(res)
+
+
+async def handle_sync_crypto_rates(request: web.Request) -> web.Response:
+    await require_admin_access(request, "superadmin_only")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await sync_crypto_rates_once(session, force=True)
+        await session.commit()
+    return web.json_response(res)
+
 

@@ -18,12 +18,21 @@ from bot.services.menu import render_menu
 router = Router(name="payment_stars")
 
 
-async def create_stars_invoice_link(bot: Bot, telegram_id: int, stars_amount: int) -> str:
+async def create_stars_invoice_link(
+    bot: Bot,
+    telegram_id: int,
+    stars_amount: int,
+    *,
+    stars_rate_toman: int | None = None,
+    app_name: str | None = None,
+) -> str:
     """Create a Telegram Stars (XTR) invoice link usable inside Telegram Mini App openInvoice()."""
     settings = get_settings()
-    toman_credit = stars_amount * settings.STARS_RATE_TOMAN
+    rate = stars_rate_toman if stars_rate_toman is not None else settings.STARS_RATE_TOMAN
+    brand = app_name or settings.APP_NAME
+    toman_credit = stars_amount * rate
     return await bot.create_invoice_link(
-        title=f"شارژ کیف پول {settings.APP_NAME}",
+        title=f"شارژ کیف پول {brand}",
         description=f"افزایش موجودی به مبلغ {toman_credit:,} تومان ({stars_amount} استارز)",
         payload=f"stars_topup:{telegram_id}:{stars_amount}",
         provider_token="",
@@ -96,10 +105,12 @@ async def stars_pre_checkout(query: PreCheckoutQuery) -> None:
 
 @router.message(F.successful_payment)
 async def stars_successful_payment(message: Message, bot: Bot, session: AsyncSession) -> None:
+    from bot.services.app_settings_service import get_store_settings
+
     payment = message.successful_payment
     if not payment or payment.currency != "XTR" or int(payment.total_amount or 0) <= 0:
         return
-    settings = get_settings()
+    store = await get_store_settings(session)
     charge_id = (payment.telegram_payment_charge_id or "").strip()
     if charge_id:
         existing = (
@@ -115,9 +126,11 @@ async def stars_successful_payment(message: Message, bot: Bot, session: AsyncSes
     target_uid = message.from_user.id if message.from_user else (
         int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 0
     )
-    if target_uid <= 0 or settings.STARS_RATE_TOMAN <= 0:
+    if target_uid <= 0 or store.stars_rate_toman <= 0:
         return
-    toman_credit = stars * settings.STARS_RATE_TOMAN
+    toman_credit = stars * store.stars_rate_toman
+
+    from bot.services.app_settings_service import apply_wallet_topup_bonus
 
     wallet = await WalletRepository(session).adjust_balance(
         target_uid,
@@ -125,6 +138,12 @@ async def stars_successful_payment(message: Message, bot: Bot, session: AsyncSes
         kind="stars",
         reference=payment.telegram_payment_charge_id,
         note=f"شارژ با {stars} Telegram Stars",
+    )
+    await apply_wallet_topup_bonus(
+        session,
+        target_uid,
+        toman_credit,
+        charge_id or f"stars:{target_uid}",
     )
     await session.commit()
 

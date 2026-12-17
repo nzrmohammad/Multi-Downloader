@@ -62,12 +62,19 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
 
   function calcFinalPrice(plan: PlanItem): number {
     let disc = 0;
+    const flash = me.flash_sale;
+    let effectiveBase = plan.price_toman;
+    if (flash?.active && plan.price_toman > 0 && plan.price_toman >= (flash.min_price_toman || 0)) {
+      const flashDisc = Math.floor((plan.price_toman * flash.discount_pct) / 100);
+      disc = Math.min(plan.price_toman, Math.max(0, flashDisc));
+      effectiveBase = Math.max(0, plan.price_toman - disc);
+    }
     if (couponPreview) {
-      disc = couponPreview.discount_amount || 0;
+      let cpDisc = couponPreview.discount_amount || 0;
       if (couponPreview.discount_percent > 0) {
-        disc = Math.max(disc, Math.floor((plan.price_toman * couponPreview.discount_percent) / 100));
+        cpDisc = Math.max(cpDisc, Math.floor((effectiveBase * couponPreview.discount_percent) / 100));
       }
-      disc = Math.min(plan.price_toman, Math.max(0, disc));
+      disc = Math.min(plan.price_toman, disc + Math.max(0, cpDisc));
     }
     const loyaltyPct = me.loyalty?.discount_percent || 0;
     if (loyaltyPct > 0 && plan.price_toman > disc) {
@@ -253,6 +260,31 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
 
       {tab === "plans" && (
         <div class="space-y-3">
+          {me.flash_sale?.active && me.flash_sale.discount_pct > 0 && (
+            <div class="notice-warning-box px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <Flame size={16} class="text-status-warning shrink-0" />
+                <div class="min-w-0">
+                  <div class="font-extrabold text-xs text-status-warning truncate">
+                    {me.flash_sale.title || (lang === "fa" ? "فروش شگفت‌انگیز محدود" : "Limited Flash Sale")}
+                  </div>
+                  <div class="text-[10.5px] text-[var(--text-secondary)]">
+                    {me.flash_sale.min_price_toman > 0
+                      ? lang === "fa"
+                        ? `${me.flash_sale.discount_pct}% تخفیف خودکار برای پلن‌های بالای ${fmtToman(me.flash_sale.min_price_toman, lang)}`
+                        : `${me.flash_sale.discount_pct}% off plans over ${fmtToman(me.flash_sale.min_price_toman, lang)}`
+                      : lang === "fa"
+                        ? `${me.flash_sale.discount_pct}% تخفیف خودکار روی همه بسته‌ها`
+                        : `${me.flash_sale.discount_pct}% automatic discount on all plans`}
+                  </div>
+                </div>
+              </div>
+              <span class="badge-warning px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 tabular-nums">
+                -{me.flash_sale.discount_pct}%
+              </span>
+            </div>
+          )}
+
           {/* Compact Collapsible Free vs VIP Comparison Strip */}
           <div class="glass-card rounded-3xl p-3 space-y-2">
             <button

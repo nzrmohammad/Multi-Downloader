@@ -33,10 +33,12 @@ const CARD_PRESETS = [100_000, 200_000, 500_000, 1_000_000];
 
 export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe, onNotify }: Props) {
   const t = createT(lang);
+  const hasCard = me.wallet.card_enabled !== false && me.wallet.card_manual_receipt_enabled !== false;
   const hasStars = Boolean(me.wallet.stars_enabled);
   const hasCrypto = Boolean(me.wallet.crypto_coins && me.wallet.crypto_coins.length > 0);
+  const needsPhoneGate = me.wallet.card_require_phone_verification !== false && !me.user.phone_verified;
 
-  const [method, setMethod] = useState<TopupMethod>("card");
+  const [method, setMethod] = useState<TopupMethod>(hasCard ? "card" : hasCrypto ? "crypto" : "stars");
   const [amount, setAmount] = useState(initialAmount || 100_000);
   const [showWarningDetails, setShowWarningDetails] = useState(false);
   const [cardStep, setCardStep] = useState<"amount" | "invoice">("amount");
@@ -54,7 +56,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
 
   useEffect(() => {
     if (open) {
-      setMethod("card");
+      setMethod(hasCard ? "card" : hasCrypto ? "crypto" : "stars");
       setCardStep("amount");
       setCryptoInvoice(null);
       setTrackingCode("");
@@ -63,7 +65,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
         setAmount(initialAmount);
       }
     }
-  }, [open, initialAmount]);
+  }, [open, initialAmount, hasCard, hasCrypto]);
 
   if (!open) return null;
 
@@ -148,15 +150,30 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
     >
 
         {/* Payment Method Switcher */}
+        {me.wallet_bonus?.active && me.wallet_bonus.percent > 0 && (
+          <div class="badge-success rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold">
+              🎁 ساعت طلایی شارژ کیف پول: {me.wallet_bonus.percent}% شارژ هدیه خودکار
+            </span>
+            {me.wallet_bonus.min_amount > 0 && (
+              <span class="text-[10.5px] opacity-90 shrink-0 tabular-nums">
+                حداقل {fmtToman(me.wallet_bonus.min_amount, lang)}
+              </span>
+            )}
+          </div>
+        )}
+
         <div class="ios-segment-track">
-          <button
-            type="button"
-            onClick={() => setMethod("card")}
-            class={`ios-segment-btn flex items-center justify-center gap-1 ${method === "card" ? "ios-segment-active" : ""}`}
-          >
-            <CreditCard size={13} class="text-status-success" />
-            <span>{t("topup_method_card")}</span>
-          </button>
+          {hasCard && (
+            <button
+              type="button"
+              onClick={() => setMethod("card")}
+              class={`ios-segment-btn flex items-center justify-center gap-1 ${method === "card" ? "ios-segment-active" : ""}`}
+            >
+              <CreditCard size={13} class="text-status-success" />
+              <span>{t("topup_method_card")}</span>
+            </button>
+          )}
           {hasCrypto && (
             <button
               type="button"
@@ -238,7 +255,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
 
         {/* Card Flow */}
         {method === "card" && (
-          !me.user.phone_verified ? (
+          needsPhoneGate ? (
             <div class="inset-box p-3.5 border border-status-warning/40 space-y-2.5">
               <div class="font-bold text-xs text-status-warning">{t("phone_gate_title")}</div>
               <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("phone_gate_desc")}</p>

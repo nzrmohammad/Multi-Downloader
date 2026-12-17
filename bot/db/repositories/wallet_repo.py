@@ -123,12 +123,20 @@ class WalletRepository:
             raise ValueError("Top-up request already resolved")
         await self.session.refresh(topup)
         if approved:
+            from bot.services.app_settings_service import apply_wallet_topup_bonus
+
             await self.adjust_balance(
                 topup.user_telegram_id,
                 topup.amount,
                 kind="topup",
                 reference=f"topup:{topup.id}",
                 note="شارژ کارت‌به‌کارت تاییدشده",
+            )
+            await apply_wallet_topup_bonus(
+                self.session,
+                topup.user_telegram_id,
+                topup.amount,
+                f"topup:{topup.id}",
             )
         await self.session.flush()
         return topup

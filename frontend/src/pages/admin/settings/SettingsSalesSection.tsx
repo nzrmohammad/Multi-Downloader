@@ -1,0 +1,605 @@
+import { useState } from "preact/hooks";
+import { Cake, Clock, Crown, Gift, RotateCcw, Users, Zap } from "lucide-preact";
+import { AccordionGroup } from "../../../components/AccordionGroup";
+import { IosToggleRow } from "../../../components/settings/SettingControls";
+import { hapticImpact } from "../../../lib/telegram";
+import type {
+  AdminBirthdayConfig,
+  AdminStoreSettings,
+  LoyaltyTierConfig,
+  PartnerTierConfig,
+} from "../../../types";
+
+export type SalesBoxId = "referral" | "birthday" | "loyalty" | "flash_sale" | "wallet_bonus";
+
+interface Props {
+  settings: AdminStoreSettings;
+  onPatch: (patch: Partial<AdminStoreSettings>) => void;
+  openBox: SalesBoxId | null;
+  onToggleBox: (id: SalesBoxId) => void;
+  matchesSearch: (keywords: string) => boolean;
+}
+
+const BIRTHDAY_TAGS = [
+  { tag: "{first_name}", label: "نام کاربر" },
+  { tag: "{bonus_downloads}", label: "تعداد دانلود" },
+  { tag: "{discount_pct}", label: "درصد تخفیف" },
+  { tag: "{coupon_code}", label: "کد تخفیف" },
+  { tag: "{wallet_bonus}", label: "هدیه کیف پول" },
+] as const;
+
+const DURATION_PRESETS = [
+  { hours: 1, label: "1 ساعت" },
+  { hours: 3, label: "3 ساعت" },
+  { hours: 6, label: "6 ساعت" },
+  { hours: 24, label: "24 ساعت" },
+  { hours: 0, label: "همیشگی" },
+] as const;
+
+function futureIsoFromHours(hours: number): string {
+  if (!hours) return "";
+  return new Date(Date.now() + hours * 3600 * 1000).toISOString();
+}
+
+function toDatetimeLocalValue(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatExpiryLabel(iso: string): string {
+  if (!iso) return "بدون محدودیت زمانی";
+  const ms = new Date(iso).getTime() - Date.now();
+  if (Number.isNaN(ms) || ms <= 0) return "منقضی شده";
+  const totalMin = Math.ceil(ms / 60000);
+  if (totalMin < 60) return `${totalMin} دقیقه باقی‌مانده`;
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  return mins > 0 ? `${hrs} ساعت و ${mins} دقیقه باقی‌مانده` : `${hrs} ساعت باقی‌مانده`;
+}
+
+export function SettingsSalesSection({ settings, onPatch, openBox, onToggleBox, matchesSearch }: Props) {
+  const [birthdayTagHint, setBirthdayTagHint] = useState("");
+
+  const bday: AdminBirthdayConfig = settings.birthday || {
+    enabled: false,
+    bonus_downloads: 5,
+    discount_percent: 25,
+    wallet_bonus_toman: 0,
+    require_paid_order: true,
+    custom_message: settings.default_birthday_template || "",
+  };
+
+  function patchBirthday(patch: Partial<AdminBirthdayConfig>) {
+    onPatch({ birthday: { ...bday, ...patch } });
+  }
+
+  function updatePartnerTier(index: number, patch: Partial<PartnerTierConfig>) {
+    const next = [...(settings.referral_partner_tiers || [])];
+    next[index] = { ...next[index], ...patch };
+    onPatch({ referral_partner_tiers: next });
+  }
+
+  function updateLoyaltyTier(index: number, patch: Partial<LoyaltyTierConfig>) {
+    const next = [...(settings.loyalty_tiers || [])];
+    next[index] = { ...next[index], ...patch };
+    onPatch({ loyalty_tiers: next });
+  }
+
+  return (
+    <div class="space-y-3">
+      {/* 1. Referral & Partner Commission */}
+      {matchesSearch("رفرال referral دعوت پورسانت همکار زیرمجموعه کمیسیون") && (
+        <AccordionGroup
+          title="سیستم دعوت از دوستان (رفرال)"
+          subtitle="پورسانت نقدی کیف پول، پاداش دانلود و سطوح همکاران فروش"
+          badge={settings.referral_enabled ? `${settings.referral_commission_percent}% پورسانت` : "غیرفعال"}
+          badgeTone={settings.referral_enabled ? "success" : "muted"}
+          color="indigo"
+          icon={Users}
+          open={openBox === "referral"}
+          onToggle={() => onToggleBox("referral")}
+        >
+          <div class="space-y-3 text-xs">
+            <IosToggleRow
+              title="فعالسازی سیستم رفرال"
+              subtitle="نمایش لینک دعوت، اعطای پاداش ثبت‌نام و محاسبه پورسانت خرید"
+              checked={settings.referral_enabled}
+              onToggle={() => onPatch({ referral_enabled: !settings.referral_enabled })}
+            />
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                  درصد پورسانت معرف (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={80}
+                  dir="ltr"
+                  value={settings.referral_commission_percent}
+                  onInput={(e) =>
+                    onPatch({ referral_commission_percent: Number((e.target as HTMLInputElement).value) || 0 })
+                  }
+                  class="input-base py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                  پاداش دانلود هر دعوت
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  dir="ltr"
+                  value={settings.referral_bonus_downloads}
+                  onInput={(e) =>
+                    onPatch({ referral_bonus_downloads: Number((e.target as HTMLInputElement).value) || 0 })
+                  }
+                  class="input-base py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <IosToggleRow
+              title="پورسانت در تمدید و خریدهای بعدی"
+              subtitle="اگر خاموش باشد فقط در اولین خرید زیرمجموعه پورسانت واریز می‌شود"
+              checked={settings.referral_renew_commission_enabled}
+              onToggle={() =>
+                onPatch({ referral_renew_commission_enabled: !settings.referral_renew_commission_enabled })
+              }
+            />
+
+            <div class="inset-box p-3 space-y-2.5">
+              <IosToggleRow
+                flat
+                title="سیستم پورسانت پلکانی همکاران"
+                subtitle="افزایش خودکار درصد پورسانت با بیشتر شدن تعداد زیرمجموعه‌های فعال"
+                checked={settings.referral_partner_tiers_enabled}
+                onToggle={() =>
+                  onPatch({ referral_partner_tiers_enabled: !settings.referral_partner_tiers_enabled })
+                }
+              />
+
+              {settings.referral_partner_tiers_enabled && (
+                <>
+                  <IosToggleRow
+                    flat
+                    title="فقط شمارش زیرمجموعه‌های خریدار"
+                    subtitle="تنها دعوت‌هایی که حداقل یک خرید موفق داشته‌اند در ارتقای سطح همکار حساب شوند"
+                    checked={settings.referral_partner_only_paying}
+                    onToggle={() =>
+                      onPatch({ referral_partner_only_paying: !settings.referral_partner_only_paying })
+                    }
+                  />
+
+                  <div class="space-y-2 pt-1">
+                    {(settings.referral_partner_tiers || []).map((tier, idx) => (
+                      <div key={idx} class="glass-card rounded-2xl p-2.5 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="badge-accent px-2 py-0.5 rounded-lg text-[10px] font-bold">
+                            سطح همکار {idx + 1}
+                          </span>
+                          <span class="text-[10.5px] text-[var(--text-secondary)]">
+                            با {tier.min_invites}+ دعوت ← {tier.percent}%
+                          </span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                          <div>
+                            <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">حداقل دعوت</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100000}
+                              dir="ltr"
+                              value={tier.min_invites}
+                              onInput={(e) =>
+                                updatePartnerTier(idx, {
+                                  min_invites: Math.max(1, Number((e.target as HTMLInputElement).value) || 1),
+                                })
+                              }
+                              class="input-base py-1.5 text-[11px] font-mono"
+                            />
+                          </div>
+                          <div>
+                            <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">درصد پورسانت (%)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={50}
+                              dir="ltr"
+                              value={tier.percent}
+                              onInput={(e) =>
+                                updatePartnerTier(idx, {
+                                  percent: Math.min(50, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
+                                })
+                              }
+                              class="input-base py-1.5 text-[11px] font-mono"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </AccordionGroup>
+      )}
+
+      {/* 2. Birthday Gift & Template */}
+      {matchesSearch("تولد birthday هدیه جشن پیام تبریک کوپن") && (
+        <AccordionGroup
+          title="جشن تولد و هدیه هوشمند"
+          subtitle="دانلود رایگان، کد تخفیف و پیام شخصی‌سازی‌شده در روز تولد کاربر"
+          badge={bday.enabled ? "فعال" : "غیرفعال"}
+          badgeTone={bday.enabled ? "success" : "muted"}
+          color="pink"
+          icon={Cake}
+          open={openBox === "birthday"}
+          onToggle={() => onToggleBox("birthday")}
+        >
+          <div class="space-y-3 text-xs">
+            <IosToggleRow
+              title="فعالسازی هدیه خودکار تولد"
+              subtitle="ارسال پیام تبریک و هدایای تولد برای کاربرانی که تاریخ تولدشان را ثبت کرده‌اند"
+              checked={bday.enabled}
+              onToggle={() => patchBirthday({ enabled: !bday.enabled })}
+            />
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">دانلود هدیه</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={500}
+                  dir="ltr"
+                  value={bday.bonus_downloads}
+                  onInput={(e) => patchBirthday({ bonus_downloads: Number((e.target as HTMLInputElement).value) || 0 })}
+                  class="input-base py-2 text-[11px] font-mono"
+                />
+              </div>
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">تخفیف (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  dir="ltr"
+                  value={bday.discount_percent}
+                  onInput={(e) => patchBirthday({ discount_percent: Number((e.target as HTMLInputElement).value) || 0 })}
+                  class="input-base py-2 text-[11px] font-mono"
+                />
+              </div>
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">کیف پول</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={5000}
+                  dir="ltr"
+                  value={bday.wallet_bonus_toman}
+                  onInput={(e) => patchBirthday({ wallet_bonus_toman: Number((e.target as HTMLInputElement).value) || 0 })}
+                  class="input-base py-2 text-[11px] font-mono"
+                />
+              </div>
+            </div>
+
+            <IosToggleRow
+              title="الزام داشتن حداقل یک خرید موفق"
+              subtitle="هدیه تولد فقط به مشتریانی تعلق گیرد که قبلاً اشتراک خریده‌اند"
+              checked={bday.require_paid_order}
+              onToggle={() => patchBirthday({ require_paid_order: !bday.require_paid_order })}
+            />
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)]">متن پیام تبریک تولد</label>
+                {settings.default_birthday_template && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      patchBirthday({ custom_message: settings.default_birthday_template || "" });
+                    }}
+                    class="badge-info px-2 py-1 rounded-lg text-[10px] font-bold inline-flex items-center gap-1"
+                  >
+                    <RotateCcw size={11} />
+                    <span>بازگردانی به پیش‌فرض</span>
+                  </button>
+                )}
+              </div>
+              <textarea
+                rows={4}
+                value={bday.custom_message}
+                onInput={(e) => patchBirthday({ custom_message: (e.target as HTMLTextAreaElement).value })}
+                placeholder="تولدت مبارک {first_name} عزیز! ..."
+                class="input-base py-2 text-xs leading-relaxed resize-y"
+              />
+              <div class="flex flex-wrap items-center gap-1.5">
+                {BIRTHDAY_TAGS.map((item) => (
+                  <button
+                    key={item.tag}
+                    type="button"
+                    dir="ltr"
+                    title={item.label}
+                    onClick={() => {
+                      hapticImpact("light");
+                      const cur = bday.custom_message || "";
+                      patchBirthday({ custom_message: `${cur}${cur && !cur.endsWith(" ") ? " " : ""}${item.tag}` });
+                      setBirthdayTagHint(`${item.tag} (${item.label}) اضافه شد`);
+                    }}
+                    class="badge-muted px-2 py-0.5 rounded-lg text-[10px] font-mono"
+                  >
+                    {item.tag}
+                  </button>
+                ))}
+              </div>
+              {birthdayTagHint && <div class="text-[10px] text-status-info">{birthdayTagHint}</div>}
+            </div>
+          </div>
+        </AccordionGroup>
+      )}
+
+      {/* 3. Loyalty Club Tiers */}
+      {matchesSearch("باشگاه مشتریان loyalty وفاداری سطح برنزی نقره‌ای طلایی الماس تخفیف") && (
+        <AccordionGroup
+          title="باشگاه مشتریان و سطوح وفاداری"
+          subtitle="تنظیم حد آستانه امتیاز و درصد تخفیف سطوح وفاداری کاربران"
+          badge={settings.loyalty_enabled ? `${(settings.loyalty_tiers || []).length} سطح` : "غیرفعال"}
+          badgeTone={settings.loyalty_enabled ? "success" : "muted"}
+          color="amber"
+          icon={Crown}
+          open={openBox === "loyalty"}
+          onToggle={() => onToggleBox("loyalty")}
+        >
+          <div class="space-y-3 text-xs">
+            <IosToggleRow
+              title="فعالسازی باشگاه مشتریان"
+              subtitle="محاسبه خودکار امتیاز فعالیت و اعمال تخفیف سطح وفاداری روی سفارش‌ها"
+              checked={settings.loyalty_enabled}
+              onToggle={() => onPatch({ loyalty_enabled: !settings.loyalty_enabled })}
+            />
+
+            <div class="space-y-2">
+              {(settings.loyalty_tiers || []).map((tier, idx) => (
+                <div key={tier.id} class="inset-box p-2.5 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-xs">{tier.label_fa}</span>
+                    <span class="badge-warning px-2 py-0.5 rounded-lg text-[10px] font-bold" dir="ltr">
+                      {tier.id}
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">حداقل امتیاز</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1000000}
+                        dir="ltr"
+                        value={tier.min_points}
+                        onInput={(e) =>
+                          updateLoyaltyTier(idx, { min_points: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
+                        }
+                        class="input-base py-1.5 text-[11px] font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">درصد تخفیف (%)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={50}
+                        dir="ltr"
+                        value={tier.discount_percent}
+                        onInput={(e) =>
+                          updateLoyaltyTier(idx, {
+                            discount_percent: Math.min(50, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
+                          })
+                        }
+                        class="input-base py-1.5 text-[11px] font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </AccordionGroup>
+      )}
+
+      {/* 4. Flash Sale */}
+      {matchesSearch("فروش ویژه flash sale شگفت انگیز تخفیف بنر زمان دار حراج") && (
+        <AccordionGroup
+          title="فروش ویژه"
+          subtitle="پنجره تخفیف شگفت‌انگیز ساعتی روی بسته‌های فروشگاه"
+          badge={settings.flash_sale_enabled ? `${settings.flash_sale_discount_pct}% تخفیف` : "غیرفعال"}
+          badgeTone={settings.flash_sale_enabled ? "warning" : "muted"}
+          color="amber"
+          icon={Zap}
+          open={openBox === "flash_sale"}
+          onToggle={() => onToggleBox("flash_sale")}
+        >
+          <div class="space-y-3 text-xs">
+            <IosToggleRow
+              title="فروش شگفت‌انگیز زمان‌دار"
+              subtitle="اعمال تخفیف خودکار با شمارشگر معکوس روی پلن‌های فروشگاه"
+              checked={settings.flash_sale_enabled}
+              onToggle={() => onPatch({ flash_sale_enabled: !settings.flash_sale_enabled })}
+            />
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">درصد تخفیف (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  dir="ltr"
+                  value={settings.flash_sale_discount_pct}
+                  onInput={(e) =>
+                    onPatch({ flash_sale_discount_pct: Number((e.target as HTMLInputElement).value) || 0 })
+                  }
+                  class="input-base py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                  حداقل قیمت پلن (تومان)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={10000}
+                  dir="ltr"
+                  value={settings.flash_sale_min_price_toman}
+                  onInput={(e) =>
+                    onPatch({ flash_sale_min_price_toman: Number((e.target as HTMLInputElement).value) || 0 })
+                  }
+                  class="input-base py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">عنوان بنر فروش ویژه</label>
+              <input
+                type="text"
+                value={settings.flash_sale_title}
+                onInput={(e) => onPatch({ flash_sale_title: (e.target as HTMLInputElement).value })}
+                placeholder="مثال: حراج جمعه طلایی"
+                class="input-base py-2 text-xs"
+              />
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)] flex items-center gap-1">
+                  <Clock size={12} />
+                  <span>زمان پایان</span>
+                </label>
+                <span class="text-[10.5px] font-semibold text-status-warning">
+                  {formatExpiryLabel(settings.flash_sale_ends_at)}
+                </span>
+              </div>
+              <input
+                type="datetime-local"
+                dir="ltr"
+                value={toDatetimeLocalValue(settings.flash_sale_ends_at)}
+                onInput={(e) => {
+                  const val = (e.target as HTMLInputElement).value;
+                  onPatch({ flash_sale_ends_at: val ? new Date(val).toISOString() : "" });
+                }}
+                class="input-base py-2 text-xs font-mono"
+              />
+              <div class="flex flex-wrap gap-1.5">
+                {DURATION_PRESETS.map((p) => (
+                  <button
+                    key={p.hours}
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      onPatch({ flash_sale_ends_at: futureIsoFromHours(p.hours) });
+                    }}
+                    class="inset-box px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </AccordionGroup>
+      )}
+
+      {/* 5. Wallet Happy Hour Bonus */}
+      {matchesSearch("ساعت طلایی شارژ کیف پول هدیه شارژ wallet bonus بونوس") && (
+        <AccordionGroup
+          title="ساعت طلایی شارژ کیف پول"
+          subtitle="هدیه درصدی خودکار روی همه درگاه‌های واریز کیف پول (کارت، استارز و کریپتو)"
+          badge={settings.wallet_bonus_enabled ? `+${settings.wallet_bonus_percent}% شارژ` : "غیرفعال"}
+          badgeTone={settings.wallet_bonus_enabled ? "success" : "muted"}
+          color="pink"
+          icon={Gift}
+          open={openBox === "wallet_bonus"}
+          onToggle={() => onToggleBox("wallet_bonus")}
+        >
+          <div class="space-y-3 text-xs">
+            <IosToggleRow
+              title="فعالسازی هدیه شارژ"
+              subtitle="واریز درصد هدیه اضافه بلافاصله پس از تایید شارژ کیف پول"
+              checked={settings.wallet_bonus_enabled}
+              onToggle={() => onPatch({ wallet_bonus_enabled: !settings.wallet_bonus_enabled })}
+            />
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">درصد هدیه (0 تا 100)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  dir="ltr"
+                  value={settings.wallet_bonus_percent}
+                  onInput={(e) =>
+                    onPatch({ wallet_bonus_percent: Number((e.target as HTMLInputElement).value) || 0 })
+                  }
+                  class="input-base py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                  حداقل شارژ مشمول (تومان)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={10000}
+                  dir="ltr"
+                  value={settings.wallet_bonus_min_amount}
+                  onInput={(e) =>
+                    onPatch({ wallet_bonus_min_amount: Number((e.target as HTMLInputElement).value) || 0 })
+                  }
+                  class="input-base py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-[var(--text-secondary)]">مدت اعتبار از الان:</span>
+                <span class="text-[10.5px] font-semibold text-status-warning">
+                  {formatExpiryLabel(settings.wallet_bonus_ends_at)}
+                </span>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5">
+                {DURATION_PRESETS.map((p) => (
+                  <button
+                    key={p.hours}
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      onPatch({ wallet_bonus_ends_at: futureIsoFromHours(p.hours) });
+                    }}
+                    class={`py-2 rounded-xl text-[10.5px] font-bold ${
+                      p.hours === 0 && !settings.wallet_bonus_ends_at ? "badge-accent" : "inset-box"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </AccordionGroup>
+      )}
+    </div>
+  );
+}

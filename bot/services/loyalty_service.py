@@ -51,19 +51,37 @@ async def get_user_loyalty_status(session: AsyncSession, telegram_id: int) -> di
     )
     points = dl_count + (spent_toman // 10_000)
 
-    current = LOYALTY_TIERS[0]
-    next_tier: LoyaltyTierSpec | None = LOYALTY_TIERS[1]
-    for idx, tier in enumerate(LOYALTY_TIERS):
-        if points >= tier.min_points:
-            current = tier
-            next_tier = LOYALTY_TIERS[idx + 1] if idx + 1 < len(LOYALTY_TIERS) else None
+    from bot.services.app_settings_service import get_store_settings
 
+    store = await get_store_settings(session)
+    tiers = sorted(store.loyalty_tiers or [], key=lambda x: int(x.get("min_points", 0)))
+    if not tiers:
+        tiers = [
+            {
+                "id": t.id,
+                "label_fa": t.label_fa,
+                "label_en": t.label_en,
+                "min_points": t.min_points,
+                "discount_percent": t.discount_percent,
+            }
+            for t in LOYALTY_TIERS
+        ]
+
+    current = tiers[0]
+    next_tier: dict | None = tiers[1] if len(tiers) > 1 else None
+    for idx, tier in enumerate(tiers):
+        if points >= int(tier.get("min_points", 0)):
+            current = tier
+            next_tier = tiers[idx + 1] if idx + 1 < len(tiers) else None
+
+    disc = int(current.get("discount_percent", 0)) if store.loyalty_enabled else 0
     return {
-        "tier": current.id,
-        "label_fa": current.label_fa,
-        "label_en": current.label_en,
-        "discount_percent": current.discount_percent,
+        "enabled": store.loyalty_enabled,
+        "tier": current["id"],
+        "label_fa": current["label_fa"],
+        "label_en": current["label_en"],
+        "discount_percent": disc,
         "points": points,
         "downloads_count": dl_count,
-        "next_target_points": next_tier.min_points if next_tier else None,
+        "next_target_points": int(next_tier["min_points"]) if next_tier else None,
     }

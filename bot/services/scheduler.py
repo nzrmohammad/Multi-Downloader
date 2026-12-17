@@ -108,29 +108,37 @@ async def expiry_loop(session_factory: async_sessionmaker[AsyncSession], bot: Bo
 
 
 async def auto_backup_loop(session_factory: async_sessionmaker[AsyncSession], bot: Bot) -> None:
+    from bot.services.app_settings_service import get_store_settings, resolve_topic_id
+
     while True:
         await asyncio.sleep(86400)  # every 24 hours
         try:
             settings = get_settings()
-            if not (settings.ADMIN_CHAT_ID or settings.BACKUP_CHANNEL_ID or settings.BACKUP_WEBHOOK_URL.strip()):
-                continue
             async with session_factory() as session:
+                store = await get_store_settings(session)
+                topic_backups = await resolve_topic_id(session, "ADMIN_TOPIC_BACKUPS")
+                secondary = store.secondary_backup_channel.strip() or (
+                    str(settings.BACKUP_CHANNEL_ID) if settings.BACKUP_CHANNEL_ID else ""
+                )
+                if not (settings.ADMIN_CHAT_ID or secondary or settings.BACKUP_WEBHOOK_URL.strip()):
+                    continue
                 fname, payload = await build_encrypted_backup_bytes(session)
             if settings.ADMIN_CHAT_ID:
                 kwargs: dict = {
                     "caption": "💾 <b>بکاپ خودکار رمزنگاری‌شده دیتابیس</b>",
                     "parse_mode": "HTML",
                 }
-                if settings.ADMIN_TOPIC_BACKUPS:
-                    kwargs["message_thread_id"] = settings.ADMIN_TOPIC_BACKUPS
+                if topic_backups:
+                    kwargs["message_thread_id"] = topic_backups
                 await bot.send_document(
                     settings.ADMIN_CHAT_ID,
                     BufferedInputFile(payload, filename=fname),
                     **kwargs,
                 )
-            if settings.BACKUP_CHANNEL_ID:
+            if secondary:
+                target_chat: int | str = int(secondary) if secondary.lstrip("-").isdigit() else secondary
                 await bot.send_document(
-                    settings.BACKUP_CHANNEL_ID,
+                    target_chat,
                     BufferedInputFile(payload, filename=fname),
                     caption="☁️ Off-site encrypted mirror backup",
                 )
@@ -274,3 +282,20 @@ async def auto_proxy_sync_loop(session_factory: async_sessionmaker[AsyncSession]
             raise
         except Exception as exc:
             logger.warning("auto_proxy_sync_loop error: %s", exc)
+
+
+async def crypto_rate_sync_loop(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    """Periodically sync crypto/USDT rates with Nobitex every 30 minutes when enabled."""
+    from bot.services.nobitex_service import sync_crypto_rates_once
+
+    while True:
+        await asyncio.sleep(1800)  # every 30 minutes
+        try:
+            async with session_factory() as session:
+                res = await sync_crypto_rates_once(session, force=False)
+                if res.get("updated"):
+                    await session.commit()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("crypto_rate_sync_loop error: %s", exc)

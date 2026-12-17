@@ -24,6 +24,7 @@ import { AdminFinanceTab } from "./AdminFinanceTab";
 import { AdminOverviewTab } from "./AdminOverviewTab";
 import { AdminPlansTab } from "./AdminPlansTab";
 import { AdminPoolsTab } from "./AdminPoolsTab";
+import { AdminSettingsTab } from "./AdminSettingsTab";
 import { AdminUsersTab } from "./AdminUsersTab";
 import type { AdminCoupon, AdminPlan, AdminUser } from "./adminTypes";
 
@@ -221,6 +222,17 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
           proxyHistory={proxyHistory}
           autoProxyEnabled={autoProxyEnabled}
           setAutoProxyEnabled={setAutoProxyEnabled}
+          onReload={loadAll}
+          onNotify={onNotify}
+        />
+      )}
+
+      {subTab === "settings" && (
+        <AdminSettingsTab
+          providers={data.providers}
+          auditLogs={auditLogs}
+          accessPolicy={accessPolicy}
+          setAccessPolicy={setAccessPolicy}
           onReload={loadAll}
           onNotify={onNotify}
         />
