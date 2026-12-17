@@ -26,6 +26,8 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
   const t = createT(lang);
   const [modalTab, setModalTab] = useState<ModalTab>("status");
   const [reportingId, setReportingId] = useState<string | null>(null);
+  const [confirmProvider, setConfirmProvider] = useState<ProviderItem | null>(null);
+  const [reportNote, setReportNote] = useState("");
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [latencyHistory, setLatencyHistory] = useState<number[]>([]);
   const [probing, setProbing] = useState(false);
@@ -51,13 +53,17 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
     }
   }, [open]);
 
-  async function reportOutage(platformId: string) {
+  async function reportOutage(platformId: string, customNote?: string) {
     setReportingId(platformId);
     hapticImpact("medium");
     try {
-      await api.post(`/api/user/providers/${platformId}/report-outage`, { note: "Reported via Mini App status" });
+      await api.post(`/api/user/providers/${platformId}/report-outage`, {
+        note: customNote?.trim() || "Reported via Mini App status",
+      });
       hapticNotify("success");
       setReportedIds((prev) => new Set(prev).add(platformId));
+      setConfirmProvider(null);
+      setReportNote("");
       onNotify(t("report_outage_sent"));
     } catch (err) {
       onNotify((err as Error).message, true);
@@ -128,9 +134,12 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
             : { badge: "badge-danger", label: `${latencyMs}ms · ${t("latency_poor")}` };
 
   return (
+    <>
     <SheetModal
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!confirmProvider) onClose();
+      }}
       title={t("provider_status_title")}
       subtitle={t("provider_status_sub")}
       icon={Activity}
@@ -269,13 +278,17 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                     <button
                       type="button"
                       disabled={reportingId === p.platform_id || reportedIds.has(p.platform_id)}
-                      onClick={() => reportOutage(p.platform_id)}
-                      class={`px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
+                      onClick={() => {
+                        hapticImpact("light");
+                        setReportNote("");
+                        setConfirmProvider(p);
+                      }}
+                      class={`px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition active:scale-95 ${
                         reportedIds.has(p.platform_id) ? "badge-success" : "badge-muted"
                       }`}
                     >
                       {reportedIds.has(p.platform_id) && <Check size={10} />}
-                      <span>{t("report_outage_btn")}</span>
+                      <span>{reportedIds.has(p.platform_id) ? t("report_sent_short") : t("report_short_btn")}</span>
                     </button>
                   </div>
                 </div>
@@ -433,6 +446,74 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
         </div>
       )}
     </SheetModal>
+
+      {/* Outage Report Confirmation Modal */}
+      <SheetModal
+        open={open && Boolean(confirmProvider)}
+        onClose={() => {
+          if (!reportingId) {
+            setConfirmProvider(null);
+            setReportNote("");
+          }
+        }}
+        title={t("report_confirm_title")}
+        subtitle={confirmProvider?.display_name}
+        icon={AlertTriangle}
+        iconColor="amber"
+        busy={Boolean(reportingId)}
+        maxWidthClass="max-w-[370px]"
+      >
+        {confirmProvider && (
+          <div class="space-y-3">
+            <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-center gap-2.5">
+              <PlatformBrandTile
+                platform={confirmProvider.platform_id}
+                accentColor={confirmProvider.accent_color || "var(--accent)"}
+                sizeClass="w-8 h-8"
+                radiusClass="rounded-xl"
+                iconSize={16}
+              />
+              <span class="font-extrabold text-sm">{confirmProvider.display_name}</span>
+            </div>
+
+            <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+              {t("report_confirm_desc", { name: confirmProvider.display_name })}
+            </p>
+
+            <input
+              type="text"
+              value={reportNote}
+              onInput={(e) => setReportNote((e.target as HTMLInputElement).value)}
+              placeholder={t("report_confirm_note_ph")}
+              class="input-base rounded-2xl text-xs"
+            />
+
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={Boolean(reportingId)}
+                onClick={() => {
+                  setConfirmProvider(null);
+                  setReportNote("");
+                }}
+                class="btn-secondary rounded-full text-xs"
+              >
+                {t("invoice_cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(reportingId)}
+                onClick={() => reportOutage(confirmProvider.platform_id, reportNote)}
+                class="btn-teal-action py-2.5 px-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <AlertTriangle size={13} />
+                <span>{t("report_confirm_send")}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </SheetModal>
+    </>
   );
 }
 

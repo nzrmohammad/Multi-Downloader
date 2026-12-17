@@ -94,6 +94,34 @@ export function fmtJalaliDate(iso: string | null | undefined, lang: "fa" | "en" 
   }
 }
 
+export function fmtJalaliShortDate(iso: string | null | undefined, lang: "fa" | "en" = "fa"): string {
+  if (!iso) return "—";
+  try {
+    const dt = new Date(iso);
+    if (lang === "en") {
+      return new Intl.DateTimeFormat("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      }).format(dt);
+    }
+    return new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-latn", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(dt);
+  } catch {
+    return "—";
+  }
+}
+
+export function daysSinceIso(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return null;
+  return Math.max(0, Math.floor((Date.now() - ts) / 86_400_000));
+}
+
 export function detectPlatformHint(url: string): { id: string; label: string; color: string } | null {
   const u = url.toLowerCase();
   if (u.includes("instagram.com") || u.includes("instagr.am")) {

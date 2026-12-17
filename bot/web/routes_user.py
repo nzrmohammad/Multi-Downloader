@@ -291,6 +291,7 @@ async def handle_me(request: web.Request) -> web.Response:
                 "phone_verified": bool(user.phone_number),
                 "email": user.email,
                 "is_age_verified": bool(user.is_age_verified),
+                "created_at": user.created_at.isoformat() if user.created_at else None,
                 "language": user.language,
                 "presets": user.presets_json or {},
                 "ui_preferences": user.ui_preferences_json or {},

@@ -2,11 +2,11 @@ import { useEffect, useState } from "preact/hooks";
 import {
   Activity,
   Award,
-  Cake,
   CheckCircle2,
+  Clock,
   Copy,
   Flame,
-  Hash,
+  Gift,
   Mail,
   Phone,
   QrCode,
@@ -14,6 +14,7 @@ import {
   Trophy,
   User,
   Users,
+  X,
   Zap,
 } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
@@ -23,7 +24,7 @@ import { ProviderHealthModal } from "../ProviderHealthModal";
 import { SheetModal } from "../SheetModal";
 import { StoryCardModal } from "../StoryCardModal";
 import { api } from "../../lib/api";
-import { fmtToman } from "../../lib/format";
+import { daysSinceIso, fmtJalaliShortDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
 import type { MePayload, ReferralLeaderboardItem, ReferralSummary, UserReportPayload } from "../../types";
@@ -58,8 +59,10 @@ export function AccountSection({
   const [showQr, setShowQr] = useState(false);
   const [qrUrl, setQrUrl] = useState("");
   const [emailInput, setEmailInput] = useState(me.user.email || "");
+  const [editingEmail, setEditingEmail] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
   const [bdayInput, setBdayInput] = useState("");
+  const [editingBday, setEditingBday] = useState(false);
   const [savingBday, setSavingBday] = useState(false);
   const earnedBadgesCount = userReport ? userReport.badges.filter((b) => b.earned).length : 0;
 
@@ -72,6 +75,7 @@ export function AccountSection({
     try {
       await api.post("/api/user/settings", { email: emailInput.trim() });
       hapticNotify("success");
+      setEditingEmail(false);
       onNotify(t("setting_email_saved"));
       onReloadMe();
     } catch (err) {
@@ -87,6 +91,7 @@ export function AccountSection({
     try {
       const res = await api.post<{ message: string }>("/api/user/birthday", { birth_date: bdayInput.trim() });
       setBdayInput("");
+      setEditingBday(false);
       hapticNotify("success");
       onNotify(res.message);
       onReloadMe();
@@ -157,7 +162,7 @@ export function AccountSection({
         )}
       </AccordionGroup>
 
-      {/* 2. Account Details & Daily Streak (Screenshot 11 structured list) */}
+      {/* 2. Account Details (Remna Hub structured list) */}
       <AccordionGroup
         title={t("account_identity_title")}
         subtitle={t("account_identity_sub")}
@@ -177,96 +182,123 @@ export function AccountSection({
           <InfoValueRow
             label={t("setting_ref_code")}
             value={String(me.user.telegram_id)}
-            icon={Hash}
-            color="amber"
+            icon={Users}
+            color="blue"
             accentValue
             onCopy={() => copyText(String(me.user.telegram_id))}
           />
           <InfoValueRow
             label={t("setting_phone")}
-            value={me.user.phone_number || "—"}
+            value={me.user.phone_number || t("email_not_set")}
+            mutedValue={!me.user.phone_number}
             icon={Phone}
             color="cyan"
             verified={me.user.phone_verified}
           />
-          <InfoValueRow
-            label={t("setting_streak_days")}
-            value={me.streak ? `${me.streak.days} ${lang === "fa" ? "روز 🔥" : "days 🔥"}` : "0"}
-            icon={Flame}
-            color="amber"
-            ltr={false}
-          />
-          <InfoValueRow
-            label={t("setting_service_status")}
-            value={me.entitlements.plan_name}
-            icon={Zap}
-            color="green"
-            ltr={false}
-            verified
-          />
-          <form
-            class="px-3 py-2.5 space-y-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!savingEmail) saveEmail();
-            }}
-          >
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <IosTile color="violet" icon={Mail} size={14} />
-                <span class="font-bold truncate">{t("setting_email")}</span>
-              </div>
-              {me.user.email && <CheckCircle2 size={14} class="text-status-success shrink-0" />}
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                type="email"
-                dir="ltr"
-                value={emailInput}
-                onInput={(e) => setEmailInput((e.target as HTMLInputElement).value)}
-                placeholder={t("setting_email_ph")}
-                class="input-base rounded-2xl flex-1 py-1.5 px-3 text-left text-xs"
-              />
-              <button
-                type="submit"
-                disabled={savingEmail}
-                class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 disabled:opacity-50"
+          <div>
+            <InfoValueRow
+              label={t("setting_email")}
+              value={me.user.email || t("email_not_set")}
+              mutedValue={!me.user.email}
+              ltr={Boolean(me.user.email)}
+              icon={Mail}
+              color="blue"
+              onEdit={() => setEditingEmail((prev) => !prev)}
+            />
+            {editingEmail && (
+              <form
+                class="px-3.5 pb-3 pt-1 space-y-1.5 anim-pop"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!savingEmail) saveEmail();
+                }}
               >
-                {t("save_btn")}
-              </button>
-            </div>
-            <p class="text-[10.5px] text-[var(--text-secondary)]">{t("setting_email_hint")}</p>
-          </form>
+                <div class="flex items-center gap-2">
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={emailInput}
+                    onInput={(e) => setEmailInput((e.target as HTMLInputElement).value)}
+                    placeholder={t("setting_email_ph")}
+                    class="input-base rounded-2xl flex-1 py-1.5 px-3 text-left text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingEmail}
+                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 disabled:opacity-50"
+                  >
+                    {t("save_btn")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmailInput(me.user.email || "");
+                      setEditingEmail(false);
+                    }}
+                    aria-label="Cancel"
+                    class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <p class="text-[10.5px] text-[var(--text-secondary)]">{t("setting_email_hint")}</p>
+              </form>
+            )}
+          </div>
 
-          {/* One-Time Jalali Birthday Registration & Countdown */}
-          <div class="px-3 py-2.5 space-y-2">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <IosTile color="pink" icon={Cake} size={14} />
-                <span class="font-bold truncate">{t("bday_label")}</span>
-              </div>
-              {bday?.birth_date ? (
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span dir="ltr" class="font-mono font-bold text-[var(--text-primary)]">
-                    {bday.birth_date}
+          {me.user.created_at && (
+            <InfoValueRow
+              label={t("setting_joined_at")}
+              value={fmtJalaliShortDate(me.user.created_at, lang)}
+              icon={Clock}
+              color="indigo"
+              badge={(() => {
+                const days = daysSinceIso(me.user.created_at);
+                if (days === null) return null;
+                return (
+                  <span
+                    dir={lang === "fa" ? "rtl" : "ltr"}
+                    class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums"
+                  >
+                    <Clock size={11} class="text-[var(--text-secondary)] shrink-0" />
+                    <span>{t("days_badge", { days })}</span>
                   </span>
-                  {bday.is_today ? (
-                    <span class="px-2 py-0.5 rounded-full badge-ig text-[10px] font-extrabold">
+                );
+              })()}
+            />
+          )}
+
+          {/* Jalali Birthday row + collapsible one-time input */}
+          <div>
+            <InfoValueRow
+              label={t("bday_label")}
+              value={bday?.birth_date || t("bday_not_set")}
+              mutedValue={!bday?.birth_date}
+              ltr={Boolean(bday?.birth_date)}
+              icon={Gift}
+              color="pink"
+              badge={
+                bday?.birth_date ? (
+                  bday.is_today ? (
+                    <span dir="auto" class="px-2 py-0.5 rounded-full badge-ig text-[10.5px] font-extrabold">
                       {t("bday_today_badge")}
                     </span>
                   ) : bday.days_until !== null ? (
-                    <span class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold">
-                      {t("bday_days_left", { days: bday.days_until })}
+                    <span
+                      dir={lang === "fa" ? "rtl" : "ltr"}
+                      class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums"
+                    >
+                      <Clock size={11} class="text-[var(--text-secondary)] shrink-0" />
+                      <span>{t("days_badge", { days: bday.days_until })}</span>
                     </span>
-                  ) : null}
-                </div>
-              ) : (
-                <span class="text-[11px] text-[var(--text-secondary)]">{t("bday_not_set")}</span>
-              )}
-            </div>
-            {!bday?.birth_date && (
+                  ) : null
+                ) : undefined
+              }
+              onEdit={!bday?.birth_date ? () => setEditingBday((prev) => !prev) : undefined}
+            />
+            {!bday?.birth_date && editingBday && (
               <form
-                class="space-y-1.5"
+                class="px-3.5 pb-3 pt-1 space-y-1.5 anim-pop"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!savingBday) saveBirthday();
@@ -288,11 +320,40 @@ export function AccountSection({
                   >
                     {t("save_btn")}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBdayInput("");
+                      setEditingBday(false);
+                    }}
+                    aria-label="Cancel"
+                    class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+                  >
+                    <X size={13} />
+                  </button>
                 </div>
                 <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">{t("bday_save_hint")}</p>
               </form>
             )}
           </div>
+
+          <InfoValueRow
+            label={t("setting_service_status")}
+            value={me.entitlements.plan_name}
+            icon={Zap}
+            color="amber"
+            ltr={false}
+            verified
+          />
+          {me.streak && (
+            <InfoValueRow
+              label={t("setting_streak_days")}
+              value={`${me.streak.days} ${lang === "fa" ? "روز 🔥" : "days 🔥"}`}
+              icon={Flame}
+              color="amber"
+              ltr={false}
+            />
+          )}
         </div>
 
         {me.streak && (

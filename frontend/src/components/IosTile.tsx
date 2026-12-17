@@ -16,11 +16,12 @@ interface Props {
   color: IosTileColor;
   icon: LucideIcon;
   size?: number;
+  compact?: boolean;
 }
 
-export function IosTile({ color, icon: Icon, size = 16 }: Props) {
+export function IosTile({ color, icon: Icon, size = 16, compact = false }: Props) {
   return (
-    <span class={TILE_CLASSES[color]}>
+    <span class={`${TILE_CLASSES[color]}${compact ? " ios-tile-sm" : ""}`}>
       <Icon size={size} strokeWidth={2.2} />
     </span>
   );

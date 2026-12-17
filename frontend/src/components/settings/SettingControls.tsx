@@ -1,4 +1,5 @@
-import { CheckCircle2, Copy, type LucideIcon } from "lucide-preact";
+import type { ComponentChildren } from "preact";
+import { Check, Copy, Pencil, type LucideIcon } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../IosTile";
 import { hapticImpact } from "../../lib/telegram";
 
@@ -89,8 +90,11 @@ interface InfoRowProps {
   color: IosTileColor;
   ltr?: boolean;
   accentValue?: boolean;
+  mutedValue?: boolean;
   verified?: boolean;
+  badge?: ComponentChildren;
   onCopy?: () => void;
+  onEdit?: () => void;
 }
 
 export function InfoValueRow({
@@ -100,23 +104,50 @@ export function InfoValueRow({
   color,
   ltr = true,
   accentValue = false,
+  mutedValue = false,
   verified = false,
+  badge,
   onCopy,
+  onEdit,
 }: InfoRowProps) {
   return (
-    <div class="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+    <div class="px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-[13px]">
       <div class="flex items-center gap-2.5 min-w-0">
-        <IosTile color={color} icon={icon} size={14} />
-        <span class="font-bold truncate">{label}</span>
+        <IosTile color={color} icon={icon} size={13} compact />
+        <span class="font-semibold text-[var(--text-secondary)] truncate">{label}</span>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div dir="ltr" class="flex items-center gap-1.5 shrink-0 min-w-0">
         <span
-          dir={ltr ? "ltr" : undefined}
-          class={`font-bold truncate max-w-[165px] ${accentValue ? "text-[var(--accent)]" : "text-[var(--text-primary)]"}`}
+          dir={ltr ? "ltr" : "auto"}
+          class={`font-bold truncate max-w-[185px] tabular-nums ${
+            accentValue
+              ? "text-status-warning"
+              : mutedValue
+                ? "text-[var(--text-secondary)] font-medium text-xs"
+                : "text-[var(--text-primary)]"
+          }`}
         >
           {value}
         </span>
-        {verified && <CheckCircle2 size={14} class="text-status-success shrink-0" />}
+        {badge}
+        {verified && (
+          <span class="mini-badge-square ios-tile-green">
+            <Check size={12} strokeWidth={2.8} />
+          </span>
+        )}
+        {onEdit && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              onEdit();
+            }}
+            aria-label="Edit"
+            class="mini-badge-square ios-tile-violet transition active:scale-90"
+          >
+            <Pencil size={11} strokeWidth={2.4} />
+          </button>
+        )}
         {onCopy && (
           <button
             type="button"
@@ -124,9 +155,10 @@ export function InfoValueRow({
               hapticImpact("light");
               onCopy();
             }}
-            class="p-1 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+            aria-label="Copy"
+            class="p-1 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition active:scale-90"
           >
-            <Copy size={13} />
+            <Copy size={14} />
           </button>
         )}
       </div>

@@ -2,11 +2,14 @@ import { useState } from "preact/hooks";
 import {
   AlertTriangle,
   Award,
+  Check,
   CheckCircle2,
   Clock,
   Crown,
   Flame,
+  HardDrive,
   Lightbulb,
+  Lock,
   Send,
   Sparkles,
   Store,
@@ -320,129 +323,212 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
             const ribbon = p.badge_text || (hasLimit ? t("shop_limited_badge") : idx === 0 ? t("shop_badge_value") : idx === 1 ? t("shop_badge_popular") : null);
             const englishTitle = p.name_en || p.name_fa;
             const stockPct = hasLimit ? Math.min(100, Math.round(((p.purchases_count || 0) / (p.max_purchases || 1)) * 100)) : 0;
+            const discountPct = compareAt && compareAt > finalPrice ? Math.round(((compareAt - finalPrice) / compareAt) * 100) : 0;
+            const isFeatured = idx === 1 || isCurrent;
+            const permissions: { key: string; label: string; enabled: boolean }[] = [
+              { key: "playlist", label: t("perm_playlist"), enabled: p.allow_playlist ?? true },
+              { key: "convert", label: t("perm_convert"), enabled: p.allow_format_convert ?? true },
+              { key: "ig", label: t("perm_private_ig"), enabled: Boolean(p.allow_private_ig) },
+              { key: "ai", label: t("perm_ai_tools"), enabled: Boolean(p.allow_ai_tools) },
+              { key: "vip", label: t("perm_vip_queue"), enabled: Boolean(p.priority_queue) },
+            ];
 
             return (
-              <div key={p.id} class={`relative overflow-hidden glass-card rounded-3xl p-4 space-y-3 ${ribbon ? "pt-6" : ""}`}>
-                {/* Top-Left Corner Ribbon Badge */}
-                {ribbon && (
-                  <div class={`shop-ribbon-left ${hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"}`}>
-                    {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
-                    <span>{ribbon}</span>
-                  </div>
-                )}
-
-                {/* English Name on Left, Price on Right */}
-                <div dir="ltr" class="flex items-center justify-between gap-2">
-                  <div class="font-extrabold text-sm flex items-center gap-1.5 min-w-0">
-                    <Award size={16} class="text-status-warning shrink-0" />
-                    <span class="truncate">{englishTitle}</span>
-                    {isCurrent && (
-                      <span dir="auto" class="px-2 py-0.5 rounded-full badge-success text-[9.5px] font-extrabold shrink-0 inline-flex items-center gap-0.5">
-                        <CheckCircle2 size={10} />
-                        <span>{t("shop_current_plan")}</span>
+              <div
+                key={p.id}
+                class={`relative overflow-hidden rounded-3xl transition-all ${
+                  isFeatured ? "remna-plan-featured" : "remna-plan-card"
+                }`}
+              >
+                {/* Remnabot-style Plan Header Band */}
+                <div class="remna-plan-header px-4 pt-3.5 pb-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      {ribbon && (
+                        <span
+                          class={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 text-[var(--text-on-accent)] ${
+                            hasLimit || idx === 1 ? "shop-ribbon-popular" : "shop-ribbon-value"
+                          }`}
+                        >
+                          {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
+                          <span>{ribbon}</span>
+                        </span>
+                      )}
+                      {isCurrent && (
+                        <span class="px-2.5 py-0.5 rounded-full badge-success text-[10px] font-extrabold inline-flex items-center gap-1">
+                          <CheckCircle2 size={10} />
+                          <span>{t("shop_current_plan")}</span>
+                        </span>
+                      )}
+                    </div>
+                    {discountPct > 0 && (
+                      <span class="px-2 py-0.5 rounded-full badge-danger text-[10px] font-extrabold tabular-nums">
+                        {t("shop_discount_off", { pct: discountPct })}
                       </span>
                     )}
                   </div>
-                  <div dir="rtl" class="shrink-0 text-end">
-                    {compareAt && (
-                      <div class="text-[10px] text-[var(--text-secondary)] line-through tabular-nums">
-                        {fmtToman(compareAt, lang)}
+
+                  <div dir="ltr" class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <IosTile
+                        color={isCurrent ? "green" : idx === 1 ? "violet" : "cyan"}
+                        icon={idx === 1 ? Crown : Award}
+                        size={15}
+                      />
+                      <div class="min-w-0">
+                        <div class="font-extrabold text-sm truncate">{englishTitle}</div>
+                        {p.name_fa && p.name_fa !== englishTitle && (
+                          <div dir="rtl" class="text-[10.5px] text-[var(--text-secondary)] font-semibold truncate">
+                            {p.name_fa}
+                          </div>
+                        )}
                       </div>
-                    )}
-                    <div>
-                      <span class="font-extrabold text-base text-[var(--accent)] tabular-nums">
-                        {fmtToman(finalPrice, lang)}
-                      </span>{" "}
-                      <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
+                    </div>
+                    <div dir="rtl" class="shrink-0 text-end">
+                      {compareAt && (
+                        <div class="text-[10.5px] text-[var(--text-secondary)] line-through tabular-nums">
+                          {fmtToman(compareAt, lang)}
+                        </div>
+                      )}
+                      <div class="flex items-baseline justify-end gap-1">
+                        <span class="font-extrabold text-lg leading-none text-[var(--accent)] tabular-nums">
+                          {fmtToman(finalPrice, lang)}
+                        </span>
+                        <span class="text-[11px] font-semibold text-[var(--text-secondary)]">{t("toman")}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <p class="text-[11px] text-[var(--text-secondary)]">
-                  {lang === "en" ? p.description_en || p.description_fa : p.description_fa}
-                </p>
+                {/* Card Body */}
+                <div class="p-4 pt-3 space-y-3">
+                  <p class="text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
+                    {lang === "en" ? p.description_en || p.description_fa : p.description_fa}
+                  </p>
 
-                {(hasLimit || saleHours !== null) && (
-                  <div class="inset-box rounded-2xl px-3 py-2 space-y-1.5 text-[10.5px]">
-                    <div class="flex items-center justify-between gap-2 font-bold">
-                      {hasLimit && (
-                        <span class={soldOut ? "text-status-danger" : (remaining || 0) <= 3 ? "text-status-warning" : "text-[var(--accent)]"}>
-                          {soldOut
-                            ? t("shop_sold_out")
-                            : t("shop_stock_left", { left: remaining || 0, total: p.max_purchases || 0 })}
-                        </span>
-                      )}
-                      {saleHours !== null && (
-                        <span class="text-status-warning inline-flex items-center gap-1 tabular-nums">
-                          <Clock size={11} />
-                          <span>
-                            {saleHours >= 48
-                              ? t("shop_days_left", { days: Math.ceil(saleHours / 24) })
-                              : t("shop_time_left", { hours: saleHours })}
+                  {(hasLimit || saleHours !== null) && (
+                    <div class="inset-box rounded-2xl px-3 py-2 space-y-1.5 text-[10.5px]">
+                      <div class="flex items-center justify-between gap-2 font-bold">
+                        {hasLimit && (
+                          <span class={soldOut ? "text-status-danger" : (remaining || 0) <= 3 ? "text-status-warning" : "text-[var(--accent)]"}>
+                            {soldOut
+                              ? t("shop_sold_out")
+                              : t("shop_stock_left", { left: remaining || 0, total: p.max_purchases || 0 })}
                           </span>
-                        </span>
+                        )}
+                        {saleHours !== null && (
+                          <span class="text-status-warning inline-flex items-center gap-1 tabular-nums">
+                            <Clock size={11} />
+                            <span>
+                              {saleHours >= 48
+                                ? t("shop_days_left", { days: Math.ceil(saleHours / 24) })
+                                : t("shop_time_left", { hours: saleHours })}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      {hasLimit && (
+                        <div class="h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                          <div
+                            class="h-full rounded-full bg-[var(--accent)] transition-all"
+                            style={{ width: `${stockPct}%` }}
+                          />
+                        </div>
                       )}
                     </div>
-                    {hasLimit && (
-                      <div class="h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
-                        <div
-                          class="h-full rounded-full bg-[var(--accent)] transition-all"
-                          style={{ width: `${stockPct}%` }}
-                        />
+                  )}
+
+                  {/* 4 Key Plan Specs (Clean Remnabot Tiles, no /روز) */}
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
+                      <span class="w-7 h-7 rounded-xl badge-accent flex items-center justify-center shrink-0">
+                        <Zap size={13} />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_quota")}</div>
+                        <div class="font-extrabold text-[12px] truncate tabular-nums">
+                          {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
+                        </div>
                       </div>
-                    )}
+                    </div>
+                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
+                      <span class="w-7 h-7 rounded-xl badge-info flex items-center justify-center shrink-0">
+                        <Clock size={13} />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_days")}</div>
+                        <div class="font-extrabold text-[12px] truncate tabular-nums">
+                          {p.duration_days} {lang === "en" ? "days" : "روز"}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
+                      <span class="w-7 h-7 rounded-xl badge-warning flex items-center justify-center shrink-0">
+                        <Sparkles size={13} />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_quality")}</div>
+                        <div class="font-extrabold text-[12px] truncate">{t("max_quality_badge", { q: p.max_quality })}</div>
+                      </div>
+                    </div>
+                    <div class="inset-box rounded-2xl px-3 py-2 flex items-center gap-2 min-w-0">
+                      <span class="w-7 h-7 rounded-xl badge-success flex items-center justify-center shrink-0">
+                        <HardDrive size={13} />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("shop_feature_size")}</div>
+                        <div class="font-extrabold text-[12px] truncate tabular-nums">{t("max_file_badge", { mb: p.max_file_mb })}</div>
+                      </div>
+                    </div>
                   </div>
-                )}
 
-                <div class="soft-grid-2 text-[11px]">
-                  <div>
-                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_quota")}</div>
-                    <div class="font-extrabold truncate tabular-nums">
-                      {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
+                  {/* Package Permissions Matrix */}
+                  <div class="inset-box rounded-2xl px-3 py-2.5 space-y-2">
+                    <div class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+                      {t("shop_permissions_title")}
+                    </div>
+                    <div class="grid grid-cols-1 gap-1.5">
+                      {permissions.map((perm) => (
+                        <div
+                          key={perm.key}
+                          class={`flex items-center justify-between gap-2 text-[11.5px] ${
+                            perm.enabled ? "text-[var(--text-primary)] font-semibold" : "text-[var(--text-secondary)] opacity-60"
+                          }`}
+                        >
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span
+                              class={`w-4.5 h-4.5 w-[18px] h-[18px] rounded-md flex items-center justify-center shrink-0 ${
+                                perm.enabled ? "badge-success" : "badge-muted"
+                              }`}
+                            >
+                              {perm.enabled ? <Check size={11} strokeWidth={2.8} /> : <Lock size={10} />}
+                            </span>
+                            <span class="truncate">{perm.label}</span>
+                          </div>
+                          <span
+                            class={`text-[10px] font-bold shrink-0 ${
+                              perm.enabled ? "text-status-success" : "text-[var(--text-secondary)]"
+                            }`}
+                          >
+                            {perm.enabled ? "✓" : "—"}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                  <div>
-                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_days")}</div>
-                    <div class="font-extrabold truncate tabular-nums">
-                      {p.duration_days} {lang === "en" ? "days" : "روز"}
-                    </div>
-                  </div>
-                  <div>
-                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_quality")}</div>
-                    <div class="font-extrabold truncate">{t("max_quality_badge", { q: p.max_quality })}</div>
-                  </div>
-                  <div>
-                    <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_feature_size")}</div>
-                    <div class="font-extrabold truncate tabular-nums">{t("max_file_badge", { mb: p.max_file_mb })}</div>
-                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isUnavailable}
+                    onClick={() => handleSelectPlan(p)}
+                    class={`${isFeatured ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-2xl w-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
+                  >
+                    <Store size={14} />
+                    <span>
+                      {isUnavailable ? t("shop_sold_out") : isCurrent ? t("shop_renew_current") : t("shop_buy_now")}
+                    </span>
+                  </button>
                 </div>
-
-                {(p.allow_private_ig || p.priority_queue || p.allow_ai_tools || p.allow_playlist) && (
-                  <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                    {p.allow_private_ig && (
-                      <span class="px-2.5 py-1 rounded-xl badge-ig">IG Private</span>
-                    )}
-                    {p.priority_queue && (
-                      <span class="px-2.5 py-1 rounded-xl badge-warning">VIP Queue</span>
-                    )}
-                    {p.allow_ai_tools && (
-                      <span class="px-2.5 py-1 rounded-xl badge-accent">AI Tools</span>
-                    )}
-                    {p.allow_playlist && (
-                      <span class="px-2.5 py-1 rounded-xl badge-info">Playlist + Convert</span>
-                    )}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  disabled={isUnavailable}
-                  onClick={() => handleSelectPlan(p)}
-                  class="btn-teal-action py-2.5 rounded-full w-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45"
-                >
-                  <Store size={14} />
-                  <span>{isUnavailable ? t("shop_sold_out") : t("shop_buy_now")}</span>
-                </button>
               </div>
             );
           })}

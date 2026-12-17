@@ -6,6 +6,7 @@ export interface UserInfo {
   phone_verified: boolean;
   email?: string | null;
   is_age_verified?: boolean;
+  created_at?: string | null;
   language: "fa" | "en";
   presets: {
     auto_best?: boolean;

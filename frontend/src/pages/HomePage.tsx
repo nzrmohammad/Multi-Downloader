@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   Activity,
+  AlertTriangle,
   Cake,
+  Check,
   CheckSquare,
   ClipboardPaste,
   Copy,
@@ -15,6 +17,7 @@ import {
   Loader2,
   Lock,
   Music2,
+  RefreshCw,
   Search,
   Send,
   Sparkles,
@@ -139,6 +142,11 @@ export function HomePage({
   const degradedProviders = me.providers.filter((p) => p.is_enabled && p.health_status && p.health_status !== "healthy");
   const hasDownProvider = degradedProviders.some((p) => p.health_status === "down");
   const [lastAnalyzeError, setLastAnalyzeError] = useState<string | null>(null);
+  const [errorModalOpen, setErrorModalOpen] = useState(false);
+  const [errorCopied, setErrorCopied] = useState(false);
+  const [confirmErrorReport, setConfirmErrorReport] = useState(false);
+  const [reportingError, setReportingError] = useState(false);
+  const [errorReported, setErrorReported] = useState(false);
   const [claimingBday, setClaimingBday] = useState(false);
 
   async function handleClaimBirthday() {
@@ -176,6 +184,10 @@ export function HomePage({
     setAnalyzing(true);
     setPreview(null);
     setLastAnalyzeError(null);
+    setErrorModalOpen(false);
+    setErrorCopied(false);
+    setConfirmErrorReport(false);
+    setErrorReported(false);
     setSelectedEntries(new Set());
     try {
       const res = await api.post<AnalyzedMedia>("/api/user/analyze", { url: clean });
@@ -195,7 +207,7 @@ export function HomePage({
       hapticNotify("error");
       const msg = (err as Error).message;
       setLastAnalyzeError(msg);
-      onNotify(me.is_admin ? msg : t("analyze_friendly_err"), true);
+      setErrorModalOpen(true);
     } finally {
       setAnalyzing(false);
     }
@@ -749,47 +761,180 @@ export function HomePage({
         </div>
       </div>
 
-      {lastAnalyzeError && (
-        <div class="glass-card rounded-2xl p-3 space-y-2 text-xs anim-pop">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 shrink-0">
-              {hint && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await api.post(`/api/user/providers/${hint.id}/report-outage`, { note: lastAnalyzeError });
-                    setLastAnalyzeError(null);
-                    onNotify(t("report_outage_sent"));
-                  }}
-                  class="px-2.5 py-1 rounded-xl badge-danger font-bold text-[11px]"
-                >
-                  {t("report_outage_btn")}
-                </button>
-              )}
-              {me.is_admin && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(lastAnalyzeError).catch(() => {});
-                    hapticImpact("light");
-                    onNotify(t("copied_toast"));
-                  }}
-                  class="px-2.5 py-1 rounded-xl badge-muted font-bold text-[11px] inline-flex items-center gap-1"
-                >
-                  <Copy size={11} />
-                  <span>{t("copy_error_btn")}</span>
-                </button>
-              )}
+      {/* Link Analysis Error Modal */}
+      <SheetModal
+        open={errorModalOpen && Boolean(lastAnalyzeError)}
+        onClose={() => {
+          if (!reportingError) {
+            setErrorModalOpen(false);
+            setConfirmErrorReport(false);
+          }
+        }}
+        title={t("analyze_err_modal_title")}
+        subtitle={hint?.label || t("analyze_err_modal_sub")}
+        icon={AlertTriangle}
+        iconColor="pink"
+        busy={reportingError}
+        maxWidthClass="max-w-[420px]"
+      >
+        {lastAnalyzeError && (
+          <div class="space-y-3">
+            {/* Submitted URL & Platform Pill */}
+            <div class="inset-box rounded-2xl p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-[10.5px] font-bold text-[var(--text-secondary)]">
+                <span>{t("analyze_err_source_label")}</span>
+                {hint && (
+                  <span
+                    dir="ltr"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-[var(--text-on-accent)]"
+                    style={{ backgroundColor: hint.color }}
+                  >
+                    <span class="w-1.5 h-1.5 rounded-full bg-current opacity-85" />
+                    <span>{hint.label}</span>
+                  </span>
+                )}
+              </div>
+              <div dir="ltr" class="text-[11px] font-mono text-[var(--text-primary)] break-all line-clamp-2">
+                {url.trim()}
+              </div>
             </div>
-            <span
-              dir={me.is_admin ? "ltr" : undefined}
-              class="text-status-danger truncate min-w-0 flex-1 text-end"
-            >
-              {me.is_admin ? lastAnalyzeError : t("analyze_friendly_err_sub")}
-            </span>
+
+            {/* Error Detail Box */}
+            <div class="notice-danger-box p-3.5 space-y-1.5">
+              <div class="flex items-center gap-1.5 text-[11px] font-extrabold text-status-danger">
+                <AlertTriangle size={13} />
+                <span>{t("analyze_err_detail_label")}</span>
+              </div>
+              <div
+                dir={me.is_admin ? "ltr" : "auto"}
+                class={`text-xs leading-relaxed break-words max-h-36 overflow-y-auto no-scrollbar ${
+                  me.is_admin ? "font-mono text-[11.5px] text-[var(--text-primary)] select-all" : "text-[var(--text-primary)]"
+                }`}
+              >
+                {me.is_admin ? lastAnalyzeError : t("analyze_friendly_err_sub")}
+              </div>
+            </div>
+
+            {hint?.id === "instagram" && (
+              <div class="notice-warning-box px-3 py-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                💡 {t("analyze_err_tips_ig")}
+              </div>
+            )}
+
+            {/* Inline Report Confirmation Strip */}
+            {hint && confirmErrorReport && !errorReported && (
+              <div class="inset-box rounded-2xl p-3 space-y-2 anim-pop">
+                <p class="text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
+                  {t("report_confirm_desc", { name: hint.label })}
+                </p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={reportingError}
+                    onClick={() => setConfirmErrorReport(false)}
+                    class="btn-secondary rounded-full text-xs"
+                  >
+                    {t("invoice_cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={reportingError}
+                    onClick={async () => {
+                      setReportingError(true);
+                      hapticImpact("medium");
+                      try {
+                        await api.post(`/api/user/providers/${hint.id}/report-outage`, {
+                          note: lastAnalyzeError,
+                        });
+                        hapticNotify("success");
+                        setErrorReported(true);
+                        setConfirmErrorReport(false);
+                        onNotify(t("report_outage_sent"));
+                      } catch (err) {
+                        hapticNotify("error");
+                        onNotify((err as Error).message, true);
+                      } finally {
+                        setReportingError(false);
+                      }
+                    }}
+                    class="btn-gift-pink py-2 px-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    {reportingError ? <Loader2 size={13} class="animate-spin" /> : <AlertTriangle size={13} />}
+                    <span>{t("report_confirm_send")}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div class="space-y-2 pt-0.5">
+              {(me.is_admin || hint) && (
+                <div class={`grid gap-2 ${me.is_admin && hint ? "grid-cols-2" : "grid-cols-1"}`}>
+                  {me.is_admin && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(lastAnalyzeError).catch(() => {});
+                        hapticNotify("success");
+                        setErrorCopied(true);
+                        onNotify(t("copied_toast"));
+                      }}
+                      class={`py-2.5 px-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+                        errorCopied ? "badge-success" : "inset-box text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {errorCopied ? <Check size={14} /> : <Copy size={14} />}
+                      <span>{errorCopied ? t("copied_toast") : t("copy_error_btn")}</span>
+                    </button>
+                  )}
+                  {hint && (
+                    <button
+                      type="button"
+                      disabled={errorReported || reportingError}
+                      onClick={() => {
+                        hapticImpact("light");
+                        setConfirmErrorReport(true);
+                      }}
+                      class={`py-2.5 px-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+                        errorReported ? "badge-success" : "badge-danger"
+                      }`}
+                    >
+                      {errorReported ? <Check size={14} /> : <AlertTriangle size={14} />}
+                      <span>{errorReported ? t("report_sent_short") : t("report_short_btn")}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={analyzing || reportingError}
+                  onClick={() => {
+                    setErrorModalOpen(false);
+                    analyzeUrl();
+                  }}
+                  class="btn-teal-action py-2.5 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  <RefreshCw size={13} />
+                  <span>{t("analyze_err_retry_btn")}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={reportingError}
+                  onClick={() => {
+                    setErrorModalOpen(false);
+                    setConfirmErrorReport(false);
+                  }}
+                  class="btn-secondary rounded-2xl text-xs"
+                >
+                  {t("analyze_err_close_btn")}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </SheetModal>
 
       {/* Shimmer Skeleton Loader while analyzing */}
       {analyzing && (
