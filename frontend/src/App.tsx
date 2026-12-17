@@ -201,7 +201,17 @@ export function App() {
   async function loadJobs() {
     try {
       const res = await api.get<{ ok: boolean; jobs: DownloadJobItem[] }>("/api/user/jobs");
-      setJobs(res.jobs);
+      setJobs((prev) => {
+        const liveMap = new Map(prev.map((j) => [j.job_uid, j]));
+        return res.jobs.map((job) => {
+          const live = liveMap.get(job.job_uid);
+          const isTerminal = job.status === "done" || job.status === "failed" || job.status === "cancelled";
+          if (!isTerminal && live && live.progress > job.progress) {
+            return { ...job, progress: live.progress, status: live.status };
+          }
+          return job;
+        });
+      });
       writeCachedJson(CACHE_JOBS_KEY, res.jobs);
     } catch {
       // ignore transient polling failure
@@ -282,8 +292,17 @@ export function App() {
     es.onmessage = (ev) => {
       try {
         const update = JSON.parse(ev.data) as { job_uid: string; progress: number; status: string };
+        const isTerminal = update.status === "done" || update.status === "failed" || update.status === "cancelled";
         setJobs((prev) =>
-          prev.map((j) => (j.job_uid === update.job_uid ? { ...j, progress: update.progress, status: update.status } : j)),
+          prev.map((j) =>
+            j.job_uid === update.job_uid
+              ? {
+                  ...j,
+                  progress: isTerminal ? update.progress : Math.max(j.progress, update.progress),
+                  status: update.status,
+                }
+              : j,
+          ),
         );
         if (update.status === "done" || update.status === "failed" || update.status === "cancelled") {
           loadJobs();
@@ -441,12 +460,7 @@ export function App() {
               {displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <span dir="auto" class="font-bold text-xs truncate max-w-[115px]">{displayName}</span>
-          {me.loyalty && (
-            <span class="px-1.5 py-0.5 rounded-md badge-warning text-[10.5px] font-bold shrink-0">
-              {me.loyalty.points}
-            </span>
-          )}
+          <span dir="auto" class="font-bold text-xs truncate max-w-[130px]">{displayName}</span>
           <ChevronDown size={13} class="text-[var(--text-secondary)] shrink-0" />
         </button>
 
@@ -499,10 +513,11 @@ export function App() {
               loadMe();
               loadJobs();
             }}
-            class="px-2.5 py-1 rounded-full badge-info text-[10.5px] font-bold flex items-center gap-1 shrink-0"
+            title={t("offline_retry_btn")}
+            aria-label={t("offline_retry_btn")}
+            class="w-7 h-7 rounded-full badge-info flex items-center justify-center shrink-0 transition active:scale-95"
           >
-            <RefreshCw size={11} />
-            <span>{t("offline_retry_btn")}</span>
+            <RefreshCw size={13} />
           </button>
         </div>
       )}

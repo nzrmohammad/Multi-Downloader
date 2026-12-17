@@ -461,18 +461,28 @@ async def execute_download_job(
     dedup_key: str | None = None
     is_dedup_leader = False
 
+    highest_pct = 0
+
     async def _publish(pct: int, stage: str) -> None:
+        nonlocal highest_pct
+        if stage == "done":
+            emitted_pct = 100
+        elif stage == "rotating_proxy":
+            emitted_pct = max(highest_pct, int(pct))
+        else:
+            emitted_pct = max(highest_pct, min(99, int(pct)))
+        highest_pct = emitted_pct
         if cache is not None:
             await cache.publish_progress(
                 user_id,
-                {"job_uid": job_uid, "progress": pct, "status": stage},
+                {"job_uid": job_uid, "progress": emitted_pct, "status": stage},
             )
-        if status_chat_id and status_message_id and pct in (10, 35, 70, 95):
+        if status_chat_id and status_message_id and emitted_pct in (10, 35, 70, 95):
             try:
                 await bot.edit_message_text(
                     chat_id=status_chat_id,
                     message_id=status_message_id,
-                    text=f"⚡ <b>در حال پردازش ({stage})</b>\n<code>{progress_bar(pct)}</code> {pct}%",
+                    text=f"⚡ <b>در حال پردازش ({stage})</b>\n<code>{progress_bar(emitted_pct)}</code> {emitted_pct}%",
                     parse_mode="HTML",
                 )
             except Exception:
@@ -677,6 +687,7 @@ async def execute_download_job(
                         media_group.append(InputMediaPhoto(media=inp, caption=item_cap, parse_mode="HTML"))
                     else:
                         media_group.append(InputMediaVideo(media=inp, caption=item_cap, parse_mode="HTML"))
+                await _publish(92, "uploading")
                 sent_msgs = await _telegram_send_with_retry(
                     lambda: bot.send_media_group(target_chat_id, media=media_group)
                 )
@@ -720,6 +731,7 @@ async def execute_download_job(
             if size_bytes > max_bytes:
                 auto_split = bool(opts.get("auto_split") or (user_presets.get("auto_split") if "user_presets" in locals() else False))
                 if auto_split and not is_adult:
+                    await _publish(92, "uploading")
                     part_limit = max(max_bytes - 512 * 1024, 512 * 1024)
                     parts = await asyncio.to_thread(split_oversized_file, result.file_path, work_dir, part_limit)
                     first_fid: str | None = None
@@ -771,6 +783,7 @@ async def execute_download_job(
                     parse_mode="HTML",
                 )
 
+            await _publish(92, "uploading")
             thumb_input = FSInputFile(str(result.thumbnail_path)) if result.thumbnail_path and result.thumbnail_path.exists() else None
             file_id, sent_msg_id = await _telegram_send_with_retry(
                 lambda: _send_media_with_id(

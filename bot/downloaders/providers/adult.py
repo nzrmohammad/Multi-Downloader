@@ -313,6 +313,18 @@ class AdultMediaDownloader(BaseDownloader):
                         )
                     ext = "webm" if ".webm" in stream_url.lower() else "mp4"
                     raw_path = ctx.work_dir / f"adult_fallback.{ext}"
+                    last_pct = 15
+
+                    async def _stream_progress(dl_bytes: int, tot_bytes: int) -> None:
+                        nonlocal last_pct
+                        if tot_bytes > 0:
+                            pct = max(last_pct, min(80, 15 + int((dl_bytes / tot_bytes) * 65)))
+                        else:
+                            pct = min(76, last_pct + 3)
+                        if pct >= last_pct + 3:
+                            last_pct = pct
+                            await progress(pct, "downloading")
+
                     async with build_safe_http_client(
                         timeout=httpx.Timeout(60.0, connect=10.0),
                         proxy_url=ctx.proxy_url,
@@ -324,7 +336,9 @@ class AdultMediaDownloader(BaseDownloader):
                             raw_path,
                             max_bytes=max_bytes,
                             reject_html=True,
+                            on_progress=_stream_progress,
                         )
+                    await progress(84, "converting")
                     cover = await download_thumbnail(og_thumb, ctx.work_dir / "cover.jpg", proxy_url=ctx.proxy_url)
                     final_path, media_type = await convert_media(
                         raw_path,

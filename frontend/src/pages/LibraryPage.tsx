@@ -1037,8 +1037,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                     )}
                   </div>
 
-                  <div class={`min-w-0 flex-1 space-y-1 text-left ${isLeftRibbon ? "pt-1" : "pt-0.5"}`}>
-                    <div class={`font-bold text-xs leading-snug truncate ${!isLeftRibbon ? "pr-20" : ""}`}>
+                  <div class={`min-w-0 flex-1 space-y-1 text-left ${isLeftRibbon ? "pt-1" : "pt-3.5"}`}>
+                    <div class="font-bold text-xs leading-snug line-clamp-2 break-words">
                       <bdi>{cleanTitle}</bdi>
                     </div>
 
@@ -1155,13 +1155,26 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
         open={Boolean(errorJob)}
         onClose={() => setErrorJob(null)}
         title={t("lib_error_modal_title")}
-        subtitle={errorJob ? cleanMediaTitle(errorJob.title) : undefined}
         icon={AlertTriangle}
         iconColor="pink"
         maxWidthClass="max-w-[400px]"
       >
         {errorJob && (
           <div class="space-y-3">
+            <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-center gap-3">
+              <PlatformThumb
+                platform={errorJob.platform}
+                thumbnailUrl={errorJob.thumbnail_url}
+                title={cleanMediaTitle(errorJob.title)}
+                sizeClass="w-11 h-11"
+                iconSize={20}
+              />
+              <div class="min-w-0 flex-1 text-left">
+                <div class="font-bold text-xs leading-snug line-clamp-2 break-words text-[var(--text-primary)]">
+                  <bdi>{cleanMediaTitle(errorJob.title)}</bdi>
+                </div>
+              </div>
+            </div>
             <div class="notice-danger-box p-3.5 space-y-2">
               <div class="flex items-center gap-1.5 text-[11px] font-bold text-status-danger">
                 <AlertTriangle size={13} />

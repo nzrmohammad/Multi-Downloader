@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Frontend-Preact%20%2B%20Vite%20%2B%20Tailwind-6366F1.svg?style=for-the-badge&logo=preact&logoColor=white" alt="Preact + Vite" />
   <img src="https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20Redis%207-blueviolet.svg?style=for-the-badge&logo=postgresql" alt="PostgreSQL & Redis" />
   <img src="https://img.shields.io/badge/Queue-ARQ%20%2B%20FFmpeg%20Async-success.svg?style=for-the-badge" alt="ARQ & FFmpeg" />
-  <img src="https://img.shields.io/badge/Plugins-22%20Built--In%20Providers-E1306C.svg?style=for-the-badge" alt="22 Built-In Providers" />
+  <img src="https://img.shields.io/badge/Plugins-23%20Built--In%20Providers-E1306C.svg?style=for-the-badge" alt="23 Built-In Providers" />
 </p>
 
 <p align="center">
@@ -21,12 +21,14 @@
 
 ## 📖 Table of Contents
 - [⚡ Key Highlights](#-key-highlights)
-- [🌐 Supported Platforms (22 Built-In Plugins)](#-supported-platforms-22-built-in-plugins)
+- [🌐 Supported Platforms (23 Built-In Plugins)](#-supported-platforms-23-built-in-plugins)
 - [✨ Core Capabilities](#-core-capabilities)
 - [🏛 System Architecture](#-system-architecture)
 - [🔌 Adding a New Downloader Plugin (DRY)](#-adding-a-new-downloader-plugin-dry)
 - [🚀 Production Deployment & Multi-Docker Guide](#-production-deployment--multi-docker-guide)
-- [🛡 Anti-Ban, WARP & Server IP Protection Guide](#-anti-ban-warp--server-ip-protection-guide)
+- [🔓 Removing the 50 MB Bot Limit (Local Bot API & Safety)](#-removing-the-50-mb-bot-limit-local-bot-api--safety)
+- [🛡 Anti-Ban, Gluetun (ProtonVPN), WARP & Server Isolation](#-anti-ban-gluetun-protonvpn-warp--server-isolation)
+- [🧰 Docker Operations, Logs & Cheat Sheet](#-docker-operations-logs--cheat-sheet)
 - [⏰ Background Schedulers](#-background-schedulers)
 - [🧪 Testing, Design Token Guards & Quality Assurance](#-testing-design-token-guards--quality-assurance)
 
@@ -48,13 +50,13 @@
 
 ---
 
-## 🌐 Supported Platforms (22 Built-In Plugins)
+## 🌐 Supported Platforms (23 Built-In Plugins)
 
 | Category | Platforms | Capabilities |
 | :--- | :--- | :--- |
 | **Social & Short Video** | **Instagram** (Posts, Reels, Stories, Profiles & Live), **TikTok**, **Threads**, **Twitter / X**, **Facebook**, **Pinterest**, **Reddit** | Multi-slide Carousels, GIFs, PDF export, Encrypted IG Session Pool, Profile/Live Watcher |
 | **Video Streaming** | **YouTube**, **Aparat**, **Twitch** | Up to 4K, Shorts, Live VODs, Audio extract, Trimming, Smart Compression |
-| **Music & Podcasts** | **Spotify**, **Apple Music**, **SoundCloud**, **YouTube Music**, **RadioJavan**, **Podcasts (RSS / Apple)** | Tracklist selection, Cover & ID3 tags, FLAC/MP3 320k/M4A, Global Search |
+| **Music & Audio Spaces** | **Spotify**, **Apple Music**, **SoundCloud**, **YouTube Music**, **RadioJavan**, **Podcasts (RSS / Apple)**, **Clubhouse** | Tracklist selection, Cover & ID3 tags, FLAC/MP3 320k/M4A, Clubhouse room/replay audio, Global Search |
 | **Academy & Documents** | **Academy/Edu** (`Vimeo`, `TED`, `Coursera`, `Udemy`, `KhanAcademy`, `Dailymotion`, `Bilibili`), **Documents** (`arXiv`, `PDF`, `EPUB`, `DOCX`, `PPTX`, `XLSX`) | Educational video streams, direct arXiv PDFs, SSRF-safe document fetching, arXiv paper search |
 | **Telegram & Direct / P2P** | **Telegram** (Public & Restricted), **Direct File** (HTTP/HTTPS), **Torrent / Magnet**, **18+ Gate (`adult_18`)** | MTProto Userbot Pool, Local Bot API up to 2 GB, scheduled auto-delete privacy timer (`adult_18`) |
 
@@ -84,7 +86,7 @@
 
 ```text
 Multi_Downloader/
-├── alembic/                      # Async PostgreSQL/SQLite migrations (0001..0012)
+├── alembic/                      # Async PostgreSQL/SQLite migrations (0001_initial_schema)
 ├── bot/
 │   ├── main.py                   # aiogram Bot + aiohttp Mini App + Background Schedulers
 │   ├── worker.py                 # ARQ Media Worker Pool + Stale temp cleanup cron
@@ -96,11 +98,11 @@ Multi_Downloader/
 │   ├── downloaders/
 │   │   ├── base.py               # BaseDownloader ABC + ProviderCapabilities
 │   │   ├── registry.py           # Auto-discovery plugin registry
-│   │   ├── ytdlp_helper.py       # Unified DRY run_ytdlp_pipeline()
+│   │   ├── ytdlp_helper.py       # Unified DRY run_ytdlp_pipeline() + curl-cffi impersonation
 │   │   ├── media_pipeline.py     # Async FFmpeg media & PDF pipeline
 │   │   ├── session_pool.py       # Encrypted IG Session & Proxy Pool
 │   │   ├── userbot_pool.py       # Encrypted MTProto Userbot Pool
-│   │   └── providers/            # 22 modular platform plugins
+│   │   └── providers/            # 23 modular platform plugins
 │   ├── handlers/                 # Bot routers (start, downloader, wallet, plans, ai_tools, payment_stars, referral, channel_bridge, admin)
 │   ├── services/                 # Quotas, billing, crypto, Shazam, Whisper, Creative Studio, Social/IG Monitor, Access Policy, Bridge, Groups, Backups, Reports
 │   └── web/                      # aiohttp API (User, Admin, Public Mix, Reseller X-API-Key, SSE, Bank SMS, JSON error middleware)
@@ -154,47 +156,168 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 > [`deploy/nginx.conf`](deploy/nginx.conf) disables proxy buffering on `/api/user/progress` so real-time SSE download progress streams cleanly.
 
-### Step 4: Launch with Docker Compose (Local Bot API + ARQ Workers + Optional WARP)
+### Step 4: Launch with Docker Compose (Local Bot API + ARQ Workers + Optional Gluetun & WARP)
 ```bash
 # Standard stack:
 docker compose up -d --build
 
-# Recommended anti-ban stack (includes Cloudflare WARP SOCKS5 sidecar at socks5://warp:1080):
-docker compose --profile warp up -d --build
+# Recommended isolated anti-ban stack (Cloudflare WARP + ProtonVPN Gluetun sidecars):
+docker compose --profile warp --profile gluetun up -d --build
 ```
-If using the WARP profile, set `WARP_PROXY_URL=socks5://warp:1080` inside `.env`. On startup, Alembic migrations (`0001..0012`) run automatically on PostgreSQL, bot slash commands & the `MenuButtonWebApp` button are registered in Telegram, and ARQ worker pools start consuming media jobs.
+On startup, Alembic migrations run automatically on PostgreSQL, bot slash commands & the `MenuButtonWebApp` button are registered in Telegram, and ARQ worker pools start consuming media jobs.
 
-### Step 5: Generate MTProto Userbot Session
+### Step 5: Generate MTProto Userbot Session (Optional — Private Telegram Links)
 ```bash
 python scripts/gen_userbot_session.py
 ```
-Paste the generated `session_string` into **Mini App -> Admin -> IG & Userbot**.
+Paste the generated `session_string` into **Mini App -> Admin -> Pools -> Telegram MTProto Userbot**.
 
 ---
 
-## 🛡 Anti-Ban, WARP & Server IP Protection Guide
+## 🔓 Removing the 50 MB Bot Limit (Local Bot API & Safety)
 
-Datacenter VPS IPs are frequently rate-limited or flagged by **YouTube**, **Instagram**, and **X/Twitter** (`429 Too Many Requests`, `"Sign in to confirm you're not a bot"`, or IG checkpoints). MediaPulse combines automated in-app defenses with clean infrastructure routing so your server IP stays clean:
+Telegram enforces a **50 MB upload cap** on bots using the standard public cloud endpoint (`https://api.telegram.org`). Meanwhile, free user accounts are also governed by `FREE_MAX_FILE_MB` (default `50` MB). If a download exceeds 50 MB, you will see `Error · Size Limit`.
 
-### Built-In Automated Protections
-- **Hybrid Outbound Proxy Failover Chain**:
-  1. **Healthy Rotating Proxy Pool** (`AppSetting` DB pool — supports manual Residential SOCKS5/HTTP proxies + auto-harvested proxies).
-  2. **Cloudflare WARP Sidecar** (`WARP_PROXY_URL=socks5://warp:1080` via `--profile warp`).
-  3. **Custom Outbound Tunnel** (`OUTBOUND_PROXY_URL`, e.g., Gluetun / external SOCKS5).
-  4. **Cobalt / Piped API Failover** (`COBALT_API_URL`, `PIPED_API_URL`) when `yt-dlp` hits upstream blocks.
-- **Automatic Proxy Harvester & Speed Verification**:
-  - Enable `AUTO_PROXY_FETCH_ENABLED=true` (or toggle **Auto Proxy Refresh** inside **Admin -> Proxies** or click **Auto-Fetch Proxies**) to periodically fetch candidate proxies from `PROXY_FEED_URLS`, test them concurrently against TLS latency, prune dead nodes, and preserve manual proxies.
-- **Circuit Breaker & Multi-Proxy Retry**:
-  - On `429`, `403`, or bot-check errors, `download_orchestrator` automatically quarantines the offending proxy for `PROXY_COOLDOWN_SECONDS` (default `300s`, scaling on repeated failures) and retries on the next healthy proxy before failing the job.
-- **Humanized Request Throttling & Caching**:
-  - Shared `yt-dlp` pipeline sets `sleep_interval_requests` (`YTDLP_SLEEP_REQUESTS=0.75`), desktop Chrome User-Agent rotation, `retries=3`, and `socket_timeout=30`. Repeated user requests are served instantaneously from **Telegram `file_id` MediaCache** and **In-Flight Deduplication** with zero external hits.
+### 1. Why `TG_API_ID` & `TG_API_HASH` Are Completely Safe
+- Obtaining `TG_API_ID` and `TG_API_HASH` from [my.telegram.org](https://my.telegram.org) (**API development tools**) only registers an **application identifier** for the official open-source `aiogram/telegram-bot-api` server included in [`docker-compose.yml`](docker-compose.yml).
+- **Your personal Telegram account is NOT logged in**, no personal user session is created, and all bot uploads run exclusively through your `BOT_TOKEN`. There is **zero ban risk** to your personal Telegram account.
+- **Bonus stability**: Local Bot API also prevents intermittent `ClientConnectorError: Cannot connect to host api.telegram.org:443 [Connection reset by peer]` errors on VPS hosts.
 
-### Production Server Best Practices
-1. **Split-Tunnel via Cloudflare WARP (`--profile warp`)**: Run Telegram Bot API directly from your VPS IP for full native upload speed while routing `yt-dlp`, Cobalt/Piped, and watcher polling exclusively through `WARP_PROXY_URL=socks5://warp:1080`.
-2. **Residential SOCKS5 for Instagram & High-Volume YouTube**: Add 2–3 static Residential/ISP SOCKS5 proxies in **Admin -> Proxies** (and pair dedicated proxies with each IG session) so datacenter IP ranges are never exposed to Instagram auth endpoints.
-3. **Supply YouTube Cookies (`YOUTUBE_COOKIES_FILE`)**: Mount a fresh browser-exported `youtube_cookies.txt` file in `.env` (rotate periodically from a throwaway account) to prevent YouTube bot challenges on 1080p/4K streams.
-4. **Rotate `/64 IPv6` Pools (Optional on EU VPS)**: If your host allocates a `/64` IPv6 subnet, bind local outbound IPv6 ports via `3proxy` and add them to the Proxy Pool so each request exits on a fresh IPv6 address.
-5. **Conservative Watcher Intervals**: Keep high-frequency Social/IG watchers at `1–6` hours (`media_watcher_loop` polls due subscriptions every 15 min through the proxy pool).
+### 2. Enabling 2 GB Uploads in `.env`
+```dotenv
+TG_API_ID=your_numeric_api_id
+TG_API_HASH=your_api_hash_hex
+TELEGRAM_LOCAL_API_ENABLED=true
+
+# Optional: raise the free-tier cap above 50 MB (paid Plus=500 MB, VIP=2000 MB)
+FREE_MAX_FILE_MB=200
+```
+*(If you prefer staying on the public Cloud API with `TELEGRAM_LOCAL_API_ENABLED=false` and your VPS experiences connection resets to `api.telegram.org:443`, you can set `TELEGRAM_PROXY_URL=http://gluetun:8888` or `socks5://warp:1080` in `.env` — supported via `aiohttp-socks`.)*
+
+Then recreate the containers:
+```bash
+docker compose --profile warp --profile gluetun up -d --build
+```
+
+---
+
+## 🛡 Anti-Ban, Gluetun (ProtonVPN), WARP & Server Isolation
+
+Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429 Too Many Requests`, `"Sign in to confirm you're not a bot"`) by **YouTube**, **Instagram**, **Reddit**, **Adult/18+ sites**, and **X/Twitter**. MediaPulse never downloads blocked streams directly from your host IP when proxies are configured and supports **two isolated VPN/proxy sidecars** that run side-by-side.
+
+### Host Isolation Guarantee (Co-Hosting Safe)
+Both `gluetun` and `warp` in [`docker-compose.yml`](docker-compose.yml):
+- Run inside the private `mediapulse` Docker bridge network (`http://gluetun:8888` and `socks5://warp:1080`).
+- Do **NOT** use `network_mode: host` and do **NOT** expose proxy ports on your VPS public IP.
+- Leave SSH, Nginx, databases, and co-hosted projects (such as **Remnawave** or **3x-ui**) **100% untouched**.
+
+### Setup Guide: ProtonVPN WireGuard inside Gluetun (`--profile gluetun`)
+1. Sign in at [account.protonvpn.com](https://account.protonvpn.com) -> **Downloads** -> **WireGuard configuration**.
+2. Select **GNU/Linux**, choose a server (free tier supports **Netherlands**, **US**, **Japan**, **Romania**, **Poland**), generate the config, and copy the `PrivateKey = ...` value.
+3. Add to `.env`:
+   ```dotenv
+   OUTBOUND_PROXY_URL=http://gluetun:8888
+   GLUETUN_VPN_PROVIDER=protonvpn
+   GLUETUN_VPN_TYPE=wireguard
+   PROTON_WG_PRIVATE_KEY=YOUR_WIREGUARD_PRIVATE_KEY
+   PROTON_FREE_ONLY=on
+   PROTON_SERVER_COUNTRIES=Netherlands
+   ```
+   *(For paid ProtonVPN Plus plans, set `PROTON_FREE_ONLY=off`.)*
+4. Launch both sidecars together:
+   ```bash
+   docker compose --profile warp --profile gluetun up -d --build
+   ```
+5. Verify **strict host isolation** (your host IP stays unchanged while `worker` exits via ProtonVPN and WARP):
+   ```bash
+   # Host IP (unchanged):
+   curl -s https://ifconfig.me; echo
+
+   # Gluetun ProtonVPN exit IP inside worker:
+   docker compose exec worker curl -s -x http://gluetun:8888 https://ifconfig.me; echo
+
+   # Cloudflare WARP exit IP inside worker:
+   docker compose exec worker curl -s --socks5-hostname warp:1080 https://ifconfig.me; echo
+   ```
+
+### Running WARP + Gluetun Together as Complements
+You can combine both tunnels in two ways without any code changes:
+- **Method A — Admin Proxy Pool (Recommended: Round-Robin + Circuit Breaker)**:
+  Add both `socks5://warp:1080` and `http://gluetun:8888` inside **Admin -> Pools -> Proxy Rotator**. MediaPulse distributes downloads evenly across both tunnels; if either hits a `403`/`429` block, it automatically quarantines that tunnel for `PROXY_COOLDOWN_SECONDS` (default `300s`) and retries the job on the healthy tunnel within the same request.
+- **Method B — Chained `.env` Fallback (`WARP_PROXY_URL` + `OUTBOUND_PROXY_URL`)**:
+  Set `WARP_PROXY_URL=socks5://warp:1080` and `OUTBOUND_PROXY_URL=http://gluetun:8888` with an empty Admin pool. Downloads try WARP first and automatically fail over to Gluetun (ProtonVPN) whenever an anti-bot IP error occurs.
+
+### Other Supported VPN & Proxy Providers (Beyond ProtonVPN)
+Gluetun natively supports **30+ VPN providers** and custom WireGuard/OpenVPN tunnels inside the exact same isolated `http://gluetun:8888` sidecar:
+
+| Provider / Type | `GLUETUN_VPN_PROVIDER` | Notes |
+| :--- | :--- | :--- |
+| **ProtonVPN** *(Free / Plus)* | `protonvpn` | Supports WireGuard (`PROTON_WG_PRIVATE_KEY`) + `PROTON_FREE_ONLY=on/off` |
+| **Mullvad** | `mullvad` | Native WireGuard (`WIREGUARD_PRIVATE_KEY` + `WIREGUARD_ADDRESSES`) |
+| **NordVPN / Surfshark / Windscribe** | `nordvpn` / `surfshark` / `windscribe` | Native Gluetun provider integrations with WireGuard or OpenVPN |
+| **Private Internet Access / IVPN / CyberGhost** | `pia` / `ivpn` / `cyberghost` | Built-in server lists and country filtering |
+| **Custom WireGuard (`.conf`)** | `custom` | Works with *any* VPS, Remnawave/Marzban exit node, or WireGuard provider by mounting `wg0.conf` at `/gluetun/wireguard/wg0.conf` |
+| **Residential / ISP SOCKS5 Proxies** | *(No Gluetun needed)* | Add directly in **Admin -> Pools -> Proxy Rotator** (`socks5://user:pass@ip:port`) — best for Instagram & strict 403 sites |
+
+### Additional Anti-Ban Defenses
+- **Browser TLS Impersonation (`curl-cffi`)**: Built into `yt-dlp[curl-cffi]` for Cloudflare/TLS-protected sites alongside HTML embed/stream fallback engines (`cobalt`, `piped`, direct stream extraction).
+- **Automatic Proxy Harvester & Speedtest**: Enable `AUTO_PROXY_FETCH_ENABLED=true` or use **Admin -> Pools -> Auto-Fetch** to periodically refresh verified proxies while keeping manual/sidecar proxies intact.
+- **Request Throttling & Instant Cache**: `YTDLP_SLEEP_REQUESTS=0.75`, desktop User-Agent rotation, **Telegram `file_id` MediaCache**, and **In-Flight Deduplication** serve repeat requests with zero external hits.
+- **Canary Alert Hygiene**: Hourly automated Canary alerts are muted by default (`CANARY_ALERTS_ENABLED=false`) to prevent false datacenter alerts until a dedicated topic is ready; when enabled, each new Canary message automatically deletes the previous alert in `ADMIN_TOPIC_ALERTS`.
+
+---
+
+## 🧰 Docker Operations, Logs & Cheat Sheet
+
+### Build, Start & Update Commands
+```bash
+# Full stack build & start (recommended: WARP + Gluetun enabled)
+docker compose --profile warp --profile gluetun up -d --build
+
+# Start without rebuilding images
+docker compose --profile warp --profile gluetun up -d
+
+# Rebuild & restart only Bot + Worker after code or frontend updates
+docker compose --profile warp --profile gluetun up -d --build bot worker
+
+# Restart only the VPN container (e.g., after changing PROTON_SERVER_COUNTRIES or key)
+docker compose --profile warp --profile gluetun up -d --force-recreate gluetun
+
+# Check running containers & healthcheck status
+docker compose --profile warp --profile gluetun ps
+```
+
+### Viewing Live Logs
+```bash
+# Follow Gluetun VPN & HTTP proxy logs
+docker compose logs -f --tail=50 gluetun
+
+# Follow Cloudflare WARP sidecar logs
+docker compose logs -f --tail=50 warp
+
+# Follow Bot & Mini App API logs
+docker compose logs -f --tail=100 bot
+
+# Follow ARQ Media Worker logs (downloads, FFmpeg, proxy rotation)
+docker compose logs -f --tail=100 worker
+
+# Follow Local Bot API server logs (when TELEGRAM_LOCAL_API_ENABLED=true)
+docker compose logs -f --tail=50 telegram-bot-api
+```
+
+### Shell, Stop & Cleanup Commands
+```bash
+# Verify proxy exit IPs from inside the worker container
+docker compose exec worker curl -s -x http://gluetun:8888 https://ifconfig.me; echo
+docker compose exec worker curl -s --socks5-hostname warp:1080 https://ifconfig.me; echo
+
+# Stop all containers cleanly (preserves PostgreSQL, Redis & Gluetun volumes)
+docker compose --profile warp --profile gluetun down
+
+# Remove dangling unused Docker build cache / old images safely
+docker image prune -f
+```
+> **Warning:** Never run `docker compose down -v` in production — `-v` deletes named volumes (`pg_data`, `redis_data`, `gluetun_data`).
 
 ---
 
@@ -207,7 +330,7 @@ Datacenter VPS IPs are frequently rate-limited or flagged by **YouTube**, **Inst
 | `media_watcher_loop` | Every 15 min | Polls X/Instagram/RSS/video watchers, emits moderation/live/bio alerts & flushes Daily Digests |
 | `scheduled_publisher_loop` | Every 60 sec | Executes scheduled channel & bot publishing jobs at the configured time |
 | `retention_loop` | Every 12 hours | Dispatches smart re-engagement and renewal offers for inactive/expiring users |
-| `canary_health_loop` | Every 1 hour | Runs canary availability checks across built-in downloaders & disk guard |
+| `canary_health_loop` | Every 1 hour | Runs disk guard and (when `CANARY_ALERTS_ENABLED=true`) synthetic Canary checks, auto-deleting prior Canary alerts |
 | `auto_proxy_sync_loop` | Every 6 hours | Harvests, latency-tests, and refreshes rotating public/custom proxies when enabled |
 | `auto_backup_loop` | Every 24 hours | Exports Fernet-encrypted JSON database archives to `ADMIN_TOPIC_BACKUPS` |
 | `nightly_report_loop` | Every 24 hours | Sends executive download, revenue, and disk telemetry reports to `ADMIN_TOPIC_REPORTS` |

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { RefreshCw, Shield } from "lucide-preact";
+import { RefreshCw } from "lucide-preact";
 import type { AdminSubTab } from "../../components/AdminBottomNav";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
@@ -133,15 +133,34 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
   }
   if (!data) return null;
 
+  const healthyProviders = data.providers.filter((p) => !p.health_status || p.health_status === "healthy").length;
+
   return (
-    <div class="space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="font-extrabold text-base flex items-center gap-2">
-          <Shield size={18} class="text-[var(--accent)]" />
-          <span>{t("admin_title")}</span>
-        </h2>
-        <button type="button" onClick={loadAll} class="w-9 h-9 rounded-full glass-card flex items-center justify-center shrink-0" aria-label="Refresh">
-          <RefreshCw size={15} />
+    <div class="space-y-3.5">
+      {/* Compact Live Admin Status Bar */}
+      <div class="glass-card rounded-3xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold inline-flex items-center gap-1.5 tabular-nums">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span>{healthyProviders}/{data.providers.length} سرویس سالم</span>
+          </span>
+          <span class="px-2.5 py-1 rounded-full badge-info text-[10.5px] font-bold tabular-nums">
+            {queueActiveCount} صف فعال
+          </span>
+          {data.pending_topups.length > 0 && (
+            <span class="px-2.5 py-1 rounded-full badge-warning text-[10.5px] font-bold tabular-nums">
+              {data.pending_topups.length} واریز منتظر
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={loadAll}
+          disabled={loading}
+          class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 transition active:scale-95 disabled:opacity-60"
+          aria-label="Refresh"
+        >
+          <RefreshCw size={14} class={loading ? "animate-spin" : ""} />
         </button>
       </div>
 

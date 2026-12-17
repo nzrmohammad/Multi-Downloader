@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
-import { Plus, RotateCcw, Trash2 } from "lucide-preact";
+import { Activity, Bot, Camera, Globe, Plus, RefreshCw, RotateCcw, Shield, Trash2, Zap } from "lucide-preact";
+import { AccordionGroup } from "../../components/AccordionGroup";
 import { IosToggleRow } from "../../components/settings/SettingControls";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
@@ -17,6 +18,8 @@ interface Props {
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
+type PoolsGroup = "proxies" | "ig" | "tg";
+
 export function AdminPoolsTab({
   lang,
   data,
@@ -28,6 +31,9 @@ export function AdminPoolsTab({
   onNotify,
 }: Props) {
   const t = createT(lang);
+  const [openGroup, setOpenGroup] = useState<PoolsGroup | null>("proxies");
+  const toggleGroup = (g: PoolsGroup) => setOpenGroup((prev) => (prev === g ? null : g));
+
   const [warpInfo, setWarpInfo] = useState<{ configured: boolean; active: boolean; ip?: string; colo?: string; warp?: string } | null>(null);
   const [proxyBusy, setProxyBusy] = useState(false);
 
@@ -42,6 +48,8 @@ export function AdminPoolsTab({
   const [ubLabel, setUbLabel] = useState("");
   const [ubPhone, setUbPhone] = useState("");
   const [ubSession, setUbSession] = useState("");
+
+  const healthyProxies = proxies.filter((px) => px.healthy).length;
 
   async function addIGSession() {
     if (!igLabel.trim() || !igUser.trim() || !igCookie.trim()) return;
@@ -104,120 +112,19 @@ export function AdminPoolsTab({
 
   return (
     <div class="space-y-3">
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="font-bold text-xs text-brand-ig">{t("admin_ig_pool")}</div>
-        {data.ig_sessions.map((s) => (
-          <div key={s.id} class="inset-box p-2.5 flex items-center justify-between">
-            <div class="min-w-0">
-              <div class="text-xs font-bold">
-                {s.label} (@{s.username})
-              </div>
-              <div class="text-[11px] text-[var(--text-secondary)]">
-                وضعیت: <span class="font-semibold">{s.status}</span> · درخواست: {s.request_count}
-              </div>
-            </div>
-            {s.status !== "healthy" && (
-              <button type="button" onClick={() => resetIG(s.id)} class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0">
-                <RotateCcw size={14} />
-              </button>
-            )}
-          </div>
-        ))}
-
-        <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-          <div class="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={igLabel}
-              onInput={(e) => setIgLabel((e.target as HTMLInputElement).value)}
-              placeholder="برچسب (acc-1)"
-              class="input-base py-2"
-            />
-            <input
-              type="text"
-              dir="ltr"
-              value={igUser}
-              onInput={(e) => setIgUser((e.target as HTMLInputElement).value)}
-              placeholder="IG Username"
-              class="input-base py-2"
-            />
-          </div>
-          <input
-            type="text"
-            dir="ltr"
-            value={igProxy}
-            onInput={(e) => setIgProxy((e.target as HTMLInputElement).value)}
-            placeholder="Proxy (socks5://user:pass@ip:port)"
-            class="input-base py-2"
-          />
-          <textarea
-            rows={2}
-            dir="ltr"
-            value={igCookie}
-            onInput={(e) => setIgCookie((e.target as HTMLTextAreaElement).value)}
-            placeholder="sessionid یا cookies.txt"
-            class="input-base"
-          />
-          <button
-            type="button"
-            onClick={addIGSession}
-            class="w-full py-2 rounded-xl bg-brand-ig text-[var(--text-on-accent)] font-bold text-xs flex items-center justify-center gap-1"
-          >
-            <Plus size={15} />
-            <span>افزودن اکانت به استخر</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="font-bold text-xs text-brand-tg">استخر یوزربات MTProto تلگرام</div>
-        {data.tg_userbots.map((b) => (
-          <div key={b.id} class="inset-box p-2.5 flex items-center justify-between text-xs">
-            <div>
-              <span class="font-bold">{b.label}</span> {b.phone_hint ? `(${b.phone_hint})` : ""}
-            </div>
-            <button type="button" onClick={() => deleteUserbot(b.id)} class="p-1.5 rounded-xl badge-danger">
-              <Trash2 size={14} />
-            </button>
-          </div>
-        ))}
-        <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-          <div class="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={ubLabel}
-              onInput={(e) => setUbLabel((e.target as HTMLInputElement).value)}
-              placeholder="نام (bot-1)"
-              class="input-base py-2"
-            />
-            <input
-              type="text"
-              dir="ltr"
-              value={ubPhone}
-              onInput={(e) => setUbPhone((e.target as HTMLInputElement).value)}
-              placeholder="+98912..."
-              class="input-base py-2"
-            />
-          </div>
-          <textarea
-            rows={2}
-            dir="ltr"
-            value={ubSession}
-            onInput={(e) => setUbSession((e.target as HTMLTextAreaElement).value)}
-            placeholder="Pyrogram / Kurigram String Session"
-            class="input-base"
-          />
-          <button type="button" onClick={addTGUserbot} class="w-full py-2 rounded-xl bg-brand-tg text-[var(--text-on-accent)] font-bold text-xs">
-            + افزودن Userbot تلگرام
-          </button>
-        </div>
-      </div>
-
-      {/* Proxy Rotator + WARP + Latency */}
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="font-bold text-xs text-status-info">استخر پروکسی، دریافت خودکار و WARP</div>
-          <div class="flex flex-wrap gap-1.5">
+      {/* 1. Proxy Rotator, Gluetun/WARP & Speedtest */}
+      <AccordionGroup
+        title="استخر پروکسی، WARP و تست سرعت"
+        subtitle="چرخش خودکار، وضعیت Gluetun/WARP و پینگ"
+        badge={`${healthyProxies}/${proxies.length}`}
+        badgeTone={healthyProxies > 0 ? "success" : "muted"}
+        color="cyan"
+        icon={Globe}
+        open={openGroup === "proxies"}
+        onToggle={() => toggleGroup("proxies")}
+      >
+        <div class="space-y-3">
+          <div class="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               disabled={proxyBusy}
@@ -235,9 +142,10 @@ export function AdminPoolsTab({
                   setProxyBusy(false);
                 }
               }}
-              class="badge-success px-2.5 py-1 rounded-xl text-[10px] font-bold"
+              class="badge-success py-2 px-2 rounded-2xl text-[10.5px] font-bold flex items-center justify-center gap-1"
             >
-              {proxyBusy ? "⏳ در حال دریافت..." : "🔄 دریافت خودکار پروکسی"}
+              <RefreshCw size={12} class={proxyBusy ? "animate-spin" : ""} />
+              <span class="truncate">{proxyBusy ? "دریافت..." : "دریافت خودکار"}</span>
             </button>
             <button
               type="button"
@@ -254,9 +162,10 @@ export function AdminPoolsTab({
                       : "ℹ️ WARP_PROXY_URL تنظیم نشده است",
                 );
               }}
-              class="badge-warning px-2.5 py-1 rounded-xl text-[10px] font-bold"
+              class="badge-warning py-2 px-2 rounded-2xl text-[10.5px] font-bold flex items-center justify-center gap-1"
             >
-              🛡 وضعیت WARP
+              <Shield size={12} />
+              <span class="truncate">وضعیت WARP</span>
             </button>
             <button
               type="button"
@@ -265,113 +174,272 @@ export function AdminPoolsTab({
                 onNotify(`⚡ تست سرعت انجام شد (Direct: ${res.direct_latency_ms}ms)`);
                 onReload();
               }}
-              class="badge-info px-2.5 py-1 rounded-xl text-[10px] font-bold"
+              class="badge-info py-2 px-2 rounded-2xl text-[10.5px] font-bold flex items-center justify-center gap-1"
             >
-              ⚡ تست سرعت کلی
+              <Zap size={12} />
+              <span class="truncate">تست سرعت</span>
+            </button>
+          </div>
+
+          <IosToggleRow
+            title="به‌روزرسانی خودکار پروکسی (هر ۶ ساعت)"
+            subtitle={
+              warpInfo
+                ? `WARP: ${warpInfo.active ? `متصل (${warpInfo.colo || warpInfo.ip})` : warpInfo.configured ? warpInfo.warp : "پیکربندی نشده"}`
+                : undefined
+            }
+            checked={autoProxyEnabled}
+            onToggle={async () => {
+              const nextVal = !autoProxyEnabled;
+              await api.post("/api/admin/proxies/auto-config", { enabled: nextVal });
+              setAutoProxyEnabled(nextVal);
+              onNotify(nextVal ? "✅ دریافت خودکار ۶ ساعته فعال شد" : "⏸ دریافت خودکار متوقف شد");
+            }}
+          />
+
+          {proxyHistory.length > 0 && (
+            <div class="inset-box p-3 rounded-2xl space-y-1.5">
+              <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 font-semibold">
+                <Activity size={12} class="text-[var(--accent)]" />
+                <span>نمودار پینگ اخیر (ms)</span>
+              </div>
+              <div class="flex items-end gap-1 h-12">
+                {proxyHistory.slice(-15).map((pt, idx) => {
+                  const maxMs = Math.max(100, ...proxyHistory.slice(-15).map((x) => x.latency_ms || 0));
+                  const hPct = Math.max(12, Math.round(((pt.latency_ms || 50) / maxMs) * 100));
+                  return (
+                    <div
+                      key={`${pt.ts}-${idx}`}
+                      class={`flex-1 rounded-t-sm ${pt.healthy ? "bg-status-success" : "bg-status-danger"}`}
+                      style={{ height: `${hPct}%` }}
+                      title={`${pt.label}: ${pt.latency_ms}ms (${pt.ts})`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {proxies.map((px) => (
+            <div key={px.id} class="inset-box p-3 rounded-2xl flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0 flex-1">
+                <div class="font-bold truncate flex items-center gap-1.5">
+                  <span class={`w-2 h-2 rounded-full shrink-0 ${px.healthy ? "bg-status-success" : "bg-status-danger"}`} />
+                  <span class="truncate">{px.label}</span>
+                </div>
+                <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] truncate text-start mt-0.5 tabular-nums">
+                  {px.url} {px.latency_ms ? `· ${px.latency_ms}ms` : ""}
+                </div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.post(`/api/admin/proxies/${px.id}/check`);
+                    onReload();
+                  }}
+                  class="px-2.5 py-1 rounded-full badge-info font-bold text-[10.5px]"
+                >
+                  تست
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.del(`/api/admin/proxies/${px.id}`);
+                    onReload();
+                  }}
+                  class="w-7 h-7 rounded-full badge-danger flex items-center justify-center"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            </div>
+          ))}
+
+          <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+            <div class="grid grid-cols-3 gap-1.5">
+              <input
+                type="text"
+                dir="ltr"
+                value={proxyUrl}
+                onInput={(e) => setProxyUrl((e.target as HTMLInputElement).value)}
+                placeholder="http://gluetun:8888"
+                class="input-base col-span-2 py-2 text-xs"
+              />
+              <input
+                type="text"
+                value={proxyLabel}
+                onInput={(e) => setProxyLabel((e.target as HTMLInputElement).value)}
+                placeholder="برچسب"
+                class="input-base py-2 text-xs"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!proxyUrl.trim()) return;
+                await api.post("/api/admin/proxies", { url: proxyUrl.trim(), label: proxyLabel.trim() });
+                setProxyUrl("");
+                setProxyLabel("");
+                onReload();
+              }}
+              class="btn-primary rounded-2xl py-2.5 text-xs flex items-center justify-center gap-1.5"
+            >
+              <Plus size={14} />
+              <span>افزودن پروکسی چرخشی</span>
             </button>
           </div>
         </div>
+      </AccordionGroup>
 
-        <IosToggleRow
-          title="به‌روزرسانی خودکار پروکسی (هر ۶ ساعت)"
-          subtitle={
-            warpInfo
-              ? `WARP: ${warpInfo.active ? `✅ متصل (${warpInfo.colo || warpInfo.ip})` : warpInfo.configured ? `❌ ${warpInfo.warp}` : "پیکربندی نشده"}`
-              : undefined
-          }
-          checked={autoProxyEnabled}
-          onToggle={async () => {
-            const nextVal = !autoProxyEnabled;
-            await api.post("/api/admin/proxies/auto-config", { enabled: nextVal });
-            setAutoProxyEnabled(nextVal);
-            onNotify(nextVal ? "✅ دریافت خودکار ۶ ساعته فعال شد" : "⏸ دریافت خودکار متوقف شد");
-          }}
-        />
-
-        {proxyHistory.length > 0 && (
-          <div class="inset-box p-2.5 space-y-1">
-            <div class="text-[10px] text-[var(--text-secondary)]">نمودار پینگ اخیر (ms)</div>
-            <div class="flex items-end gap-1 h-12">
-              {proxyHistory.slice(-15).map((pt, idx) => {
-                const maxMs = Math.max(100, ...proxyHistory.slice(-15).map((x) => x.latency_ms || 0));
-                const hPct = Math.max(12, Math.round(((pt.latency_ms || 50) / maxMs) * 100));
-                return (
-                  <div
-                    key={`${pt.ts}-${idx}`}
-                    class={`flex-1 rounded-t-sm ${pt.healthy ? "bg-status-success" : "bg-status-danger"}`}
-                    style={{ height: `${hPct}%` }}
-                    title={`${pt.label}: ${pt.latency_ms}ms (${pt.ts})`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {proxies.map((px) => (
-          <div key={px.id} class="inset-box p-2.5 flex items-center justify-between gap-2 text-xs">
-            <div class="min-w-0 flex-1">
-              <div class="font-bold truncate">{px.label}</div>
-              <div class="text-[10px] text-[var(--text-secondary)] truncate">
-                {px.healthy ? "✅ سالم" : "❌ خطا"} {px.latency_ms ? `· ${px.latency_ms}ms` : ""}
+      {/* 2. Instagram Sessions Pool */}
+      <AccordionGroup
+        title={t("admin_ig_pool")}
+        subtitle="اکانت‌های اینستاگرام برای ریلز، استوری و پیج‌های پرایوت"
+        badge={`${data.ig_sessions.length}`}
+        badgeTone="accent"
+        color="pink"
+        icon={Camera}
+        open={openGroup === "ig"}
+        onToggle={() => toggleGroup("ig")}
+      >
+        <div class="space-y-2.5">
+          {data.ig_sessions.map((s) => (
+            <div key={s.id} class="inset-box p-3 rounded-2xl flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">
+                  {s.label} <span dir="ltr" class="text-[var(--text-secondary)]">(@{s.username})</span>
+                </div>
+                <div class="text-[11px] text-[var(--text-secondary)] mt-0.5 tabular-nums">
+                  وضعیت:{" "}
+                  <span class={`font-bold ${s.status === "healthy" ? "text-status-success" : "text-status-warning"}`}>
+                    {s.status}
+                  </span>{" "}
+                  · درخواست: {s.request_count}
+                </div>
               </div>
+              {s.status !== "healthy" && (
+                <button
+                  type="button"
+                  onClick={() => resetIG(s.id)}
+                  class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
+                >
+                  <RotateCcw size={14} />
+                </button>
+              )}
             </div>
-            <div class="flex gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={async () => {
-                  await api.post(`/api/admin/proxies/${px.id}/check`);
-                  onReload();
-                }}
-                class="px-2 py-1 rounded-xl badge-info font-bold text-[10px]"
-              >
-                تست
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await api.del(`/api/admin/proxies/${px.id}`);
-                  onReload();
-                }}
-                class="p-1.5 rounded-xl badge-danger"
-              >
-                <Trash2 size={12} />
-              </button>
-            </div>
-          </div>
-        ))}
+          ))}
 
-        <div class="grid grid-cols-3 gap-1.5">
-          <input
-            type="text"
-            dir="ltr"
-            value={proxyUrl}
-            onInput={(e) => setProxyUrl((e.target as HTMLInputElement).value)}
-            placeholder="socks5://ip:port"
-            class="input-base col-span-2 py-1.5"
-          />
-          <input
-            type="text"
-            value={proxyLabel}
-            onInput={(e) => setProxyLabel((e.target as HTMLInputElement).value)}
-            placeholder="برچسب"
-            class="input-base py-1.5"
-          />
+          <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+            <div class="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={igLabel}
+                onInput={(e) => setIgLabel((e.target as HTMLInputElement).value)}
+                placeholder="برچسب (acc-1)"
+                class="input-base py-2 text-xs"
+              />
+              <input
+                type="text"
+                dir="ltr"
+                value={igUser}
+                onInput={(e) => setIgUser((e.target as HTMLInputElement).value)}
+                placeholder="IG Username"
+                class="input-base py-2 text-xs"
+              />
+            </div>
+            <input
+              type="text"
+              dir="ltr"
+              value={igProxy}
+              onInput={(e) => setIgProxy((e.target as HTMLInputElement).value)}
+              placeholder="Proxy (socks5://user:pass@ip:port)"
+              class="input-base py-2 text-xs"
+            />
+            <textarea
+              rows={2}
+              dir="ltr"
+              value={igCookie}
+              onInput={(e) => setIgCookie((e.target as HTMLTextAreaElement).value)}
+              placeholder="sessionid یا cookies.txt"
+              class="input-base text-xs"
+            />
+            <button
+              type="button"
+              onClick={addIGSession}
+              class="w-full py-2.5 rounded-2xl bg-brand-ig text-[var(--text-on-accent)] font-bold text-xs flex items-center justify-center gap-1.5"
+            >
+              <Plus size={15} />
+              <span>افزودن اکانت به استخر</span>
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={async () => {
-            if (!proxyUrl.trim()) return;
-            await api.post("/api/admin/proxies", { url: proxyUrl.trim(), label: proxyLabel.trim() });
-            setProxyUrl("");
-            setProxyLabel("");
-            onReload();
-          }}
-          class="btn-primary py-2"
-        >
-          + افزودن پروکسی چرخشی
-        </button>
-      </div>
+      </AccordionGroup>
+
+      {/* 3. Telegram MTProto Userbot Pool */}
+      <AccordionGroup
+        title="استخر یوزربات MTProto تلگرام"
+        subtitle="دریافت فایل‌ها از کانال‌ها و لینک‌های خصوصی تلگرام"
+        badge={`${data.tg_userbots.length}`}
+        badgeTone="accent"
+        color="blue"
+        icon={Bot}
+        open={openGroup === "tg"}
+        onToggle={() => toggleGroup("tg")}
+      >
+        <div class="space-y-2.5">
+          {data.tg_userbots.map((b) => (
+            <div key={b.id} class="inset-box p-3 rounded-2xl flex items-center justify-between text-xs">
+              <div>
+                <span class="font-bold">{b.label}</span>{" "}
+                {b.phone_hint && <span dir="ltr" class="text-[var(--text-secondary)]">({b.phone_hint})</span>}
+              </div>
+              <button
+                type="button"
+                onClick={() => deleteUserbot(b.id)}
+                class="w-8 h-8 rounded-full badge-danger flex items-center justify-center"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+          <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+            <div class="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={ubLabel}
+                onInput={(e) => setUbLabel((e.target as HTMLInputElement).value)}
+                placeholder="نام (bot-1)"
+                class="input-base py-2 text-xs"
+              />
+              <input
+                type="text"
+                dir="ltr"
+                value={ubPhone}
+                onInput={(e) => setUbPhone((e.target as HTMLInputElement).value)}
+                placeholder="+98912..."
+                class="input-base py-2 text-xs"
+              />
+            </div>
+            <textarea
+              rows={2}
+              dir="ltr"
+              value={ubSession}
+              onInput={(e) => setUbSession((e.target as HTMLTextAreaElement).value)}
+              placeholder="Pyrogram / Kurigram String Session"
+              class="input-base text-xs"
+            />
+            <button
+              type="button"
+              onClick={addTGUserbot}
+              class="w-full py-2.5 rounded-2xl bg-brand-tg text-[var(--text-on-accent)] font-bold text-xs flex items-center justify-center gap-1.5"
+            >
+              <Plus size={15} />
+              <span>افزودن Userbot تلگرام</span>
+            </button>
+          </div>
+        </div>
+      </AccordionGroup>
     </div>
   );
 }

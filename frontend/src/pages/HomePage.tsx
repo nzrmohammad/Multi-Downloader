@@ -868,7 +868,6 @@ export function HomePage({
           }
         }}
         title={t("analyze_err_modal_title")}
-        subtitle={hint?.label || t("analyze_err_modal_sub")}
         icon={AlertTriangle}
         iconColor="pink"
         busy={reportingError}
@@ -1292,7 +1291,6 @@ export function HomePage({
                 ? "در حال دانلود و آماده‌سازی..."
                 : "Downloading & Processing..."
         }
-        subtitle={trackingJob?.display_name}
         icon={
           trackedJob?.status === "done"
             ? CheckCircle2

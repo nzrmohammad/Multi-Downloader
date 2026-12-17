@@ -6,6 +6,7 @@ import html
 import importlib.util
 import random
 import re
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -253,17 +254,38 @@ async def download_with_ytdlp(
     max_filesize_bytes: int | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     loop = asyncio.get_running_loop()
+    last_pct = 12
+    last_emit_ts = 0.0
 
     def _hook(d: dict[str, Any]) -> None:
+        nonlocal last_pct, last_emit_ts
         if progress_cb is None:
             return
-        if d.get("status") == "downloading":
+        status = d.get("status")
+        now = time.monotonic()
+        if status == "downloading":
             total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             downloaded = d.get("downloaded_bytes") or 0
-            pct = int((downloaded / total) * 75) if total else 35
-            asyncio.run_coroutine_threadsafe(progress_cb(max(5, min(80, pct)), "downloading"), loop)
-        elif d.get("status") == "finished":
-            asyncio.run_coroutine_threadsafe(progress_cb(85, "converting"), loop)
+            frag_count = d.get("fragment_count") or 0
+            frag_idx = d.get("fragment_index") or 0
+            if total > 0:
+                ratio = min(1.0, max(0.0, downloaded / total))
+                raw_pct = 12 + int(ratio * 68)
+            elif frag_count > 0 and frag_idx > 0:
+                ratio = min(1.0, max(0.0, frag_idx / frag_count))
+                raw_pct = 12 + int(ratio * 68)
+            else:
+                raw_pct = min(76, last_pct + 2)
+            pct = max(last_pct, min(80, raw_pct))
+            if pct >= last_pct + 2 or (now - last_emit_ts) >= 0.45:
+                last_pct = pct
+                last_emit_ts = now
+                asyncio.run_coroutine_threadsafe(progress_cb(pct, "downloading"), loop)
+        elif status == "finished":
+            if last_pct < 82:
+                last_pct = 82
+                last_emit_ts = now
+                asyncio.run_coroutine_threadsafe(progress_cb(82, "converting"), loop)
 
     out_tmpl = str(work_dir / "%(id)s.%(ext)s")
     opts = _build_ytdlp_base_opts(

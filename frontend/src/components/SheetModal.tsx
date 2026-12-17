@@ -90,7 +90,10 @@ export function SheetModal({
           <div class="pt-0.5">
             <div class="remna-sheet-handle" />
           </div>
-          <div dir={headerLtr ? "ltr" : undefined} class="flex items-start justify-between gap-2">
+          <div
+            dir={headerLtr ? "ltr" : undefined}
+            class={`flex justify-between gap-2 ${subtitle || badgeText ? "items-start" : "items-center"}`}
+          >
             <div class={`flex items-center gap-2.5 min-w-0 flex-1 ${headerLtr ? "text-left" : "text-start"}`}>
               {icon && <IosTile color={iconColor} icon={icon} size={17} />}
               <div class="min-w-0 flex-1 space-y-0.5">
@@ -99,13 +102,10 @@ export function SheetModal({
                     {badgeText}
                   </span>
                 )}
-                <div dir="auto" class="font-bold text-[13.5px] leading-snug truncate">{title}</div>
+                <div dir="auto" class="font-bold text-[14px] leading-snug truncate">{title}</div>
                 {subtitle && (
-                  <div
-                    style={{ unicodeBidi: "plaintext" }}
-                    class={`text-[11px] text-[var(--text-secondary)] truncate ${headerLtr ? "text-left" : "text-start"}`}
-                  >
-                    {subtitle}
+                  <div class={`text-[11px] text-[var(--text-secondary)] truncate ${headerLtr ? "text-left" : "text-start"}`}>
+                    <bdi>{subtitle}</bdi>
                   </div>
                 )}
               </div>
