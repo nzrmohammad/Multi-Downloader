@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { X, type LucideIcon } from "lucide-preact";
+import { acquireBodyScrollLock, bindTelegramBackButton } from "../lib/telegram";
 import { IosTile, type IosTileColor } from "./IosTile";
 
 interface Props {
@@ -41,7 +42,15 @@ export function SheetModal({
       if (ev.key === "Escape" && !busy) onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const releaseScroll = acquireBodyScrollLock();
+    const unbindBack = bindTelegramBackButton(() => {
+      if (!busy) onClose();
+    });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      releaseScroll();
+      unbindBack();
+    };
   }, [open, busy, onClose]);
 
   if (!open) return null;
@@ -60,23 +69,25 @@ export function SheetModal({
         class={`w-full ${maxWidthClass} max-h-[88vh] flex flex-col remna-sheet p-4 sm:p-5 my-auto transition-transform duration-150`}
         style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
       >
-        <div class="shrink-0 space-y-3 pb-3">
-          <div
-            class="py-1 -my-1 touch-none cursor-grab"
-            onTouchStart={(e) => {
-              if (!busy && e.touches.length === 1) startYRef.current = e.touches[0].clientY;
-            }}
-            onTouchMove={(e) => {
-              if (startYRef.current === null) return;
-              const delta = Math.max(0, e.touches[0].clientY - startYRef.current);
-              setDragY(delta);
-            }}
-            onTouchEnd={() => {
-              if (dragY > 75 && !busy) onClose();
-              startYRef.current = null;
-              setDragY(0);
-            }}
-          >
+        <div
+          class="shrink-0 space-y-3 pb-3 touch-none select-none cursor-grab"
+          onTouchStart={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("button") || busy || e.touches.length !== 1) return;
+            startYRef.current = e.touches[0].clientY;
+          }}
+          onTouchMove={(e) => {
+            if (startYRef.current === null) return;
+            const delta = Math.max(0, e.touches[0].clientY - startYRef.current);
+            setDragY(delta);
+          }}
+          onTouchEnd={() => {
+            if (dragY > 75 && !busy) onClose();
+            startYRef.current = null;
+            setDragY(0);
+          }}
+        >
+          <div class="pt-0.5">
             <div class="remna-sheet-handle" />
           </div>
           <div dir={headerLtr ? "ltr" : undefined} class="flex items-start justify-between gap-2">
@@ -99,13 +110,13 @@ export function SheetModal({
               disabled={busy}
               onClick={onClose}
               aria-label="Close"
-              class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0"
+              class="w-9 h-9 rounded-full badge-muted flex items-center justify-center shrink-0"
             >
               <X size={15} />
             </button>
           </div>
         </div>
-        <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3.5">
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar space-y-3.5">
           {children}
         </div>
         {footer && <div class="shrink-0 pt-3">{footer}</div>}

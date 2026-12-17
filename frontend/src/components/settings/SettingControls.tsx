@@ -16,7 +16,7 @@ interface ToggleRowProps {
 
 export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color = "blue", badge, flat = false }: ToggleRowProps) {
   return (
-    <div class={`${flat ? "" : "inset-box"} px-3 py-2.5 flex items-center justify-between gap-2.5`}>
+    <div class={`${flat ? "" : "inset-box"} px-3 py-2.5 min-h-[44px] flex items-center justify-between gap-2.5`}>
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         {icon && <IosTile color={color} icon={icon} size={15} />}
         <div class="min-w-0 flex-1">
@@ -111,7 +111,7 @@ export function InfoValueRow({
   onEdit,
 }: InfoRowProps) {
   return (
-    <div class="px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-[12.5px]">
+    <div class="px-3.5 py-2.5 min-h-[42px] flex items-center justify-between gap-2.5 text-[12.5px]">
       <div class="flex items-center gap-2.5 min-w-0">
         <IosTile color={color} icon={icon} size={13} compact />
         <span class="font-medium text-[var(--text-secondary)] truncate">{label}</span>
@@ -156,7 +156,7 @@ export function InfoValueRow({
               onCopy();
             }}
             aria-label="Copy"
-            class="p-1 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition active:scale-90"
+            class="w-7 h-7 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] flex items-center justify-center transition active:scale-90"
           >
             <Copy size={14} />
           </button>

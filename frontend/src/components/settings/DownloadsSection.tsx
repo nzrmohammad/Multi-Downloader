@@ -105,9 +105,9 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                         key={fmt}
                         type="button"
                         onClick={() => savePlatformDefault(plat.id, fmt)}
-                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10px] font-bold uppercase text-center transition ${
+                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10.5px] font-bold uppercase text-center transition ${
                           active
-                            ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm"
+                            ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
                             : "badge-muted"
                         }`}
                       >
@@ -205,7 +205,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
               setSaving(false);
             }
           }}
-          class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs"
+          class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs"
         >
           {t("save_btn")}
         </button>

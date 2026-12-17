@@ -185,13 +185,13 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
             <button
               type="button"
               onClick={() => setShowWarningDetails((v) => !v)}
-              class="w-full flex items-center justify-between gap-2 text-[11.5px] font-extrabold text-status-warning"
+              class="w-full flex items-center justify-between gap-2 text-[11.5px] font-bold text-status-warning"
             >
               <span class="flex items-center gap-1.5">
                 <AlertTriangle size={13} />
                 <span>{t("topup_warning_title")}</span>
               </span>
-              <span class="px-2 py-0.5 rounded-full inset-box text-[10px] font-bold inline-flex items-center gap-1">
+              <span class="px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold inline-flex items-center gap-1">
                 <span>{t("topup_details_btn")}</span>
                 {showWarningDetails ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
               </span>
@@ -216,7 +216,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                     setAmount(v);
                   }}
                   class={`py-2 px-3 rounded-full text-xs font-bold transition ${
-                    amount === v ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-primary)]"
+                    amount === v ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-primary)]"
                   }`}
                 >
                   {fmtToman(v, lang)} {t("toman")}
@@ -254,11 +254,11 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
             <div class="space-y-2.5">
               <div class="inset-box p-3 rounded-2xl space-y-1 border border-status-success/25">
                 <div class="flex items-center justify-between">
-                  <span class="font-extrabold text-xs flex items-center gap-1.5">
+                  <span class="font-bold text-xs flex items-center gap-1.5">
                     <Zap size={13} class="text-status-warning" />
                     <span>{t("topup_card_instant_title")}</span>
                   </span>
-                  <span class="px-2 py-0.5 rounded-full badge-success text-[10px] font-bold">{t("topup_auto_badge")}</span>
+                  <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold">{t("topup_auto_badge")}</span>
                 </div>
                 <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("topup_card_instant_desc")}</p>
               </div>
@@ -269,7 +269,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   hapticImpact("light");
                   setCardStep("invoice");
                 }}
-                class="w-full py-3 rounded-full btn-emerald-instant font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                class="w-full py-3 rounded-full btn-emerald-instant font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 <Zap size={15} />
                 <span>{t("topup_create_invoice_btn")}</span>
@@ -316,7 +316,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                 <button
                   type="submit"
                   disabled={busy}
-                  class="col-span-2 py-2.5 rounded-full btn-emerald-instant font-extrabold text-xs flex items-center justify-center gap-1.5"
+                  class="col-span-2 py-2.5 rounded-full btn-emerald-instant font-bold text-xs flex items-center justify-center gap-1.5"
                 >
                   <CreditCard size={14} />
                   <span>{t("submit_topup", { amount: fmtToman(amount, lang) })}</span>
@@ -342,7 +342,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   type="button"
                   disabled={busy}
                   onClick={() => payWithStars(s)}
-                  class="py-2.5 rounded-2xl badge-warning text-xs font-extrabold"
+                  class="py-2.5 rounded-2xl badge-warning text-xs font-bold"
                 >
                   ⭐ {s}
                 </button>

@@ -110,7 +110,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
               setStudioTab(studioTab === "podcast" ? null : "podcast");
             }}
             class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
-              studioTab === "podcast" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-info"
+              studioTab === "podcast" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-info"
             }`}
           >
             <Mic size={15} />
@@ -124,7 +124,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
               setStudioTab(studioTab === "cover" ? null : "cover");
             }}
             class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
-              studioTab === "cover" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-accent"
+              studioTab === "cover" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-accent"
             }`}
           >
             <Image size={15} />
@@ -364,7 +364,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
                 type="button"
                 disabled={saving}
                 onClick={savePersonalCookie}
-                class="w-full py-2.5 rounded-full btn-gift-pink font-extrabold text-xs"
+                class="w-full py-2.5 rounded-full btn-gift-pink font-bold text-xs"
               >
                 {t("ig_cookie_save")}
               </button>

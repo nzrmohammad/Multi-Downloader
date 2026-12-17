@@ -4,6 +4,7 @@ import {
   Award,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Crown,
   Flame,
@@ -55,6 +56,7 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
   const [topupOpen, setTopupOpen] = useState(false);
   const [topupPrefill, setTopupPrefill] = useState<number | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   function calcFinalPrice(plan: PlanItem): number {
     let disc = 0;
@@ -249,36 +251,50 @@ export function ShopPage({ me, lang, onReloadMe, onNotify }: Props) {
 
       {tab === "plans" && (
         <div class="space-y-3">
-          {/* Quick Free vs VIP Comparison Strip */}
+          {/* Compact Collapsible Free vs VIP Comparison Strip */}
           <div class="glass-card rounded-3xl p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold flex items-center gap-1.5">
-                <Sparkles size={13} class="text-[var(--accent)]" />
-                <span>{t("shop_compare_title")}</span>
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setCompareOpen((v) => !v);
+              }}
+              class="w-full flex items-center justify-between gap-2 text-start"
+            >
+              <span class="text-xs font-bold flex items-center gap-1.5 min-w-0">
+                <Sparkles size={13} class="text-[var(--accent)] shrink-0" />
+                <span class="truncate">{t("shop_compare_title")}</span>
               </span>
-              {(me.loyalty?.discount_percent || 0) > 0 && (
-                <span class="px-2 py-0.5 rounded-full badge-success text-[10px] font-bold tabular-nums">
-                  {t("shop_loyalty_live", { pct: me.loyalty!.discount_percent })}
+              <div class="flex items-center gap-1.5 shrink-0">
+                {(me.loyalty?.discount_percent || 0) > 0 && (
+                  <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold tabular-nums">
+                    {t("shop_loyalty_live", { pct: me.loyalty!.discount_percent })}
+                  </span>
+                )}
+                <span class="w-6 h-6 rounded-full inset-box flex items-center justify-center text-[var(--text-secondary)]">
+                  <ChevronDown size={13} class={`transition-transform duration-200 ${compareOpen ? "rotate-180" : ""}`} />
                 </span>
-              )}
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-[10.5px]">
-              <div class="inset-box rounded-2xl p-2.5 space-y-1">
-                <div class="font-bold text-[var(--text-secondary)]">{t("shop_compare_free")}</div>
-                <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_quota_free")}</div>
-                <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_q_free")}</div>
-                <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_speed_free")}</div>
               </div>
-              <div class="inset-box rounded-2xl p-2.5 space-y-1 border border-[var(--accent-border)]">
-                <div class="font-bold text-[var(--accent)] flex items-center gap-1">
-                  <Crown size={11} />
-                  <span>{t("shop_compare_vip")}</span>
+            </button>
+            {compareOpen && (
+              <div class="grid grid-cols-2 gap-2 text-[10.5px] pt-1">
+                <div class="inset-box rounded-2xl p-2.5 space-y-1">
+                  <div class="font-bold text-[var(--text-secondary)]">{t("shop_compare_free")}</div>
+                  <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_quota_free")}</div>
+                  <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_q_free")}</div>
+                  <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_speed_free")}</div>
                 </div>
-                <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_quota_vip")}</div>
-                <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_q_vip")}</div>
-                <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_speed_vip")}</div>
+                <div class="inset-box rounded-2xl p-2.5 space-y-1 border border-[var(--accent-border)]">
+                  <div class="font-bold text-[var(--accent)] flex items-center gap-1">
+                    <Crown size={11} />
+                    <span>{t("shop_compare_vip")}</span>
+                  </div>
+                  <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_quota_vip")}</div>
+                  <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_q_vip")}</div>
+                  <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_speed_vip")}</div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {me.plans.map((p, idx) => {

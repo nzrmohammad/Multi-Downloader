@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { CheckCircle2, Clock, Flame, Lock, Sparkles, X } from "lucide-preact";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
-import { hapticImpact, hapticNotify } from "../lib/telegram";
+import { acquireBodyScrollLock, bindTelegramBackButton, hapticImpact, hapticNotify } from "../lib/telegram";
 import type { WheelPrizeItem, WheelStatusPayload } from "../types";
 
 interface Props {
@@ -103,8 +103,14 @@ export function LuckyWheelModal({
       if (ev.key === "Escape" && !spinning) onClose();
     };
     window.addEventListener("keydown", onKey);
+    const releaseScroll = acquireBodyScrollLock();
+    const unbindBack = bindTelegramBackButton(() => {
+      if (!spinning) onClose();
+    });
     return () => {
       window.removeEventListener("keydown", onKey);
+      releaseScroll();
+      unbindBack();
       if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
     };
   }, [open, spinning, onClose]);
@@ -424,7 +430,7 @@ export function LuckyWheelModal({
             ) : (
               <>
                 <Lock size={14} class="mb-0.5" />
-                <span class="text-[9px]">{t("wheel_used")}</span>
+                <span class="text-[10.5px]">{t("wheel_used")}</span>
               </>
             )}
           </button>
@@ -432,7 +438,7 @@ export function LuckyWheelModal({
 
         {/* Status / Result / Countdown Footer */}
         {wonResult ? (
-          <div class="inset-box rounded-2xl p-3 border border-[var(--accent)] text-center space-y-2 anim-pop">
+          <div class="inset-box rounded-2xl p-3 border border-[var(--accent-border)] text-center space-y-2 anim-pop">
             <div class="text-xs font-bold text-status-success">{t("wheel_congrats_title")}</div>
             <div class="text-xs font-bold">
               {t("wheel_today_won")} <span class="text-[var(--accent)]">{wonResult.label}</span>

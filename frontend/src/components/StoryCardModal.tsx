@@ -119,7 +119,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
             <Zap size={15} class="text-status-info" />
             <span>{me.app_name || "Media Hub"}</span>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full badge-warning text-[10px] font-bold inline-flex items-center gap-1">
+          <span class="px-2.5 py-0.5 rounded-full badge-warning text-[10.5px] font-bold inline-flex items-center gap-1">
             <Sparkles size={10} />
             <span>{me.entitlements.plan_name}</span>
           </span>
@@ -127,11 +127,11 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
 
         {/* User Avatar + Verified */}
         <div class="space-y-1.5 py-1">
-          <div class="w-14 h-14 rounded-full p-0.5 bg-[var(--accent)] mx-auto overflow-hidden">
+          <div class="w-14 h-14 rounded-full p-0.5 bg-[var(--accent-solid)] mx-auto overflow-hidden">
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (
-              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-lg font-extrabold">
+              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-lg font-bold">
                 {displayName.slice(0, 1).toUpperCase()}
               </div>
             )}

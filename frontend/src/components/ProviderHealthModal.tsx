@@ -199,7 +199,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                           hapticImpact("light");
                           setModalTab("access");
                         }}
-                        class="px-2 py-0.5 rounded-full badge-info text-[9.5px] font-bold"
+                        class="px-2 py-0.5 rounded-full badge-info text-[10.5px] font-bold"
                       >
                         <span dir="ltr">{p.platform_id === "adult_18" ? "+18" : t("health_needs_account")}</span>
                       </button>
@@ -254,18 +254,18 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
               },
             ].map((row) => (
               <div key={row.platform} class="p-3 space-y-1.5">
-                <div dir="ltr" class="flex items-center gap-2 font-extrabold">
+                <div dir="ltr" class="flex items-center gap-2 font-bold">
                   <PlatformBrandTile platform={row.platform} sizeClass="w-6 h-6" radiusClass="rounded-lg" iconSize={13} />
                   <span>{row.name}</span>
                 </div>
                 <div class="flex items-start gap-1.5 text-[11px]">
-                  <span class="px-1.5 py-0.5 rounded-md badge-success text-[9.5px] font-bold shrink-0">
+                  <span class="px-1.5 py-0.5 rounded-md badge-success text-[10.5px] font-bold shrink-0">
                     {t("access_public_free")}
                   </span>
                   <span class="text-[var(--text-secondary)]">{row.free}</span>
                 </div>
                 <div class="flex items-start gap-1.5 text-[11px]">
-                  <span class="px-1.5 py-0.5 rounded-md badge-warning text-[9.5px] font-bold shrink-0">
+                  <span class="px-1.5 py-0.5 rounded-md badge-warning text-[10.5px] font-bold shrink-0">
                     {t("access_auth_needed")}
                   </span>
                   <span class="text-[var(--text-secondary)]">{row.auth}</span>
@@ -277,7 +277,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
           {/* Inline Instagram Private Account / Cookie Login */}
           <div class="inset-box p-3 rounded-2xl space-y-2 text-xs">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold flex items-center gap-1.5">
+              <span class="font-bold flex items-center gap-1.5">
                 <KeyRound size={14} class="text-brand-ig" />
                 <span>{t("ig_cookie_title")}</span>
               </span>
@@ -303,7 +303,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                   type="button"
                   disabled={savingAuth || !igCookie.trim()}
                   onClick={saveIgCookie}
-                  class="w-full py-2 rounded-full btn-gift-pink font-extrabold text-xs disabled:opacity-50"
+                  class="w-full py-2 rounded-full btn-gift-pink font-bold text-xs disabled:opacity-50"
                 >
                   {t("ig_cookie_save")}
                 </button>
@@ -327,7 +327,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
           {/* 18+ Adult Content & Age Verification Gate */}
           <div class="inset-box p-3 rounded-2xl space-y-2 text-xs">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold flex items-center gap-1.5">
+              <span class="font-bold flex items-center gap-1.5">
                 <ShieldAlert size={14} class="text-status-danger" />
                 <span>{t("age_verify_title")}</span>
               </span>
@@ -392,7 +392,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                 radiusClass="rounded-xl"
                 iconSize={16}
               />
-              <span class="font-extrabold text-sm">{confirmProvider.display_name}</span>
+              <span class="font-bold text-sm">{confirmProvider.display_name}</span>
             </div>
 
             <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -423,7 +423,7 @@ export function ProviderHealthModal({ open, providers, me = null, lang, onClose,
                 type="button"
                 disabled={Boolean(reportingId)}
                 onClick={() => reportOutage(confirmProvider.platform_id, reportNote)}
-                class="btn-teal-action py-2.5 px-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                class="btn-teal-action py-2.5 px-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 <AlertTriangle size={13} />
                 <span>{t("report_confirm_send")}</span>

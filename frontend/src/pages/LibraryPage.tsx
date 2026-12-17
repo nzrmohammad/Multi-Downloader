@@ -363,8 +363,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                   <div class="grid grid-cols-2 gap-2.5">
                     <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_total_success")}</div>
-                        <div class="font-extrabold text-base tabular-nums mt-0.5">
+                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_total_success")}</div>
+                        <div class="font-bold text-base tabular-nums mt-0.5">
                           {userReport.period_completed ?? userReport.completed_downloads}
                         </div>
                       </div>
@@ -372,8 +372,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     </div>
                     <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_traffic")}</div>
-                        <div dir="ltr" class="font-extrabold text-sm text-[var(--accent)] tabular-nums mt-0.5">
+                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_traffic")}</div>
+                        <div dir="ltr" class="font-bold text-sm text-[var(--accent)] tabular-nums mt-0.5">
                           {fmtBytes(userReport.period_bytes ?? userReport.total_bytes)}
                         </div>
                       </div>
@@ -381,8 +381,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     </div>
                     <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_rate")}</div>
-                        <div class="font-extrabold text-sm text-status-success tabular-nums mt-0.5">
+                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_rate")}</div>
+                        <div class="font-bold text-sm text-status-success tabular-nums mt-0.5">
                           {userReport.success_rate_pct}% · {userReport.streak_best}d
                         </div>
                       </div>
@@ -390,12 +390,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     </div>
                     <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <div class="text-[10px] text-[var(--text-secondary)]">{t("reports_avg_size")}</div>
-                        <div dir="ltr" class="font-extrabold text-sm tabular-nums mt-0.5">
+                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_avg_size")}</div>
+                        <div dir="ltr" class="font-bold text-sm tabular-nums mt-0.5">
                           {avgBytes > 0 ? fmtBytes(avgBytes) : "—"}
                         </div>
                         {largestBytes > 0 && (
-                          <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] tabular-nums">
+                          <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
                             {t("reports_largest_file")}: {fmtBytes(largestBytes)}
                           </div>
                         )}
@@ -808,7 +808,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               type="button"
               onClick={() => setActiveColId(null)}
               class={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                activeColId === null ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-muted"
+                activeColId === null ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
               }`}
             >
               {t("filter_all")}
@@ -819,7 +819,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                   type="button"
                   onClick={() => setActiveColId(col.id)}
                   class={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                    activeColId === col.id ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "inset-box"
+                    activeColId === col.id ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box"
                   }`}
                 >
                   {col.name} ({col.job_uids.length})
@@ -875,7 +875,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                     type="button"
                     onClick={() => setSortBy(sId)}
                     class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold transition ${
-                      sortBy === sId ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"
+                      sortBy === sId ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"
                     }`}
                   >
                     {sLbl}
@@ -900,7 +900,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
               type="button"
               onClick={() => setFilter("all")}
               class={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition tabular-nums ${
-                filter === "all" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
+                filter === "all" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
               }`}
             >
               {t("filter_all")} ({jobs.length})
@@ -1020,7 +1020,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                               type="button"
                               dir="ltr"
                               onClick={() => setSearchQuery(tg)}
-                              class="text-[9.5px] px-2 py-0.5 rounded-full badge-muted font-bold"
+                              class="text-[10.5px] px-2 py-0.5 rounded-full badge-muted font-semibold"
                             >
                               {label}
                             </button>
@@ -1063,7 +1063,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, onRefresh, onNot
                           title={t("player_play")}
                           aria-label={t("player_play")}
                           class={`w-8 h-8 rounded-full flex items-center justify-center ${
-                            isPlayingThis ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "badge-music"
+                            isPlayingThis ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-music"
                           }`}
                         >
                           {isPlayingThis ? <Pause size={14} /> : <Play size={14} />}

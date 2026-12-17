@@ -18,7 +18,7 @@ export function HappyHourBanner({ entitlements, lang }: Props) {
         <Moon size={16} />
       </div>
       <div class="min-w-0 flex-1">
-        <div class="font-extrabold flex items-center gap-1.5 text-[var(--text-primary)]">
+        <div class="font-bold flex items-center gap-1.5 text-[var(--text-primary)]">
           <span>{t("happy_hour_banner_title")}</span>
           <Sparkles size={12} class="text-status-warning shrink-0" />
         </div>

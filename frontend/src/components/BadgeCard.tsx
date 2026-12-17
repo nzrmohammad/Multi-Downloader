@@ -25,13 +25,13 @@ export function BadgeCard({ badge, lang }: Props) {
         <span class="text-lg shrink-0">{badge.icon}</span>
         <div class="min-w-0 flex-1">
           <div class="font-bold truncate">{lang === "en" ? badge.title_en : badge.title_fa}</div>
-          <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">
+          <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
             {badge.progress}/{badge.target}
           </div>
         </div>
       </div>
-      <div class="h-1.5 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
-        <div class="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }} />
+      <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+        <div class="h-full rounded-full bg-[var(--accent-solid)] transition-all" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

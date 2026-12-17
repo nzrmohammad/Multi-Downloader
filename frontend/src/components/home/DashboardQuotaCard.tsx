@@ -43,12 +43,12 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
   const headerBadges = (
     <div class="flex items-center gap-1.5 flex-wrap">
       {me.streak && me.streak.days > 0 && (
-        <span class="text-[10px] px-2 py-0.5 rounded-full badge-warning font-bold tabular-nums">
+        <span class="text-[10.5px] px-2 py-0.5 rounded-full badge-warning font-bold tabular-nums">
           {t("streak_badge", { days: me.streak.days })}
         </span>
       )}
       {me.entitlements.happy_hour_active && (
-        <span class="text-[10px] px-2 py-0.5 rounded-full badge-success font-bold">
+        <span class="text-[10.5px] px-2 py-0.5 rounded-full badge-success font-bold">
           {t("happy_hour_badge")}
         </span>
       )}
@@ -70,32 +70,36 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
           {headerBadges}
         </div>
 
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-[11px] font-bold">
-            <span class="text-[var(--text-secondary)]">
-              {quotaMode === "used" ? t("quota_used_today") : t("quota_ring_remaining")}:{" "}
-              <span class="text-[var(--text-primary)] tabular-nums">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              <span class="text-[var(--text-secondary)]">
+                {quotaMode === "used" ? t("quota_used_today") : t("quota_ring_remaining")}:
+              </span>
+              <span dir="ltr" class="text-[var(--text-primary)] tabular-nums">
                 {remaining === null ? t("unlimited") : `${displayPct}%`}
               </span>
               {(me.entitlements.extra_quota_balance || 0) > 0 && (
-                <span dir="ltr" class="inline-block text-[var(--accent)] tabular-nums">
-                  {" "}
-                  · +{me.entitlements.extra_quota_balance}
+                <span
+                  dir="ltr"
+                  class="px-2 py-0.5 rounded-full badge-accent text-[10.5px] font-bold tabular-nums"
+                >
+                  +{me.entitlements.extra_quota_balance} {t("extra_suffix")}
                 </span>
               )}
-            </span>
-            <span dir="ltr" class="font-extrabold text-[var(--accent)] tabular-nums">
+            </div>
+            <span dir="ltr" class="font-bold text-[var(--accent)] tabular-nums shrink-0">
               {remaining === null ? t("unlimited") : displayRatio}
             </span>
           </div>
-          <div class="h-2 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
+          <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
             <div
               class="h-full rounded-full transition-all duration-500"
               style={{
                 width: `${displayPct > 0 ? Math.max(4, displayPct) : 0}%`,
                 background: lowQuota
                   ? "var(--status-warning)"
-                  : "linear-gradient(90deg, var(--accent) 0%, var(--status-info) 100%)",
+                  : "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
               }}
             />
           </div>
@@ -160,10 +164,10 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
             <span class="text-xl font-bold leading-none tabular-nums">
               {remaining === null ? "♾" : `${displayPct}%`}
             </span>
-            <span class="text-[10px] text-[var(--text-secondary)] mt-1 leading-none">
+            <span class="text-[10.5px] text-[var(--text-secondary)] mt-1 leading-none">
               {displayLabel}
             </span>
-            <span dir="ltr" class="mt-1.5 px-2 py-0.5 rounded-full inset-box text-[10px] font-bold text-[var(--accent)] tabular-nums">
+            <span dir="ltr" class="mt-1.5 px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold text-[var(--accent)] tabular-nums">
               {displayRatio}
             </span>
           </div>
@@ -173,8 +177,8 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
       <div class="grid grid-cols-2 gap-2.5">
         <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">{t("quota_used_today")}</div>
-            <div class="font-extrabold text-sm text-[var(--accent)] tabular-nums mt-0.5">
+            <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("quota_used_today")}</div>
+            <div class="font-bold text-sm text-[var(--accent)] tabular-nums mt-0.5">
               {used}
             </div>
           </div>
@@ -183,12 +187,12 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
 
         <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">
+            <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
               {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
             </div>
             <div
               dir={me.entitlements.expires_at ? undefined : "ltr"}
-              class={`font-extrabold text-xs truncate text-[var(--text-primary)] tabular-nums mt-0.5 ${
+              class={`font-bold text-xs truncate text-[var(--text-primary)] tabular-nums mt-0.5 ${
                 me.entitlements.expires_at ? "" : "inline-block"
               }`}
             >

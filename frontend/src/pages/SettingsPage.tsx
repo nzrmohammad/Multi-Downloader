@@ -218,7 +218,7 @@ export function SettingsPage(props: Props) {
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (
-              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center text-xl font-extrabold text-[var(--accent)]">
+              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center text-xl font-bold text-[var(--accent)]">
                 {displayName.slice(0, 1).toUpperCase()}
               </div>
             )}
@@ -327,7 +327,7 @@ export function SettingsPage(props: Props) {
             key={id}
             type="button"
             onClick={() => switchTab(id)}
-            class={`rounded-2xl py-2 px-0.5 flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition ${
+            class={`rounded-2xl py-2 px-0.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >

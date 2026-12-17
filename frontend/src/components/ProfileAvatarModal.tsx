@@ -2,7 +2,7 @@ import { useEffect } from "preact/hooks";
 import { Cake, Check, Crown, Flame, Sparkles, X, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
 import { createT, type Lang } from "../lib/i18n";
-import { hapticImpact } from "../lib/telegram";
+import { acquireBodyScrollLock, bindTelegramBackButton, hapticImpact } from "../lib/telegram";
 import type { MePayload } from "../types";
 
 interface Props {
@@ -24,7 +24,13 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
       if (ev.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const releaseScroll = acquireBodyScrollLock();
+    const unbindBack = bindTelegramBackButton(onClose);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      releaseScroll();
+      unbindBack();
+    };
   }, [open, onClose]);
 
   if (!open) return null;

@@ -12,7 +12,6 @@ import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
 import { createT, type Lang } from "./lib/i18n";
 import {
-  bindTelegramBackButton,
   getInitData,
   getStartParam,
   getTelegramTheme,
@@ -134,14 +133,6 @@ export function App() {
     setTelegramClosingConfirm(hasActiveJobs);
   }, [hasActiveJobs]);
 
-  useEffect(() => {
-    if (wheelModalOpen) return bindTelegramBackButton(() => setWheelModalOpen(false));
-    if (supportModalOpen) return bindTelegramBackButton(() => setSupportModalOpen(false));
-    if (healthModalOpen) return bindTelegramBackButton(() => setHealthModalOpen(false));
-    if (profileQuickOpen) return bindTelegramBackButton(() => setProfileQuickOpen(false));
-    return bindTelegramBackButton(null);
-  }, [wheelModalOpen, supportModalOpen, healthModalOpen, profileQuickOpen]);
-
   function selectTab(next: TabId) {
     setTab(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -262,6 +253,8 @@ export function App() {
       theme,
       accent: resolvedAccent.hex,
       accentSoft: resolvedAccent.soft,
+      accentBorder: resolvedAccent.border,
+      accentSolid: resolvedAccent.solid,
       font,
       skin,
       cardStyle,
@@ -434,13 +427,13 @@ export function App() {
           {photoUrl ? (
             <img src={photoUrl} alt={displayName} class="w-7 h-7 rounded-full object-cover shrink-0" />
           ) : (
-            <div class="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center text-xs font-extrabold shrink-0">
+            <div class="w-7 h-7 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center text-xs font-bold shrink-0">
               {displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
           <span dir="auto" class="font-bold text-xs truncate max-w-[115px]">{displayName}</span>
           {me.loyalty && (
-            <span class="px-1.5 py-0.5 rounded-md badge-warning text-[10px] font-extrabold shrink-0">
+            <span class="px-1.5 py-0.5 rounded-md badge-warning text-[10.5px] font-bold shrink-0">
               {me.loyalty.points}
             </span>
           )}
@@ -506,7 +499,7 @@ export function App() {
 
       {toast && (
         <div
-          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto toast-island px-3.5 py-2.5 rounded-full text-xs font-extrabold flex items-center gap-2 ${
+          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto toast-island px-3.5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 ${
             toast.isError ? "text-status-danger" : "text-status-success"
           }`}
         >
@@ -681,6 +674,7 @@ export function App() {
         )}
       </main>
 
+      <div class="app-bottom-fade" aria-hidden="true" />
       <BottomNav
         active={tab}
         lang={lang}

@@ -225,7 +225,7 @@ export function AccountSection({
                   <button
                     type="submit"
                     disabled={savingEmail}
-                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 disabled:opacity-50"
+                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold shrink-0 disabled:opacity-50"
                   >
                     {t("save_btn")}
                   </button>
@@ -280,7 +280,7 @@ export function AccountSection({
               badge={
                 bday?.birth_date ? (
                   bday.is_today ? (
-                    <span dir="auto" class="px-2 py-0.5 rounded-full badge-ig text-[10.5px] font-extrabold">
+                    <span dir="auto" class="px-2 py-0.5 rounded-full badge-ig text-[10.5px] font-bold">
                       {t("bday_today_badge")}
                     </span>
                   ) : bday.days_until !== null ? (
@@ -316,7 +316,7 @@ export function AccountSection({
                   <button
                     type="submit"
                     disabled={savingBday || !bdayInput.trim()}
-                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 disabled:opacity-50"
+                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold shrink-0 disabled:opacity-50"
                   >
                     {t("save_btn")}
                   </button>
@@ -362,7 +362,7 @@ export function AccountSection({
               {me.streak.milestones.map((m) => (
                 <div key={m.days} class={`inset-box p-2 text-center ${m.reached ? "border border-[var(--accent)]" : ""}`}>
                   <div class="text-[11px] font-bold">{m.days}d</div>
-                  <div class={`text-[10px] font-bold ${m.reached ? "text-status-success" : "text-[var(--text-secondary)]"}`}>
+                  <div class={`text-[10.5px] font-bold ${m.reached ? "text-status-success" : "text-[var(--text-secondary)]"}`}>
                     +{m.downloads} {m.coupon_percent > 0 ? `+ ${m.coupon_percent}%` : ""}
                   </div>
                 </div>
@@ -406,8 +406,8 @@ export function AccountSection({
               <span class="text-[var(--text-secondary)]">{t("account_loyalty_sub")}</span>
               <span>{loyaltyPct}%</span>
             </div>
-            <div class="h-2 w-full rounded-full inset-box overflow-hidden">
-              <div class="h-full rounded-full bg-[var(--accent)] transition-all" style={{ width: `${loyaltyPct}%` }} />
+            <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+              <div class="h-full rounded-full bg-[var(--accent-solid)] transition-all" style={{ width: `${loyaltyPct}%` }} />
             </div>
             <div class="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
               <span>{t("loyalty_points", { pts: me.loyalty.points })}</span>
@@ -444,17 +444,17 @@ export function AccountSection({
           <div class="grid grid-cols-3 gap-2">
             <div class="inset-box p-2.5 text-center rounded-2xl">
               <div class="text-[10.5px] text-[var(--text-secondary)]">{t("referral_invited")}</div>
-              <div class="font-extrabold text-sm mt-0.5 text-[var(--accent)]">{fmtToman(referral.invited_count, lang)}</div>
+              <div class="font-bold text-sm mt-0.5 text-[var(--accent)]">{fmtToman(referral.invited_count, lang)}</div>
             </div>
             <div class="inset-box p-2.5 text-center rounded-2xl">
               <div class="text-[10.5px] text-[var(--text-secondary)]">
                 {lang === "fa" ? "پاداش هر دعوت" : "Per Invite"}
               </div>
-              <div class="font-extrabold text-sm mt-0.5 text-status-success">+{referral.bonus_downloads_per_invite} DL</div>
+              <div class="font-bold text-sm mt-0.5 text-status-success">+{referral.bonus_downloads_per_invite} DL</div>
             </div>
             <div class="inset-box p-2.5 text-center rounded-2xl">
               <div class="text-[10.5px] text-[var(--text-secondary)]">{t("referral_earned")}</div>
-              <div class="font-extrabold text-xs mt-1 text-status-warning">
+              <div class="font-bold text-xs mt-1 text-status-warning">
                 {fmtToman(referral.commission_earned_toman, lang)} {t("toman_short")}
               </div>
             </div>
@@ -463,7 +463,7 @@ export function AccountSection({
           {/* Commission Badge + Milestones */}
           <div class="flex items-center justify-between text-xs pt-0.5">
             <span class="font-bold">{t("referral_desc", { bonus: referral.bonus_downloads_per_invite, pct: referral.commission_percent })}</span>
-            <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-extrabold shrink-0">
+            <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold shrink-0">
               {referral.commission_percent}%
             </span>
           </div>
@@ -495,7 +495,7 @@ export function AccountSection({
             <button
               type="button"
               onClick={shareReferralLink}
-              class="btn-teal-action rounded-full py-2.5 px-2 font-extrabold flex items-center justify-center gap-1 text-[10.5px] whitespace-nowrap min-w-0"
+              class="btn-teal-action rounded-full py-2.5 px-2 font-bold flex items-center justify-center gap-1 text-[10.5px] whitespace-nowrap min-w-0"
             >
               <Share2 size={12} class="shrink-0" />
               <span class="truncate">{t("referral_share")}</span>

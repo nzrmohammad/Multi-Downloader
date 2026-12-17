@@ -126,7 +126,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
       ) : (
         <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-center">
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs font-extrabold">
+            <div class="flex items-center gap-2 text-xs font-bold">
               <IosTile color="green" icon={WalletIcon} size={14} />
               <span>{t("wallet_card_title")}</span>
             </div>
@@ -243,7 +243,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
             type="button"
             disabled={busy || !giftCode.trim()}
             onClick={redeemGift}
-            class="btn-teal-action rounded-full px-4 py-2 font-extrabold text-xs shrink-0 flex items-center gap-1 disabled:opacity-50"
+            class="btn-teal-action rounded-full px-4 py-2 font-bold text-xs shrink-0 flex items-center gap-1 disabled:opacity-50"
           >
             <Zap size={13} />
             <span>{t("wallet_apply_btn")}</span>
@@ -254,7 +254,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
       {/* Wallet Transactions & Order History (Screenshot 4 filter/search/empty state) */}
       <div class="glass-card rounded-3xl p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <div class="font-extrabold text-xs flex items-center gap-2">
+          <div class="font-bold text-xs flex items-center gap-2">
             <IosTile color="green" icon={FileText} size={14} />
             <span>{t("wallet_ledger_title")}</span>
           </div>
@@ -292,7 +292,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
             <div class="flex justify-center">
               <IosTile color="green" icon={FileText} size={20} />
             </div>
-            <div class="font-extrabold text-xs">{t("wallet_ledger_empty")}</div>
+            <div class="font-bold text-xs">{t("wallet_ledger_empty")}</div>
             <p class="text-[11px] text-[var(--text-secondary)]">{t("wallet_ledger_empty_sub")}</p>
           </div>
         ) : (
@@ -309,12 +309,12 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
                     <IosTile color={tileColor} icon={TxIcon} size={13} />
                     <div class="min-w-0">
                       <div class="font-bold truncate">{item.note || item.kind}</div>
-                      <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
+                      <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
                     </div>
                   </div>
                   <span
                     dir="ltr"
-                    class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                    class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                       isCredit ? "badge-success" : "badge-danger"
                     }`}
                   >

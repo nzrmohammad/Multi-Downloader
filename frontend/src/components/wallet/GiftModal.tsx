@@ -267,7 +267,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                       type="button"
                       onClick={() => setWalletAmount(v)}
                       class={`py-1.5 rounded-full text-[11px] font-bold ${
-                        walletAmount === v ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
+                        walletAmount === v ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
                       }`}
                     >
                       {presetLabel(v)}
@@ -339,7 +339,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                         type="button"
                         onClick={() => setPacketAmount(v)}
                         class={`py-1.5 rounded-full text-[11px] font-bold ${
-                          packetAmount === v ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
+                          packetAmount === v ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
                         }`}
                       >
                         {presetLabel(v)}
@@ -377,7 +377,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                         type="button"
                         onClick={() => setSplitMode("equal")}
                         class={`py-2 rounded-2xl text-[11px] font-bold ${
-                          splitMode === "equal" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
+                          splitMode === "equal" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
                         }`}
                       >
                         {t("gift_split_equal")}
@@ -440,7 +440,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
                 <label class="text-[11px] font-bold text-[var(--text-secondary)]">{t("gift_note_label")}</label>
-                <span class="px-2 py-0.5 rounded-full inset-box text-[10px] font-bold text-[var(--text-secondary)]">
+                <span class="px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)]">
                   {t("optional_badge")}
                 </span>
               </div>

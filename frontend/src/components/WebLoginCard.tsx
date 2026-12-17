@@ -32,7 +32,7 @@ export function WebLoginCard({
           <div class="flex items-center gap-2.5 min-w-0">
             <IosTile color={isAdminShell ? "amber" : "blue"} icon={isAdminShell ? ShieldCheck : KeyRound} size={18} />
             <div class="min-w-0">
-              <div class="font-extrabold text-sm truncate">
+              <div class="font-bold text-sm truncate">
                 {isAdminShell ? t("admin_title") : t("webcode_title")}
               </div>
               <div class="text-[11px] text-[var(--text-secondary)] truncate">{t("webcode_desc")}</div>
@@ -62,19 +62,25 @@ export function WebLoginCard({
           inputMode="numeric"
           maxLength={6}
           value={code}
-          onInput={(e) => onCodeChange((e.target as HTMLInputElement).value.replace(/\D/g, "").slice(0, 6))}
+          onInput={(e) => {
+            const digits = (e.target as HTMLInputElement).value.replace(/\D/g, "").slice(0, 6);
+            onCodeChange(digits);
+            if (digits.length === 6 && !signingIn) {
+              setTimeout(onSubmit, 60);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && code.trim().length >= 4 && !signingIn) onSubmit();
           }}
           placeholder="● ● ● ● ● ●"
-          class="input-base rounded-2xl text-center font-mono text-lg font-black tracking-[0.35em] py-3 tabular-nums"
+          class="input-base rounded-2xl text-center font-mono text-lg font-bold tracking-[0.35em] py-3 tabular-nums"
         />
 
         <button
           type="button"
           disabled={signingIn || code.trim().length < 4}
           onClick={onSubmit}
-          class="btn-primary rounded-full py-3 font-extrabold text-xs disabled:opacity-50"
+          class="btn-primary rounded-full py-3 font-bold text-xs disabled:opacity-50"
         >
           {signingIn ? "..." : t("webcode_btn")}
         </button>

@@ -49,12 +49,12 @@ export function DashboardOnboardingCard({
   return (
     <div class="glass-card rounded-3xl p-4 space-y-2.5 anim-fade-up">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs font-extrabold">
+        <div class="flex items-center gap-2 text-xs font-bold">
           <IosTile color="violet" icon={Sparkles} size={13} />
           <span>{t("onboard_title")}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <span dir="ltr" class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-extrabold tabular-nums">
+          <span dir="ltr" class="px-2 py-0.5 rounded-full badge-accent text-[10.5px] font-bold tabular-nums">
             {doneCount}/{steps.length}
           </span>
           <button

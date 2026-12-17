@@ -120,7 +120,7 @@ export function AppearanceSection(props: Props) {
     <div class="space-y-2.5">
       {/* Header Row: Personalization Title + Instant Language Switch */}
       <div class="flex items-center justify-between gap-2 px-1 pt-0.5">
-        <div class="text-xs font-extrabold flex items-center gap-1.5 min-w-0">
+        <div class="text-xs font-bold flex items-center gap-1.5 min-w-0">
           <Settings2 size={14} class="text-[var(--accent)] shrink-0" />
           <span class="truncate">{t("account_personalize_header")}</span>
         </div>
@@ -171,9 +171,9 @@ export function AppearanceSection(props: Props) {
                       onChangeAccent(s.hex);
                     }}
                     class={`w-8 h-8 rounded-full transition flex items-center justify-center ${
-                      selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-80 hover:opacity-100"
+                      selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-85 hover:opacity-100"
                     }`}
-                    style={{ backgroundColor: s.hex }}
+                    style={{ backgroundColor: theme === "light" ? s.lightHex : s.darkHex }}
                   >
                     {selected && <Check size={13} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
                   </button>
@@ -218,12 +218,12 @@ export function AppearanceSection(props: Props) {
                   >
                     <div class={`h-8 w-full rounded-xl ${swatchCls} border border-[var(--border-subtle)] flex items-end justify-end p-1`}>
                       {active && (
-                        <span class="w-4 h-4 rounded-full bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center">
+                        <span class="w-4 h-4 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center">
                           <Check size={10} strokeWidth={3} />
                         </span>
                       )}
                     </div>
-                    <div class="text-[10px] font-bold truncate px-0.5">
+                    <div class="text-[10.5px] font-bold truncate px-0.5">
                       {lang === "en" ? s.label_en : s.label_fa}
                     </div>
                   </button>
@@ -334,15 +334,28 @@ export function AppearanceSection(props: Props) {
         </div>
       </AccordionGroup>
 
-      {/* Live Preview + Reset Card */}
-      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
-        <div class="space-y-1">
+      {/* Live Interactive Appearance Preview + Reset Card */}
+      <div class="glass-card rounded-3xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
           <div class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5">
             <Sparkles size={13} />
             <span>{t("settings_preview_title")}</span>
           </div>
-          <p class="text-xs leading-relaxed text-[var(--text-secondary)]">{t("settings_preview_sample")}</p>
+          <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold">
+            {theme === "dark" ? t("theme_dark") : t("theme_light")}
+          </span>
         </div>
+
+        <div class="inset-box rounded-2xl p-3 space-y-2.5">
+          <p class="text-xs leading-relaxed text-[var(--text-primary)]">{t("settings_preview_sample")}</p>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[11px]">
+            <span dir="ltr" class="font-bold text-[var(--text-secondary)] tabular-nums">128 / 200 GB</span>
+            <span class="px-3 py-1 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] font-bold text-[10.5px]">
+              {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
+            </span>
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={resetAppearance}

@@ -62,7 +62,7 @@ export function WalletCard3d({
               <div class="wallet-card-chip" />
               <span class="text-[11px] font-bold tracking-wide opacity-90">{t("wallet_card_title")}</span>
             </div>
-            <div class="flex items-center gap-2 text-[10px] font-bold opacity-90">
+            <div class="flex items-center gap-2 text-[10.5px] font-bold opacity-90">
               {onTogglePrivacy && (
                 <button
                   type="button"
@@ -89,17 +89,17 @@ export function WalletCard3d({
               {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
               <span class="text-sm font-semibold opacity-90">{t("toman")}</span>
             </div>
-            <div class="text-[10px] opacity-80 mt-0.5">{t("wallet_card_subtitle")}</div>
+            <div class="text-[10.5px] opacity-85 mt-0.5">{t("wallet_card_subtitle")}</div>
           </div>
 
-          <div class="relative z-10 flex items-end justify-between gap-2 text-[10px]">
+          <div class="relative z-10 flex items-end justify-between gap-2 text-[10.5px]">
             <div class="min-w-0">
-              <div class="opacity-70 text-[9px] font-bold uppercase">{t("wallet_card_member_id")}</div>
+              <div class="opacity-80 text-[10px] font-semibold uppercase">{t("wallet_card_member_id")}</div>
               <div dir="ltr" class="font-mono font-bold truncate">
                 #{me.user.telegram_id} · {displayName}
               </div>
             </div>
-            <span class="px-2 py-0.5 rounded-full bg-[var(--overlay-chip)] text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
+            <span class="px-2 py-0.5 rounded-full bg-[var(--overlay-chip)] text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0">
               {me.entitlements.is_paid ? <Crown size={11} /> : <Zap size={11} />}
               <span>{me.entitlements.plan_name}</span>
             </span>
@@ -109,7 +109,7 @@ export function WalletCard3d({
         {/* Back Face */}
         <div class={`wallet-card-face wallet-card-face-back ${tint.className}`}>
           <div class="wallet-card-sheen" />
-          <div class="relative z-10 flex items-center justify-between text-[10px] font-bold opacity-85">
+          <div class="relative z-10 flex items-center justify-between text-[10.5px] font-bold opacity-90">
             <span class="flex items-center gap-1.5">
               <CreditCard size={12} />
               <span>MediaPulse Card</span>
@@ -124,20 +124,20 @@ export function WalletCard3d({
 
           <div class="relative z-10 grid grid-cols-2 gap-2 text-center">
             <div class="rounded-xl bg-[var(--overlay-chip)] px-2.5 py-2">
-              <div class="text-[9px] opacity-80">{t("wallet_card_total_deposits")}</div>
+              <div class="text-[10.5px] opacity-85">{t("wallet_card_total_deposits")}</div>
               <div class="text-xs font-bold mt-0.5 tabular-nums">
                 {hideBalance ? "•••••" : fmtToman(totalDeposits, lang)}
               </div>
             </div>
             <div class="rounded-xl bg-[var(--overlay-chip)] px-2.5 py-2">
-              <div class="text-[9px] opacity-80">{t("wallet_card_total_spent")}</div>
+              <div class="text-[10.5px] opacity-85">{t("wallet_card_total_spent")}</div>
               <div class="text-xs font-bold mt-0.5 tabular-nums">
                 {hideBalance ? "•••••" : fmtToman(totalSpent, lang)}
               </div>
             </div>
           </div>
 
-          <div class="relative z-10 flex items-center justify-between gap-2 text-[10px]">
+          <div class="relative z-10 flex items-center justify-between gap-2 text-[10.5px]">
             <span class="flex items-center gap-1 opacity-85">
               <WalletIcon size={11} />
               <span>{t("wallet_card_plan_label")}: {me.entitlements.plan_name}</span>

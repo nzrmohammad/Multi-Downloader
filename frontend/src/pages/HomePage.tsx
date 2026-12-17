@@ -487,7 +487,7 @@ export function HomePage({
               type="button"
               onClick={() => setMode("link")}
               class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
-                mode === "link" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : ""
+                mode === "link" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : ""
               }`}
             >
               <Zap size={13} />
@@ -497,7 +497,7 @@ export function HomePage({
               type="button"
               onClick={() => setMode("music")}
               class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
-                mode === "music" ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : ""
+                mode === "music" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : ""
               }`}
             >
               <Music2 size={13} />
@@ -506,12 +506,9 @@ export function HomePage({
           </div>
           {hint && mode === "link" && (
             <div dir="ltr" class="flex items-center justify-start px-0.5">
-              <span
-                class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full text-[var(--text-on-accent)] shadow-sm"
-                style={{ backgroundColor: hint.color }}
-              >
-                <span class="w-1.5 h-1.5 rounded-full bg-current opacity-85" />
-                {hint.label}
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full inset-box text-[var(--text-primary)]">
+                <span class="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hint.color }} />
+                <span>{hint.label}</span>
               </span>
             </div>
           )}
@@ -572,7 +569,7 @@ export function HomePage({
                   ].map((item) => (
                     <span
                       key={item.name}
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border-subtle)] text-[9.5px] font-bold text-[var(--text-secondary)]"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-muted text-[10.5px] font-semibold"
                     >
                       <span class="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />
                       <span>{item.name}</span>
@@ -631,8 +628,8 @@ export function HomePage({
                 onClick={() => analyzeUrl()}
                 class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                   !url.trim()
-                    ? "inset-box text-[var(--text-secondary)] cursor-not-allowed"
-                    : "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-lg"
+                    ? "badge-accent opacity-75 cursor-not-allowed"
+                    : "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-lg"
                 }`}
               >
                 {analyzing ? (
@@ -659,7 +656,7 @@ export function HomePage({
                     type="button"
                     onClick={() => setSearchKind(k)}
                     class={`py-1.5 px-1 rounded-full text-[11px] font-bold transition truncate ${
-                      searchKind === k ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)]"
+                      searchKind === k ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)]"
                     }`}
                   >
                     {lbl}
@@ -687,7 +684,7 @@ export function HomePage({
                   onClick={runMusicSearch}
                   title={t("search_btn")}
                   aria-label={t("search_btn")}
-                  class="p-2.5 rounded-xl bg-[var(--accent)] text-[var(--text-on-accent)] shrink-0 transition active:scale-[0.96] disabled:opacity-50"
+                  class="p-2.5 rounded-xl bg-[var(--accent-solid)] text-[var(--text-on-accent)] shrink-0 transition active:scale-[0.96] disabled:opacity-50"
                 >
                   {searchingMusic ? <Loader2 size={16} class="animate-spin" /> : <Search size={16} />}
                 </button>
@@ -785,10 +782,9 @@ export function HomePage({
                 {hint && (
                   <span
                     dir="ltr"
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-[var(--text-on-accent)]"
-                    style={{ backgroundColor: hint.color }}
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full badge-muted text-[10.5px] font-semibold text-[var(--text-primary)]"
                   >
-                    <span class="w-1.5 h-1.5 rounded-full bg-current opacity-85" />
+                    <span class="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hint.color }} />
                     <span>{hint.label}</span>
                   </span>
                 )}
@@ -800,7 +796,7 @@ export function HomePage({
 
             {/* Error Detail Box */}
             <div class="notice-danger-box p-3.5 space-y-1.5">
-              <div class="flex items-center gap-1.5 text-[11px] font-extrabold text-status-danger">
+              <div class="flex items-center gap-1.5 text-[11px] font-bold text-status-danger">
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
@@ -856,7 +852,7 @@ export function HomePage({
                         setReportingError(false);
                       }
                     }}
-                    class="btn-gift-pink py-2 px-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    class="btn-gift-pink py-2 px-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
                   >
                     {reportingError ? <Loader2 size={13} class="animate-spin" /> : <AlertTriangle size={13} />}
                     <span>{t("report_confirm_send")}</span>
@@ -878,7 +874,7 @@ export function HomePage({
                         setErrorCopied(true);
                         onNotify(t("copied_toast"));
                       }}
-                      class={`py-2.5 px-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+                      class={`py-2.5 px-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
                         errorCopied ? "badge-success" : "inset-box text-[var(--text-primary)]"
                       }`}
                     >
@@ -894,7 +890,7 @@ export function HomePage({
                         hapticImpact("light");
                         setConfirmErrorReport(true);
                       }}
-                      class={`py-2.5 px-3 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+                      class={`py-2.5 px-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
                         errorReported ? "badge-success" : "badge-danger"
                       }`}
                     >
@@ -913,7 +909,7 @@ export function HomePage({
                     setErrorModalOpen(false);
                     analyzeUrl();
                   }}
-                  class="btn-teal-action py-2.5 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  class="btn-teal-action py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   <RefreshCw size={13} />
                   <span>{t("analyze_err_retry_btn")}</span>
@@ -1067,12 +1063,12 @@ export function HomePage({
                     class={`rounded-2xl font-bold flex items-center transition ${
                       singleRow ? "flex-col justify-center text-center px-1.5 py-2 text-[10.5px] gap-0.5 leading-tight" : "justify-between gap-1.5 px-3 py-2 text-xs"
                     } ${
-                      active ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow" : "inset-box text-[var(--text-primary)]"
+                      active ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow" : "inset-box text-[var(--text-primary)]"
                     } ${!q.allowed ? "opacity-45 cursor-not-allowed" : ""}`}
                   >
                     <span class={singleRow ? "line-clamp-1 w-full" : "truncate"}>{q.label}</span>
                     {(q.filesize_mb || !q.allowed) && (
-                      <span class="text-[9.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
+                      <span class="text-[10.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
                         {!q.allowed && <Lock size={10} />}
                         {q.filesize_mb ? `${q.filesize_mb}MB` : !q.allowed ? "VIP" : ""}
                       </span>
@@ -1100,7 +1096,7 @@ export function HomePage({
                     title={FORMAT_LABELS[f] || f}
                     class={`px-1.5 py-2 rounded-2xl text-[10.5px] font-bold text-center truncate transition ${
                       active
-                        ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-sm"
+                        ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
                         : "inset-box text-[var(--text-secondary)]"
                     }`}
                   >
@@ -1150,7 +1146,7 @@ export function HomePage({
               type="button"
               disabled={submitting || selectedEntries.size === 0}
               onClick={startBatchDownload}
-              class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+              class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
             >
               {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
               <span>{t("download_batch_btn", { count: selectedEntries.size })}</span>
@@ -1160,7 +1156,7 @@ export function HomePage({
               type="button"
               disabled={submitting}
               onClick={startDownload}
-              class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+              class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
             >
               {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
               <span>{t("download_start_btn")}</span>

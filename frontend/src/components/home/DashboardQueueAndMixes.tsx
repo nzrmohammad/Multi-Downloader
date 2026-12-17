@@ -70,7 +70,7 @@ export function DashboardQueueAndMixes({
               <div key={mix.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0 flex-1">
                   <div class="font-bold truncate">{mix.name}</div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">
+                  <div class="text-[10.5px] text-[var(--text-secondary)]">
                     {mix.items_count} tracks {mix.share_slug ? `· #${mix.share_slug}` : ""}
                   </div>
                 </div>
@@ -103,7 +103,7 @@ export function DashboardQueueAndMixes({
               {t("queue_title")} ({activeJobs.length})
             </span>
             {priorityQueue && (
-              <span class="px-2 py-0.5 rounded-full text-[10px] badge-warning">{t("queue_vip")}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] badge-warning">{t("queue_vip")}</span>
             )}
           </div>
           {activeJobs.map((job) => {
@@ -118,7 +118,7 @@ export function DashboardQueueAndMixes({
                   </span>
                   <div class="flex items-center gap-1.5 shrink-0">
                     {job.queue_position && (
-                      <span class="text-[10px] px-1.5 py-0.5 rounded-full badge-info font-bold tabular-nums">
+                      <span class="text-[10.5px] px-1.5 py-0.5 rounded-full badge-info font-bold tabular-nums">
                         {t("queue_position", { pos: job.queue_position })}
                       </span>
                     )}
@@ -134,7 +134,7 @@ export function DashboardQueueAndMixes({
                     </button>
                   </div>
                 </div>
-                <div class="flex items-center justify-between text-[10px] text-[var(--text-secondary)]">
+                <div class="flex items-center justify-between text-[10.5px] text-[var(--text-secondary)]">
                   <span>{job.platform}</span>
                   <span>{statusText}</span>
                 </div>
@@ -182,7 +182,7 @@ export function DashboardQueueAndMixes({
                   />
                   <div class="min-w-0 flex-1">
                     <div dir="auto" class="font-bold truncate text-start">{cleanTitle}</div>
-                    <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
                       <span class="uppercase font-bold text-[var(--accent)]">{job.platform}</span>
                       {job.file_size_bytes > 0 && (
                         <>

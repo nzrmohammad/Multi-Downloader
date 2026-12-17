@@ -4,6 +4,7 @@ export interface AccentSwatch {
   id: string;
   hex: string;
   soft: string;
+  solidHex: string;
   darkHex: string;
   darkSoft: string;
   darkBorder: string;
@@ -19,6 +20,7 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
     id: "ocean",
     hex: "#0284c7",
     soft: "rgba(2, 132, 199, 0.14)",
+    solidHex: "#0369a1",
     darkHex: "#38bdf8",
     darkSoft: "rgba(56, 189, 248, 0.12)",
     darkBorder: "rgba(56, 189, 248, 0.28)",
@@ -32,6 +34,7 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
     id: "emerald",
     hex: "#059669",
     soft: "rgba(5, 150, 105, 0.14)",
+    solidHex: "#047857",
     darkHex: "#34d399",
     darkSoft: "rgba(52, 211, 153, 0.12)",
     darkBorder: "rgba(52, 211, 153, 0.28)",
@@ -45,6 +48,7 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
     id: "indigo",
     hex: "#6366f1",
     soft: "rgba(99, 102, 241, 0.14)",
+    solidHex: "#4338ca",
     darkHex: "#818cf8",
     darkSoft: "rgba(129, 140, 248, 0.12)",
     darkBorder: "rgba(129, 140, 248, 0.28)",
@@ -58,6 +62,7 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
     id: "rose",
     hex: "#e11d48",
     soft: "rgba(225, 29, 72, 0.14)",
+    solidHex: "#be123c",
     darkHex: "#fb7185",
     darkSoft: "rgba(251, 113, 133, 0.12)",
     darkBorder: "rgba(251, 113, 133, 0.28)",
@@ -71,6 +76,7 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
     id: "amber",
     hex: "#d97706",
     soft: "rgba(217, 119, 6, 0.14)",
+    solidHex: "#b45309",
     darkHex: "#fbbf24",
     darkSoft: "rgba(251, 191, 36, 0.12)",
     darkBorder: "rgba(251, 191, 36, 0.28)",
@@ -84,6 +90,7 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
     id: "violet",
     hex: "#8b5cf6",
     soft: "rgba(139, 92, 246, 0.14)",
+    solidHex: "#6d28d9",
     darkHex: "#a78bfa",
     darkSoft: "rgba(167, 139, 250, 0.12)",
     darkBorder: "rgba(167, 139, 250, 0.28)",
@@ -98,8 +105,8 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
 export function resolveAccentTokens(accentHex: string | undefined, theme: "dark" | "light") {
   const swatch = ACCENT_SWATCHES.find((s) => s.hex === accentHex) || ACCENT_SWATCHES[0];
   return theme === "light"
-    ? { hex: swatch.lightHex, soft: swatch.lightSoft, border: swatch.lightBorder }
-    : { hex: swatch.darkHex, soft: swatch.darkSoft, border: swatch.darkBorder };
+    ? { hex: swatch.lightHex, soft: swatch.lightSoft, border: swatch.lightBorder, solid: swatch.solidHex }
+    : { hex: swatch.darkHex, soft: swatch.darkSoft, border: swatch.darkBorder, solid: swatch.solidHex };
 }
 
 export type SkinId = "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
@@ -246,6 +253,7 @@ export function applyDocumentTheme(opts: {
   root.style.setProperty("--accent", resolved.hex);
   root.style.setProperty("--accent-soft", resolved.soft);
   root.style.setProperty("--accent-border", resolved.border);
+  root.style.setProperty("--accent-solid", resolved.solid);
   const surfaceHex =
     opts.theme === "light" && opts.cardStyle === "solid" && skinKey === "default"
       ? "#eef2f7"

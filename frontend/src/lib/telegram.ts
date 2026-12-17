@@ -5,8 +5,10 @@ interface TgWebApp {
     user?: { photo_url?: string };
   };
   colorScheme?: "dark" | "light";
+  viewportStableHeight?: number;
   ready?: () => void;
   expand?: () => void;
+  onEvent?: (eventType: string, eventHandler: () => void) => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
   enableClosingConfirmation?: () => void;
@@ -33,6 +35,15 @@ export function initTelegramApp(): void {
   const wa = getWebApp();
   wa?.ready?.();
   wa?.expand?.();
+
+  const applyViewport = () => {
+    const h = wa?.viewportStableHeight;
+    if (typeof h === "number" && h > 0) {
+      document.documentElement.style.setProperty("--tg-viewport-stable-height", `${Math.round(h)}px`);
+    }
+  };
+  applyViewport();
+  wa?.onEvent?.("viewportChanged", applyViewport);
 }
 
 import { SKIN_SURFACE_HEX, type SkinId } from "./themePresets";
@@ -49,20 +60,58 @@ export function syncTelegramChrome(theme: "dark" | "light", skin: SkinId = "defa
   }
 }
 
+const backHandlers: (() => void)[] = [];
+let backListenerBound = false;
+
+function handleBackButtonClick() {
+  const top = backHandlers[backHandlers.length - 1];
+  top?.();
+}
+
 export function bindTelegramBackButton(onBack: (() => void) | null): () => void {
   const bb = getWebApp()?.BackButton;
-  if (!bb || !onBack) {
-    bb?.hide();
+  if (!onBack) {
+    if (backHandlers.length === 0) bb?.hide();
     return () => {};
   }
-  bb.show();
-  bb.onClick(onBack);
+  backHandlers.push(onBack);
+  if (bb) {
+    if (!backListenerBound) {
+      bb.onClick(handleBackButtonClick);
+      backListenerBound = true;
+    }
+    bb.show();
+  }
   return () => {
-    try {
-      bb.offClick(onBack);
-      bb.hide();
-    } catch {
-      // ignore cleanup on unload
+    const idx = backHandlers.lastIndexOf(onBack);
+    if (idx !== -1) backHandlers.splice(idx, 1);
+    if (bb && backHandlers.length === 0) {
+      try {
+        bb.hide();
+      } catch {
+        // ignore cleanup on unload
+      }
+    }
+  };
+}
+
+let scrollLockCount = 0;
+let prevBodyOverflow = "";
+
+export function acquireBodyScrollLock(): () => void {
+  if (typeof document === "undefined") return () => {};
+  if (scrollLockCount === 0) {
+    prevBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  scrollLockCount += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    scrollLockCount = Math.max(0, scrollLockCount - 1);
+    if (scrollLockCount === 0) {
+      document.body.style.overflow = prevBodyOverflow;
     }
   };
 }

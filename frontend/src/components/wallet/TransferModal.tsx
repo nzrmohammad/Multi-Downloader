@@ -121,7 +121,7 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
                   setAmount(v);
                 }}
                 class={`py-1.5 rounded-full text-[11px] font-bold transition ${
-                  amount === v ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
+                  amount === v ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
                 }`}
               >
                 {presetLabel(v)}
@@ -134,7 +134,7 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <label class="text-[11px] font-bold text-[var(--text-secondary)]">{t("transfer_note_label")}</label>
-            <span class="px-2 py-0.5 rounded-full inset-box text-[10px] font-bold text-[var(--text-secondary)]">
+            <span class="px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)]">
               {t("optional_badge")}
             </span>
           </div>
