@@ -464,10 +464,12 @@ export interface ProxyItem {
   id: string;
   url: string;
   label: string;
+  source?: string;
   is_active: boolean;
   healthy: boolean;
   latency_ms: number | null;
   failures: number;
+  last_error?: string;
 }
 
 export interface ServerTelemetry {

@@ -1703,9 +1703,9 @@ async def handle_run_canary_check(request: web.Request) -> web.Response:
     from bot.services.provider_health import run_synthetic_canary_check
 
     sf = request.app["session_factory"]
-    bot = request.app["bot"]
     async with sf() as session:
-        results = await run_synthetic_canary_check(session, bot=bot)
+        # Manual Mini App check renders inside a modal without sending chat spam
+        results = await run_synthetic_canary_check(session, bot=None)
         await session.commit()
     return web.json_response({"ok": True, "results": results})
 

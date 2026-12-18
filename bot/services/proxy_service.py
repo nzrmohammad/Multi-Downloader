@@ -127,15 +127,20 @@ async def check_proxy_health(session: AsyncSession, proxy_id: str) -> dict | Non
     if target is None:
         return None
     t0 = time.monotonic()
+    err_detail = ""
     try:
         async with httpx.AsyncClient(proxy=target["url"], timeout=8.0) as client:
             resp = await client.get("https://api.telegram.org")
             ok = resp.status_code < 500
-    except Exception:
+            if not ok:
+                err_detail = f"HTTP {resp.status_code}"
+    except Exception as exc:
         ok = False
+        err_detail = str(exc)[:100]
     target["healthy"] = ok
     target["latency_ms"] = int((time.monotonic() - t0) * 1000) if ok else None
     target["failures"] = 0 if ok else int(target.get("failures") or 0) + 1
+    target["last_error"] = "" if ok else err_detail
     await _save_proxies(session, proxies)
     await _append_latency_sample(
         session,
@@ -435,7 +440,7 @@ async def _probe_native_tunnel(tunnel_id: str, label: str, url: str, default_url
         }
     t0 = time.monotonic()
     try:
-        async with httpx.AsyncClient(proxy=clean, timeout=5.0) as client:
+        async with httpx.AsyncClient(proxy=clean, timeout=8.0) as client:
             resp = await client.get("https://www.cloudflare.com/cdn-cgi/trace")
             resp.raise_for_status()
             fields = dict(line.split("=", 1) for line in resp.text.splitlines() if "=" in line)

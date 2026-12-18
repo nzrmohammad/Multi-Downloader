@@ -926,6 +926,73 @@ async def test_admin_ops_cleanup_temp_and_csv_telegram_delivery(db_session_facto
     get_settings.cache_clear()
 
 
+@pytest.mark.asyncio
+async def test_admin_proxy_check_records_error_and_canary_modal_skips_bot_chat(db_session_factory, monkeypatch):
+    from bot.services import provider_health, proxy_service
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_POOL_CHECK")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    class _FailingClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, *args, **kwargs):
+            raise ConnectionRefusedError("socks5 handshake failed")
+
+    monkeypatch.setattr(proxy_service.httpx, "AsyncClient", _FailingClient)
+
+    canary_bot_args: list[object] = []
+
+    async def _fake_canary(session, bot=None, *, probe_fn=None):
+        canary_bot_args.append(bot)
+        return {
+            "youtube": {"ok": True, "detail": "HTTP 200 (95ms)"},
+            "instagram": {"ok": False, "detail": "HTTP 403"},
+        }
+
+    monkeypatch.setattr(provider_health, "run_synthetic_canary_check", _fake_canary)
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {
+        "X-Telegram-Init-Data": _build_init_data("123456:TEST_POOL_CHECK", {"id": 555, "first_name": "Admin"})
+    }
+
+    async with TestClient(TestServer(app)) as client:
+        r_add = await client.post(
+            "/api/admin/proxies",
+            headers=admin_headers,
+            json={"url": "socks5://warp:1080", "label": "Cloudflare WARP"},
+        )
+        assert r_add.status == 200
+        pid = (await r_add.json())["proxy"]["id"]
+
+        r_chk = await client.post(f"/api/admin/proxies/{pid}/check", headers=admin_headers)
+        assert r_chk.status == 200
+        checked = (await r_chk.json())["proxy"]
+        assert checked["healthy"] is False
+        assert "socks5 handshake failed" in (checked.get("last_error") or "")
+
+        r_canary = await client.post("/api/admin/health/canary", headers=admin_headers)
+        assert r_canary.status == 200
+        canary_body = await r_canary.json()
+        assert canary_body["results"]["youtube"]["ok"] is True
+        assert canary_body["results"]["instagram"]["ok"] is False
+        assert canary_bot_args == [None]
+        assert fake_bot.send_message.call_count == 0
+
+    get_settings.cache_clear()
+
+
+
 
 
 

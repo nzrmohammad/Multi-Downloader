@@ -1,6 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
 import {
-  Activity,
   Bot,
   Camera,
   FlaskConical,
@@ -13,7 +12,14 @@ import {
   Trash2,
   Zap,
 } from "lucide-preact";
-import { AddPoolAccountModal, AddProxyModal } from "../../components/admin/AdminPoolModals";
+import {
+  AddPoolAccountModal,
+  AddProxyModal,
+  ConfirmDeleteProxyModal,
+  PoolActionResultModal,
+  type NativeTunnelItem,
+  type PoolResultModalState,
+} from "../../components/admin/AdminPoolModals";
 import { IosTile } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
 import { SearchPillInput } from "../../components/SearchPillInput";
@@ -67,12 +73,15 @@ export function AdminPoolsTab({
     colo?: string;
     warp?: string;
   } | null>(null);
-  const [nativeTunnels, setNativeTunnels] = useState<
-    { id: string; label: string; configured: boolean; active: boolean; url: string; default_url: string; ip?: string; latency_ms?: number | null }[]
-  >([]);
+  const [nativeTunnels, setNativeTunnels] = useState<NativeTunnelItem[]>([]);
   const [tunnelsBusy, setTunnelsBusy] = useState(false);
   const [proxyBusy, setProxyBusy] = useState(false);
+  const [speedtestBusy, setSpeedtestBusy] = useState(false);
   const [canaryBusy, setCanaryBusy] = useState(false);
+  const [testingProxyId, setTestingProxyId] = useState<string | null>(null);
+  const [confirmDeleteProxy, setConfirmDeleteProxy] = useState<ProxyItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [resultModal, setResultModal] = useState<PoolResultModalState | null>(null);
 
   const [addProxyOpen, setAddProxyOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
@@ -84,12 +93,11 @@ export function AdminPoolsTab({
   const healthyProviders = data.providers.filter((p) => !p.health_status || p.health_status === "healthy").length;
   const enabledProviders = data.providers.filter((p) => p.is_enabled).length;
 
-  const recentLatencySamples = proxyHistory.slice(-16);
   const avgLatencyMs = useMemo(() => {
-    const valid = recentLatencySamples.filter((x) => x.latency_ms > 0);
+    const valid = proxyHistory.slice(-16).filter((x) => x.latency_ms > 0);
     if (valid.length === 0) return 0;
     return Math.round(valid.reduce((sum, x) => sum + x.latency_ms, 0) / valid.length);
-  }, [recentLatencySamples]);
+  }, [proxyHistory]);
 
   const filteredProviders = useMemo(() => {
     const q = providerQuery.trim().toLowerCase();
@@ -317,15 +325,27 @@ export function AdminPoolsTab({
               disabled={proxyBusy}
               onClick={async () => {
                 setProxyBusy(true);
+                hapticImpact("light");
                 try {
                   const res = await api.post<{
+                    fetched_candidates: number;
                     verified_count: number;
+                    total_pool: number;
+                    proxies: ProxyItem[];
                     warp?: { configured: boolean; active: boolean; ip?: string; colo?: string; warp?: string };
                   }>("/api/admin/proxies/auto-fetch");
                   if (res.warp) setWarpInfo(res.warp);
-                  onNotify(`🔄 ${res.verified_count} پروکسی سالم جدید دریافت و جایگزین شد!`);
+                  hapticNotify("success");
+                  setResultModal({
+                    kind: "auto_fetch",
+                    fetched_candidates: res.fetched_candidates ?? 0,
+                    verified_count: res.verified_count ?? 0,
+                    total_pool: res.total_pool ?? (res.proxies || []).length,
+                    proxies: res.proxies || [],
+                  });
                   await onReload();
                 } catch (err) {
+                  hapticNotify("error");
                   onNotify((err as Error).message, true);
                 } finally {
                   setProxyBusy(false);
@@ -341,23 +361,17 @@ export function AdminPoolsTab({
               disabled={tunnelsBusy}
               onClick={async () => {
                 setTunnelsBusy(true);
+                hapticImpact("light");
                 try {
-                  const res = await api.get<{
-                    tunnels: {
-                      id: string;
-                      label: string;
-                      configured: boolean;
-                      active: boolean;
-                      url: string;
-                      default_url: string;
-                      ip?: string;
-                      latency_ms?: number | null;
-                    }[];
-                  }>("/api/admin/proxies/tunnels-status?probe_defaults=1");
-                  setNativeTunnels(res.tunnels || []);
-                  const activeCount = (res.tunnels || []).filter((x) => x.active).length;
-                  onNotify(`🛡 وضعیت تونل‌های بومی بررسی شد: ${activeCount}/${(res.tunnels || []).length} فعال`);
+                  const res = await api.get<{ tunnels: NativeTunnelItem[] }>(
+                    "/api/admin/proxies/tunnels-status?probe_defaults=1",
+                  );
+                  const list = res.tunnels || [];
+                  setNativeTunnels(list);
+                  hapticNotify("success");
+                  setResultModal({ kind: "tunnels", tunnels: list });
                 } catch (err) {
+                  hapticNotify("error");
                   onNotify((err as Error).message, true);
                 } finally {
                   setTunnelsBusy(false);
@@ -370,28 +384,41 @@ export function AdminPoolsTab({
             </button>
             <button
               type="button"
+              disabled={speedtestBusy}
               onClick={async () => {
+                setSpeedtestBusy(true);
+                hapticImpact("light");
                 try {
-                  const res = await api.post<{ direct_latency_ms: number }>("/api/admin/proxies/speedtest");
-                  onNotify(`⚡ تست سرعت انجام شد (Direct: ${res.direct_latency_ms}ms)`);
+                  const res = await api.post<{
+                    direct_healthy: boolean;
+                    direct_latency_ms: number;
+                    proxies: ProxyItem[];
+                  }>("/api/admin/proxies/speedtest");
+                  hapticNotify("success");
+                  setResultModal({
+                    kind: "speedtest",
+                    direct_healthy: Boolean(res.direct_healthy),
+                    direct_latency_ms: res.direct_latency_ms ?? 0,
+                    proxies: res.proxies || [],
+                  });
                   await onReload();
                 } catch (err) {
+                  hapticNotify("error");
                   onNotify((err as Error).message, true);
+                } finally {
+                  setSpeedtestBusy(false);
                 }
               }}
               class="badge-info py-2 px-2 rounded-2xl text-[10.5px] font-bold flex items-center justify-center gap-1"
             >
-              <Zap size={12} />
-              <span class="truncate">تست سرعت</span>
+              <Zap size={12} class={speedtestBusy ? "animate-pulse" : ""} />
+              <span class="truncate">{speedtestBusy ? "تست..." : "تست سرعت"}</span>
             </button>
           </div>
 
           {/* Native Sidecars (WARP · Opera Proxy · Psiphon) */}
           <div class="glass-card rounded-3xl p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-[11px] font-extrabold">تونل‌های بومی (WARP · Opera · Psiphon)</div>
-              <span class="text-[9.5px] text-[var(--text-secondary)]">افزودن یک‌کلیکی به استخر</span>
-            </div>
+            <div class="text-[11px] font-extrabold">تونل‌های بومی (WARP · Opera · Psiphon)</div>
             <div class="grid grid-cols-3 gap-1.5">
               {(
                 nativeTunnels.length > 0
@@ -440,9 +467,10 @@ export function AdminPoolsTab({
             </div>
           </div>
 
-          {/* WARP & Auto-Rotation Config Card */}
-          <div class="glass-card rounded-3xl p-3 space-y-2">
+          {/* WARP & Auto-Rotation Config Card (Single Frame, Flat Toggle) */}
+          <div class="glass-card rounded-3xl px-3 py-1">
             <IosToggleRow
+              flat
               title="به‌روزرسانی خودکار پروکسی (هر ۶ ساعت)"
               subtitle={
                 warpInfo
@@ -469,35 +497,6 @@ export function AdminPoolsTab({
             />
           </div>
 
-          {/* Latency History Chart Card */}
-          {recentLatencySamples.length > 0 && (
-            <div class="glass-card rounded-3xl p-3 space-y-2">
-              <div class="flex items-center justify-between text-[10.5px]">
-                <div class="flex items-center gap-1.5 font-bold">
-                  <Activity size={13} class="text-[var(--accent)]" />
-                  <span>نمودار پینگ اخیر پروکسی‌ها</span>
-                </div>
-                <span class="badge-info px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums" dir="ltr">
-                  Avg {avgLatencyMs}ms
-                </span>
-              </div>
-              <div class="inset-box p-2.5 flex items-end gap-1 h-14">
-                {recentLatencySamples.map((pt, idx) => {
-                  const maxMs = Math.max(100, ...recentLatencySamples.map((x) => x.latency_ms || 0));
-                  const hPct = Math.max(14, Math.round(((pt.latency_ms || 50) / maxMs) * 100));
-                  return (
-                    <div
-                      key={`${pt.ts}-${idx}`}
-                      class={`flex-1 rounded-t-sm transition-all ${pt.healthy ? "bg-status-success" : "bg-status-danger"}`}
-                      style={{ height: `${hPct}%` }}
-                      title={`${pt.label}: ${pt.latency_ms}ms (${pt.ts})`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Proxy Cards List */}
           {proxies.length === 0 ? (
             <div class="empty-state-dashed p-6 text-center text-xs text-[var(--text-secondary)]">
@@ -505,78 +504,105 @@ export function AdminPoolsTab({
             </div>
           ) : (
             <div class="space-y-2">
-              {proxies.map((px) => (
-                <div key={px.id} class="glass-card rounded-3xl p-3 space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <span
-                        class={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                          px.healthy ? "bg-status-success" : "bg-status-danger"
-                        }`}
-                      />
-                      <span class="font-bold text-xs truncate">{px.label || "Proxy"}</span>
-                      <span class="badge-muted px-2 py-0.5 rounded-md text-[9.5px] font-bold shrink-0">
-                        {detectProtocol(px.url)}
-                      </span>
-                    </div>
+              {proxies.map((px) => {
+                const isTesting = testingProxyId === px.id;
+                return (
+                  <div key={px.id} class="glass-card rounded-3xl p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      {/* Status / Ping badge on RIGHT side */}
+                      <div class="flex items-center gap-1 shrink-0 tabular-nums">
+                        {px.latency_ms != null ? (
+                          <span
+                            dir="ltr"
+                            class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
+                              px.healthy ? "badge-success" : "badge-danger"
+                            }`}
+                          >
+                            {px.latency_ms}ms
+                          </span>
+                        ) : (
+                          <span
+                            class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
+                              px.healthy ? "badge-success" : "badge-danger"
+                            }`}
+                          >
+                            {px.healthy ? "سالم" : `خطا (${px.failures})`}
+                          </span>
+                        )}
+                      </div>
 
-                    <div class="flex items-center gap-1 shrink-0 tabular-nums">
-                      {px.latency_ms != null ? (
+                      {/* Protocol pill + Label + Dot on LEFT side */}
+                      <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
+                        <span class="badge-muted px-2 py-0.5 rounded-md text-[9.5px] font-bold shrink-0">
+                          {detectProtocol(px.url)}
+                        </span>
+                        <span class="font-bold text-xs truncate">{px.label || "Proxy"}</span>
                         <span
-                          dir="ltr"
-                          class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
-                            px.healthy ? "badge-success" : "badge-danger"
+                          class={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                            px.healthy ? "bg-status-success" : "bg-status-danger"
                           }`}
-                        >
-                          {px.latency_ms}ms
-                        </span>
-                      ) : (
-                        <span class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${px.healthy ? "badge-success" : "badge-warning"}`}>
-                          {px.healthy ? "سالم" : `خطا (${px.failures})`}
-                        </span>
-                      )}
+                        />
+                      </div>
+                    </div>
+
+                    <div dir="ltr" class="inset-box px-2.5 py-1.5 text-[10px] text-[var(--text-secondary)] truncate text-left font-mono">
+                      {px.url}
+                    </div>
+
+                    {!px.healthy && px.last_error && (
+                      <div dir="ltr" class="text-[9.5px] font-mono text-status-danger truncate text-left px-1">
+                        {px.last_error}
+                      </div>
+                    )}
+
+                    <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
+                      <button
+                        type="button"
+                        disabled={isTesting}
+                        onClick={async () => {
+                          setTestingProxyId(px.id);
+                          hapticImpact("light");
+                          try {
+                            const res = await api.post<{ proxy?: ProxyItem }>(`/api/admin/proxies/${px.id}/check`);
+                            const updated = res.proxy;
+                            if (updated?.healthy) {
+                              hapticNotify("success");
+                              onNotify(`✅ ${px.label || "Proxy"} متصل شد (${updated.latency_ms ?? 0}ms)`);
+                            } else {
+                              hapticNotify("error");
+                              onNotify(
+                                `❌ اتصال ناموفق: ${updated?.last_error || "عدم پاسخگویی پروکسی"}`,
+                                true,
+                              );
+                            }
+                            await onReload();
+                          } catch (err) {
+                            hapticNotify("error");
+                            onNotify((err as Error).message, true);
+                          } finally {
+                            setTestingProxyId(null);
+                          }
+                        }}
+                        class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-info"
+                      >
+                        <Zap size={11} class={isTesting ? "animate-spin" : ""} />
+                        <span>{isTesting ? "در حال تست..." : "تست اتصال"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setConfirmDeleteProxy(px);
+                        }}
+                        class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-danger"
+                      >
+                        <Trash2 size={11} />
+                        <span>حذف</span>
+                      </button>
                     </div>
                   </div>
-
-                  <div dir="ltr" class="inset-box px-2.5 py-1.5 text-[10px] text-[var(--text-secondary)] truncate text-left font-mono">
-                    {px.url}
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        hapticImpact("light");
-                        try {
-                          await api.post(`/api/admin/proxies/${px.id}/check`);
-                          await onReload();
-                        } catch (err) {
-                          onNotify((err as Error).message, true);
-                        }
-                      }}
-                      class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-info"
-                    >
-                      <Zap size={11} />
-                      <span>تست اتصال</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await api.del(`/api/admin/proxies/${px.id}`);
-                          await onReload();
-                        } catch (err) {
-                          onNotify((err as Error).message, true);
-                        }
-                      }}
-                      class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-danger"
-                    >
-                      <Trash2 size={11} />
-                      <span>حذف</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -770,13 +796,14 @@ export function AdminPoolsTab({
                 setCanaryBusy(true);
                 hapticImpact("medium");
                 try {
-                  const res = await api.post<{ results: Record<string, { ok: boolean }> }>("/api/admin/health/canary");
-                  const entries = Object.values(res.results || {});
-                  const healthy = entries.filter((x) => x.ok).length;
+                  const res = await api.post<{ results: Record<string, { ok: boolean; detail: string }> }>(
+                    "/api/admin/health/canary",
+                  );
                   hapticNotify("success");
-                  onNotify(`🧪 تست سلامت Canary تکمیل شد: ${healthy}/${entries.length} سالم`);
+                  setResultModal({ kind: "canary", results: res.results || {} });
                   await onReload();
                 } catch (err) {
+                  hapticNotify("error");
                   onNotify((err as Error).message, true);
                 } finally {
                   setCanaryBusy(false);
@@ -831,34 +858,18 @@ export function AdminPoolsTab({
                   key={p.platform_id}
                   class="glass-card rounded-3xl px-3 py-2.5 flex items-center justify-between gap-2"
                 >
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <PlatformBrandTile
-                      platform={p.platform_id}
-                      accentColor={p.accent_color}
-                      sizeClass="w-8 h-8"
-                      radiusClass="rounded-xl"
-                      iconSize={15}
-                    />
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-xs font-extrabold truncate">{p.display_name}</span>
-                        {p.health_status && p.health_status !== "healthy" && (
-                          <span
-                            class={`text-[9.5px] px-1.5 py-0.5 rounded-md font-bold ${
-                              p.health_status === "down" ? "badge-danger" : "badge-warning"
-                            }`}
-                          >
-                            {p.health_status}
-                          </span>
-                        )}
-                      </div>
-                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] text-start font-mono">
-                        {p.platform_id}
-                      </div>
-                    </div>
-                  </div>
-
+                  {/* Toggle & Reset on RIGHT side */}
                   <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleProvider(p.platform_id)}
+                      class={`px-3 py-1 rounded-full text-[10.5px] font-bold flex items-center gap-1 ${
+                        p.is_enabled ? "badge-success" : "badge-danger"
+                      }`}
+                    >
+                      <Power size={11} />
+                      <span>{p.is_enabled ? "فعال" : "غیرفعال"}</span>
+                    </button>
                     {p.health_status && p.health_status !== "healthy" && (
                       <button
                         type="button"
@@ -877,16 +888,34 @@ export function AdminPoolsTab({
                         <RotateCcw size={12} />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => toggleProvider(p.platform_id)}
-                      class={`px-3 py-1 rounded-full text-[10.5px] font-bold flex items-center gap-1 ${
-                        p.is_enabled ? "badge-success" : "badge-danger"
-                      }`}
-                    >
-                      <Power size={11} />
-                      <span>{p.is_enabled ? "فعال" : "غیرفعال"}</span>
-                    </button>
+                  </div>
+
+                  {/* Platform Name & Brand Tile on LEFT side */}
+                  <div class="flex items-center justify-end gap-2.5 min-w-0 flex-1">
+                    <div class="min-w-0 text-left">
+                      <div class="flex items-center justify-end gap-1.5">
+                        {p.health_status && p.health_status !== "healthy" && (
+                          <span
+                            class={`text-[9.5px] px-1.5 py-0.5 rounded-md font-bold ${
+                              p.health_status === "down" ? "badge-danger" : "badge-warning"
+                            }`}
+                          >
+                            {p.health_status}
+                          </span>
+                        )}
+                        <span class="text-xs font-extrabold truncate">{p.display_name}</span>
+                      </div>
+                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] text-left font-mono truncate">
+                        {p.platform_id}
+                      </div>
+                    </div>
+                    <PlatformBrandTile
+                      platform={p.platform_id}
+                      accentColor={p.accent_color}
+                      sizeClass="w-8 h-8"
+                      radiusClass="rounded-xl"
+                      iconSize={15}
+                    />
                   </div>
                 </div>
               ))}
@@ -909,6 +938,29 @@ export function AdminPoolsTab({
         onReload={onReload}
         onNotify={onNotify}
       />
+      <ConfirmDeleteProxyModal
+        proxy={confirmDeleteProxy}
+        busy={deleteBusy}
+        onClose={() => {
+          if (!deleteBusy) setConfirmDeleteProxy(null);
+        }}
+        onConfirm={async (px) => {
+          setDeleteBusy(true);
+          try {
+            await api.del(`/api/admin/proxies/${px.id}`);
+            hapticNotify("success");
+            onNotify(`🗑 پروکسی «${px.label || "Proxy"}» حذف شد.`);
+            setConfirmDeleteProxy(null);
+            await onReload();
+          } catch (err) {
+            hapticNotify("error");
+            onNotify((err as Error).message, true);
+          } finally {
+            setDeleteBusy(false);
+          }
+        }}
+      />
+      <PoolActionResultModal state={resultModal} onClose={() => setResultModal(null)} />
     </div>
   );
 }
