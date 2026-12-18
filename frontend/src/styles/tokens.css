@@ -987,6 +987,13 @@ body {
     transform: scale(0.97);
   }
 
+  .notice-success-box {
+    border-radius: 1rem;
+    background: var(--status-success-soft);
+    border: 1px solid color-mix(in srgb, var(--status-success) 28%, transparent);
+    color: var(--status-success);
+  }
+
   .notice-warning-box {
     background: var(--status-warning-soft);
     border: 1px solid rgba(245, 158, 11, 0.35);

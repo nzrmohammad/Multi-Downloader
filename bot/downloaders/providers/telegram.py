@@ -45,17 +45,48 @@ class TelegramDownloader(BaseDownloader):
         raise ValueError("لینک تلگرام نامعتبر است.")
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
+        from bot.downloaders.userbot_pool import probe_telegram_message_meta
+        from bot.downloaders.ytdlp_helper import _bytes_to_mb, estimate_audio_format_sizes
+
         chat_ref, msg_id, is_private = self.parse_link(url)
         media_id = f"{chat_ref}_{msg_id}"
+        title = f"پست تلگرام ({chat_ref} #{msg_id})"
+        exact_mb: float | None = None
+        duration_sec: int | None = None
+        if ctx.userbot_session_string and ctx.tg_api_id and ctx.tg_api_hash:
+            try:
+                sz_bytes, probed_title, probed_dur = await probe_telegram_message_meta(
+                    ctx.userbot_session_string,
+                    ctx.tg_api_id,
+                    ctx.tg_api_hash,
+                    chat_ref,
+                    msg_id,
+                )
+                if sz_bytes:
+                    exact_mb = _bytes_to_mb(sz_bytes)
+                if probed_title:
+                    title = probed_title
+                if probed_dur:
+                    duration_sec = probed_dur
+            except Exception:
+                pass
+        audio_sizes = estimate_audio_format_sizes(duration_sec)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=media_id,
-            title=f"پست تلگرام ({chat_ref} #{msg_id})",
+            title=title,
             source_url=url,
             author=str(chat_ref),
+            duration_sec=duration_sec,
             qualities=[
-                QualityOption(id="best", label="فایل اصلی تلگرام", ext="mp4"),
-                QualityOption(id="audio", label="تبدیل به MP3", ext="mp3"),
+                QualityOption(
+                    id="best",
+                    label="فایل اصلی تلگرام",
+                    ext="mp4",
+                    filesize_mb=exact_mb,
+                    is_exact_size=exact_mb is not None,
+                ),
+                QualityOption(id="audio", label="تبدیل به MP3", ext="mp3", filesize_mb=audio_sizes["mp3"]),
             ],
             requires_auth=is_private,
         )

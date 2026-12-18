@@ -16,7 +16,13 @@ from bot.downloaders.base import (
 )
 from bot.downloaders.media_pipeline import convert_media
 from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
-from bot.downloaders.ytdlp_helper import download_thumbnail, extract_ytdlp_info, run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import (
+    download_thumbnail,
+    estimate_audio_format_sizes,
+    extract_ytdlp_info,
+    probe_url_size_mb,
+    run_ytdlp_pipeline,
+)
 
 _OG_TITLE_RE = re.compile(
     r'<meta\s+(?:property|name)=["\']og:title["\']\s+content=["\']([^"\']+)["\']',
@@ -80,6 +86,7 @@ class ClubhouseDownloader(BaseDownloader):
         duration = None
         author = ""
         media_id = str(abs(hash(url)))
+        exact_mp3_mb: float | None = None
         try:
             info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
             title = str(info.get("title") or title)[:140]
@@ -87,12 +94,18 @@ class ClubhouseDownloader(BaseDownloader):
             author = str(info.get("uploader") or "")
             duration = int(info.get("duration") or 0) or None
             media_id = str(info.get("id") or media_id)
+            direct_url = info.get("url")
+            if isinstance(direct_url, str) and direct_url.startswith("http"):
+                exact_mp3_mb = await probe_url_size_mb(direct_url, proxy_url=ctx.proxy_url, timeout=6.0)
         except Exception:
             try:
-                title, thumb, _ = await self._scrape_room(url, proxy_url=ctx.proxy_url)
+                title, thumb, audio_url = await self._scrape_room(url, proxy_url=ctx.proxy_url)
+                if audio_url:
+                    exact_mp3_mb = await probe_url_size_mb(audio_url, proxy_url=ctx.proxy_url, timeout=6.0)
             except Exception:
                 pass
 
+        audio_sizes = estimate_audio_format_sizes(duration)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=media_id,
@@ -102,9 +115,15 @@ class ClubhouseDownloader(BaseDownloader):
             thumbnail_url=thumb,
             duration_sec=duration,
             qualities=[
-                QualityOption(id="mp3", label="فایل صوتی MP3 + کاور", ext="mp3"),
-                QualityOption(id="m4a", label="M4A باکیفیت", ext="m4a"),
-                QualityOption(id="voice", label="ویس تلگرام", ext="ogg"),
+                QualityOption(
+                    id="mp3",
+                    label="فایل صوتی MP3 + کاور",
+                    ext="mp3",
+                    filesize_mb=exact_mp3_mb if exact_mp3_mb is not None else audio_sizes["mp3"],
+                    is_exact_size=exact_mp3_mb is not None,
+                ),
+                QualityOption(id="m4a", label="M4A باکیفیت", ext="m4a", filesize_mb=audio_sizes["m4a"]),
+                QualityOption(id="voice", label="ویس تلگرام", ext="ogg", filesize_mb=audio_sizes["voice"]),
             ],
         )
 

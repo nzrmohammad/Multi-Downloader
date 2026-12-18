@@ -58,14 +58,27 @@ class DocumentsDownloader(BaseDownloader):
         return url, path_name
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
+        from bot.downloaders.ytdlp_helper import probe_url_size_mb
+
         target_url, filename = self._resolve_doc_url(url)
+        size_mb: float | None = None
+        if await asyncio.to_thread(is_safe_public_url, target_url):
+            size_mb = await probe_url_size_mb(target_url, proxy_url=ctx.proxy_url, timeout=8.0)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=hashlib.sha1(target_url.encode(), usedforsecurity=False).hexdigest()[:14],
             title=filename,
             source_url=target_url,
             author="Academic / Document",
-            qualities=[QualityOption(id="best", label="فایل اصلی سند", ext=Path(filename).suffix.lstrip(".") or "pdf")],
+            qualities=[
+                QualityOption(
+                    id="best",
+                    label="فایل اصلی سند",
+                    ext=Path(filename).suffix.lstrip(".") or "pdf",
+                    filesize_mb=size_mb,
+                    is_exact_size=size_mb is not None,
+                )
+            ],
         )
 
     async def download(

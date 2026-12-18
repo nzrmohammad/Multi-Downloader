@@ -136,6 +136,7 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/gift-drops", handle_create_gift_drop)
     app.router.add_post("/api/user/gift-drops/claim", handle_claim_gift_drop)
     app.router.add_get("/api/user/reports", handle_user_report)
+    app.router.add_get("/api/user/reports/hub", handle_user_reports_hub)
     app.router.add_get("/api/user/reports/export.csv", handle_user_report_csv)
     app.router.add_get("/api/user/reports/card", handle_user_wrapped_card)
     app.router.add_post("/api/user/studio/cover", handle_studio_cover)
@@ -514,6 +515,7 @@ async def handle_analyze(request: web.Request) -> web.Response:
                     "label": q.label,
                     "ext": q.ext,
                     "filesize_mb": q.filesize_mb,
+                    "is_exact_size": q.is_exact_size,
                     "allowed": ent.is_quality_allowed(q.id),
                 }
                 for q in meta.qualities
@@ -2110,6 +2112,21 @@ async def handle_user_report(request: web.Request) -> web.Response:
     async with sf() as session:
         report = await compute_user_report(session, int(tg_user["id"]), days=days)
     return web.json_response({"ok": True, **report})
+
+
+async def handle_user_reports_hub(request: web.Request) -> web.Response:
+    from bot.services.reports_service import compute_user_reports_hub
+
+    tg_user = require_user(request)
+    raw_offset = (request.query.get("month_offset") or "0").strip()
+    try:
+        month_offset = int(raw_offset)
+    except ValueError:
+        month_offset = 0
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        hub = await compute_user_reports_hub(session, int(tg_user["id"]), month_offset=month_offset)
+    return web.json_response({"ok": True, **hub})
 
 
 async def handle_user_report_csv(request: web.Request) -> web.Response:

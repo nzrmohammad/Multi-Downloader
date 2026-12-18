@@ -92,3 +92,38 @@ async def download_via_userbot(
         )
         title = (msg.caption or msg.text or path.stem)[:120]
         return path, media_type, title
+
+
+async def probe_telegram_message_meta(
+    session_string: str,
+    api_id: int,
+    api_hash: str,
+    chat_ref: int | str,
+    message_id: int,
+) -> tuple[int | None, str | None, int | None]:
+    """Safely inspect exact file_size, caption/title, and duration of a Telegram post via MTProto."""
+    from pyrogram import Client
+
+    client = Client(
+        name="probe_userbot",
+        api_id=api_id,
+        api_hash=api_hash,
+        session_string=session_string,
+        in_memory=True,
+        no_updates=True,
+    )
+    async with client:
+        msg = await client.get_messages(chat_ref, message_id)
+        if msg is None or msg.empty:
+            return None, None, None
+        media = msg.video or msg.audio or msg.voice or msg.video_note or msg.document or msg.animation
+        file_size: int | None = getattr(media, "file_size", None) if media else None
+        if file_size is None and msg.photo:
+            file_size = getattr(msg.photo, "file_size", None)
+        duration: int | None = getattr(media, "duration", None) if media else None
+        title = (msg.caption or msg.text or None)
+        return (
+            int(file_size) if file_size else None,
+            str(title)[:120] if title else None,
+            int(duration) if duration else None,
+        )

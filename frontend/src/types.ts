@@ -439,7 +439,7 @@ export interface AnalyzedMedia {
   is_playlist?: boolean;
   requires_auth: boolean;
   entries?: PlaylistEntry[];
-  qualities: { id: string; label: string; ext: string; filesize_mb?: number | null; allowed: boolean }[];
+  qualities: { id: string; label: string; ext: string; filesize_mb?: number | null; is_exact_size?: boolean; allowed: boolean }[];
   formats: string[];
 }
 
@@ -699,6 +699,140 @@ export interface UserReportPayload {
   hourly_series?: UserReportHourlyPoint[];
   top_platforms: { platform: string; count: number; bytes: number }[];
   badges: UserBadgeItem[];
+}
+
+export interface ReportsHubSlot {
+  label: string;
+  count: number;
+  completed: number;
+  failed: number;
+  bytes: number;
+  top_platform: string | null;
+}
+
+export interface ReportsHubPlatformRow {
+  platform: string;
+  count: number;
+  completed: number;
+  bytes: number;
+}
+
+export interface ReportsHubDaySummary {
+  date_label: string;
+  iso_date: string;
+  count: number;
+  completed: number;
+  failed: number;
+  bytes: number;
+  slots_2h: ReportsHubSlot[];
+  platforms: ReportsHubPlatformRow[];
+}
+
+export interface ReportsHubWeekDay {
+  iso_date: string;
+  short_fa: string;
+  short_en: string;
+  full_fa: string;
+  full_en: string;
+  count: number;
+  completed: number;
+  failed: number;
+  bytes: number;
+  top_platform: string | null;
+}
+
+export interface ReportsHubPeakBucket {
+  series: { hour: number; label: string; count: number; bytes: number }[];
+  peak_label: string | null;
+  peak_count: number;
+  peak_bytes: number;
+}
+
+export interface ReportsHubTimeOfDayItem {
+  id: "night" | "morning" | "afternoon" | "evening";
+  count: number;
+  bytes: number;
+  pct: number;
+}
+
+export interface ReportsHubLeaderboardBucket {
+  rank: number | null;
+  total_participants: number;
+  my_bytes: number;
+  my_count: number;
+  entries: { masked_name: string; bytes: number; count: number; is_me: boolean }[];
+}
+
+export interface UserReportsHubPayload {
+  today: ReportsHubDaySummary;
+  yesterday: ReportsHubDaySummary;
+  weekly: {
+    count: number;
+    completed: number;
+    failed: number;
+    bytes: number;
+    peak_day: ReportsHubWeekDay | null;
+    days: ReportsHubWeekDay[];
+    platforms: ReportsHubPlatformRow[];
+  };
+  monthly: {
+    month_offset: number;
+    month_label_fa: string;
+    month_label_en: string;
+    prev_label_fa: string;
+    prev_label_en: string;
+    next_label_fa: string;
+    next_label_en: string;
+    is_current: boolean;
+    can_go_next: boolean;
+    count: number;
+    completed: number;
+    failed: number;
+    bytes: number;
+    weeks: {
+      index: number;
+      iso_date: string;
+      count: number;
+      completed: number;
+      failed: number;
+      bytes: number;
+      top_platform: string | null;
+    }[];
+    platforms: ReportsHubPlatformRow[];
+  };
+  analytics: {
+    peak_hours: {
+      today: ReportsHubPeakBucket;
+      yesterday: ReportsHubPeakBucket;
+      combined: ReportsHubPeakBucket;
+    };
+    time_of_day: {
+      today: ReportsHubTimeOfDayItem[];
+      yesterday: ReportsHubTimeOfDayItem[];
+      combined: ReportsHubTimeOfDayItem[];
+    };
+    forecast: {
+      avg_3d_count: number;
+      avg_3d_bytes: number;
+      all_time_count: number;
+      all_time_bytes: number;
+      success_rate_pct: number;
+      streak_days: number;
+      streak_best: number;
+      daily_quota: number;
+      used_today: number;
+      remaining_today: number | null;
+      extra_quota_balance: number;
+      expires_at: string | null;
+    };
+    leaderboard: {
+      daily: ReportsHubLeaderboardBucket;
+      yesterday: ReportsHubLeaderboardBucket;
+      "7d": ReportsHubLeaderboardBucket;
+      "30d": ReportsHubLeaderboardBucket;
+      monthly: ReportsHubLeaderboardBucket;
+    };
+  };
 }
 
 export interface AdminDetailedReport extends AdminAnalytics {

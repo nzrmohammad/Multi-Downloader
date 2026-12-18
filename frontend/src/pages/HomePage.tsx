@@ -83,17 +83,25 @@ function getDisplayQualities(preview: AnalyzedMedia) {
   return hasAudioOutput && nonAudio.length > 0 ? nonAudio : preview.qualities;
 }
 
-function estimateSelectedSizeMb(preview: AnalyzedMedia, qualityId: string, formatId: string): number | null {
+function estimateSelectedSize(
+  preview: AnalyzedMedia,
+  qualityId: string,
+  formatId: string,
+): { mb: number | null; exact: boolean } {
   const audioQ = preview.qualities.find((q) => q.id === "audio");
   if (["mp3", "m4a", "flac", "voice"].includes(formatId)) {
-    if (audioQ?.filesize_mb) return audioQ.filesize_mb;
+    if (audioQ?.filesize_mb) return { mb: audioQ.filesize_mb, exact: Boolean(audioQ.is_exact_size) };
     if (preview.duration_sec) {
-      return Math.max(0.1, Math.round(((preview.duration_sec * 192) / 8192) * 10) / 10);
+      return {
+        mb: Math.max(0.1, Math.round(((preview.duration_sec * 192) / 8192) * 10) / 10),
+        exact: false,
+      };
     }
-    return null;
+    return { mb: null, exact: false };
   }
   const activeQ = preview.qualities.find((q) => q.id === qualityId);
   let baseMb: number | null = activeQ?.filesize_mb ?? null;
+  let exact = Boolean(activeQ?.is_exact_size) && formatId === "original";
   if (baseMb === null && preview.duration_sec) {
     const kbps =
       qualityId === "4k"
@@ -106,11 +114,12 @@ function estimateSelectedSizeMb(preview: AnalyzedMedia, qualityId: string, forma
               ? 750
               : 4200;
     baseMb = Math.max(0.1, Math.round(((preview.duration_sec * kbps) / 8192) * 10) / 10);
+    exact = false;
   }
   if (baseMb !== null && formatId === "gif") {
-    return Math.max(0.1, Math.round(baseMb * 0.65 * 10) / 10);
+    return { mb: Math.max(0.1, Math.round(baseMb * 0.65 * 10) / 10), exact: false };
   }
-  return baseMb;
+  return { mb: baseMb, exact };
 }
 
 export function HomePage({
@@ -1185,7 +1194,7 @@ export function HomePage({
       >
         {preview && (() => {
           const displayQualities = getDisplayQualities(preview);
-          const selectedSizeMb = estimateSelectedSizeMb(preview, selectedQuality, selectedFormat);
+          const selectedSize = estimateSelectedSize(preview, selectedQuality, selectedFormat);
           return (
           <div class="space-y-3.5">
             <div dir="ltr" class="inset-box p-3 rounded-2xl flex gap-3 items-start">
@@ -1215,9 +1224,11 @@ export function HomePage({
                   {preview.duration_sec && (
                     <span dir="ltr" class="tabular-nums">{fmtDuration(preview.duration_sec)}</span>
                   )}
-                  {selectedSizeMb !== null && (
+                  {selectedSize.mb !== null && (
                     <span dir="ltr" class="tabular-nums font-semibold text-[var(--text-primary)]">
-                      {preview.duration_sec ? "· " : ""}~{fmtSizeMb(selectedSizeMb)}
+                      {preview.duration_sec ? "· " : ""}
+                      {selectedSize.exact ? "" : "~"}
+                      {fmtSizeMb(selectedSize.mb)}
                     </span>
                   )}
                 </div>

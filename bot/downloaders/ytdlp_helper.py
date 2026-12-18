@@ -205,102 +205,180 @@ async def probe_url_size_mb(
     return None
 
 
-def _estimate_format_bytes(fmt: dict[str, Any], dur: float) -> float | None:
-    """Return best-available byte size for a single yt-dlp format entry."""
-    raw_bytes = fmt.get("filesize") or fmt.get("filesize_approx")
-    if raw_bytes and float(raw_bytes) > 0:
-        return float(raw_bytes)
+def _estimate_format_bytes(fmt: dict[str, Any], dur: float) -> tuple[float | None, bool]:
+    """Return (byte_size, is_exact) for a single yt-dlp format entry."""
+    raw_exact = fmt.get("filesize")
+    if raw_exact and float(raw_exact) > 0:
+        return float(raw_exact), True
+    raw_approx = fmt.get("filesize_approx")
+    if raw_approx and float(raw_approx) > 0:
+        return float(raw_approx), False
     if dur > 0:
         tbr = fmt.get("tbr")
         if tbr and float(tbr) > 0:
-            return (dur * float(tbr) * 1000.0) / 8.0
+            return (dur * float(tbr) * 1000.0) / 8.0, False
         vbr = float(fmt.get("vbr") or 0)
         abr = float(fmt.get("abr") or 0)
         if vbr + abr > 0:
-            return (dur * (vbr + abr) * 1000.0) / 8.0
-    return None
+            return (dur * (vbr + abr) * 1000.0) / 8.0, False
+    return None, False
 
 
-def estimate_quality_sizes(info: dict[str, Any]) -> dict[str, float | None]:
-    """Estimate MB sizes for quality presets from yt-dlp exact sizes, bitrates, or duration fallback."""
+def estimate_audio_format_sizes(duration_sec: int | float | None) -> dict[str, float | None]:
+    """Estimate output sizes for audio-only targets from real track duration."""
+    dur = float(duration_sec or 0)
+    if dur <= 0:
+        return {"mp3": None, "m4a": None, "flac": None, "voice": None}
+    return {
+        "mp3": _bytes_to_mb((dur * 320_000.0) / 8.0),
+        "m4a": _bytes_to_mb((dur * 256_000.0) / 8.0),
+        "flac": _bytes_to_mb((dur * 850_000.0) / 8.0),
+        "voice": _bytes_to_mb((dur * 64_000.0) / 8.0),
+    }
+
+
+def estimate_quality_sizes_with_meta(
+    info: dict[str, Any],
+) -> tuple[dict[str, float | None], dict[str, bool]]:
+    """Return (sizes_mb_map, is_exact_map) from yt-dlp exact sizes, bitrates, or duration fallback."""
     dur = float(info.get("duration") or 0)
-    muxed_buckets: dict[int, float] = {}
-    video_only_buckets: dict[int, float] = {}
-    audio_bytes: float | None = None
+    muxed_buckets: dict[int, tuple[float, bool]] = {}
+    video_only_buckets: dict[int, tuple[float, bool]] = {}
+    audio_entry: tuple[float, bool] | None = None
 
     for fmt in info.get("formats") or []:
         if not isinstance(fmt, dict):
             continue
-        est_bytes = _estimate_format_bytes(fmt, dur)
+        est_bytes, is_exact = _estimate_format_bytes(fmt, dur)
         if not est_bytes:
             continue
         height = fmt.get("height")
         vcodec = fmt.get("vcodec") or "none"
         acodec = fmt.get("acodec") or "none"
         if vcodec == "none" and acodec != "none":
-            audio_bytes = max(audio_bytes or 0.0, est_bytes)
+            if audio_entry is None or est_bytes > audio_entry[0]:
+                audio_entry = (est_bytes, is_exact)
         elif height:
             h = int(height)
             if acodec != "none":
-                # Progressive/muxed format already includes audio
-                muxed_buckets[h] = max(muxed_buckets.get(h, 0.0), est_bytes)
+                prev = muxed_buckets.get(h)
+                if prev is None or est_bytes > prev[0]:
+                    muxed_buckets[h] = (est_bytes, is_exact)
             else:
-                video_only_buckets[h] = max(video_only_buckets.get(h, 0.0), est_bytes)
+                prev = video_only_buckets.get(h)
+                if prev is None or est_bytes > prev[0]:
+                    video_only_buckets[h] = (est_bytes, is_exact)
 
-    top_bytes = info.get("filesize") or info.get("filesize_approx")
-    if top_bytes and float(top_bytes) > 0 and not muxed_buckets and not video_only_buckets:
-        top_mb = _bytes_to_mb(float(top_bytes))
-        return {
-            "4k": top_mb,
-            "1080p": top_mb,
-            "720p": top_mb,
-            "480p": top_mb,
-            "360p": top_mb,
-            "best": top_mb,
-            "audio": _bytes_to_mb((dur * 192.0) / 8.0 * 1000.0) if dur > 0 else top_mb,
-            "m4a": _bytes_to_mb((dur * 160.0) / 8.0 * 1000.0) if dur > 0 else top_mb,
-            "flac": _bytes_to_mb((dur * 850.0) / 8.0 * 1000.0) if dur > 0 else None,
-        }
+    top_exact = info.get("filesize")
+    top_approx = info.get("filesize_approx")
+    if (top_exact or top_approx) and not muxed_buckets and not video_only_buckets:
+        raw_top = float(top_exact or top_approx or 0)
+        is_top_exact = bool(top_exact and float(top_exact) > 0)
+        if raw_top > 0:
+            top_mb = _bytes_to_mb(raw_top)
+            aud_sizes = estimate_audio_format_sizes(dur)
+            return (
+                {
+                    "4k": top_mb,
+                    "1080p": top_mb,
+                    "720p": top_mb,
+                    "480p": top_mb,
+                    "360p": top_mb,
+                    "best": top_mb,
+                    "audio": aud_sizes["mp3"] or top_mb,
+                    "m4a": aud_sizes["m4a"] or top_mb,
+                    "flac": aud_sizes["flac"],
+                },
+                {
+                    "4k": is_top_exact,
+                    "1080p": is_top_exact,
+                    "720p": is_top_exact,
+                    "480p": is_top_exact,
+                    "360p": is_top_exact,
+                    "best": is_top_exact,
+                    "audio": False,
+                    "m4a": False,
+                    "flac": False,
+                },
+            )
 
-    eff_audio_bytes = audio_bytes if audio_bytes is not None else ((dur * 128_000.0) / 8.0 if dur > 0 else 0.0)
-    audio_mb = _bytes_to_mb(audio_bytes) if audio_bytes is not None else (_bytes_to_mb((dur * 192_000.0) / 8.0) if dur > 0 else None)
-
+    eff_audio_bytes = audio_entry[0] if audio_entry is not None else ((dur * 128_000.0) / 8.0 if dur > 0 else 0.0)
+    eff_audio_exact = audio_entry[1] if audio_entry is not None else False
+    audio_mb = (
+        _bytes_to_mb(audio_entry[0])
+        if audio_entry is not None
+        else (_bytes_to_mb((dur * 192_000.0) / 8.0) if dur > 0 else None)
+    )
     all_heights = set(muxed_buckets) | set(video_only_buckets)
 
-    def _combined_bytes(h: int) -> float:
-        candidates: list[float] = []
+    def _combined(h: int) -> tuple[float, bool]:
+        candidates: list[tuple[float, bool]] = []
         if h in muxed_buckets:
             candidates.append(muxed_buckets[h])
         if h in video_only_buckets:
-            candidates.append(video_only_buckets[h] + eff_audio_bytes)
-        return max(candidates)
+            v_b, v_ex = video_only_buckets[h]
+            candidates.append((v_b + eff_audio_bytes, v_ex and eff_audio_exact))
+        return max(candidates, key=lambda pair: pair[0])
 
-    def _pick(target_h: int, fallback_kbps: float) -> float | None:
+    def _pick(target_h: int, fallback_kbps: float) -> tuple[float | None, bool]:
         near = [h for h in all_heights if abs(h - target_h) <= 160]
         if near:
             best_h = min(near, key=lambda h: abs(h - target_h))
-            return _bytes_to_mb(_combined_bytes(best_h))
-        # Avoid inflating low-res videos with fake high-bitrate fallbacks
+            b, ex = _combined(best_h)
+            return _bytes_to_mb(b), ex
         lower = [h for h in all_heights if h <= target_h]
         if lower:
             best_h = max(lower)
-            return _bytes_to_mb(_combined_bytes(best_h))
+            b, ex = _combined(best_h)
+            return _bytes_to_mb(b), ex
         if dur > 0:
-            return _bytes_to_mb((dur * fallback_kbps * 1000.0) / 8.0)
-        return None
+            return _bytes_to_mb((dur * fallback_kbps * 1000.0) / 8.0), False
+        return None, False
 
-    best_mb = _bytes_to_mb(_combined_bytes(max(all_heights))) if all_heights else _pick(1080, 4200.0)
-    return {
-        "4k": _pick(2160, 12000.0),
-        "1080p": _pick(1080, 4200.0),
-        "720p": _pick(720, 2100.0),
-        "480p": _pick(480, 1100.0),
-        "360p": _pick(360, 750.0),
-        "best": best_mb,
-        "audio": audio_mb,
-        "m4a": _bytes_to_mb(audio_bytes) if audio_bytes is not None else (_bytes_to_mb((dur * 160_000.0) / 8.0) if dur > 0 else None),
-        "flac": _bytes_to_mb((dur * 850_000.0) / 8.0) if dur > 0 else None,
-    }
+    s4k, e4k = _pick(2160, 12000.0)
+    s1080, e1080 = _pick(1080, 4200.0)
+    s720, e720 = _pick(720, 2100.0)
+    s480, e480 = _pick(480, 1100.0)
+    s360, e360 = _pick(360, 750.0)
+    if all_heights:
+        bb, be = _combined(max(all_heights))
+        sbest, ebest = _bytes_to_mb(bb), be
+    else:
+        sbest, ebest = s1080, e1080
+
+    m4a_mb = _bytes_to_mb(audio_entry[0]) if audio_entry is not None else (_bytes_to_mb((dur * 160_000.0) / 8.0) if dur > 0 else None)
+    m4a_ex = audio_entry[1] if audio_entry is not None else False
+    flac_mb = _bytes_to_mb((dur * 850_000.0) / 8.0) if dur > 0 else None
+    return (
+        {
+            "4k": s4k,
+            "1080p": s1080,
+            "720p": s720,
+            "480p": s480,
+            "360p": s360,
+            "best": sbest,
+            "audio": audio_mb,
+            "m4a": m4a_mb,
+            "flac": flac_mb,
+        },
+        {
+            "4k": e4k,
+            "1080p": e1080,
+            "720p": e720,
+            "480p": e480,
+            "360p": e360,
+            "best": ebest,
+            "audio": eff_audio_exact,
+            "m4a": m4a_ex,
+            "flac": False,
+        },
+    )
+
+
+def estimate_quality_sizes(info: dict[str, Any]) -> dict[str, float | None]:
+    """Estimate MB sizes for quality presets from yt-dlp exact sizes, bitrates, or duration fallback."""
+    sizes, _ = estimate_quality_sizes_with_meta(info)
+    return sizes
 
 
 async def download_carousel_ytdlp(

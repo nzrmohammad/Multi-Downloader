@@ -36,6 +36,7 @@ import type {
   ProviderItem,
   ScheduledPostItem,
   UserReportPayload,
+  UserReportsHubPayload,
 } from "../types";
 
 interface Props {
@@ -54,7 +55,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
   const t = createT(lang);
   const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
+  const [reportsHub, setReportsHub] = useState<UserReportsHubPayload | null>(null);
   const [reportDays, setReportDays] = useState<"1" | "7" | "14" | "30">("14");
+  const [monthOffset, setMonthOffset] = useState(0);
   const [dateFilter, setDateFilter] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
@@ -94,6 +97,17 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
     try {
       const res = await api.get<{ ok: boolean } & UserReportPayload>(`/api/user/reports?days=${days}`);
       setUserReport(res);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function loadReportsHub(offset = monthOffset) {
+    try {
+      const res = await api.get<{ ok: boolean } & UserReportsHubPayload>(
+        `/api/user/reports/hub?month_offset=${offset}`,
+      );
+      setReportsHub(res);
     } catch {
       // ignore
     }
@@ -331,7 +345,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
               hapticImpact("light");
               setSection(id);
               if (id === "scheduled" && !loadedScheduled) loadScheduled();
-              if (id === "reports" && !userReport) loadReport();
+              if (id === "reports") {
+                if (!userReport) loadReport();
+                if (!reportsHub) loadReportsHub();
+              }
             }}
             class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1 transition text-[10px] font-bold ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
@@ -346,12 +363,19 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
       {section === "reports" && (
         <LibraryReportsSection
           me={me}
+          providers={providers}
           userReport={userReport}
+          reportsHub={reportsHub}
           reportDays={reportDays}
+          monthOffset={monthOffset}
           lang={lang}
           onChangeDays={(d) => {
             setReportDays(d);
             loadReport(Number(d));
+          }}
+          onChangeMonthOffset={(offset) => {
+            setMonthOffset(offset);
+            loadReportsHub(offset);
           }}
           onViewDayInArchive={(isoDate) => {
             setDateFilter(isoDate);

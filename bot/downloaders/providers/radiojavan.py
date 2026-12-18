@@ -37,28 +37,40 @@ class RadioJavanDownloader(BaseDownloader):
     )
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
+        from bot.downloaders.ytdlp_helper import estimate_audio_format_sizes, extract_ytdlp_info
+
         m = _RJ_RE.search(url)
         media_id = m.group(1) if m else str(abs(hash(url)))
         title = media_id.replace("-", " ").title()
         thumb = None
+        duration: int | None = None
         try:
-            og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=ctx.proxy_url)
-            if og_title:
-                title = og_title.split("|")[0].strip()[:120] or title
-            if og_thumb:
-                thumb = og_thumb
+            info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
+            if info.get("title"):
+                title = str(info["title"])[:120]
+            thumb = info.get("thumbnail")
+            duration = int(info.get("duration") or 0) or None
         except Exception:
-            pass
+            try:
+                og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=ctx.proxy_url)
+                if og_title:
+                    title = og_title.split("|")[0].strip()[:120] or title
+                if og_thumb:
+                    thumb = og_thumb
+            except Exception:
+                pass
 
+        audio_sizes = estimate_audio_format_sizes(duration)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=media_id,
             title=title,
             source_url=url,
             thumbnail_url=thumb,
+            duration_sec=duration,
             qualities=[
-                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3"),
-                QualityOption(id="m4a", label="M4A AAC", ext="m4a"),
+                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3", filesize_mb=audio_sizes["mp3"]),
+                QualityOption(id="m4a", label="M4A AAC", ext="m4a", filesize_mb=audio_sizes["m4a"]),
                 QualityOption(id="best", label="ویدیو (در صورت موزیک‌ویدیو)", ext="mp4"),
             ],
         )

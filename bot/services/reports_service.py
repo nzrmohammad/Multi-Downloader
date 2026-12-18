@@ -784,3 +784,417 @@ async def compute_dashboard_analytics(session: AsyncSession) -> dict:
             "days_30": _top_consumers_list(cons_30d, user_labels),
         },
     }
+
+
+_JALALI_MONTH_NAMES: tuple[str, ...] = (
+    "فروردین",
+    "اردیبهشت",
+    "خرداد",
+    "تیر",
+    "مرداد",
+    "شهریور",
+    "مهر",
+    "آبان",
+    "آذر",
+    "دی",
+    "بهمن",
+    "اسفند",
+)
+_EN_MONTH_NAMES: tuple[str, ...] = (
+    "Farvardin",
+    "Ordibehesht",
+    "Khordad",
+    "Tir",
+    "Mordad",
+    "Shahrivar",
+    "Mehr",
+    "Aban",
+    "Azar",
+    "Dey",
+    "Bahman",
+    "Esfand",
+)
+_WEEKDAY_SHORT_FA: dict[int, str] = {5: "ش", 6: "ی", 0: "د", 1: "س", 2: "چ", 3: "پ", 4: "ج"}
+_WEEKDAY_FULL_FA: dict[int, str] = {
+    5: "شنبه",
+    6: "یکشنبه",
+    0: "دوشنبه",
+    1: "سه‌شنبه",
+    2: "چهارشنبه",
+    3: "پنجشنبه",
+    4: "جمعه",
+}
+_WEEKDAY_SHORT_EN: dict[int, str] = {0: "Mon", 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri", 5: "Sat", 6: "Sun"}
+
+
+def _mask_display_name(full_name: str | None, username: str | None, seed: int) -> str:
+    raw = (full_name or "").strip() or (username or "").strip().lstrip("@")
+    if not raw:
+        return f"U***{abs(seed) % 10}"
+    token = raw.split()[0]
+    if len(token) <= 2:
+        return f"{token[0]}***"
+    return f"{token[0]}***{token[-1]}"
+
+
+def _shift_jalali_month(year: int, month: int, delta: int) -> tuple[int, int]:
+    total = (year * 12 + (month - 1)) + delta
+    return total // 12, (total % 12) + 1
+
+
+def _build_platform_list(rows: list[tuple[str, str, int, datetime]]) -> list[dict]:
+    agg: dict[str, dict[str, int]] = {}
+    for plat, status, sz, _ in rows:
+        entry = agg.setdefault(plat or "other", {"count": 0, "completed": 0, "bytes": 0})
+        entry["count"] += 1
+        if status == "done":
+            entry["completed"] += 1
+        entry["bytes"] += sz
+    return [
+        {"platform": p, "count": v["count"], "completed": v["completed"], "bytes": v["bytes"]}
+        for p, v in sorted(agg.items(), key=lambda kv: (kv[1]["bytes"], kv[1]["count"]), reverse=True)
+    ]
+
+
+def _pick_top_platform(plats: dict[str, dict[str, int]]) -> str | None:
+    if not plats:
+        return None
+    return max(plats.items(), key=lambda kv: (kv[1]["bytes"], kv[1]["count"]))[0]
+
+
+def _build_2h_slots(rows: list[tuple[str, str, int, datetime]]) -> list[dict]:
+    slots: list[dict] = [
+        {"label": f"{h:02d}-{h + 2:02d}", "count": 0, "completed": 0, "failed": 0, "bytes": 0, "_plats": {}}
+        for h in range(0, 24, 2)
+    ]
+    for plat, status, sz, dt_l in rows:
+        idx = min(11, dt_l.hour // 2)
+        s = slots[idx]
+        s["count"] += 1
+        s["bytes"] += sz
+        if status == "done":
+            s["completed"] += 1
+        elif status == "failed":
+            s["failed"] += 1
+        pe = s["_plats"].setdefault(plat or "other", {"count": 0, "bytes": 0})
+        pe["count"] += 1
+        pe["bytes"] += sz
+    for s in slots:
+        s["top_platform"] = _pick_top_platform(s.pop("_plats"))
+    return slots
+
+
+def _build_hourly_24(rows: list[tuple[str, str, int, datetime]]) -> dict:
+    buckets = [{"hour": h, "label": f"{h:02d}:00", "count": 0, "bytes": 0} for h in range(24)]
+    for _, _, sz, dt_l in rows:
+        b = buckets[dt_l.hour]
+        b["count"] += 1
+        b["bytes"] += sz
+    peak = max(buckets, key=lambda x: (x["bytes"], x["count"]))
+    return {
+        "series": buckets,
+        "peak_label": peak["label"] if peak["count"] > 0 else None,
+        "peak_count": peak["count"],
+        "peak_bytes": peak["bytes"],
+    }
+
+
+def _build_time_of_day(hourly_series: list[dict]) -> list[dict]:
+    ranges = (
+        ("night", 0, 6),
+        ("morning", 6, 12),
+        ("afternoon", 12, 18),
+        ("evening", 18, 24),
+    )
+    out = []
+    tot_b = sum(int(h["bytes"]) for h in hourly_series)
+    tot_c = sum(int(h["count"]) for h in hourly_series)
+    for q_id, start_h, end_h in ranges:
+        sl = hourly_series[start_h:end_h]
+        qb = sum(int(h["bytes"]) for h in sl)
+        qc = sum(int(h["count"]) for h in sl)
+        pct = round((qb / tot_b) * 100) if tot_b > 0 else (round((qc / tot_c) * 100) if tot_c > 0 else 0)
+        out.append({"id": q_id, "count": qc, "bytes": qb, "pct": pct})
+    return out
+
+
+def _build_leaderboard_bucket(
+    agg: dict[int, dict[str, int]],
+    names: dict[int, str],
+    my_uid: int,
+    *,
+    limit: int = 16,
+) -> dict:
+    ranked = sorted(agg.items(), key=lambda kv: (kv[1]["bytes"], kv[1]["count"]), reverse=True)
+    total = len(ranked)
+    rank: int | None = None
+    my_bytes = 0
+    my_count = 0
+    for idx, (uid, stats) in enumerate(ranked, start=1):
+        if uid == my_uid:
+            rank = idx
+            my_bytes = stats["bytes"]
+            my_count = stats["count"]
+            break
+
+    entries = [
+        {
+            "masked_name": "(شما)" if uid == my_uid else names.get(uid, f"U***{abs(uid) % 10}"),
+            "bytes": stats["bytes"],
+            "count": stats["count"],
+            "is_me": uid == my_uid,
+        }
+        for uid, stats in ranked[:limit]
+    ]
+    return {
+        "rank": rank,
+        "total_participants": total,
+        "my_bytes": my_bytes,
+        "my_count": my_count,
+        "entries": entries,
+    }
+
+
+async def compute_user_reports_hub(
+    session: AsyncSession,
+    telegram_id: int,
+    *,
+    month_offset: int = 0,
+) -> dict:
+    """Compute multi-tab Remna-Hub-style user reports with platform logos, Jalali months, and anonymized leaderboard."""
+    import jdatetime
+
+    from bot.services.quota_service import resolve_entitlements
+
+    settings = get_settings()
+    tz = ZoneInfo(settings.TIMEZONE or "Asia/Tehran")
+    now_local = datetime.now(tz)
+    today_date = now_local.date()
+    yesterday_date = today_date - timedelta(days=1)
+
+    safe_offset = max(-12, min(0, int(month_offset)))
+    j_now = jdatetime.date.fromgregorian(date=now_local.date())
+    sel_jy, sel_jm = _shift_jalali_month(j_now.year, j_now.month, safe_offset)
+    prev_jy, prev_jm = _shift_jalali_month(sel_jy, sel_jm, -1)
+    next_jy, next_jm = _shift_jalali_month(sel_jy, sel_jm, 1)
+
+    month_start_g = jdatetime.date(sel_jy, sel_jm, 1).togregorian()
+    next_start_g = jdatetime.date(next_jy, next_jm, 1).togregorian()
+    month_days_count = (next_start_g - month_start_g).days
+
+    user_row = (await session.execute(select(User).where(User.telegram_id == telegram_id))).scalar_one_or_none()
+    ent = await resolve_entitlements(session, telegram_id)
+
+    # Personal jobs
+    my_jobs_raw = (
+        await session.execute(
+            select(
+                DownloadJob.platform,
+                DownloadJob.status,
+                DownloadJob.file_size_bytes,
+                DownloadJob.created_at,
+            ).where(DownloadJob.user_telegram_id == telegram_id)
+        )
+    ).all()
+
+    my_rows: list[tuple[str, str, int, datetime]] = [
+        (p or "other", st or "done", int(sz or 0), _to_local(ca, tz))
+        for p, st, sz, ca in my_jobs_raw
+    ]
+
+    today_rows = [r for r in my_rows if r[3].date() == today_date]
+    yesterday_rows = [r for r in my_rows if r[3].date() == yesterday_date]
+    start_7d = today_date - timedelta(days=6)
+    weekly_rows = [r for r in my_rows if start_7d <= r[3].date() <= today_date]
+    month_rows = [r for r in my_rows if month_start_g <= r[3].date() < next_start_g]
+    start_3d = today_date - timedelta(days=2)
+    last_3d_rows = [r for r in my_rows if start_3d <= r[3].date() <= today_date]
+
+    def _summarize(rows: list[tuple[str, str, int, datetime]]) -> dict:
+        cnt = len(rows)
+        done = sum(1 for r in rows if r[1] == "done")
+        fail = sum(1 for r in rows if r[1] == "failed")
+        tot_b = sum(r[2] for r in rows)
+        return {"count": cnt, "completed": done, "failed": fail, "bytes": tot_b}
+
+    # Weekly 7-day bars with top platform
+    week_days: list[dict] = []
+    for i in range(7):
+        d = start_7d + timedelta(days=i)
+        day_r = [r for r in weekly_rows if r[3].date() == d]
+        summ = _summarize(day_r)
+        plat_agg: dict[str, dict[str, int]] = {}
+        for plat, _, sz, _ in day_r:
+            pe = plat_agg.setdefault(plat, {"count": 0, "bytes": 0})
+            pe["count"] += 1
+            pe["bytes"] += sz
+        week_days.append({
+            "iso_date": d.isoformat(),
+            "short_fa": _WEEKDAY_SHORT_FA[d.weekday()],
+            "short_en": _WEEKDAY_SHORT_EN[d.weekday()],
+            "full_fa": _WEEKDAY_FULL_FA[d.weekday()],
+            "full_en": _WEEKDAY_SHORT_EN[d.weekday()],
+            **summ,
+            "top_platform": _pick_top_platform(plat_agg),
+        })
+    peak_week_day = max(week_days, key=lambda x: (x["bytes"], x["count"])) if week_days else None
+
+    # Monthly week buckets (4-5 weeks of selected Jalali month)
+    week_bucket_count = 5 if month_days_count > 28 else 4
+    month_weeks: list[dict] = []
+    for w_idx in range(week_bucket_count):
+        w_start = w_idx * 7
+        w_end = month_days_count if w_idx == week_bucket_count - 1 else min(month_days_count, (w_idx + 1) * 7)
+        d_start = month_start_g + timedelta(days=w_start)
+        d_end = month_start_g + timedelta(days=w_end)
+        w_rows = [r for r in month_rows if d_start <= r[3].date() < d_end]
+        summ = _summarize(w_rows)
+        plat_agg = {}
+        for plat, _, sz, _ in w_rows:
+            pe = plat_agg.setdefault(plat, {"count": 0, "bytes": 0})
+            pe["count"] += 1
+            pe["bytes"] += sz
+        month_weeks.append({
+            "index": w_idx + 1,
+            "iso_date": d_start.isoformat(),
+            **summ,
+            "top_platform": _pick_top_platform(plat_agg),
+        })
+
+    # Anonymized global leaderboard (single lightweight query covering last 30d + selected month)
+    lb_start_g = min(today_date - timedelta(days=29), month_start_g)
+    lb_start_utc = datetime(lb_start_g.year, lb_start_g.month, lb_start_g.day, tzinfo=tz).astimezone(timezone.utc)
+    lb_jobs = (
+        await session.execute(
+            select(
+                DownloadJob.user_telegram_id,
+                DownloadJob.file_size_bytes,
+                DownloadJob.created_at,
+            ).where(
+                DownloadJob.created_at >= lb_start_utc,
+                DownloadJob.status == "done",
+            )
+        )
+    ).all()
+
+    user_ids = {int(uid) for uid, _, _ in lb_jobs}
+    masked_names: dict[int, str] = {}
+    if user_ids:
+        u_rows = (
+            await session.execute(
+                select(User.telegram_id, User.full_name, User.username).where(User.telegram_id.in_(user_ids))
+            )
+        ).all()
+        for uid, fname, uname in u_rows:
+            masked_names[int(uid)] = _mask_display_name(fname, uname, int(uid))
+
+    lb_daily: dict[int, dict[str, int]] = {}
+    lb_yest: dict[int, dict[str, int]] = {}
+    lb_7d: dict[int, dict[str, int]] = {}
+    lb_30d: dict[int, dict[str, int]] = {}
+    lb_month: dict[int, dict[str, int]] = {}
+    start_30d = today_date - timedelta(days=29)
+
+    for uid_raw, sz_raw, ca in lb_jobs:
+        uid = int(uid_raw)
+        sz = int(sz_raw or 0)
+        d = _to_local(ca, tz).date()
+        if d == today_date:
+            e = lb_daily.setdefault(uid, {"bytes": 0, "count": 0})
+            e["bytes"] += sz
+            e["count"] += 1
+        elif d == yesterday_date:
+            e = lb_yest.setdefault(uid, {"bytes": 0, "count": 0})
+            e["bytes"] += sz
+            e["count"] += 1
+        if start_7d <= d <= today_date:
+            e = lb_7d.setdefault(uid, {"bytes": 0, "count": 0})
+            e["bytes"] += sz
+            e["count"] += 1
+        if start_30d <= d <= today_date:
+            e = lb_30d.setdefault(uid, {"bytes": 0, "count": 0})
+            e["bytes"] += sz
+            e["count"] += 1
+        if month_start_g <= d < next_start_g:
+            e = lb_month.setdefault(uid, {"bytes": 0, "count": 0})
+            e["bytes"] += sz
+            e["count"] += 1
+
+    peak_today = _build_hourly_24(today_rows)
+    peak_yest = _build_hourly_24(yesterday_rows)
+    peak_comb = _build_hourly_24(today_rows + yesterday_rows)
+
+    all_summ = _summarize(my_rows)
+    presets = dict(user_row.presets_json or {}) if user_row else {}
+    j_today = jdatetime.date.fromgregorian(date=today_date)
+    j_yest = jdatetime.date.fromgregorian(date=yesterday_date)
+
+    return {
+        "today": {
+            "date_label": f"{j_today.year}/{j_today.month:02d}/{j_today.day:02d}",
+            "iso_date": today_date.isoformat(),
+            **_summarize(today_rows),
+            "slots_2h": _build_2h_slots(today_rows),
+            "platforms": _build_platform_list(today_rows),
+        },
+        "yesterday": {
+            "date_label": f"{j_yest.year}/{j_yest.month:02d}/{j_yest.day:02d}",
+            "iso_date": yesterday_date.isoformat(),
+            **_summarize(yesterday_rows),
+            "slots_2h": _build_2h_slots(yesterday_rows),
+            "platforms": _build_platform_list(yesterday_rows),
+        },
+        "weekly": {
+            **_summarize(weekly_rows),
+            "peak_day": peak_week_day if (peak_week_day and peak_week_day["count"] > 0) else None,
+            "days": week_days,
+            "platforms": _build_platform_list(weekly_rows),
+        },
+        "monthly": {
+            "month_offset": safe_offset,
+            "month_label_fa": f"{_JALALI_MONTH_NAMES[sel_jm - 1]} {sel_jy}",
+            "month_label_en": f"{_EN_MONTH_NAMES[sel_jm - 1]} {sel_jy}",
+            "prev_label_fa": _JALALI_MONTH_NAMES[prev_jm - 1],
+            "prev_label_en": _EN_MONTH_NAMES[prev_jm - 1],
+            "next_label_fa": _JALALI_MONTH_NAMES[next_jm - 1],
+            "next_label_en": _EN_MONTH_NAMES[next_jm - 1],
+            "is_current": safe_offset == 0,
+            "can_go_next": safe_offset < 0,
+            **_summarize(month_rows),
+            "weeks": month_weeks,
+            "platforms": _build_platform_list(month_rows),
+        },
+        "analytics": {
+            "peak_hours": {
+                "today": peak_today,
+                "yesterday": peak_yest,
+                "combined": peak_comb,
+            },
+            "time_of_day": {
+                "today": _build_time_of_day(peak_today["series"]),
+                "yesterday": _build_time_of_day(peak_yest["series"]),
+                "combined": _build_time_of_day(peak_comb["series"]),
+            },
+            "forecast": {
+                "avg_3d_count": round(len(last_3d_rows) / 3.0, 1),
+                "avg_3d_bytes": round(sum(r[2] for r in last_3d_rows) / 3.0),
+                "all_time_count": all_summ["count"],
+                "all_time_bytes": all_summ["bytes"],
+                "success_rate_pct": round((all_summ["completed"] / all_summ["count"]) * 100, 1) if all_summ["count"] else 100.0,
+                "streak_days": int(presets.get("streak_days") or 0),
+                "streak_best": max(int(presets.get("streak_days") or 0), int(presets.get("streak_best") or 0)),
+                "daily_quota": ent.daily_quota,
+                "used_today": ent.used_today,
+                "remaining_today": ent.remaining_today,
+                "extra_quota_balance": ent.extra_quota_balance,
+                "expires_at": ent.expires_at.isoformat() if ent.expires_at else None,
+            },
+            "leaderboard": {
+                "daily": _build_leaderboard_bucket(lb_daily, masked_names, telegram_id),
+                "yesterday": _build_leaderboard_bucket(lb_yest, masked_names, telegram_id),
+                "7d": _build_leaderboard_bucket(lb_7d, masked_names, telegram_id),
+                "30d": _build_leaderboard_bucket(lb_30d, masked_names, telegram_id),
+                "monthly": _build_leaderboard_bucket(lb_month, masked_names, telegram_id),
+            },
+        },
+    }

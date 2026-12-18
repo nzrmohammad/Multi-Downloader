@@ -376,3 +376,70 @@ def test_estimate_quality_sizes_accuracy():
     assert br_sizes["720p"] == 0.95
     assert br_sizes["1080p"] == 2.5
     assert br_sizes["audio"] == 0.15
+
+    # Exact vs estimated metadata flags + audio format sizing
+    from bot.downloaders.ytdlp_helper import (
+        estimate_audio_format_sizes,
+        estimate_quality_sizes_with_meta,
+    )
+
+    _, mux_exact = estimate_quality_sizes_with_meta(muxed_info)
+    assert mux_exact["480p"] is True
+    assert mux_exact["best"] is True
+    assert mux_exact["audio"] is True
+
+    _, br_exact = estimate_quality_sizes_with_meta(bitrate_info)
+    assert br_exact["720p"] is False
+    assert br_exact["1080p"] is False
+
+    aud = estimate_audio_format_sizes(180)
+    assert aud["mp3"] == 6.9
+    assert aud["m4a"] == 5.5
+    assert aud["voice"] == 1.4
+
+
+@pytest.mark.asyncio
+async def test_reports_hub_returns_platform_logos_jalali_month_and_masked_leaderboard(db_session_factory):
+    from bot.db.models import DownloadJob, User
+    from bot.services.reports_service import compute_user_reports_hub
+
+    async with db_session_factory() as session:
+        session.add_all([
+            User(telegram_id=9001, full_name="Mohammad", username="mohammad_x"),
+            User(telegram_id=9002, full_name="Reza", username="reza_dev"),
+        ])
+        session.add_all([
+            DownloadJob(
+                job_uid="hub-job-1",
+                user_telegram_id=9001,
+                platform="twitter",
+                source_url="https://x.com/a/status/1",
+                title="Clip 1",
+                status="done",
+                file_size_bytes=2_500_000,
+            ),
+            DownloadJob(
+                job_uid="hub-job-2",
+                user_telegram_id=9002,
+                platform="youtube",
+                source_url="https://youtu.be/xyz",
+                title="Vid 2",
+                status="done",
+                file_size_bytes=8_000_000,
+            ),
+        ])
+        await session.commit()
+
+        hub = await compute_user_reports_hub(session, 9001, month_offset=0)
+        assert hub["today"]["count"] == 1
+        assert hub["today"]["platforms"][0]["platform"] == "twitter"
+        assert len(hub["today"]["slots_2h"]) == 12
+        assert len(hub["weekly"]["days"]) == 7
+        assert hub["monthly"]["is_current"] is True
+        assert hub["monthly"]["can_go_next"] is False
+        lb = hub["analytics"]["leaderboard"]["7d"]
+        assert lb["rank"] == 2
+        assert lb["total_participants"] == 2
+        assert lb["entries"][0]["masked_name"] == "R***a"
+        assert lb["entries"][1]["is_me"] is True
+        assert len(hub["analytics"]["time_of_day"]["today"]) == 4

@@ -191,7 +191,15 @@ class DirectFileDownloader(BaseDownloader):
             title=fname,
             source_url=url,
             author=urlparse(url).hostname or "",
-            qualities=[QualityOption(id="best", label="فایل اصلی", ext=ext, filesize_mb=size_mb)],
+            qualities=[
+                QualityOption(
+                    id="best",
+                    label="فایل اصلی",
+                    ext=ext,
+                    filesize_mb=size_mb,
+                    is_exact_size=size_mb is not None,
+                )
+            ],
         )
 
     async def download(

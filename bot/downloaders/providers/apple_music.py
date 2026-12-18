@@ -15,7 +15,11 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.providers.direct_file import build_safe_http_client
-from bot.downloaders.ytdlp_helper import fetch_og_metadata, run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import (
+    estimate_audio_format_sizes,
+    fetch_og_metadata,
+    run_ytdlp_pipeline,
+)
 
 _APPLE_RE = re.compile(
     r"(?:https?://)?music\.apple\.com/[a-z]{2}/(album|song|playlist)/[^/]+/([A-Za-z0-9.\-]+)(?:\?i=(\d+))?",
@@ -87,6 +91,8 @@ class AppleMusicDownloader(BaseDownloader):
         media_id = (m.group(3) or m.group(2)) if m else str(abs(hash(url)))
         title, artist, thumb, entries = await _lookup_apple_music(url, proxy_url=ctx.proxy_url)
         full_title = f"{artist} - {title}" if artist else title
+        duration_sec = entries[0].duration_sec if len(entries) == 1 else None
+        audio_sizes = estimate_audio_format_sizes(duration_sec)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=str(media_id),
@@ -94,12 +100,13 @@ class AppleMusicDownloader(BaseDownloader):
             source_url=url,
             author=artist,
             thumbnail_url=thumb,
+            duration_sec=duration_sec,
             is_playlist=len(entries) > 1,
             entries=entries,
             qualities=[
-                QualityOption(id="m4a", label="M4A AAC (استاندارد اپل)", ext="m4a"),
-                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3"),
-                QualityOption(id="flac", label="FLAC Lossless", ext="flac"),
+                QualityOption(id="m4a", label="M4A AAC (استاندارد اپل)", ext="m4a", filesize_mb=audio_sizes["m4a"]),
+                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3", filesize_mb=audio_sizes["mp3"]),
+                QualityOption(id="flac", label="FLAC Lossless", ext="flac", filesize_mb=audio_sizes["flac"]),
             ],
         )
 

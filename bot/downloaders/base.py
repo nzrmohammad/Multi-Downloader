@@ -40,6 +40,7 @@ class QualityOption:
     label: str
     ext: str = "mp4"
     filesize_mb: float | None = None
+    is_exact_size: bool = False
 
 
 @dataclass(slots=True)
