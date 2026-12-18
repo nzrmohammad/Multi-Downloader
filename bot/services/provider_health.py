@@ -130,6 +130,32 @@ _CANARY_TARGETS: dict[str, str] = {
     "academy_edu": "https://vimeo.com/",
 }
 
+_PLATFORM_METHOD_HINTS: dict[str, str] = {
+    "youtube": "yt-dlp (Android/Web) + Cobalt/Piped",
+    "instagram": "استخر کوکی اینستاگرام + پروکسی چرخشی",
+    "tiktok": "yt-dlp + استخراج HTML/پروکسی",
+    "soundcloud": "yt-dlp + HLS/MP3 Stream",
+    "twitter": "yt-dlp + Syndication API",
+    "reddit": "yt-dlp + JSON/Fallback + پروکسی",
+    "pinterest": "استخراج مستقیم HTML + yt-dlp",
+    "aparat": "پروکسی/مستقیم ایران + yt-dlp",
+    "threads": "استخراج Meta HTML + پروکسی",
+    "academy_edu": "yt-dlp / Vimeo & Udemy Extractor",
+}
+
+
+def _classify_canary_failure(primary_err: str, secondary_err: str = "") -> str:
+    combined = f"{primary_err} {secondary_err}".lower()
+    if "403" in combined or "forbidden" in combined or "cloudflare" in combined:
+        return "بلاک ضدربات/Cloudflare (HTTP 403) — نیازمند کوکی معتبر یا پروکسی تمیز"
+    if "429" in combined or "rate" in combined:
+        return "محدودیت نرخ درخواست از این IP (HTTP 429)"
+    if "timeout" in combined or "timed out" in combined:
+        return "تایم‌اوت و کندی مسیر شبکه یا پروکسی"
+    if "socks" in combined or "proxy" in combined or "connect" in combined:
+        return "خطای اتصال پروکسی/تونل — بررسی سلامت استخر پروکسی"
+    return "عدم پاسخگویی مسیرهای تست‌شده (احتمال محدودیت IP یا تغییر ساختار سایت)"
+
 
 async def default_canary_probe(url: str, *, proxy_url: str | None = None) -> tuple[bool, str]:
     """Lightweight reachability check for canary targets."""
@@ -162,7 +188,7 @@ async def run_synthetic_canary_check(
     *,
     probe_fn=None,
 ) -> dict[str, dict[str, str | bool]]:
-    """Probe major enabled platforms proactively and alert admins on degradation."""
+    """Probe major enabled platforms with direct/proxy fallback and detailed diagnostics."""
     from bot.config import get_settings
     from bot.services.proxy_service import acquire_healthy_proxy
 
@@ -175,11 +201,44 @@ async def run_synthetic_canary_check(
     for cfg in configs:
         if not cfg.is_enabled or cfg.platform_id not in _CANARY_TARGETS:
             continue
+        target_url = _CANARY_TARGETS[cfg.platform_id]
+        method_hint = _PLATFORM_METHOD_HINTS.get(cfg.platform_id, "yt-dlp / Direct")
         if probe_fn is not None:
-            ok, detail = await probe(_CANARY_TARGETS[cfg.platform_id])
+            ok, detail = await probe(target_url)
+            route = "تست آزمایشی" if ok else "ناموفق در تست آزمایشی"
+            reason = "" if ok else _classify_canary_failure(detail)
+        elif proxy_url:
+            ok, detail = await probe(target_url, proxy_url=proxy_url)
+            if ok:
+                route = f"پروکسی/تونل ({proxy_url.split('@')[-1]})"
+                reason = ""
+            else:
+                direct_ok, direct_detail = await probe(target_url, proxy_url=None)
+                if direct_ok:
+                    ok = True
+                    route = "اتصال مستقیم سرور (بدون نیاز به پروکسی)"
+                    detail = f"Direct: {direct_detail} | Proxy: {detail}"
+                    reason = ""
+                else:
+                    route = "هیچ‌کدام (پروکسی و مستقیم هر دو ناموفق)"
+                    reason = _classify_canary_failure(detail, direct_detail)
+                    detail = f"Proxy: {detail} | Direct: {direct_detail}"
         else:
-            ok, detail = await probe(_CANARY_TARGETS[cfg.platform_id], proxy_url=proxy_url)
-        results[cfg.platform_id] = {"ok": ok, "detail": detail}
+            ok, detail = await probe(target_url, proxy_url=None)
+            if ok:
+                route = "اتصال مستقیم سرور"
+                reason = ""
+            else:
+                route = "ناموفق در مسیر مستقیم (پروکسی فعالی در استخر نیست)"
+                reason = _classify_canary_failure(detail)
+
+        results[cfg.platform_id] = {
+            "ok": ok,
+            "detail": detail,
+            "method": method_hint,
+            "route": route,
+            "reason": reason,
+        }
         if ok:
             await record_provider_success(session, cfg.platform_id)
         else:

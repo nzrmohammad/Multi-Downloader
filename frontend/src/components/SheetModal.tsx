@@ -13,6 +13,7 @@ interface Props {
   icon?: LucideIcon;
   iconColor?: IosTileColor;
   busy?: boolean;
+  tall?: boolean;
   maxWidthClass?: string;
   headerLtr?: boolean;
   footer?: ComponentChildren;
@@ -28,6 +29,7 @@ export function SheetModal({
   icon,
   iconColor = "blue",
   busy = false,
+  tall = false,
   maxWidthClass = "max-w-[420px]",
   headerLtr = false,
   footer,
@@ -66,7 +68,7 @@ export function SheetModal({
       }}
     >
       <div
-        class={`w-full ${maxWidthClass} max-h-[88vh] flex flex-col remna-sheet p-4 sm:p-5 my-auto transition-transform duration-150`}
+        class={`w-full ${maxWidthClass} ${tall ? "min-h-[68vh] max-h-[92vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-4 sm:p-5 my-auto transition-transform duration-150`}
         style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
       >
         <div
@@ -121,7 +123,7 @@ export function SheetModal({
             </button>
           </div>
         </div>
-        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar space-y-3.5">
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar space-y-3.5 select-text">
           {children}
         </div>
         {footer && <div class="shrink-0 pt-3">{footer}</div>}

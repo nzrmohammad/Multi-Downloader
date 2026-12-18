@@ -11,14 +11,12 @@ import {
   Send,
   SlidersHorizontal,
   Trash2,
-  UserPlus,
   Wallet,
   Zap,
 } from "lucide-preact";
 import {
   UserBanConfirmModal,
   UserBulkModal,
-  UserCreateModal,
   UserDeleteConfirmModal,
   UserDirectMessageModal,
   UserDossierModal,
@@ -26,6 +24,7 @@ import {
   UserQuotaModal,
   UserWalletModal,
 } from "../../components/admin/AdminUserModals";
+import { UserAvatar } from "../../components/admin/UserAvatar";
 import { IosTile } from "../../components/IosTile";
 import { SearchPillInput } from "../../components/SearchPillInput";
 import { api } from "../../lib/api";
@@ -73,7 +72,6 @@ export function AdminUsersTab({
   const [banUser, setBanUser] = useState<AdminUser | null>(null);
   const [deleteUser, setDeleteUser] = useState<AdminUser | null>(null);
   const [msgUser, setMsgUser] = useState<AdminUser | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
 
   const q = userSearch.trim().toLowerCase();
@@ -146,20 +144,8 @@ export function AdminUsersTab({
         surface="glass"
       />
 
-      {/* 2. Top 3-Button Row (+ کاربر جدید | عملیات گروهی | انتخاب) */}
-      <div class="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setCreateOpen(true);
-          }}
-          class="glass-card rounded-full py-2 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1"
-        >
-          <UserPlus size={13} class="text-[var(--accent)]" />
-          <span>کاربر جدید</span>
-        </button>
-
+      {/* 2. Top 2-Button Row (عملیات گروهی | انتخاب) */}
+      <div class="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={openBulkAction}
@@ -390,12 +376,9 @@ export function AdminUsersTab({
                         hapticImpact("light");
                         setDossierUser(u);
                       }}
-                      class="relative w-9 h-9 rounded-full ios-tile-indigo flex items-center justify-center font-extrabold text-xs text-[var(--text-on-accent)] shrink-0"
+                      class="shrink-0 rounded-full"
                     >
-                      {(u.full_name || u.username || "U").slice(0, 1).toUpperCase()}
-                      <span
-                        class={`w-2.5 h-2.5 rounded-full absolute -bottom-0.5 -start-0.5 border border-[var(--bg-surface)] ${dotClass}`}
-                      />
+                      <UserAvatar tgId={u.telegram_id} name={u.full_name || u.username} dotClass={dotClass} />
                     </button>
                   </div>
                 </div>
@@ -443,7 +426,7 @@ export function AdminUsersTab({
                   </div>
                 ) : (
                   <div class="empty-state-dashed py-2 px-3 text-center text-[10.5px] text-[var(--text-secondary)]">
-                    • فاقد اشتراک فعال در پنل ({u.total_downloads || 0} دانلود · {fmtBytes(u.total_bytes || 0)})
+                    • حساب رایگان ({u.total_downloads || 0} دانلود · {fmtBytes(u.total_bytes || 0)})
                   </div>
                 )}
 
@@ -571,14 +554,6 @@ export function AdminUsersTab({
       <UserDeleteConfirmModal
         user={deleteUser}
         onClose={() => setDeleteUser(null)}
-        onReload={onReload}
-        onNotify={onNotify}
-      />
-
-      <UserCreateModal
-        open={createOpen}
-        plans={plans}
-        onClose={() => setCreateOpen(false)}
         onReload={onReload}
         onNotify={onNotify}
       />

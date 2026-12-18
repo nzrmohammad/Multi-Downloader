@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Bot, Camera, Check, FlaskConical, Globe, Plus, RefreshCw, Shield, Trash2, Zap } from "lucide-preact";
+import { Bot, Camera, Check, Copy, FlaskConical, Globe, Plus, RefreshCw, Shield, Trash2, Zap } from "lucide-preact";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
@@ -77,7 +77,8 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
               { label: "Opera Proxy", url: "http://opera-proxy:18080" },
               { label: "Psiphon", url: "socks5://psiphon:1080" },
               { label: "WARP", url: "socks5://warp:1080" },
-              { label: "Gluetun", url: "http://gluetun:8888" },
+              { label: "Gluetun 1", url: "http://gluetun:8888" },
+              { label: "Gluetun 2", url: "http://gluetun-2:8888" },
             ].map((preset) => (
               <button
                 key={preset.url}
@@ -335,12 +336,21 @@ export interface NativeTunnelItem {
   error?: string;
 }
 
+export interface CanaryResultEntry {
+  ok: boolean;
+  detail: string;
+  method?: string;
+  route?: string;
+  reason?: string;
+}
+
 export type PoolResultModalState =
   | {
       kind: "auto_fetch";
       fetched_candidates: number;
       verified_count: number;
       total_pool: number;
+      sources?: string[];
       proxies: ProxyItem[];
     }
   | {
@@ -355,7 +365,7 @@ export type PoolResultModalState =
     }
   | {
       kind: "canary";
-      results: Record<string, { ok: boolean; detail: string }>;
+      results: Record<string, CanaryResultEntry>;
     };
 
 interface ConfirmDeleteProxyModalProps {
@@ -418,12 +428,67 @@ export function ConfirmDeleteProxyModal({
   );
 }
 
+function CopyChip({ value, label }: { value: string; label?: string }) {
+  const [done, setDone] = useState(false);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard.writeText(value).catch(() => {});
+        hapticImpact("light");
+        setDone(true);
+        setTimeout(() => setDone(false), 1400);
+      }}
+      title="کپی"
+      class="inset-box px-2 py-1 rounded-lg text-[9.5px] font-bold inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--accent)] shrink-0"
+    >
+      {done ? <Check size={11} class="text-status-success" /> : <Copy size={11} />}
+      {label && <span>{done ? "کپی شد" : label}</span>}
+    </button>
+  );
+}
+
+function buildReportText(state: PoolResultModalState): string {
+  if (state.kind === "tunnels") {
+    return state.tunnels
+      .map(
+        (t) =>
+          `${t.label} (${t.url || t.default_url}): ${t.active ? `${t.latency_ms ?? 0}ms IP=${t.ip || "-"}` : `ERROR: ${t.error || "unreachable"}`}`,
+      )
+      .join("\n");
+  }
+  if (state.kind === "speedtest") {
+    const lines = [`Direct: ${state.direct_healthy ? `${state.direct_latency_ms}ms` : "ERROR"}`];
+    for (const p of state.proxies) {
+      lines.push(`${p.label || p.id} (${p.url}): ${p.healthy ? `${p.latency_ms ?? 0}ms` : p.last_error || `failures=${p.failures}`}`);
+    }
+    return lines.join("\n");
+  }
+  if (state.kind === "auto_fetch") {
+    const autoList = state.proxies.filter((p) => p.source === "auto");
+    return [
+      `Auto-Fetch: ${state.verified_count}/${state.fetched_candidates} verified (total pool: ${state.total_pool})`,
+      ...(state.sources || []).map((s) => `Feed: ${s}`),
+      ...autoList.map((p) => `${p.url} -> ${p.latency_ms ?? 0}ms`),
+    ].join("\n");
+  }
+  return Object.entries(state.results)
+    .map(
+      ([pid, info]) =>
+        `${pid}: ${info.ok ? "OK" : "FAIL"} | method=${info.method || "-"} | route=${info.route || "-"} | ${info.detail || ""}${info.reason ? ` | reason=${info.reason}` : ""}`,
+    )
+    .join("\n");
+}
+
 interface PoolActionResultModalProps {
   state: PoolResultModalState | null;
   onClose: () => void;
 }
 
 export function PoolActionResultModal({ state, onClose }: PoolActionResultModalProps) {
+  const [copiedAll, setCopiedAll] = useState(false);
+
   if (!state) return null;
 
   let title = "";
@@ -439,7 +504,7 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
   } else if (state.kind === "tunnels") {
     const activeCount = state.tunnels.filter((t) => t.active).length;
     title = "وضعیت تونل‌های بومی سرور";
-    subtitle = `${activeCount} از ${state.tunnels.length} تونل متصل و آماده سرویس‌دهی`;
+    subtitle = `${activeCount} از ${state.tunnels.length} تونل فعال و آماده سرویس‌دهی`;
     icon = Shield;
     iconColor = "amber";
   } else if (state.kind === "speedtest") {
@@ -460,28 +525,68 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
   return (
     <SheetModal
       open
+      tall
       onClose={onClose}
       title={title}
       subtitle={subtitle}
       icon={icon}
       iconColor={iconColor}
       footer={
-        <button type="button" onClick={onClose} class="btn-primary py-2.5 rounded-2xl text-xs">
-          بستن
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(buildReportText(state)).catch(() => {});
+              hapticImpact("light");
+              setCopiedAll(true);
+              setTimeout(() => setCopiedAll(false), 1500);
+            }}
+            class="inset-box py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
+          >
+            {copiedAll ? <Check size={14} class="text-status-success" /> : <Copy size={14} />}
+            <span>{copiedAll ? "گزارش کپی شد" : "کپی کل گزارش"}</span>
+          </button>
+          <button type="button" onClick={onClose} class="btn-primary py-2.5 rounded-2xl text-xs">
+            بستن
+          </button>
+        </div>
       }
     >
       {state.kind === "auto_fetch" && (
-        <div class="space-y-2">
-          <div class="inset-box p-2.5 text-[10px] leading-relaxed text-[var(--text-secondary)]">
-            پروکسی‌های عمومی رایگان به‌دلیل اشتراکی‌بودن معمولاً پینگ بالاتری (۴۰۰ تا ۲۵۰۰ میلی‌ثانیه) دارند و بیشتر به‌عنوان پشتیبان در کنار تونل‌های بومی عمل می‌کنند.
+        <div class="space-y-2.5 select-text">
+          <div class="inset-box p-3 space-y-1.5 text-[10.5px] leading-relaxed text-[var(--text-secondary)]">
+            <div class="font-bold text-[var(--text-primary)]">این عملیات چه کاری انجام داد؟</div>
+            <div>
+              ۱. از فیدهای عمومی پروکسی لیست کاندیداها را دریافت کرد ({state.fetched_candidates} مورد).
+            </div>
+            <div>
+              ۲. اتصال هم‌زمان آن‌ها را به <span dir="ltr" class="font-mono">api.telegram.org</span> تست کرد ({state.verified_count} مورد سالم).
+            </div>
+            <div>
+              ۳. پروکسی‌های سالم و سریع با برچسب <span dir="ltr" class="font-mono">Auto-</span> جایگزین شدند (پروکسی‌های دستی و تونل‌های بومی دست‌نخورده می‌مانند؛ پینگ ۴۰۰ تا ۲۵۰۰ms برای پروکسی عمومی رایگان طبیعی است).
+            </div>
           </div>
+
+          {state.sources && state.sources.length > 0 && (
+            <div class="inset-box p-2.5 space-y-1">
+              <div class="text-[10px] font-bold text-[var(--text-secondary)]">منابع فید بررسی‌شده:</div>
+              {state.sources.map((src) => (
+                <div key={src} class="flex items-center justify-between gap-2">
+                  <CopyChip value={src} />
+                  <div dir="ltr" class="text-[9.5px] font-mono text-[var(--text-secondary)] break-all text-left flex-1 select-text">
+                    {src}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {state.proxies.filter((p) => p.source === "auto").length === 0 ? (
             <div class="inset-box p-4 text-center text-xs text-[var(--text-secondary)]">
-              پروکسی عمومی سالم و سریع جدیدی در این نوبت یافت نشد.
+              پروکسی عمومی سالمی در این نوبت یافت نشد (ممکن است لیست منبع موقتاً کند یا محدود شده باشد).
             </div>
           ) : (
-            <div class="space-y-1.5 max-h-64 overflow-y-auto no-scrollbar">
+            <div class="space-y-1.5">
               {state.proxies
                 .filter((p) => p.source === "auto")
                 .map((p) => (
@@ -489,9 +594,10 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
                     <span dir="ltr" class="px-2 py-0.5 rounded-full text-[9.5px] font-bold badge-success tabular-nums shrink-0">
                       {p.latency_ms ?? 0}ms
                     </span>
-                    <div dir="ltr" class="text-[10px] font-mono text-[var(--text-secondary)] truncate text-left flex-1">
+                    <div dir="ltr" class="text-[10px] font-mono text-[var(--text-secondary)] break-all text-left flex-1 select-text">
                       {p.url}
                     </div>
+                    <CopyChip value={p.url} />
                   </div>
                 ))}
             </div>
@@ -500,44 +606,68 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
       )}
 
       {state.kind === "tunnels" && (
-        <div class="space-y-2">
-          {state.tunnels.map((tun) => (
-            <div key={tun.id} class="inset-box p-2.5 space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <span
-                  dir="ltr"
-                  class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums shrink-0 ${
-                    tun.active ? "badge-success" : "badge-danger"
-                  }`}
-                >
-                  {tun.active ? `متصل · ${tun.latency_ms ?? 0}ms` : "قطع / خطا"}
-                </span>
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="font-bold text-xs truncate">{tun.label}</span>
-                  <span
-                    class={`w-2 h-2 rounded-full shrink-0 ${
-                      tun.active ? "bg-status-success" : "bg-status-danger"
-                    }`}
-                  />
+        <div class="space-y-2 select-text">
+          {state.tunnels.map((tun) => {
+            const copyTarget = `${tun.url || tun.default_url}${tun.ip ? ` | IP: ${tun.ip}` : ""}${!tun.active && tun.error ? ` | ${tun.error}` : ""}`;
+            const notStarted =
+              !tun.active &&
+              /name or service not known|nodename nor servname|temporary failure in name resolution/i.test(
+                tun.error || "",
+              );
+            return (
+              <div key={tun.id} class="inset-box p-3 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span
+                      dir="ltr"
+                      class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums ${
+                        tun.active ? "badge-success" : "badge-danger"
+                      }`}
+                    >
+                      {tun.active
+                        ? tun.latency_ms != null
+                          ? `${tun.latency_ms}ms`
+                          : "فعال"
+                        : notStarted
+                          ? "غیرفعال (خاموش)"
+                          : "قطع / خطا"}
+                    </span>
+                    <CopyChip value={copyTarget} />
+                  </div>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-bold text-xs truncate">{tun.label}</span>
+                    <span
+                      class={`w-2 h-2 rounded-full shrink-0 ${
+                        tun.active ? "bg-status-success" : "bg-status-danger"
+                      }`}
+                    />
+                  </div>
                 </div>
-              </div>
-              <div dir="ltr" class="text-[10px] font-mono text-[var(--text-secondary)] flex items-center justify-between gap-2">
-                <span class="truncate">{tun.url || tun.default_url}</span>
-                {tun.ip && <span class="shrink-0">IP: {tun.ip}</span>}
-              </div>
-              {!tun.active && tun.error && (
-                <div dir="ltr" class="text-[9.5px] font-mono text-status-danger break-all text-left">
-                  {tun.error}
+                <div dir="ltr" class="text-[10px] font-mono text-[var(--text-secondary)] flex items-center justify-between gap-2 select-text">
+                  <span class="break-all">{tun.url || tun.default_url}</span>
+                  {tun.ip && <span class="shrink-0 font-bold text-[var(--text-primary)]">IP: {tun.ip}</span>}
                 </div>
-              )}
-            </div>
-          ))}
+                {!tun.active && tun.error && (
+                  <div class="space-y-0.5">
+                    <div dir="ltr" class="text-[10px] font-mono text-status-danger break-all text-left select-text">
+                      {tun.error}
+                    </div>
+                    {notStarted && (
+                      <div class="text-[9.5px] text-[var(--text-secondary)]">
+                        کانتینر این سرویس با پروفایل Docker مربوطه بالا نیامده است.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
       {state.kind === "speedtest" && (
-        <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
-          <div class="inset-box px-2.5 py-2 flex items-center justify-between gap-2">
+        <div class="space-y-2 select-text">
+          <div class="inset-box px-3 py-2.5 flex items-center justify-between gap-2">
             <span
               dir="ltr"
               class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums ${
@@ -549,23 +679,26 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
             <span class="text-xs font-extrabold">مسیر مستقیم سرور (Direct)</span>
           </div>
           {state.proxies.map((p) => (
-            <div key={p.id} class="inset-box p-2.5 space-y-1">
+            <div key={p.id} class="inset-box p-3 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <span
-                  dir="ltr"
-                  class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums shrink-0 ${
-                    p.healthy ? "badge-success" : "badge-danger"
-                  }`}
-                >
-                  {p.healthy && p.latency_ms != null ? `${p.latency_ms}ms` : `خطا (${p.failures})`}
-                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span
+                    dir="ltr"
+                    class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums ${
+                      p.healthy ? "badge-success" : "badge-danger"
+                    }`}
+                  >
+                    {p.healthy && p.latency_ms != null ? `${p.latency_ms}ms` : `خطا (${p.failures})`}
+                  </span>
+                  <CopyChip value={`${p.url}${p.last_error ? ` | ${p.last_error}` : ""}`} />
+                </div>
                 <span class="text-xs font-bold truncate">{p.label || "Proxy"}</span>
               </div>
-              <div dir="ltr" class="text-[10px] font-mono text-[var(--text-secondary)] truncate text-left">
+              <div dir="ltr" class="text-[10px] font-mono text-[var(--text-secondary)] break-all text-left select-text">
                 {p.url}
               </div>
               {!p.healthy && p.last_error && (
-                <div dir="ltr" class="text-[9.5px] font-mono text-status-danger break-all text-left">
+                <div dir="ltr" class="text-[10px] font-mono text-status-danger break-all text-left select-text">
                   {p.last_error}
                 </div>
               )}
@@ -575,25 +708,49 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
       )}
 
       {state.kind === "canary" && (
-        <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
+        <div class="space-y-2 select-text">
           {Object.entries(state.results)
             .sort(([, a], [, b]) => Number(a.ok) - Number(b.ok))
             .map(([pid, info]) => (
-              <div key={pid} class="inset-box px-2.5 py-2 space-y-1">
+              <div key={pid} class="inset-box px-3 py-2.5 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                  <span
-                    class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${
-                      info.ok ? "badge-success" : "badge-danger"
-                    }`}
-                  >
-                    {info.ok ? "سالم" : "خطا"}
-                  </span>
-                  <span dir="ltr" class="font-mono font-bold text-[11px] truncate">
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span
+                      class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
+                        info.ok ? "badge-success" : "badge-danger"
+                      }`}
+                    >
+                      {info.ok ? "سالم" : "خطا"}
+                    </span>
+                    <CopyChip
+                      value={`${pid}: ${info.ok ? "OK" : "FAIL"} | ${info.method || ""} | ${info.route || ""} | ${info.detail || ""}`}
+                    />
+                  </div>
+                  <span dir="ltr" class="font-mono font-bold text-xs truncate">
                     {pid}
                   </span>
                 </div>
+                {info.method && (
+                  <div class="text-[10px] text-[var(--text-secondary)] select-text">
+                    <span class="font-bold text-[var(--text-primary)]">روش پشتیبانی: </span>
+                    <span>{info.method}</span>
+                  </div>
+                )}
+                {info.route && (
+                  <div class="text-[10px] text-[var(--text-secondary)] select-text">
+                    <span class="font-bold text-[var(--text-primary)]">مسیر قابل استفاده: </span>
+                    <span class={info.ok ? "text-status-success font-bold" : "text-status-danger font-bold"}>
+                      {info.route}
+                    </span>
+                  </div>
+                )}
+                {!info.ok && info.reason && (
+                  <div class="text-[10px] text-status-warning font-bold select-text">
+                    دلیل خطا: {info.reason}
+                  </div>
+                )}
                 {info.detail && (
-                  <div dir="ltr" class="text-[9.5px] font-mono text-[var(--text-secondary)] break-all text-left">
+                  <div dir="ltr" class="text-[9.5px] font-mono text-[var(--text-secondary)] break-all text-left select-text">
                     {info.detail}
                   </div>
                 )}

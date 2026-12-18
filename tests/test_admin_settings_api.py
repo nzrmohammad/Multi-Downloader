@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -817,7 +818,7 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
         r_st = await client.get("/api/admin/proxies/tunnels-status", headers=admin_headers)
         assert r_st.status == 200
         tunnels = (await r_st.json())["tunnels"]
-        assert {t["id"] for t in tunnels} == {"warp", "opera", "psiphon"}
+        assert {t["id"] for t in tunnels} == {"warp", "opera", "psiphon", "gluetun", "gluetun2"}
         opera_row = next(t for t in tunnels if t["id"] == "opera")
         assert opera_row["active"] is True
 
@@ -988,6 +989,23 @@ async def test_admin_proxy_check_records_error_and_canary_modal_skips_bot_chat(d
         assert canary_body["results"]["instagram"]["ok"] is False
         assert canary_bot_args == [None]
         assert fake_bot.send_message.call_count == 0
+
+        # Avatar endpoint: 204 when user has no profile photos, 200 image/jpeg when present
+        fake_bot.get_user_profile_photos = AsyncMock(return_value=SimpleNamespace(total_count=0, photos=[]))
+        r_av_empty = await client.get("/api/admin/users/555/avatar", headers=admin_headers)
+        assert r_av_empty.status == 204
+
+        async def _fake_download_file(file_path, destination):
+            destination.write(b"\xff\xd8\xff\xe0JPEG")
+
+        fake_bot.get_user_profile_photos = AsyncMock(
+            return_value=SimpleNamespace(total_count=1, photos=[[SimpleNamespace(file_id="f1")]])
+        )
+        fake_bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="photos/file_0.jpg"))
+        fake_bot.download_file = _fake_download_file
+        r_av_ok = await client.get("/api/admin/users/777/avatar", headers=admin_headers)
+        assert r_av_ok.status == 200
+        assert (await r_av_ok.read()).startswith(b"\xff\xd8\xff")
 
     get_settings.cache_clear()
 

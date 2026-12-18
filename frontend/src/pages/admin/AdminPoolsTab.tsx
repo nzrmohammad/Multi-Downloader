@@ -17,6 +17,7 @@ import {
   AddProxyModal,
   ConfirmDeleteProxyModal,
   PoolActionResultModal,
+  type CanaryResultEntry,
   type NativeTunnelItem,
   type PoolResultModalState,
 } from "../../components/admin/AdminPoolModals";
@@ -331,6 +332,7 @@ export function AdminPoolsTab({
                     fetched_candidates: number;
                     verified_count: number;
                     total_pool: number;
+                    sources?: string[];
                     proxies: ProxyItem[];
                     warp?: { configured: boolean; active: boolean; ip?: string; colo?: string; warp?: string };
                   }>("/api/admin/proxies/auto-fetch");
@@ -341,6 +343,7 @@ export function AdminPoolsTab({
                     fetched_candidates: res.fetched_candidates ?? 0,
                     verified_count: res.verified_count ?? 0,
                     total_pool: res.total_pool ?? (res.proxies || []).length,
+                    sources: res.sources || [],
                     proxies: res.proxies || [],
                   });
                   await onReload();
@@ -416,10 +419,10 @@ export function AdminPoolsTab({
             </button>
           </div>
 
-          {/* Native Sidecars (WARP · Opera Proxy · Psiphon) */}
+          {/* Native Sidecars (WARP · Opera Proxy · Psiphon · Gluetun) */}
           <div class="glass-card rounded-3xl p-3 space-y-2">
-            <div class="text-[11px] font-extrabold">تونل‌های بومی (WARP · Opera · Psiphon)</div>
-            <div class="grid grid-cols-3 gap-1.5">
+            <div class="text-[11px] font-extrabold">تونل‌های بومی (WARP · Opera · Psiphon · Gluetun)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {(
                 nativeTunnels.length > 0
                   ? nativeTunnels
@@ -427,6 +430,8 @@ export function AdminPoolsTab({
                       { id: "warp", label: "WARP", configured: false, active: false, url: "", default_url: "socks5://warp:1080" },
                       { id: "opera", label: "Opera", configured: false, active: false, url: "", default_url: "http://opera-proxy:18080" },
                       { id: "psiphon", label: "Psiphon", configured: false, active: false, url: "", default_url: "socks5://psiphon:1080" },
+                      { id: "gluetun", label: "Gluetun 1", configured: false, active: false, url: "", default_url: "http://gluetun:8888" },
+                      { id: "gluetun2", label: "Gluetun 2", configured: false, active: false, url: "", default_url: "http://gluetun-2:8888" },
                     ]
               ).map((tun) => {
                 const alreadyInPool = proxies.some(
@@ -454,7 +459,9 @@ export function AdminPoolsTab({
                     <div class="text-[10.5px] font-extrabold truncate">{tun.label}</div>
                     <div class="text-[9.5px] font-bold">
                       {tun.active ? (
-                        <span class="text-status-success tabular-nums">متصل · {tun.latency_ms}ms</span>
+                        <span class="text-status-success tabular-nums" dir="ltr">
+                          {tun.latency_ms != null ? `${tun.latency_ms}ms` : "فعال"}
+                        </span>
                       ) : alreadyInPool ? (
                         <span class="text-[var(--accent)]">در استخر</span>
                       ) : (
@@ -796,7 +803,7 @@ export function AdminPoolsTab({
                 setCanaryBusy(true);
                 hapticImpact("medium");
                 try {
-                  const res = await api.post<{ results: Record<string, { ok: boolean; detail: string }> }>(
+                  const res = await api.post<{ results: Record<string, CanaryResultEntry> }>(
                     "/api/admin/health/canary",
                   );
                   hapticNotify("success");
@@ -846,76 +853,79 @@ export function AdminPoolsTab({
             ))}
           </div>
 
-          {/* Providers List */}
+          {/* Providers List (2-Column Grid) */}
           {filteredProviders.length === 0 ? (
             <div class="empty-state-dashed p-6 text-center text-xs text-[var(--text-secondary)]">
               پلتفرمی با این فیلتر یافت نشد.
             </div>
           ) : (
-            <div class="space-y-1.5">
+            <div class="grid grid-cols-2 gap-2">
               {filteredProviders.map((p) => (
                 <div
                   key={p.platform_id}
-                  class="glass-card rounded-3xl px-3 py-2.5 flex items-center justify-between gap-2"
+                  class="glass-card rounded-3xl p-2.5 space-y-2 flex flex-col justify-between"
                 >
-                  {/* Toggle & Reset on RIGHT side */}
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => toggleProvider(p.platform_id)}
-                      class={`px-3 py-1 rounded-full text-[10.5px] font-bold flex items-center gap-1 ${
-                        p.is_enabled ? "badge-success" : "badge-danger"
-                      }`}
-                    >
-                      <Power size={11} />
-                      <span>{p.is_enabled ? "فعال" : "غیرفعال"}</span>
-                    </button>
-                    {p.health_status && p.health_status !== "healthy" && (
+                  {/* Top row: Toggle/Reset on RIGHT, Brand Tile on LEFT */}
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={async () => {
-                          try {
-                            await api.post(`/api/admin/providers/${p.platform_id}/reset-health`);
-                            onNotify("✅ وضعیت سلامت سرویس ریست شد.");
-                            await onReload();
-                          } catch (err) {
-                            onNotify((err as Error).message, true);
-                          }
-                        }}
-                        title="ریست سلامت سرویس"
-                        class="w-7 h-7 rounded-full badge-accent flex items-center justify-center"
+                        onClick={() => toggleProvider(p.platform_id)}
+                        class={`px-2.5 py-1 rounded-full text-[9.5px] font-bold flex items-center gap-1 ${
+                          p.is_enabled ? "badge-success" : "badge-danger"
+                        }`}
                       >
-                        <RotateCcw size={12} />
+                        <Power size={10} />
+                        <span>{p.is_enabled ? "فعال" : "غیرفعال"}</span>
                       </button>
-                    )}
-                  </div>
-
-                  {/* Platform Name & Brand Tile on LEFT side */}
-                  <div class="flex items-center justify-end gap-2.5 min-w-0 flex-1">
-                    <div class="min-w-0 text-left">
-                      <div class="flex items-center justify-end gap-1.5">
-                        {p.health_status && p.health_status !== "healthy" && (
-                          <span
-                            class={`text-[9.5px] px-1.5 py-0.5 rounded-md font-bold ${
-                              p.health_status === "down" ? "badge-danger" : "badge-warning"
-                            }`}
-                          >
-                            {p.health_status}
-                          </span>
-                        )}
-                        <span class="text-xs font-extrabold truncate">{p.display_name}</span>
-                      </div>
-                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] text-left font-mono truncate">
-                        {p.platform_id}
-                      </div>
+                      {p.health_status && p.health_status !== "healthy" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.post(`/api/admin/providers/${p.platform_id}/reset-health`);
+                              onNotify("✅ وضعیت سلامت سرویس ریست شد.");
+                              await onReload();
+                            } catch (err) {
+                              onNotify((err as Error).message, true);
+                            }
+                          }}
+                          title="ریست سلامت سرویس"
+                          class="w-6 h-6 rounded-full badge-accent flex items-center justify-center"
+                        >
+                          <RotateCcw size={11} />
+                        </button>
+                      )}
                     </div>
+
                     <PlatformBrandTile
                       platform={p.platform_id}
                       accentColor={p.accent_color}
-                      sizeClass="w-8 h-8"
+                      sizeClass="w-7 h-7"
                       radiusClass="rounded-xl"
-                      iconSize={15}
+                      iconSize={14}
                     />
+                  </div>
+
+                  {/* Bottom row: Name & slug aligned LEFT */}
+                  <div class="min-w-0 text-left">
+                    <div class="flex items-center justify-end gap-1">
+                      {p.health_status && p.health_status !== "healthy" && (
+                        <span
+                          class={`text-[9px] px-1.5 py-0.5 rounded-md font-bold shrink-0 ${
+                            p.health_status === "down" ? "badge-danger" : "badge-warning"
+                          }`}
+                        >
+                          {p.health_status}
+                        </span>
+                      )}
+                      <span dir="ltr" class="text-[11px] font-extrabold truncate">
+                        {p.display_name}
+                      </span>
+                    </div>
+                    <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-left font-mono truncate">
+                      {p.platform_id}
+                    </div>
                   </div>
                 </div>
               ))}

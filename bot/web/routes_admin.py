@@ -179,6 +179,7 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/users", handle_create_user)
     app.router.add_post("/api/admin/users/bulk", handle_bulk_users)
     app.router.add_get("/api/admin/users/{tg_id}", handle_get_user_detail)
+    app.router.add_get("/api/admin/users/{tg_id}/avatar", handle_get_user_avatar)
     app.router.add_post("/api/admin/users/{tg_id}/update", handle_update_user_profile)
     app.router.add_post("/api/admin/users/{tg_id}/quota", handle_extend_user_quota)
     app.router.add_delete("/api/admin/users/{tg_id}", handle_delete_user)
@@ -960,6 +961,55 @@ async def handle_create_user(request: web.Request) -> web.Response:
         )
         await session.commit()
     return web.json_response({"ok": True})
+
+
+async def handle_get_user_avatar(request: web.Request) -> web.Response:
+    require_admin(request)
+    try:
+        tg_id = int(request.match_info["tg_id"])
+    except (TypeError, ValueError):
+        return web.Response(status=204)
+
+    cache_map: dict[int, tuple[float, bytes | None]] = request.app.setdefault("_admin_avatar_cache", {})
+    now_ts = time.time()
+    cached = cache_map.get(tg_id)
+    if cached and cached[0] > now_ts:
+        if cached[1] is None:
+            return web.Response(status=204)
+        return web.Response(
+            body=cached[1],
+            content_type="image/jpeg",
+            headers={"Cache-Control": "private, max-age=43200"},
+        )
+
+    bot = request.app.get("bot")
+    raw_bytes: bytes | None = None
+    if bot is not None:
+        try:
+            photos = await bot.get_user_profile_photos(tg_id, limit=1)
+            if getattr(photos, "total_count", 0) > 0 and photos.photos:
+                smallest = photos.photos[0][0]
+                tg_file = await bot.get_file(smallest.file_id)
+                buf = BytesIO()
+                await bot.download_file(tg_file.file_path, destination=buf)
+                data = buf.getvalue()
+                if data:
+                    raw_bytes = data
+        except Exception:
+            raw_bytes = None
+
+    if len(cache_map) >= 500:
+        cache_map.clear()
+    ttl = 43200.0 if raw_bytes is not None else 1800.0
+    cache_map[tg_id] = (now_ts + ttl, raw_bytes)
+
+    if raw_bytes is None:
+        return web.Response(status=204)
+    return web.Response(
+        body=raw_bytes,
+        content_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=43200"},
+    )
 
 
 async def handle_get_user_detail(request: web.Request) -> web.Response:

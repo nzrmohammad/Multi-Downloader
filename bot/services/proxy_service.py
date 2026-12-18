@@ -422,6 +422,8 @@ NATIVE_TUNNEL_DEFAULTS: dict[str, tuple[str, str]] = {
     "warp": ("Cloudflare WARP", "socks5://warp:1080"),
     "opera": ("Opera Proxy", "http://opera-proxy:18080"),
     "psiphon": ("Psiphon Tunnel", "socks5://psiphon:1080"),
+    "gluetun": ("Gluetun VPN (Proton/1)", "http://gluetun:8888"),
+    "gluetun2": ("Gluetun VPN 2", "http://gluetun-2:8888"),
 }
 
 
@@ -473,12 +475,21 @@ async def check_native_tunnels_status(
     session: AsyncSession | None = None,
     probe_defaults: bool = False,
 ) -> list[dict]:
-    """Probe native sidecar tunnels (WARP, Opera Proxy, Psiphon) concurrently."""
+    """Probe native sidecar tunnels (WARP, Opera Proxy, Psiphon, Gluetun 1/2) concurrently."""
     store = await get_store_settings(session) if session is not None else get_cached_store_settings()
+    pool_urls: list[str] = []
+    if session is not None:
+        pool_urls = [str(p.get("url") or "").strip() for p in await list_proxies(session) if p.get("url")]
+
+    def _find_pool_url(host_marker: str) -> str:
+        return next((u for u in pool_urls if host_marker in u.lower()), "")
+
     configured_map = {
-        "warp": store.warp_proxy_url.strip(),
-        "opera": store.opera_proxy_url.strip(),
-        "psiphon": store.psiphon_proxy_url.strip(),
+        "warp": store.warp_proxy_url.strip() or _find_pool_url("warp:"),
+        "opera": store.opera_proxy_url.strip() or _find_pool_url("opera-proxy:"),
+        "psiphon": store.psiphon_proxy_url.strip() or _find_pool_url("psiphon:"),
+        "gluetun": store.outbound_proxy_url.strip() or _find_pool_url("gluetun:"),
+        "gluetun2": _find_pool_url("gluetun-2:"),
     }
     tasks = []
     for tid, (label, default_url) in NATIVE_TUNNEL_DEFAULTS.items():
@@ -488,7 +499,7 @@ async def check_native_tunnels_status(
 
 
 async def quick_register_native_tunnel(session: AsyncSession, tunnel_id: str, custom_url: str = "") -> dict:
-    """Register a native sidecar proxy (WARP / Opera / Psiphon) into the rotating pool if not already present."""
+    """Register a native sidecar proxy (WARP / Opera / Psiphon / Gluetun) into the rotating pool."""
     tid = (tunnel_id or "").strip().lower()
     if tid not in NATIVE_TUNNEL_DEFAULTS:
         raise ValueError("شناسه تونل معتبر نیست.")
@@ -498,6 +509,8 @@ async def quick_register_native_tunnel(session: AsyncSession, tunnel_id: str, cu
         "warp": store.warp_proxy_url.strip(),
         "opera": store.opera_proxy_url.strip(),
         "psiphon": store.psiphon_proxy_url.strip(),
+        "gluetun": store.outbound_proxy_url.strip(),
+        "gluetun2": "",
     }[tid]
     target_url = (custom_url or env_url or default_url).strip()
 
@@ -598,6 +611,7 @@ async def auto_fetch_and_verify_proxies(
         "fetched_candidates": len(raw_candidates),
         "verified_count": len(auto_entries),
         "total_pool": len(merged),
+        "sources": sources,
         "proxies": merged,
         "warp": warp_status,
     }

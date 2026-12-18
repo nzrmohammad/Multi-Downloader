@@ -246,11 +246,13 @@ export function AdminPlansTab({
             <div class="space-y-2.5">
               {plans.map((p, idx) => (
                 <div key={p.id} class="glass-card rounded-3xl p-3 space-y-2.5">
-                  {/* Card Header */}
+                  {/* Card Header: Price on RIGHT, Plan Name + Icon on LEFT */}
                   <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <IosTile color={p.is_active ? "amber" : "indigo"} icon={Package} size={13} compact />
-                      <span class="font-extrabold text-xs truncate">{p.name_fa}</span>
+                    <div class="font-extrabold text-xs text-status-success tabular-nums shrink-0">
+                      {fmtToman(p.price_toman, lang)} تومان
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
                       <div class="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
@@ -271,10 +273,10 @@ export function AdminPlansTab({
                           <ChevronDown size={12} />
                         </button>
                       </div>
-                    </div>
-
-                    <div class="font-extrabold text-xs text-status-success tabular-nums shrink-0">
-                      {fmtToman(p.price_toman, lang)} تومان
+                      <span dir="auto" class="font-extrabold text-xs truncate text-left">
+                        {p.name_fa}
+                      </span>
+                      <IosTile color={p.is_active ? "amber" : "indigo"} icon={Package} size={13} compact />
                     </div>
                   </div>
 
@@ -380,13 +382,19 @@ export function AdminPlansTab({
                 addons.map((a) => (
                   <div key={a.id} class="glass-card rounded-3xl p-3 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-2 min-w-0">
-                        <IosTile color="amber" icon={Zap} size={13} compact />
-                        <span class="font-extrabold text-xs truncate">{a.name_fa}</span>
-                        {!a.is_active && <span class="badge-danger px-2 py-0.5 rounded-lg text-[9.5px] font-bold">غیرفعال</span>}
-                      </div>
                       <div class="font-extrabold text-xs text-status-success tabular-nums shrink-0">
                         {fmtToman(a.price_toman, lang)} تومان
+                      </div>
+                      <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
+                        {!a.is_active && (
+                          <span class="badge-danger px-2 py-0.5 rounded-lg text-[9.5px] font-bold shrink-0">
+                            غیرفعال
+                          </span>
+                        )}
+                        <span dir="auto" class="font-extrabold text-xs truncate text-left">
+                          {a.name_fa}
+                        </span>
+                        <IosTile color="amber" icon={Zap} size={13} compact />
                       </div>
                     </div>
 
