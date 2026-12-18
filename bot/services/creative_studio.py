@@ -11,7 +11,6 @@ from typing import Any
 import httpx
 from PIL import Image, ImageDraw, ImageFont
 
-from bot.config import get_settings
 from bot.downloaders.media_pipeline import _run_ffmpeg, build_subtitle_filter
 from bot.downloaders.providers.direct_file import is_safe_public_url
 from bot.services.transcription import summarize_transcript, transcribe_media
@@ -145,12 +144,14 @@ async def create_photo_slideshow_reel(
 
 
 async def _synthesize_tts_mp3(text: str, out_mp3: Path, *, voice: str = "alloy") -> Path:
-    settings = get_settings()
-    api_key = (settings.LLM_API_KEY or settings.WHISPER_API_KEY or "").strip()
-    if not api_key:
-        raise RuntimeError("برای تولید صدا (TTS/پادکست) کلید LLM_API_KEY یا WHISPER_API_KEY در سرور تنظیم نشده است.")
+    from bot.services.app_settings_service import get_cached_store_settings
 
-    base_url = settings.LLM_API_URL.rsplit("/chat/completions", 1)[0].rstrip("/")
+    store = get_cached_store_settings()
+    api_key = (store.llm_api_key or store.whisper_api_key or "").strip()
+    if not api_key:
+        raise RuntimeError("برای تولید صدا (TTS/پادکست) کلید LLM یا Whisper در پنل ادمین تنظیم نشده است.")
+
+    base_url = store.llm_api_url.rsplit("/chat/completions", 1)[0].rstrip("/")
     tts_url = f"{base_url}/audio/speech"
     async with httpx.AsyncClient(timeout=60.0) as client:
         resp = await client.post(
@@ -181,8 +182,10 @@ async def article_to_podcast(url_or_text: str, work_dir: Path) -> tuple[Path, st
             cleaned = _HTML_TAG_RE.sub(" ", cleaned)
             extracted_text = " ".join(html.unescape(cleaned).split())
 
+    from bot.services.app_settings_service import get_cached_store_settings
+
     script = extracted_text[:3500]
-    if get_settings().LLM_API_KEY.strip():
+    if get_cached_store_settings().llm_api_key.strip():
         try:
             script = await summarize_transcript(extracted_text[:8000])
         except Exception:
@@ -201,20 +204,22 @@ async def translate_and_sub_video(
     dub: bool = False,
 ) -> tuple[Path, str]:
     """Transcribe video, translate subtitles via LLM, and optionally dub audio with TTS."""
-    settings = get_settings()
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    store = get_cached_store_settings()
     tr = await transcribe_media(video_path, work_dir)
     if not tr.srt_content.strip():
         raise RuntimeError("متنی برای ترجمه از ویدیو استخراج نشد.")
 
     translated_srt = tr.srt_content
-    if settings.LLM_API_KEY.strip():
+    if store.llm_api_key.strip():
         lang_label = "Persian (Farsi)" if target_lang == "fa" else target_lang
         async with httpx.AsyncClient(timeout=45.0) as client:
             resp = await client.post(
-                settings.LLM_API_URL,
-                headers={"Authorization": f"Bearer {settings.LLM_API_KEY}", "Content-Type": "application/json"},
+                store.llm_api_url,
+                headers={"Authorization": f"Bearer {store.llm_api_key}", "Content-Type": "application/json"},
                 json={
-                    "model": settings.LLM_MODEL,
+                    "model": store.llm_model,
                     "messages": [
                         {
                             "role": "system",

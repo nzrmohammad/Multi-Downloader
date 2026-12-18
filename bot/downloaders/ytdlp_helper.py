@@ -102,7 +102,6 @@ def _build_ytdlp_base_opts(
     max_filesize_bytes: int | None = None,
 ) -> dict[str, Any]:
     """Build hardened, rate-limit-friendly yt-dlp base options shared across extract/download paths."""
-    settings = get_settings()
     resolved_cookies = _resolve_youtube_cookies(target_url, cookies_file) if target_url else cookies_file
     opts: dict[str, Any] = {
         "quiet": True,
@@ -121,8 +120,11 @@ def _build_ytdlp_base_opts(
             "Accept-Language": "en-US,en;q=0.9",
         },
     }
-    if settings.YTDLP_SLEEP_REQUESTS > 0:
-        opts["sleep_interval_requests"] = settings.YTDLP_SLEEP_REQUESTS
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    sleep_req = get_cached_store_settings().ytdlp_sleep_requests
+    if sleep_req > 0:
+        opts["sleep_interval_requests"] = sleep_req
     if resolved_cookies and resolved_cookies.exists():
         opts["cookiefile"] = str(resolved_cookies)
     if proxy_url:
@@ -448,9 +450,9 @@ async def fetch_subtitles_srt(
         return out_srt
 
     # Whisper fallback when platform lacks captions and API key is configured
-    from bot.config import get_settings
+    from bot.services.app_settings_service import get_cached_store_settings
 
-    if raw_media_path and raw_media_path.exists() and get_settings().WHISPER_API_KEY.strip():
+    if raw_media_path and raw_media_path.exists() and get_cached_store_settings().whisper_api_key.strip():
         try:
             from bot.services.transcription import transcribe_media
 

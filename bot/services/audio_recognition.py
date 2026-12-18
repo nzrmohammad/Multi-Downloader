@@ -7,8 +7,6 @@ from pathlib import Path
 
 import httpx
 
-from bot.config import get_settings
-
 
 @dataclass(slots=True)
 class RecognizedTrack:
@@ -54,18 +52,20 @@ async def extract_audio_snippet(input_path: Path, work_dir: Path, seconds: int =
 
 async def recognize_song(media_path: Path, work_dir: Path) -> RecognizedTrack | None:
     """Identify a song from an audio/video file using AudD API or optional shazamio."""
-    settings = get_settings()
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    audd_token = get_cached_store_settings().audd_api_token.strip()
     clip = media_path
     if media_path.suffix.lower() not in (".mp3", ".ogg", ".wav"):
         clip = await extract_audio_snippet(media_path, work_dir)
 
-    # 1. AudD REST API (when AUDD_API_TOKEN is configured)
-    if settings.AUDD_API_TOKEN.strip():
+    # 1. AudD REST API (when configured)
+    if audd_token:
         async with httpx.AsyncClient(timeout=25.0) as client:
             with clip.open("rb") as fh:
                 resp = await client.post(
                     "https://api.audd.io/",
-                    data={"api_token": settings.AUDD_API_TOKEN.strip(), "return": "apple_music,spotify"},
+                    data={"api_token": audd_token, "return": "apple_music,spotify"},
                     files={"file": (clip.name, fh, "audio/mpeg")},
                 )
             resp.raise_for_status()
@@ -107,5 +107,5 @@ async def recognize_song(media_path: Path, work_dir: Path) -> RecognizedTrack | 
         return None
     except ImportError:
         raise RuntimeError(
-            "برای تشخیص آهنگ، مقدار AUDD_API_TOKEN را در .env تنظیم کنید یا پکیج shazamio را نصب نمایید."
+            "برای تشخیص آهنگ، توکن AudD را در تنظیمات پنل ادمین وارد کنید یا پکیج shazamio را نصب نمایید."
         ) from None

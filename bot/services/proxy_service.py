@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import get_settings
 from bot.db.models import AppSetting
+from bot.services.app_settings_service import get_cached_store_settings, get_store_settings
 
 PROXY_SETTING_KEY = "proxy_pool"
 PROXY_HISTORY_KEY = "proxy_latency_history"
@@ -247,12 +248,12 @@ async def acquire_healthy_proxy(
         _RR_INDEX += 1
         return str(chosen["url"])
 
-    settings = get_settings()
+    store = await get_store_settings(session)
     for fallback_url in (
-        settings.WARP_PROXY_URL.strip(),
-        settings.OUTBOUND_PROXY_URL.strip(),
-        settings.OPERA_PROXY_URL.strip(),
-        settings.PSIPHON_PROXY_URL.strip(),
+        store.warp_proxy_url.strip(),
+        store.outbound_proxy_url.strip(),
+        store.opera_proxy_url.strip(),
+        store.psiphon_proxy_url.strip(),
     ):
         if fallback_url and fallback_url not in excluded:
             return fallback_url
@@ -284,7 +285,8 @@ async def report_proxy_outcome(
             changed = True
     else:
         fails = int(target.get("failures") or 0) + 1
-        base_cd = max(60, int(get_settings().PROXY_COOLDOWN_SECONDS))
+        store = await get_store_settings(session)
+        base_cd = max(30, int(store.proxy_cooldown_seconds))
         cd_sec = min(base_cd * min(fails, 6), 3600)
         target["failures"] = fails
         target["healthy"] = False
@@ -360,9 +362,14 @@ async def set_auto_proxy_config(
     return cfg
 
 
-async def check_warp_status(warp_url: str | None = None) -> dict:
+async def check_warp_status(warp_url: str | None = None, *, session: AsyncSession | None = None) -> dict:
     """Verify Cloudflare WARP SOCKS5/HTTP tunnel connectivity and warp=on state."""
-    proxy = (warp_url or get_settings().WARP_PROXY_URL).strip()
+    fallback_warp = (
+        (await get_store_settings(session)).warp_proxy_url
+        if session is not None
+        else get_cached_store_settings().warp_proxy_url
+    )
+    proxy = (warp_url or fallback_warp).strip()
     if not proxy:
         return {
             "configured": False,
@@ -456,13 +463,17 @@ async def _probe_native_tunnel(tunnel_id: str, label: str, url: str, default_url
         }
 
 
-async def check_native_tunnels_status(*, probe_defaults: bool = False) -> list[dict]:
+async def check_native_tunnels_status(
+    *,
+    session: AsyncSession | None = None,
+    probe_defaults: bool = False,
+) -> list[dict]:
     """Probe native sidecar tunnels (WARP, Opera Proxy, Psiphon) concurrently."""
-    settings = get_settings()
+    store = await get_store_settings(session) if session is not None else get_cached_store_settings()
     configured_map = {
-        "warp": settings.WARP_PROXY_URL.strip(),
-        "opera": settings.OPERA_PROXY_URL.strip(),
-        "psiphon": settings.PSIPHON_PROXY_URL.strip(),
+        "warp": store.warp_proxy_url.strip(),
+        "opera": store.opera_proxy_url.strip(),
+        "psiphon": store.psiphon_proxy_url.strip(),
     }
     tasks = []
     for tid, (label, default_url) in NATIVE_TUNNEL_DEFAULTS.items():
@@ -477,11 +488,11 @@ async def quick_register_native_tunnel(session: AsyncSession, tunnel_id: str, cu
     if tid not in NATIVE_TUNNEL_DEFAULTS:
         raise ValueError("شناسه تونل معتبر نیست.")
     label, default_url = NATIVE_TUNNEL_DEFAULTS[tid]
-    settings = get_settings()
+    store = await get_store_settings(session)
     env_url = {
-        "warp": settings.WARP_PROXY_URL.strip(),
-        "opera": settings.OPERA_PROXY_URL.strip(),
-        "psiphon": settings.PSIPHON_PROXY_URL.strip(),
+        "warp": store.warp_proxy_url.strip(),
+        "opera": store.opera_proxy_url.strip(),
+        "psiphon": store.psiphon_proxy_url.strip(),
     }[tid]
     target_url = (custom_url or env_url or default_url).strip()
 
@@ -577,7 +588,7 @@ async def auto_fetch_and_verify_proxies(
 
     merged = [*manual_proxies, *auto_entries]
     await _save_proxies(session, merged)
-    warp_status = await check_warp_status()
+    warp_status = await check_warp_status(session=session)
     return {
         "fetched_candidates": len(raw_candidates),
         "verified_count": len(auto_entries),

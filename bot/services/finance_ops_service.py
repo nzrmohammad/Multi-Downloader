@@ -392,7 +392,7 @@ async def verify_crypto_txid(session: AsyncSession, *, txid: str, network: str =
     onchain_error: str | None = None
     try:
         if net == "ton" and store.ton_wallet_address:
-            txs = await _fetch_ton_incoming(store.ton_wallet_address, get_settings().TONCENTER_API_KEY)
+            txs = await _fetch_ton_incoming(store.ton_wallet_address, store.toncenter_api_key or get_settings().TONCENTER_API_KEY)
             hit = next((t for t in txs if t["hash"] == raw), None)
             if hit:
                 onchain_tx = {"network": "TON", "hash": hit["hash"], "amount": str(hit["amount"]), "memo": hit["memo"]}

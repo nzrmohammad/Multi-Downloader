@@ -41,7 +41,7 @@ import type {
   SystemAccessPolicy,
 } from "../../../types";
 
-export type GeneralBoxId = "general" | "topics" | "branding" | "banner" | "rbac";
+export type GeneralBoxId = "general" | "topics" | "branding" | "banner" | "rbac" | "infra_ai";
 
 interface Props {
   settings: AdminStoreSettings;
@@ -844,6 +844,217 @@ export function SettingsGeneralSection({
                 <FileText size={13} class="text-status-success" />
                 <span>کاوشگر لاگ عملیات</span>
               </button>
+            </div>
+          </div>
+        </AccordionGroup>
+      )}
+
+      {/* 6. Anti-Ban Tunnels, Fallback Engines & Pro AI Keys */}
+      {matchesSearch("پروکسی warp opera psiphon gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (
+        <AccordionGroup
+          title="تونل‌های ضدتحریم و کلیدهای هوش مصنوعی"
+          subtitle="پراکسی Fallback، موتورهای کمکی دانلود، هشدار Canary و کلیدهای AI"
+          badge="Runtime"
+          badgeTone="accent"
+          color="cyan"
+          icon={Globe}
+          open={openBox === "infra_ai"}
+          onToggle={() => onToggleBox("infra_ai")}
+        >
+          <div class="space-y-3 text-xs">
+            <div class="inset-box p-2.5 rounded-2xl space-y-2">
+              <div class="font-bold text-[11px] text-[var(--accent)]">تونل‌های پشتیبان و ضدتحریم (Proxy Fallback)</div>
+              <div class="grid grid-cols-1 gap-2">
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">WARP Proxy URL</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={settings.warp_proxy_url}
+                    onInput={(e) => onPatch({ warp_proxy_url: (e.target as HTMLInputElement).value })}
+                    placeholder="socks5://warp:1080"
+                    class="input-base py-1.5 text-[11px] font-mono text-start"
+                  />
+                </div>
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Gluetun / Outbound Proxy URL</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={settings.outbound_proxy_url}
+                    onInput={(e) => onPatch({ outbound_proxy_url: (e.target as HTMLInputElement).value })}
+                    placeholder="http://gluetun:8888"
+                    class="input-base py-1.5 text-[11px] font-mono text-start"
+                  />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Opera Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.opera_proxy_url}
+                      onInput={(e) => onPatch({ opera_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="http://opera-proxy:18080"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Psiphon Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.psiphon_proxy_url}
+                      onInput={(e) => onPatch({ psiphon_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="socks5://psiphon:1080"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">تاخیر درخواست yt-dlp (ثانیه)</label>
+                    <input
+                      type="number"
+                      step="0.25"
+                      min={0}
+                      max={5}
+                      dir="ltr"
+                      value={settings.ytdlp_sleep_requests}
+                      onInput={(e) =>
+                        onPatch({ ytdlp_sleep_requests: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
+                      }
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">قرنطینه پروکسی خطادار (ثانیه)</label>
+                    <input
+                      type="number"
+                      min={30}
+                      max={7200}
+                      dir="ltr"
+                      value={settings.proxy_cooldown_seconds}
+                      onInput={(e) =>
+                        onPatch({ proxy_cooldown_seconds: Math.max(30, Number((e.target as HTMLInputElement).value) || 300) })
+                      }
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Cobalt Fallback URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.cobalt_api_url}
+                      onInput={(e) => onPatch({ cobalt_api_url: (e.target as HTMLInputElement).value })}
+                      placeholder="https://..."
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Piped API URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.piped_api_url}
+                      onInput={(e) => onPatch({ piped_api_url: (e.target as HTMLInputElement).value })}
+                      placeholder="https://pipedapi.kavin.rocks"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                </div>
+              </div>
+              <IosToggleRow
+                title="هشدار ساعتی خودکار Canary در تاپیک Alerts"
+                checked={settings.canary_alerts_enabled}
+                onToggle={() => onPatch({ canary_alerts_enabled: !settings.canary_alerts_enabled })}
+              />
+            </div>
+
+            <div class="inset-box p-2.5 rounded-2xl space-y-2">
+              <div class="font-bold text-[11px] text-status-info">کلیدهای ابزارهای هوشمند (Pro AI Suite)</div>
+              <div>
+                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">AudD API Token (تشخیص آهنگ / Shazam)</label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={settings.audd_api_token}
+                  onInput={(e) => onPatch({ audd_api_token: (e.target as HTMLInputElement).value })}
+                  placeholder="AudD Token..."
+                  class="input-base py-1.5 text-[11px] font-mono text-start"
+                />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Whisper API Key</label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    value={settings.whisper_api_key}
+                    onInput={(e) => onPatch({ whisper_api_key: (e.target as HTMLInputElement).value })}
+                    placeholder="sk-..."
+                    class="input-base py-1.5 text-[11px] font-mono text-start"
+                  />
+                </div>
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Whisper Model</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={settings.whisper_model}
+                    onInput={(e) => onPatch({ whisper_model: (e.target as HTMLInputElement).value })}
+                    placeholder="whisper-1"
+                    class="input-base py-1.5 text-[11px] font-mono text-start"
+                  />
+                </div>
+              </div>
+              <div>
+                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Whisper Endpoint URL</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={settings.whisper_api_url}
+                  onInput={(e) => onPatch({ whisper_api_url: (e.target as HTMLInputElement).value })}
+                  class="input-base py-1.5 text-[11px] font-mono text-start"
+                />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">LLM API Key (خلاصه‌سازی / ترجمه)</label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    value={settings.llm_api_key}
+                    onInput={(e) => onPatch({ llm_api_key: (e.target as HTMLInputElement).value })}
+                    placeholder="sk-..."
+                    class="input-base py-1.5 text-[11px] font-mono text-start"
+                  />
+                </div>
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">LLM Model</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={settings.llm_model}
+                    onInput={(e) => onPatch({ llm_model: (e.target as HTMLInputElement).value })}
+                    placeholder="gpt-4o-mini"
+                    class="input-base py-1.5 text-[11px] font-mono text-start"
+                  />
+                </div>
+              </div>
+              <div>
+                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">LLM Endpoint URL</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={settings.llm_api_url}
+                  onInput={(e) => onPatch({ llm_api_url: (e.target as HTMLInputElement).value })}
+                  class="input-base py-1.5 text-[11px] font-mono text-start"
+                />
+              </div>
             </div>
           </div>
         </AccordionGroup>

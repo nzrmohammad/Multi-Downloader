@@ -1587,14 +1587,18 @@ async def handle_proxy_auto_config(request: web.Request) -> web.Response:
 
 async def handle_warp_status(request: web.Request) -> web.Response:
     require_admin(request)
-    warp = await check_warp_status()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        warp = await check_warp_status(session=session)
     return web.json_response({"ok": True, "warp": warp})
 
 
 async def handle_native_tunnels_status(request: web.Request) -> web.Response:
     require_admin(request)
     probe_defaults = str(request.query.get("probe_defaults") or "") in ("1", "true", "yes")
-    tunnels = await check_native_tunnels_status(probe_defaults=probe_defaults)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        tunnels = await check_native_tunnels_status(session=session, probe_defaults=probe_defaults)
     return web.json_response({"ok": True, "tunnels": tunnels})
 
 

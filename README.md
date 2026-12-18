@@ -143,7 +143,9 @@ Multi_Downloader/
 ```bash
 cp .env.example .env
 ```
-Configure `BOT_TOKEN`, `ADMIN_IDS`, `ADMIN_CHAT_ID`, `POSTGRES_PASSWORD` (strong DB secret used by [`docker-compose.yml`](docker-compose.yml)), `WEB_APP_URL`, `SESSION_ENCRYPTION_KEY`, `TG_API_ID`, `TG_API_HASH`, `CARD_NUMBER`, `STARS_ENABLED`, `CRYPTO_ENABLED`, and optional AI keys (`AUDD_API_TOKEN`, `WHISPER_API_KEY`, `LLM_API_KEY`).
+Configure only the essential bootstrap keys in `.env`: `BOT_TOKEN`, `ADMIN_IDS`, `ADMIN_CHAT_ID`, `WEB_APP_URL`, `POSTGRES_PASSWORD`, `SESSION_ENCRYPTION_KEY`, and `TG_API_ID` / `TG_API_HASH` (plus optional tunnel secrets such as `PROTON_WG_PRIVATE_KEY`).
+
+> **Everything Else Lives in the Admin Panel:** Card-to-Card details, bank SMS webhook secret, Telegram Stars & Crypto (`TON`/`TRX` + Toncenter key), Admin Forum Topics, Force-Join & Archive channels, free quotas, Reseller/Gift Drop pricing, proxy fallback URLs (`WARP`/`Gluetun`/`Opera`/`Psiphon`), Cobalt/Piped fallbacks, Canary alerts, and Pro AI keys (`AudD`/`Whisper`/`LLM`) are all editable live inside **Admin -> Settings & Pools** with zero container restarts.
 
 > **Multi-Docker Co-Tenancy:** [`docker-compose.yml`](docker-compose.yml) sets `name: mediapulse` for isolated networks/volumes and keeps `telegram-bot-api` internal (`http://telegram-bot-api:8081`) with zero host port conflict on `8081`. If another stack already uses port `8080`, set `WEB_PORT=8095` (or any free port) in `.env` and match `proxy_pass` inside [`deploy/nginx.conf`](deploy/nginx.conf).
 
@@ -253,26 +255,17 @@ All sidecars (`warp`, `gluetun`, `gluetun-2`, `opera-proxy`, `psiphon`) in [`doc
    ```
 
 ### Running All 4 Tunnels Together (WARP + Gluetun + Opera + Psiphon)
-1. Configure your desired fallback URLs in `.env`:
-   ```dotenv
-   WARP_PROXY_URL=socks5://warp:1080
-   OUTBOUND_PROXY_URL=http://gluetun:8888
-   OPERA_PROXY_URL=http://opera-proxy:18080
-   OPERA_PROXY_COUNTRY=EU
-   OPERA_PROXY_TIMEOUT=20s
-   PSIPHON_PROXY_URL=socks5://psiphon:1080
-   PSIPHON_REGION=
-   ```
-2. Launch the 4 sidecars alongside the main stack:
+1. In `.env`, only enter VPN credentials/region options needed by the containers themselves (`PROTON_WG_PRIVATE_KEY`, optional `OPERA_PROXY_COUNTRY`, `PSIPHON_REGION`).
+2. Launch all 4 sidecars alongside the main stack:
    ```bash
    docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --build
    ```
-   *(Or include `--profile gluetun2` to run all 5 sidecars together.)*
-3. You can use two routing strategies without any code changes:
+   *(Include `--profile gluetun2` if you also run a 2nd Gluetun VPN account.)*
+3. Manage routing live from the **Admin Panel** (zero `.env` edits needed):
    - **Method A — Admin Proxy Pool (Recommended: Round-Robin + 1-Click Registration)**:
-     Open **Admin -> Pools -> Proxies & WARP**, click **Status of Tunnels** and tap **WARP / Opera / Psiphon** to register them directly into the rotating pool (plus `http://gluetun:8888`). MediaPulse distributes downloads across healthy tunnels and quarantines blocked IPs for `PROXY_COOLDOWN_SECONDS` (default `300s`).
-   - **Method B — Chained `.env` Fallback Priority**:
-     When the rotating pool is empty or exhausted, `acquire_healthy_proxy` falls back in order: `WARP_PROXY_URL` -> `OUTBOUND_PROXY_URL` (Gluetun) -> `OPERA_PROXY_URL` -> `PSIPHON_PROXY_URL` (so faster tunnels are always tried before Psiphon's 2 Mbps free-tier fallback).
+     Open **Admin -> Pools -> Proxies & WARP**, click **Status of Tunnels**, and tap **WARP / Opera / Psiphon** (plus `http://gluetun:8888`) to register them into the rotating pool. MediaPulse distributes downloads across healthy tunnels and quarantines blocked IPs automatically.
+   - **Method B — Fallback URLs inside Admin -> Settings -> General -> Anti-Ban & AI**:
+     Configure `warp_proxy_url` (`socks5://warp:1080`), `outbound_proxy_url` (`http://gluetun:8888`), `opera_proxy_url` (`http://opera-proxy:18080`), and `psiphon_proxy_url` (`socks5://psiphon:1080`) directly in Admin Settings (`WARP` -> `Gluetun` -> `Opera` -> `Psiphon`).
 
 ### Other Supported VPN & Proxy Providers (Beyond ProtonVPN)
 Gluetun natively supports **30+ VPN providers** and custom WireGuard/OpenVPN tunnels inside the exact same isolated `http://gluetun:8888` sidecar:

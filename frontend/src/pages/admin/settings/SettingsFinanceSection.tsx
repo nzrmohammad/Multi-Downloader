@@ -507,6 +507,18 @@ export function SettingsFinanceSection({
             </div>
 
             <div>
+              <label class="text-[11px] text-[var(--text-secondary)] block mb-1">کلید Toncenter API (اختیاری — برای نرخ استعلام بالاتر)</label>
+              <input
+                type="password"
+                dir="ltr"
+                value={settings.toncenter_api_key}
+                onInput={(e) => onPatch({ toncenter_api_key: (e.target as HTMLInputElement).value })}
+                placeholder="اختیاری..."
+                class="input-base font-mono text-[11px] text-start"
+              />
+            </div>
+
+            <div>
               <label class="text-[11px] text-[var(--text-secondary)] block mb-1">
                 آدرس کیف پول ترون (TRX - شبکه Tron)
               </label>

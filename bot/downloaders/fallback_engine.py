@@ -9,7 +9,6 @@ from typing import Any
 
 import httpx
 
-from bot.config import get_settings
 from bot.downloaders.providers.direct_file import (
     build_safe_http_client,
     stream_url_to_file,
@@ -151,9 +150,11 @@ async def fetch_via_fallback(
     proxy_url: str | None = None,
 ) -> tuple[Path, dict[str, Any]] | None:
     """Attempt external API failover (Cobalt -> Piped for YouTube) across configured instances."""
-    settings = get_settings()
-    cobalt_urls = _split_instance_urls(settings.COBALT_API_URL)
-    piped_urls = _split_instance_urls(settings.PIPED_API_URL) if is_youtube_url(url) else []
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    store = get_cached_store_settings()
+    cobalt_urls = _split_instance_urls(store.cobalt_api_url)
+    piped_urls = _split_instance_urls(store.piped_api_url) if is_youtube_url(url) else []
     if not cobalt_urls and not piped_urls:
         return None
 

@@ -7,8 +7,6 @@ from pathlib import Path
 
 import httpx
 
-from bot.config import get_settings
-
 
 @dataclass(slots=True)
 class TranscriptResult:
@@ -68,23 +66,25 @@ async def prepare_speech_audio(input_path: Path, work_dir: Path) -> Path:
 
 async def transcribe_media(media_path: Path, work_dir: Path, language: str | None = None) -> TranscriptResult:
     """Transcribe audio/video using OpenAI/Groq-compatible Whisper API and produce text + SRT."""
-    settings = get_settings()
-    if not settings.WHISPER_API_KEY.strip():
-        raise RuntimeError("کلید WHISPER_API_KEY در تنظیمات .env ثبت نشده است.")
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    store = get_cached_store_settings()
+    if not store.whisper_api_key.strip():
+        raise RuntimeError("کلید Whisper API در تنظیمات پنل ادمین ثبت نشده است.")
 
     audio_file = await prepare_speech_audio(media_path, work_dir)
     form_data: dict[str, str] = {
-        "model": settings.WHISPER_MODEL,
+        "model": store.whisper_model,
         "response_format": "verbose_json",
     }
     if language:
         form_data["language"] = language
 
-    headers = {"Authorization": f"Bearer {settings.WHISPER_API_KEY.strip()}"}
+    headers = {"Authorization": f"Bearer {store.whisper_api_key.strip()}"}
     async with httpx.AsyncClient(timeout=120.0) as client:
         with audio_file.open("rb") as fh:
             resp = await client.post(
-                settings.WHISPER_API_URL.strip(),
+                store.whisper_api_url.strip(),
                 headers=headers,
                 data=form_data,
                 files={"file": (audio_file.name, fh, "audio/mpeg")},
@@ -105,10 +105,12 @@ async def transcribe_media(media_path: Path, work_dir: Path, language: str | Non
 
 async def summarize_transcript(text: str, lang: str = "fa") -> str:
     """Summarize transcribed text into 5 crisp bullet points via OpenAI-compatible LLM API."""
-    settings = get_settings()
-    api_key = settings.LLM_API_KEY.strip() or settings.WHISPER_API_KEY.strip()
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    store = get_cached_store_settings()
+    api_key = store.llm_api_key.strip() or store.whisper_api_key.strip()
     if not api_key:
-        raise RuntimeError("کلید LLM_API_KEY یا WHISPER_API_KEY در تنظیمات .env ثبت نشده است.")
+        raise RuntimeError("کلید LLM یا Whisper API در تنظیمات پنل ادمین ثبت نشده است.")
 
     prompt = (
         "Summarize the following transcript into 5 concise Persian bullet points:"
@@ -117,10 +119,10 @@ async def summarize_transcript(text: str, lang: str = "fa") -> str:
     )
     async with httpx.AsyncClient(timeout=45.0) as client:
         resp = await client.post(
-            settings.LLM_API_URL.strip(),
+            store.llm_api_url.strip(),
             headers={"Authorization": f"Bearer {api_key}"},
             json={
-                "model": settings.LLM_MODEL,
+                "model": store.llm_model,
                 "messages": [
                     {"role": "system", "content": "You summarize audio/video transcripts cleanly and accurately."},
                     {"role": "user", "content": f"{prompt}\n\n{text[:8000]}"},
@@ -141,18 +143,20 @@ async def translate_caption(text: str, target_lang: str = "fa") -> str:
     clean = (text or "").strip()
     if not clean:
         return ""
-    settings = get_settings()
-    api_key = settings.LLM_API_KEY.strip() or settings.WHISPER_API_KEY.strip()
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    store = get_cached_store_settings()
+    api_key = store.llm_api_key.strip() or store.whisper_api_key.strip()
     if not api_key:
         return clean
     lang_name = "Persian (Farsi)" if target_lang == "fa" else "English"
     try:
         async with httpx.AsyncClient(timeout=25.0) as client:
             resp = await client.post(
-                settings.LLM_API_URL.strip(),
+                store.llm_api_url.strip(),
                 headers={"Authorization": f"Bearer {api_key}"},
                 json={
-                    "model": settings.LLM_MODEL,
+                    "model": store.llm_model,
                     "messages": [
                         {
                             "role": "system",

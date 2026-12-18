@@ -646,9 +646,12 @@ async def execute_download_job(
             if batch_urls and job.target_format == "zip":
                 bundled_paths: list[Path] = []
                 inner_fmt = str(opts.get("batch_inner_format") or "mp3")
+                from bot.services.app_settings_service import get_cached_store_settings
+
+                sleep_req = get_cached_store_settings().ytdlp_sleep_requests
                 for idx, item_url in enumerate(batch_urls[:15]):
-                    if idx > 0 and settings.YTDLP_SLEEP_REQUESTS > 0:
-                        await asyncio.sleep(min(settings.YTDLP_SLEEP_REQUESTS, 2.0))
+                    if idx > 0 and sleep_req > 0:
+                        await asyncio.sleep(min(sleep_req, 2.0))
                     sub_dir = work_dir / f"item_{idx}"
                     sub_dir.mkdir(parents=True, exist_ok=True)
                     sub_prov = get_registry().match_url(item_url) or provider

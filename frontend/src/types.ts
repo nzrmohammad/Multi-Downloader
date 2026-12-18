@@ -883,6 +883,26 @@ export interface AdminStoreSettings {
   tutorial_channel_url: string;
   visual_tutorials: VisualTutorialItem[];
   telegram_proxies: TelegramProxyItem[];
+  // Runtime Anti-Ban, AI & Pricing (Managed in Admin Panel)
+  warp_proxy_url: string;
+  outbound_proxy_url: string;
+  opera_proxy_url: string;
+  psiphon_proxy_url: string;
+  cobalt_api_url: string;
+  piped_api_url: string;
+  ytdlp_sleep_requests: number;
+  proxy_cooldown_seconds: number;
+  canary_alerts_enabled: boolean;
+  toncenter_api_key: string;
+  reseller_fee_toman: number;
+  gift_drop_price_per_download_toman: number;
+  audd_api_token: string;
+  whisper_api_url: string;
+  whisper_api_key: string;
+  whisper_model: string;
+  llm_api_url: string;
+  llm_api_key: string;
+  llm_model: string;
 }
 
 export interface CryptoLiveRatesPayload {

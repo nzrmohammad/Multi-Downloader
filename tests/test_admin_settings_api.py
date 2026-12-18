@@ -837,4 +837,57 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
     get_settings.cache_clear()
 
 
+@pytest.mark.asyncio
+async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_factory, monkeypatch):
+    from bot.services import proxy_service
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_RUNTIME")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_RUNTIME", {"id": 555, "first_name": "Admin"})}
+
+    async with TestClient(TestServer(app)) as client:
+        r_upd = await client.post(
+            "/api/admin/settings",
+            headers=admin_headers,
+            json={
+                "opera_proxy_url": "http://opera-proxy:18080",
+                "psiphon_proxy_url": "socks5://psiphon:1080",
+                "toncenter_api_key": "ton_live_key",
+                "reseller_fee_toman": 1200,
+                "gift_drop_price_per_download_toman": 900,
+                "audd_api_token": "audd_live_tok",
+                "llm_api_key": "llm_live_key",
+                "whisper_api_key": "whisp_live_key",
+                "canary_alerts_enabled": True,
+                "proxy_cooldown_seconds": 180,
+                "ytdlp_sleep_requests": 1.25,
+            },
+        )
+        assert r_upd.status == 200
+        saved = (await r_upd.json())["settings"]
+        assert saved["opera_proxy_url"] == "http://opera-proxy:18080"
+        assert saved["reseller_fee_toman"] == 1200
+        assert saved["canary_alerts_enabled"] is True
+
+    # Verify runtime consumers immediately use Admin Panel values without .env edits
+    async with db_session_factory() as session:
+        chosen = await proxy_service.acquire_healthy_proxy(session)
+        assert chosen == "http://opera-proxy:18080"
+        fallback = await proxy_service.acquire_healthy_proxy(session, exclude_urls={chosen})
+        assert fallback == "socks5://psiphon:1080"
+
+    cached = get_cached_store_settings()
+    assert cached.audd_api_token == "audd_live_tok"
+    assert cached.llm_api_key == "llm_live_key"
+    assert cached.ytdlp_sleep_requests == 1.25
+
+    get_settings.cache_clear()
+
+
+
 

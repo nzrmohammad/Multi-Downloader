@@ -9,8 +9,6 @@ from pathlib import Path
 import httpx
 from PIL import Image
 
-from bot.config import get_settings
-
 
 def _corner_color_key_cutout(src: Path, out_png: Path, tolerance: int = 36) -> Path:
     """Smart Pillow corner-sampled background removal producing clean RGBA transparent PNG."""
@@ -80,17 +78,19 @@ async def extract_text_ocr(image_path: Path, lang: str = "fas+eng") -> str:
         if proc.returncode == 0 and txt:
             return txt
 
-    settings = get_settings()
-    if settings.LLM_API_KEY.strip():
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    store = get_cached_store_settings()
+    if store.llm_api_key.strip():
         raw_bytes = await asyncio.to_thread(image_path.read_bytes)
         b64 = base64.b64encode(raw_bytes).decode("ascii")
         mime = "image/png" if image_path.suffix.lower() == ".png" else "image/jpeg"
         async with httpx.AsyncClient(timeout=45.0) as client:
             resp = await client.post(
-                settings.LLM_API_URL.strip(),
-                headers={"Authorization": f"Bearer {settings.LLM_API_KEY.strip()}"},
+                store.llm_api_url.strip(),
+                headers={"Authorization": f"Bearer {store.llm_api_key.strip()}"},
                 json={
-                    "model": settings.LLM_MODEL,
+                    "model": store.llm_model,
                     "messages": [
                         {
                             "role": "user",
@@ -106,4 +106,4 @@ async def extract_text_ocr(image_path: Path, lang: str = "fas+eng") -> str:
             data = resp.json()
             return str(data["choices"][0]["message"]["content"]).strip()
 
-    raise RuntimeError("ابزار Tesseract یا LLM_API_KEY برای استخراج متن (OCR) تنظیم نشده است.")
+    raise RuntimeError("ابزار Tesseract یا کلید LLM در پنل ادمین برای استخراج متن (OCR) تنظیم نشده است.")

@@ -83,8 +83,11 @@ async def handle_reseller_download(request: web.Request) -> web.Response:
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
+        from bot.services.app_settings_service import get_store_settings
+
+        store = await get_store_settings(session)
         wallet_repo = WalletRepository(session)
-        fee = settings.RESELLER_FEE_TOMAN
+        fee = store.reseller_fee_toman
         if fee > 0:
             try:
                 await wallet_repo.adjust_balance(

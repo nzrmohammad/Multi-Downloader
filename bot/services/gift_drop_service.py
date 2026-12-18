@@ -21,10 +21,13 @@ async def create_gift_drop(
     max_claims: int = 1,
     ttl_hours: int = 72,
 ) -> GiftDropLink:
+    from bot.services.app_settings_service import get_store_settings
+
     dl = max(1, min(100, int(downloads_per_claim)))
     claims = max(1, min(50, int(max_claims)))
     is_admin = creator_telegram_id in get_settings().ADMIN_IDS
-    unit_price = max(0, int(get_settings().GIFT_DROP_PRICE_PER_DOWNLOAD_TOMAN))
+    store = await get_store_settings(session)
+    unit_price = max(0, int(store.gift_drop_price_per_download_toman))
     cost = 0 if is_admin else (dl * claims * unit_price)
 
     if cost > 0:

@@ -12,7 +12,7 @@ import type {
   PartnerTierConfig,
 } from "../../../types";
 
-export type SalesBoxId = "referral" | "birthday" | "loyalty" | "flash_sale" | "wallet_bonus" | "happy_hour";
+export type SalesBoxId = "referral" | "birthday" | "loyalty" | "flash_sale" | "wallet_bonus" | "happy_hour" | "pricing";
 
 interface Props {
   settings: AdminStoreSettings;
@@ -687,6 +687,49 @@ export function SettingsSalesSection({
             >
               ذخیره تنظیمات Happy Hour
             </button>
+          </div>
+        </AccordionGroup>
+      )}
+
+      {/* 7. Reseller & Gift Drop Unit Pricing */}
+      {matchesSearch("ریسلر reseller گیفت دراپ تعرفه قیمت api") && (
+        <AccordionGroup
+          title="تعرفه API همکاران و گیفت‌دراپ"
+          subtitle="هزینه هر درخواست وب‌سرویس ریسلر و قیمت پایه هر دانلود هدیه"
+          color="green"
+          icon={Gift}
+          open={openBox === "pricing"}
+          onToggle={() => onToggleBox("pricing")}
+        >
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">کارمزد هر درخواست ریسلر (تومان)</label>
+              <input
+                type="number"
+                min={0}
+                dir="ltr"
+                value={settings.reseller_fee_toman}
+                onInput={(e) =>
+                  onPatch({ reseller_fee_toman: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
+                }
+                class="input-base py-1.5 font-mono text-start"
+              />
+            </div>
+            <div>
+              <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">قیمت هر دانلود گیفت‌دراپ (تومان)</label>
+              <input
+                type="number"
+                min={0}
+                dir="ltr"
+                value={settings.gift_drop_price_per_download_toman}
+                onInput={(e) =>
+                  onPatch({
+                    gift_drop_price_per_download_toman: Math.max(0, Number((e.target as HTMLInputElement).value) || 0),
+                  })
+                }
+                class="input-base py-1.5 font-mono text-start"
+              />
+            </div>
           </div>
         </AccordionGroup>
       )}

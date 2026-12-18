@@ -116,6 +116,9 @@ _NUMERIC_BOUNDS: dict[str, tuple[int, int, str]] = {
     "flash_sale_min_price_toman": (0, 100_000_000, "حداقل قیمت پلن فروش ویژه"),
     "wallet_bonus_percent": (0, 100, "درصد بونوس شارژ کیف پول"),
     "wallet_bonus_min_amount": (0, 1_000_000_000, "حداقل شارژ مشمول بونوس"),
+    "proxy_cooldown_seconds": (30, 7200, "مدت قرنطینه پروکسی"),
+    "reseller_fee_toman": (0, 10_000_000, "تعرفه هر درخواست ریسلر"),
+    "gift_drop_price_per_download_toman": (0, 10_000_000, "قیمت هر دانلود گیفت‌دراپ"),
 }
 
 
@@ -221,8 +224,38 @@ class StoreSettings:
     visual_tutorials: list[dict[str, Any]] = field(default_factory=list)
     telegram_proxies: list[dict[str, str]] = field(default_factory=list)
 
+    # Anti-Ban Tunnels, Fallback Engines & Canary
+    warp_proxy_url: str = ""
+    outbound_proxy_url: str = ""
+    opera_proxy_url: str = ""
+    psiphon_proxy_url: str = ""
+    cobalt_api_url: str = ""
+    piped_api_url: str = "https://pipedapi.kavin.rocks"
+    ytdlp_sleep_requests: float = 0.75
+    proxy_cooldown_seconds: int = 300
+    canary_alerts_enabled: bool = False
+
+    # Pro AI, Crypto Watcher Key & Reseller/Gift Pricing
+    toncenter_api_key: str = ""
+    reseller_fee_toman: int = 500
+    gift_drop_price_per_download_toman: int = 500
+    audd_api_token: str = ""
+    whisper_api_url: str = "https://api.openai.com/v1/audio/transcriptions"
+    whisper_api_key: str = ""
+    whisper_model: str = "whisper-1"
+    llm_api_url: str = "https://api.openai.com/v1/chat/completions"
+    llm_api_key: str = ""
+    llm_model: str = "gpt-4o-mini"
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def _as_float(val: Any, default: float) -> float:
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return default
 
 
 def _as_bool(val: Any, default: bool) -> bool:
@@ -401,6 +434,25 @@ def _defaults_from_env() -> dict[str, Any]:
         "tutorial_channel_url": "",
         "visual_tutorials": [],
         "telegram_proxies": [],
+        "warp_proxy_url": env.WARP_PROXY_URL,
+        "outbound_proxy_url": env.OUTBOUND_PROXY_URL,
+        "opera_proxy_url": env.OPERA_PROXY_URL,
+        "psiphon_proxy_url": env.PSIPHON_PROXY_URL,
+        "cobalt_api_url": env.COBALT_API_URL,
+        "piped_api_url": env.PIPED_API_URL,
+        "ytdlp_sleep_requests": env.YTDLP_SLEEP_REQUESTS,
+        "proxy_cooldown_seconds": env.PROXY_COOLDOWN_SECONDS,
+        "canary_alerts_enabled": env.CANARY_ALERTS_ENABLED,
+        "toncenter_api_key": env.TONCENTER_API_KEY,
+        "reseller_fee_toman": env.RESELLER_FEE_TOMAN,
+        "gift_drop_price_per_download_toman": env.GIFT_DROP_PRICE_PER_DOWNLOAD_TOMAN,
+        "audd_api_token": env.AUDD_API_TOKEN,
+        "whisper_api_url": env.WHISPER_API_URL,
+        "whisper_api_key": env.WHISPER_API_KEY,
+        "whisper_model": env.WHISPER_MODEL,
+        "llm_api_url": env.LLM_API_URL,
+        "llm_api_key": env.LLM_API_KEY,
+        "llm_model": env.LLM_MODEL,
     }
 
 
@@ -608,16 +660,50 @@ def _coerce_store_settings(merged: dict[str, Any]) -> StoreSettings:
         tutorial_channel_url=str(merged.get("tutorial_channel_url") or "").strip()[:255],
         visual_tutorials=sanitize_visual_tutorials(merged.get("visual_tutorials")),
         telegram_proxies=sanitize_telegram_proxies(merged.get("telegram_proxies")),
+        warp_proxy_url=str(merged.get("warp_proxy_url") or "").strip()[:255],
+        outbound_proxy_url=str(merged.get("outbound_proxy_url") or "").strip()[:255],
+        opera_proxy_url=str(merged.get("opera_proxy_url") or "").strip()[:255],
+        psiphon_proxy_url=str(merged.get("psiphon_proxy_url") or "").strip()[:255],
+        cobalt_api_url=str(merged.get("cobalt_api_url") or "").strip()[:500],
+        piped_api_url=str(merged.get("piped_api_url") or "https://pipedapi.kavin.rocks").strip()[:500],
+        ytdlp_sleep_requests=min(max(_as_float(merged.get("ytdlp_sleep_requests"), 0.75), 0.0), 5.0),
+        proxy_cooldown_seconds=min(max(_as_int(merged.get("proxy_cooldown_seconds"), 300), 30), 7200),
+        canary_alerts_enabled=_as_bool(merged.get("canary_alerts_enabled"), False),
+        toncenter_api_key=str(merged.get("toncenter_api_key") or "").strip()[:255],
+        reseller_fee_toman=max(0, _as_int(merged.get("reseller_fee_toman"), 500)),
+        gift_drop_price_per_download_toman=max(0, _as_int(merged.get("gift_drop_price_per_download_toman"), 500)),
+        audd_api_token=str(merged.get("audd_api_token") or "").strip()[:255],
+        whisper_api_url=str(merged.get("whisper_api_url") or "https://api.openai.com/v1/audio/transcriptions").strip()[:500],
+        whisper_api_key=str(merged.get("whisper_api_key") or "").strip()[:255],
+        whisper_model=str(merged.get("whisper_model") or "whisper-1").strip()[:64] or "whisper-1",
+        llm_api_url=str(merged.get("llm_api_url") or "https://api.openai.com/v1/chat/completions").strip()[:500],
+        llm_api_key=str(merged.get("llm_api_key") or "").strip()[:255],
+        llm_model=str(merged.get("llm_model") or "gpt-4o-mini").strip()[:64] or "gpt-4o-mini",
     )
+
+
+_RUNTIME_STORE_CACHE: tuple[int, StoreSettings] | None = None
+
+
+def get_cached_store_settings() -> StoreSettings:
+    """Return latest DB-backed StoreSettings snapshot for sync/no-session callers, or .env defaults."""
+    env = get_settings()
+    if _RUNTIME_STORE_CACHE is not None and _RUNTIME_STORE_CACHE[0] == id(env):
+        return _RUNTIME_STORE_CACHE[1]
+    return _coerce_store_settings(_defaults_from_env())
 
 
 async def get_store_settings(session: AsyncSession) -> StoreSettings:
     """Load runtime store settings merged over .env defaults."""
+    global _RUNTIME_STORE_CACHE
+    env = get_settings()
     base = _defaults_from_env()
     stored = await AppSettingRepository(session).get(STORE_SETTINGS_KEY, default={})
     if isinstance(stored, dict):
         base.update({k: v for k, v in stored.items() if v is not None or k.startswith("topic_") or k == "archive_topic_id"})
-    return _coerce_store_settings(base)
+    coerced = _coerce_store_settings(base)
+    _RUNTIME_STORE_CACHE = (id(env), coerced)
+    return coerced
 
 
 def validate_store_settings_payload(body: dict[str, Any], prev: StoreSettings) -> str | None:
@@ -688,6 +774,8 @@ async def update_store_settings(session: AsyncSession, body: dict[str, Any]) -> 
         coerced.crypto_enabled = True
 
     await repo.set(STORE_SETTINGS_KEY, coerced.to_dict())
+    global _RUNTIME_STORE_CACHE
+    _RUNTIME_STORE_CACHE = (id(get_settings()), coerced)
 
     warnings: list[str] = []
     if coerced.card_auto_enabled and not coerced.sms_webhook_secret:

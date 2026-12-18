@@ -177,7 +177,7 @@ async def poll_crypto_invoices_once(session: AsyncSession, bot: Bot | None = Non
         if inv.coin == "TON":
             if ton_txs is None:
                 try:
-                    ton_txs = await _fetch_ton_incoming(inv.wallet_address, settings.TONCENTER_API_KEY)
+                    ton_txs = await _fetch_ton_incoming(inv.wallet_address, store.toncenter_api_key or settings.TONCENTER_API_KEY)
                 except Exception as exc:
                     logger.warning("TON watcher error: %s", exc)
                     ton_txs = []
