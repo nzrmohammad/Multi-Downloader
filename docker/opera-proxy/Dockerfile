@@ -1,22 +1,15 @@
-FROM golang:alpine AS builder
-
-RUN apk add --no-cache git ca-certificates
-
-RUN git clone --depth 1 https://github.com/Snawoot/opera-proxy.git /src \
-    || git clone --depth 1 https://github.com/snawoot-proxies-forks/opera-proxy.git /src \
-    || git clone --depth 1 https://github.com/Alexey71/opera-proxy.git /src
-
-WORKDIR /src
-RUN go mod download && ( \
-    CGO_ENABLED=0 GOOS=linux go build -a -tags netgo -trimpath -ldflags="-s -w" -o /usr/local/bin/opera-proxy . \
-    || CGO_ENABLED=0 GOOS=linux go build -a -tags netgo -trimpath -ldflags="-s -w" -o /usr/local/bin/opera-proxy ./cmd/opera-proxy \
-)
-
 FROM alpine:3.20
 
-RUN apk add --no-cache ca-certificates tini
-
-COPY --from=builder /usr/local/bin/opera-proxy /usr/local/bin/opera-proxy
+RUN apk add --no-cache ca-certificates curl tini && \
+    ARCH="$(uname -m)" && \
+    case "${ARCH}" in \
+      x86_64|amd64) BIN_ARCH="amd64" ;; \
+      aarch64|arm64) BIN_ARCH="arm64" ;; \
+      *) echo "Unsupported arch: ${ARCH}" && exit 1 ;; \
+    esac && \
+    (curl -fsSL "https://github.com/Snawoot/opera-proxy/releases/latest/download/opera-proxy.linux-${BIN_ARCH}" -o /usr/local/bin/opera-proxy \
+      || curl -fsSL "https://github.com/Alexey71/opera-proxy/releases/latest/download/opera-proxy.linux-${BIN_ARCH}" -o /usr/local/bin/opera-proxy) && \
+    chmod +x /usr/local/bin/opera-proxy
 
 EXPOSE 18080
 

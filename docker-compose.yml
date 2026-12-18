@@ -40,6 +40,7 @@ services:
     # Internal Docker network only (http://telegram-bot-api:8081) to avoid host port conflicts
 
   bot:
+    image: mediapulse-app:latest
     build: .
     restart: unless-stopped
     env_file: .env
@@ -63,6 +64,7 @@ services:
     command: ["python", "-m", "bot.main"]
 
   worker:
+    image: mediapulse-app:latest
     build: .
     restart: unless-stopped
     env_file: .env
