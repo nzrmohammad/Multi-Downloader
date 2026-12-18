@@ -15,7 +15,6 @@ import {
   Package,
   RefreshCw,
   RotateCcw,
-  Send,
   ShieldCheck,
   Trash2,
   TrendingUp,
@@ -36,6 +35,7 @@ import {
 import { BroadcastModal } from "../../components/admin/BroadcastModal";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
 import { api } from "../../lib/api";
+import { deliverAdminCsv } from "../../lib/download";
 import { fmtBytes, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
@@ -606,10 +606,10 @@ export function AdminOverviewTab({
               <div class="space-y-2.5">
                 <div class="inset-box p-3 rounded-2xl space-y-1.5">
                   <div class="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                    <span class="text-[var(--text-secondary)]">{t("admin_ram_label")}</span>
                     <span dir="ltr">
                       {telemetry.ram_used_mb}/{telemetry.ram_total_mb} MB ({ramPct}%)
                     </span>
+                    <span class="text-[var(--text-secondary)]">{t("admin_ram_label")}</span>
                   </div>
                   <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
                     <div
@@ -624,7 +624,7 @@ export function AdminOverviewTab({
                 <div class="grid grid-cols-3 gap-2 text-[11px] text-center">
                   <div class="inset-box p-2.5 rounded-2xl">
                     <div class="text-[var(--text-secondary)]">هسته‌ها</div>
-                    <div class="font-extrabold text-xs tabular-nums mt-0.5">{telemetry.cpu_cores} Core</div>
+                    <div class="font-extrabold text-xs tabular-nums mt-0.5">{telemetry.cpu_cores} هسته</div>
                   </div>
                   <div class="inset-box p-2.5 rounded-2xl">
                     <div class="text-[var(--text-secondary)]">{t("admin_disk_label")}</div>
@@ -649,47 +649,37 @@ export function AdminOverviewTab({
                     type="button"
                     onClick={async () => {
                       hapticImpact("medium");
-                      const res = await api.post<{ freed_mb: number; deleted_entries: number }>(
-                        "/api/admin/ops/cleanup-temp",
-                      );
-                      hapticNotify("success");
-                      onNotify(`🧹 ${res.freed_mb} MB پاک‌سازی شد.`);
-                      onReload();
+                      try {
+                        const res = await api.post<{ removed?: number; freed_mb?: number }>(
+                          "/api/admin/telemetry/cleanup",
+                        );
+                        hapticNotify("success");
+                        onNotify(`🧹 ${res.freed_mb ?? 0} MB (${res.removed ?? 0} مورد) پاک‌سازی شد.`);
+                        await onReload();
+                      } catch (err) {
+                        hapticNotify("error");
+                        onNotify((err as Error).message, true);
+                      }
                     }}
-                    class="py-2 px-3 rounded-2xl badge-danger text-[11px] font-bold flex items-center justify-center gap-1.5 tabular-nums"
+                    class="py-2 px-3 rounded-2xl badge-danger text-[11px] font-bold flex items-center justify-between gap-1.5 tabular-nums"
                   >
-                    <Trash2 size={13} />
-                    <span>پاک‌سازی Temp ({telemetry.temp_dir_mb} MB)</span>
+                    <span class="inline-flex items-center gap-1 min-w-0">
+                      <Trash2 size={13} class="shrink-0" />
+                      <span class="truncate">پاک‌سازی Temp</span>
+                    </span>
+                    <span dir="ltr" class="shrink-0 text-[10px]">
+                      ({telemetry.temp_dir_mb} MB)
+                    </span>
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
-                      const blob = await api.downloadBlob("/api/admin/reports/export.csv");
-                      const u = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = u;
-                      a.download = "mediapulse_admin_report.csv";
-                      a.click();
-                      URL.revokeObjectURL(u);
-                    }}
+                    onClick={() => deliverAdminCsv("/api/admin/reports/export.csv", "mediapulse_admin_report.csv", onNotify)}
                     class="py-2 px-3 rounded-2xl badge-info text-[11px] font-bold flex items-center justify-center gap-1.5"
                   >
                     <FileSpreadsheet size={13} />
                     <span>خروجی CSV گزارش</span>
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await api.post("/api/admin/reports/send-nightly");
-                    onNotify("📊 گزارش شبانه به تاپیک ادمین ارسال شد!");
-                  }}
-                  class="w-full py-2 px-3 rounded-2xl badge-accent text-[11px] font-bold flex items-center justify-center gap-1.5"
-                >
-                  <Send size={13} />
-                  <span>ارسال دستی گزارش شبانه به تاپیک</span>
-                </button>
               </div>
             </DashboardChartCard>
           )}
@@ -717,13 +707,14 @@ export function AdminOverviewTab({
                 {queueJobs.slice(0, 20).map((qj) => (
                   <div
                     key={qj.job_uid}
+                    dir="ltr"
                     class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px]"
                   >
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 text-left">
                       <div class="font-bold truncate">
                         {qj.title} <span class="text-[var(--text-secondary)]">({qj.platform})</span>
                       </div>
-                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] text-start tabular-nums">
+                      <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">
                         #{qj.user_telegram_id} · {qj.status} ({qj.progress}%)
                       </div>
                     </div>
@@ -732,9 +723,16 @@ export function AdminOverviewTab({
                         <button
                           type="button"
                           onClick={async () => {
-                            await api.post(`/api/admin/ops/jobs/${qj.job_uid}/retry`);
-                            onNotify("🔄 جاب مجدداً به صف اضافه شد.");
-                            onReload();
+                            hapticImpact("light");
+                            try {
+                              await api.post(`/api/admin/ops/jobs/${qj.job_uid}/retry`);
+                              hapticNotify("success");
+                              onNotify("🔄 جاب مجدداً به صف اضافه شد.");
+                              await onReload();
+                            } catch (err) {
+                              hapticNotify("error");
+                              onNotify((err as Error).message, true);
+                            }
                           }}
                           class="px-2.5 py-1 rounded-full badge-success font-bold text-[10px] inline-flex items-center gap-1"
                         >
@@ -746,9 +744,16 @@ export function AdminOverviewTab({
                         <button
                           type="button"
                           onClick={async () => {
-                            await api.post(`/api/admin/ops/jobs/${qj.job_uid}/cancel`);
-                            onNotify("❌ جاب لغو شد.");
-                            onReload();
+                            hapticImpact("light");
+                            try {
+                              await api.post(`/api/admin/ops/jobs/${qj.job_uid}/cancel`);
+                              hapticNotify("success");
+                              onNotify("❌ جاب لغو شد.");
+                              await onReload();
+                            } catch (err) {
+                              hapticNotify("error");
+                              onNotify((err as Error).message, true);
+                            }
                           }}
                           class="px-2.5 py-1 rounded-full badge-danger font-bold text-[10px] inline-flex items-center gap-1"
                         >

@@ -145,14 +145,9 @@ export function AdminApp() {
         dir={lang === "en" ? "ltr" : "rtl"}
         class="app-header app-header-sticky flex items-center justify-between mb-3.5 px-0.5 gap-2"
       >
-        <div class="app-header-profile ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0">
+        <div class="app-header-profile ios-glass-pill px-2.5 py-1 flex items-center gap-2 min-w-0">
           <IosTile color="amber" icon={ShieldCheck} size={14} />
-          <div class="flex items-center gap-1.5 min-w-0">
-            <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
-            <span class="px-1.5 py-0.5 rounded-md badge-warning text-[9.5px] font-bold truncate max-w-[85px] shrink-0">
-              {me.app_name}
-            </span>
-          </div>
+          <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
         </div>
 
         <div class="app-header-actions ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">

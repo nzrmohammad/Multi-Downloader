@@ -324,8 +324,8 @@ docker compose --profile warp --profile gluetun --profile gluetun2 --profile ope
 # Start without rebuilding images
 docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d
 
-# Rebuild & restart only Bot + Worker after code or frontend updates
-docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --build bot worker
+# Fast update after code/frontend edits (builds shared mediapulse-app image ONCE, leaves tunnels untouched)
+docker compose build bot && docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --no-build bot worker
 
 # Restart only a tunnel container (e.g., after changing server country or key)
 docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --force-recreate gluetun

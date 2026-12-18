@@ -91,16 +91,31 @@ async def collect_server_telemetry(cache=None) -> dict:
     }
 
 
+def cleanup_temp_dir_detailed() -> tuple[int, float]:
+    """Delete leftover temp job subdirectories/files and return (removed_count, freed_mb)."""
+    temp_dir = get_settings().temp_dir_path
+    if not temp_dir.exists():
+        return 0, 0.0
+    before_mb = _dir_size_mb(temp_dir)
+    removed = 0
+    for entry in temp_dir.iterdir():
+        try:
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+                removed += 1
+            elif entry.is_file():
+                entry.unlink(missing_ok=True)
+                removed += 1
+        except Exception:
+            pass
+    after_mb = _dir_size_mb(temp_dir)
+    freed_mb = round(max(0.0, before_mb - after_mb), 2)
+    return removed, freed_mb
+
+
 def cleanup_temp_dir_now() -> int:
     """Delete leftover temp job subdirectories and return count removed."""
-    temp_dir = get_settings().temp_dir_path
-    removed = 0
-    if not temp_dir.exists():
-        return 0
-    for entry in temp_dir.iterdir():
-        if entry.is_dir():
-            shutil.rmtree(entry, ignore_errors=True)
-            removed += 1
+    removed, _ = cleanup_temp_dir_detailed()
     return removed
 
 

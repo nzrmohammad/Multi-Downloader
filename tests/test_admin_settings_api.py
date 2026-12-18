@@ -889,5 +889,43 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
     get_settings.cache_clear()
 
 
+@pytest.mark.asyncio
+async def test_admin_ops_cleanup_temp_and_csv_telegram_delivery(db_session_factory, monkeypatch, tmp_path):
+    dl_temp = tmp_path / "dl_temp"
+    dl_temp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_OPS")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    monkeypatch.setenv("DOWNLOAD_TEMP_DIR", str(dl_temp))
+    get_settings.cache_clear()
+
+    orphan_dir = dl_temp / "orphan_job"
+    orphan_dir.mkdir(parents=True, exist_ok=True)
+    (orphan_dir / "part.bin").write_bytes(b"0" * 4096)
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_OPS", {"id": 555, "first_name": "Admin"})}
+
+    async with TestClient(TestServer(app)) as client:
+        r_clean = await client.post("/api/admin/ops/cleanup-temp", headers=admin_headers)
+        assert r_clean.status == 200
+        clean_res = await r_clean.json()
+        assert clean_res["removed"] == 1
+        assert clean_res["freed_mb"] >= 0
+        assert not orphan_dir.exists()
+
+        r_csv1 = await client.get("/api/admin/reports/export.csv?deliver=tg", headers=admin_headers)
+        assert r_csv1.status == 200
+        assert (await r_csv1.json())["sent_to_telegram"] is True
+
+        r_csv2 = await client.get("/api/admin/finance/export.csv?kind=all&days=30&deliver=tg", headers=admin_headers)
+        assert r_csv2.status == 200
+        assert (await r_csv2.json())["sent_to_telegram"] is True
+        assert fake_bot.send_document.call_count == 2
+
+    get_settings.cache_clear()
+
+
+
 
 

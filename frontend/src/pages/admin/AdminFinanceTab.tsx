@@ -34,6 +34,7 @@ import {
 } from "../../components/admin/AdminFinanceModals";
 import { IosTile } from "../../components/IosTile";
 import { api } from "../../lib/api";
+import { deliverAdminCsv } from "../../lib/download";
 import { fmtJalaliShortDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
@@ -145,17 +146,11 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
     setCsvBusy(true);
     hapticImpact("light");
     try {
-      const blob = await api.downloadBlob(`/api/admin/finance/export.csv?kind=${csvKind}&days=${csvDays}`);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `mediapulse_finance_${csvKind}_${csvDays}d.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      hapticNotify("success");
-      onNotify("📊 فایل اکسل حسابداری دانلود شد.");
-    } catch (err) {
-      onNotify((err as Error).message, true);
+      await deliverAdminCsv(
+        `/api/admin/finance/export.csv?kind=${csvKind}&days=${csvDays}`,
+        `mediapulse_finance_${csvKind}_${csvDays}d.csv`,
+        onNotify,
+      );
     } finally {
       setCsvBusy(false);
     }

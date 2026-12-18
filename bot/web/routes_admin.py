@@ -10,6 +10,7 @@ from html import escape
 from io import BytesIO
 from pathlib import Path
 
+from aiogram.types import BufferedInputFile
 from aiohttp import web
 from sqlalchemy import select
 
@@ -100,7 +101,7 @@ from bot.services.reports_service import (
     format_nightly_report_html,
 )
 from bot.services.retention_service import run_winback_offers_once
-from bot.services.telemetry_service import cleanup_temp_dir_now, collect_server_telemetry
+from bot.services.telemetry_service import cleanup_temp_dir_detailed, collect_server_telemetry
 from bot.services.user_admin_service import (
     delete_admin_user,
     execute_bulk_user_action,
@@ -166,6 +167,7 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/ops/jobs/{job_uid}/cancel", handle_admin_cancel_job)
     app.router.add_get("/api/admin/telemetry", handle_admin_telemetry)
     app.router.add_post("/api/admin/telemetry/cleanup", handle_cleanup_temp)
+    app.router.add_post("/api/admin/ops/cleanup-temp", handle_cleanup_temp)
     app.router.add_post("/api/admin/health/canary", handle_run_canary_check)
     app.router.add_get("/api/admin/backup/download", handle_admin_backup_download)
     app.router.add_post("/api/admin/backup/preview", handle_admin_backup_preview)
@@ -1268,29 +1270,61 @@ async def handle_admin_detailed_report(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, **report})
 
 
-async def handle_admin_export_csv(request: web.Request) -> web.Response:
-    require_admin(request)
-    sf = request.app["session_factory"]
-    async with sf() as session:
-        csv_bytes = await build_admin_report_csv(session)
+async def _csv_response_or_tg(
+    request: web.Request,
+    *,
+    admin_id: int,
+    csv_bytes: bytes,
+    filename: str,
+    caption: str,
+) -> web.Response:
+    if str(request.query.get("deliver") or "").lower() in ("tg", "telegram", "1", "true"):
+        bot = request.app.get("bot")
+        if bot is None:
+            return web.json_response({"ok": False, "error": "بات متصل نیست."}, status=500)
+        try:
+            await bot.send_document(
+                admin_id,
+                BufferedInputFile(csv_bytes, filename=filename),
+                caption=caption,
+            )
+            return web.json_response({"ok": True, "sent_to_telegram": True, "filename": filename})
+        except Exception as exc:
+            return web.json_response({"ok": False, "error": f"ارسال فایل به تلگرام ناموفق بود: {exc}"}, status=500)
     return web.Response(
         body=csv_bytes,
         content_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="mediapulse_admin_report.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+async def handle_admin_export_csv(request: web.Request) -> web.Response:
+    admin = require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        csv_bytes = await build_admin_report_csv(session)
+    return await _csv_response_or_tg(
+        request,
+        admin_id=int(admin["id"]),
+        csv_bytes=csv_bytes,
+        filename="mediapulse_admin_report.csv",
+        caption="📊 خروجی گزارش CSV پلتفرم‌ها و ترافیک",
     )
 
 
 async def handle_finance_export_csv(request: web.Request) -> web.Response:
-    require_admin(request)
+    admin = require_admin(request)
     kind = str(request.query.get("kind") or "all").strip().lower()
     days = max(1, min(3650, int(request.query.get("days") or 30)))
     sf = request.app["session_factory"]
     async with sf() as session:
         csv_bytes = await build_finance_csv(session, kind=kind, days=days)
-    return web.Response(
-        body=csv_bytes,
-        content_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="mediapulse_finance_{kind}_{days}d.csv"'},
+    return await _csv_response_or_tg(
+        request,
+        admin_id=int(admin["id"]),
+        csv_bytes=csv_bytes,
+        filename=f"mediapulse_finance_{kind}_{days}d.csv",
+        caption=f"📊 خروجی حسابداری ({kind} · {days} روز اخیر)",
     )
 
 
@@ -1660,8 +1694,8 @@ async def handle_admin_telemetry(request: web.Request) -> web.Response:
 
 async def handle_cleanup_temp(request: web.Request) -> web.Response:
     require_admin(request)
-    removed = await asyncio.to_thread(cleanup_temp_dir_now)
-    return web.json_response({"ok": True, "removed": removed})
+    removed, freed_mb = await asyncio.to_thread(cleanup_temp_dir_detailed)
+    return web.json_response({"ok": True, "removed": removed, "freed_mb": freed_mb})
 
 
 async def handle_run_canary_check(request: web.Request) -> web.Response:
