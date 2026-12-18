@@ -22,5 +22,5 @@ export function AdminBottomNav({ active, lang, pendingTopupsCount = 0, onSelect 
     { id: "settings", label: t("admin_settings"), icon: Settings },
   ];
 
-  return <NavPillBar items={items} active={active} onSelect={onSelect} iconSize={17} />;
+  return <NavPillBar items={items} active={active} onSelect={onSelect} iconSize={15} />;
 }

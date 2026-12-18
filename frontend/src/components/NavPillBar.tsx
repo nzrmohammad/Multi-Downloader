@@ -39,7 +39,9 @@ export function NavPillBar<T extends string>({ items, active, onSelect, iconSize
               }`}
             >
               <Icon size={iconSize} strokeWidth={isActive ? 2.3 : 1.8} />
-              <span class="text-[10.5px] truncate max-w-full px-1">{item.label}</span>
+              <span class={`${items.length >= 6 ? "text-[9.5px] px-0.5" : "text-[10.5px] px-1"} truncate max-w-full`}>
+                {item.label}
+              </span>
               {item.dot && (
                 <span class="absolute top-1.5 end-3.5 status-dot-pulse status-dot-ok" />
               )}

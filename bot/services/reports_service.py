@@ -20,9 +20,11 @@ from bot.db.models import (
     TopupRequest,
     User,
     UserSubscription,
+    WalletLedger,
     utcnow,
 )
 from bot.services.achievements_service import compute_user_badges
+from bot.services.app_settings_service import get_store_settings
 
 
 async def compute_analytics_summary(session: AsyncSession, days: int = 7) -> dict:
@@ -321,3 +323,337 @@ async def build_admin_report_csv(session: AsyncSession) -> bytes:
     for p in report["platform_breakdown"]:
         writer.writerow([p["platform"], p["total"], p["done"], p["failed"], p["success_rate_pct"], p["total_bytes"]])
     return buf.getvalue().encode("utf-8-sig")
+
+
+def _to_local(dt: datetime, tz: ZoneInfo) -> datetime:
+    aware = dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return aware.astimezone(tz)
+
+
+def _media_bucket(media_type: str | None, target_format: str) -> tuple[str, str]:
+    mt = (media_type or "").lower()
+    fmt = (target_format or "").lower()
+    if mt in ("audio", "voice") or fmt in ("mp3", "m4a", "flac", "voice"):
+        return ("audio", "صوت و پادکست")
+    if mt in ("photo", "sticker"):
+        return ("photo", "تصویر و استیکر")
+    if mt == "document" or fmt in ("pdf", "txt", "srt"):
+        return ("document", "اسناد و زیرنویس")
+    if mt in ("video", "video_note"):
+        return ("video", "ویدیو")
+    return ("other", "سایر")
+
+
+def _top_consumers_list(
+    agg: dict[int, dict[str, int]],
+    user_labels: dict[int, str],
+    *,
+    limit: int = 10,
+) -> list[dict]:
+    ranked = sorted(agg.items(), key=lambda kv: (kv[1]["bytes"], kv[1]["downloads"]), reverse=True)[:limit]
+    return [
+        {
+            "telegram_id": uid,
+            "label": user_labels.get(uid) or f"#{uid}",
+            "downloads": stats["downloads"],
+            "bytes": stats["bytes"],
+        }
+        for uid, stats in ranked
+    ]
+
+
+async def compute_dashboard_analytics(session: AsyncSession) -> dict:
+    """Compute multi-tab admin telemetry, sales, retention, and traffic charts."""
+    store = await get_store_settings(session)
+    tz_name = store.timezone or get_settings().TIMEZONE or "Asia/Tehran"
+    try:
+        tz = ZoneInfo(tz_name)
+    except Exception:
+        tz = ZoneInfo("Asia/Tehran")
+
+    now_local = datetime.now(tz)
+    today_date = now_local.date()
+    yesterday_date = today_date - timedelta(days=1)
+    start_7_local = (now_local - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+    start_30_local = (now_local - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
+    start_30_utc = start_30_local.astimezone(timezone.utc)
+    day_24h_utc = utcnow() - timedelta(hours=24)
+
+    # 1) Counts & User Directory Labels
+    user_rows = (
+        await session.execute(
+            select(User.telegram_id, User.full_name, User.username, User.is_banned, User.created_at)
+        )
+    ).all()
+    total_users = len(user_rows)
+    banned_count = sum(1 for _, _, _, banned, _ in user_rows if banned)
+    user_labels: dict[int, str] = {}
+    new_users_7d_map = {(start_7_local + timedelta(days=i)).strftime("%m/%d"): 0 for i in range(7)}
+    for tg_id, full_name, uname, _, created_at in user_rows:
+        uid = int(tg_id)
+        label = (full_name or "").strip() or (f"@{uname}" if uname else f"#{uid}")
+        user_labels[uid] = label[:16]
+        if created_at:
+            dt_l = _to_local(created_at, tz)
+            key = dt_l.strftime("%m/%d")
+            if dt_l >= start_7_local and key in new_users_7d_map:
+                new_users_7d_map[key] += 1
+
+    active_subs = int(
+        (
+            await session.execute(
+                select(func.count(UserSubscription.id)).where(
+                    UserSubscription.status == "active",
+                    UserSubscription.expires_at > utcnow(),
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
+    expired_subs = int(
+        (
+            await session.execute(
+                select(func.count(UserSubscription.id)).where(UserSubscription.status != "active")
+            )
+        ).scalar_one()
+        or 0
+    )
+    pending_topups_count = int(
+        (
+            await session.execute(select(func.count(TopupRequest.id)).where(TopupRequest.status == "pending"))
+        ).scalar_one()
+        or 0
+    )
+
+    # 2) Orders: 7d/30d Sales, Today Sales, Plan Share, Renewal Ratio
+    all_orders = (
+        await session.execute(
+            select(Order.user_telegram_id, Order.plan_name, Order.amount, Order.created_at).order_by(Order.created_at.asc())
+        )
+    ).all()
+    sales_7d_map = {(start_7_local + timedelta(days=i)).strftime("%m/%d"): {"amount": 0, "count": 0} for i in range(7)}
+    sales_30d_map = {(start_30_local + timedelta(days=i)).strftime("%m/%d"): {"amount": 0, "count": 0} for i in range(30)}
+    renewals_7d_map = {k: 0 for k in sales_7d_map}
+    plan_agg: dict[str, dict[str, int]] = {}
+    orders_per_user: dict[int, int] = {}
+    seen_buyers: set[int] = set()
+    sales_today = 0
+    sales_30d = 0
+
+    for uid_raw, plan_name, amount, created_at in all_orders:
+        uid = int(uid_raw)
+        amt = int(amount or 0)
+        is_repeat = uid in seen_buyers
+        seen_buyers.add(uid)
+        orders_per_user[uid] = orders_per_user.get(uid, 0) + 1
+        dt_l = _to_local(created_at, tz)
+        d_key = dt_l.strftime("%m/%d")
+        if dt_l.date() == today_date:
+            sales_today += amt
+        if dt_l >= start_30_local:
+            sales_30d += amt
+            if d_key in sales_30d_map:
+                sales_30d_map[d_key]["amount"] += amt
+                sales_30d_map[d_key]["count"] += 1
+            pe = plan_agg.setdefault(plan_name or "سایر", {"count": 0, "amount": 0})
+            pe["count"] += 1
+            pe["amount"] += amt
+        if dt_l >= start_7_local and d_key in sales_7d_map:
+            sales_7d_map[d_key]["amount"] += amt
+            sales_7d_map[d_key]["count"] += 1
+            if is_repeat:
+                renewals_7d_map[d_key] += 1
+
+    paying_users = len(orders_per_user)
+    renewed_users = sum(1 for c in orders_per_user.values() if c >= 2)
+    renewal_rate_pct = round((renewed_users / paying_users) * 100) if paying_users else 0
+
+    # 3) WalletLedger Payment Methods (last 30 days)
+    topup_rows = (
+        await session.execute(
+            select(WalletLedger.kind, WalletLedger.delta)
+            .where(
+                WalletLedger.created_at >= start_30_utc,
+                WalletLedger.kind.in_(("topup", "crypto", "stars")),
+                WalletLedger.delta > 0,
+            )
+        )
+    ).all()
+    method_labels = {"topup": "کارت‌به‌کارت", "crypto": "رمزارز (TON/TRX)", "stars": "تلگرام استارز"}
+    method_agg: dict[str, dict[str, int]] = {}
+    topups_30d = 0
+    for kind, delta in topup_rows:
+        amt = int(delta or 0)
+        topups_30d += amt
+        key = "card" if kind == "topup" else kind
+        lbl = method_labels.get(kind, kind)
+        entry = method_agg.setdefault(key, {"label": lbl, "amount": 0, "count": 0})
+        entry["amount"] += amt
+        entry["count"] += 1
+
+    # 4) Download Jobs (overall totals + 30d rich slices)
+    tot_dl_count, tot_dl_bytes = (
+        await session.execute(
+            select(func.count(DownloadJob.id), func.coalesce(func.sum(DownloadJob.file_size_bytes), 0)).where(
+                DownloadJob.status == "done"
+            )
+        )
+    ).one()
+
+    jobs_30d = (
+        await session.execute(
+            select(
+                DownloadJob.user_telegram_id,
+                DownloadJob.platform,
+                DownloadJob.media_type,
+                DownloadJob.target_format,
+                DownloadJob.status,
+                DownloadJob.file_size_bytes,
+                DownloadJob.created_at,
+            ).where(DownloadJob.created_at >= start_30_utc)
+        )
+    ).all()
+
+    traffic_7d_map = {(start_7_local + timedelta(days=i)).strftime("%m/%d"): {"bytes": 0, "downloads": 0} for i in range(7)}
+    peak_today = {h: {"count": 0, "bytes": 0} for h in range(24)}
+    peak_yesterday = {h: {"count": 0, "bytes": 0} for h in range(24)}
+    plat_agg: dict[str, dict[str, int]] = {}
+    media_agg: dict[str, dict[str, int]] = {}
+    cons_daily: dict[int, dict[str, int]] = {}
+    cons_night: dict[int, dict[str, int]] = {}
+    cons_7d: dict[int, dict[str, int]] = {}
+    cons_30d: dict[int, dict[str, int]] = {}
+    fail_24h: dict[int, dict[str, int]] = {}
+
+    for uid_raw, plat, mtype, tfmt, status, sz_raw, created_at in jobs_30d:
+        uid = int(uid_raw)
+        sz = int(sz_raw or 0)
+        dt_utc = created_at if created_at.tzinfo else created_at.replace(tzinfo=timezone.utc)
+        dt_l = dt_utc.astimezone(tz)
+        d_key = dt_l.strftime("%m/%d")
+        d_date = dt_l.date()
+
+        if dt_utc >= day_24h_utc:
+            f_entry = fail_24h.setdefault(uid, {"failed": 0, "total": 0})
+            f_entry["total"] += 1
+            if status == "failed":
+                f_entry["failed"] += 1
+
+        if status != "done":
+            continue
+
+        # 7d traffic + platform + media share (use last 7d for crisp dashboard trends, fallback 30d share)
+        if dt_l >= start_7_local and d_key in traffic_7d_map:
+            traffic_7d_map[d_key]["bytes"] += sz
+            traffic_7d_map[d_key]["downloads"] += 1
+            c7 = cons_7d.setdefault(uid, {"downloads": 0, "bytes": 0})
+            c7["downloads"] += 1
+            c7["bytes"] += sz
+            if 2 <= dt_l.hour < 7:
+                cn = cons_night.setdefault(uid, {"downloads": 0, "bytes": 0})
+                cn["downloads"] += 1
+                cn["bytes"] += sz
+
+        c30 = cons_30d.setdefault(uid, {"downloads": 0, "bytes": 0})
+        c30["downloads"] += 1
+        c30["bytes"] += sz
+
+        if d_date == today_date:
+            peak_today[dt_l.hour]["count"] += 1
+            peak_today[dt_l.hour]["bytes"] += sz
+            cd = cons_daily.setdefault(uid, {"downloads": 0, "bytes": 0})
+            cd["downloads"] += 1
+            cd["bytes"] += sz
+        elif d_date == yesterday_date:
+            peak_yesterday[dt_l.hour]["count"] += 1
+            peak_yesterday[dt_l.hour]["bytes"] += sz
+
+        pe = plat_agg.setdefault(plat or "other", {"count": 0, "bytes": 0})
+        pe["count"] += 1
+        pe["bytes"] += sz
+
+        m_id, m_lbl = _media_bucket(mtype, tfmt)
+        me = media_agg.setdefault(m_id, {"label": m_lbl, "count": 0, "bytes": 0})
+        me["count"] += 1
+        me["bytes"] += sz
+
+    # Top 5 platforms + Other
+    sorted_plats = sorted(plat_agg.items(), key=lambda kv: kv[1]["count"], reverse=True)
+    platform_share = [
+        {"id": p, "label": p.upper(), "count": v["count"], "bytes": v["bytes"]} for p, v in sorted_plats[:5]
+    ]
+    if len(sorted_plats) > 5:
+        other_cnt = sum(v["count"] for _, v in sorted_plats[5:])
+        other_b = sum(v["bytes"] for _, v in sorted_plats[5:])
+        platform_share.append({"id": "other", "label": "سایر", "count": other_cnt, "bytes": other_b})
+
+    cache_rows = (await session.execute(select(MediaCache.hits, MediaCache.file_size_bytes))).all()
+    cache_hits = sum(max(0, int(h or 1) - 1) for h, _ in cache_rows)
+    cache_saved = sum(max(0, int(h or 1) - 1) * int(b or 0) for h, b in cache_rows)
+
+    failed_24h_users = [
+        {"telegram_id": uid, "label": user_labels.get(uid) or f"#{uid}", "failed": v["failed"], "total": v["total"]}
+        for uid, v in sorted(fail_24h.items(), key=lambda kv: kv[1]["failed"], reverse=True)[:8]
+        if v["failed"] >= 3
+    ]
+
+    best_today_h = max(range(24), key=lambda h: (peak_today[h]["bytes"], peak_today[h]["count"]))
+    best_yest_h = max(range(24), key=lambda h: (peak_yesterday[h]["bytes"], peak_yesterday[h]["count"]))
+
+    return {
+        "kpis": {
+            "total_users": total_users,
+            "active_subscriptions": active_subs,
+            "total_downloads": int(tot_dl_count or 0),
+            "total_traffic_bytes": int(tot_dl_bytes or 0),
+            "sales_today_toman": sales_today,
+            "sales_30d_toman": sales_30d,
+            "topups_30d_toman": topups_30d,
+            "pending_topups_count": pending_topups_count,
+            "cache_hits": cache_hits,
+            "cache_saved_bytes": cache_saved,
+        },
+        "sales_7d": [{"date": k, **v} for k, v in sales_7d_map.items()],
+        "sales_30d": [{"date": k, **v} for k, v in sales_30d_map.items()],
+        "plan_share": [
+            {"label": lbl, "count": v["count"], "amount": v["amount"]}
+            for lbl, v in sorted(plan_agg.items(), key=lambda kv: kv[1]["count"], reverse=True)[:6]
+        ],
+        "payment_methods": [
+            {"id": k, "label": v["label"], "amount": v["amount"], "count": v["count"]}
+            for k, v in sorted(method_agg.items(), key=lambda kv: kv[1]["amount"], reverse=True)
+        ],
+        "peak_hours": {
+            "today": [{"hour": f"{h:02d}:00", **peak_today[h]} for h in range(24)],
+            "yesterday": [{"hour": f"{h:02d}:00", **peak_yesterday[h]} for h in range(24)],
+            "peak_today": f"{best_today_h:02d}:00" if (peak_today[best_today_h]["count"] > 0) else "--:--",
+            "peak_yesterday": f"{best_yest_h:02d}:00" if (peak_yesterday[best_yest_h]["count"] > 0) else "--:--",
+        },
+        "users_vs_renewals_7d": [
+            {"date": k, "new_users": new_users_7d_map[k], "renewals": renewals_7d_map[k]}
+            for k in new_users_7d_map
+        ],
+        "platform_share": platform_share,
+        "renewal_stats": {
+            "rate_pct": renewal_rate_pct,
+            "renewed_users": renewed_users,
+            "paying_users": paying_users,
+            "expired_count": expired_subs,
+        },
+        "risk_stats": {
+            "risk_users_count": banned_count + len(failed_24h_users),
+            "banned_count": banned_count,
+            "failed_24h_users": failed_24h_users,
+        },
+        "traffic_7d": [{"date": k, **v} for k, v in traffic_7d_map.items()],
+        "media_share": [
+            {"id": k, "label": v["label"], "count": v["count"], "bytes": v["bytes"]}
+            for k, v in sorted(media_agg.items(), key=lambda kv: kv[1]["count"], reverse=True)
+        ],
+        "top_consumers": {
+            "daily": _top_consumers_list(cons_daily, user_labels),
+            "night": _top_consumers_list(cons_night, user_labels),
+            "days_7": _top_consumers_list(cons_7d, user_labels),
+            "days_30": _top_consumers_list(cons_30d, user_labels),
+        },
+    }

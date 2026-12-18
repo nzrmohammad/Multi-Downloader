@@ -333,3 +333,75 @@ async def test_phase2_sales_promotions_referral_loyalty_and_tutorials(db_session
         await session.commit()
 
     get_settings.cache_clear()
+
+
+
+@pytest.mark.asyncio
+async def test_admin_executive_dashboard_endpoint_and_sync(db_session_factory, monkeypatch):
+    from bot.db.models import DownloadJob, Order, SubscriptionPlan, utcnow
+    from bot.db.repositories.user_repo import UserRepository
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
+
+    async with db_session_factory() as session:
+        await UserRepository(session).get_or_create(990, full_name="Alice")
+        plan = SubscriptionPlan(
+            slug="pro_dash",
+            name_fa="حرفه‌ای",
+            name_en="Pro",
+            duration_days=30,
+            price_toman=150_000,
+            daily_quota=100,
+            max_file_mb=2000,
+            max_quality="4k",
+            is_active=True,
+        )
+        session.add(plan)
+        await session.flush()
+        session.add(
+            Order(
+                user_telegram_id=990,
+                plan_id=plan.id,
+                plan_name="حرفه‌ای",
+                amount=150_000,
+                status="paid",
+            )
+        )
+        session.add(
+            DownloadJob(
+                job_uid="dash_job_1",
+                user_telegram_id=990,
+                source_url="https://youtube.com/watch?v=dQw4w9WgXcQ",
+                platform="youtube",
+                media_type="video",
+                status="done",
+                file_size_bytes=52_428_800,
+                completed_at=utcnow(),
+            )
+        )
+        await session.commit()
+
+    async with TestClient(TestServer(app)) as client:
+        r_dash = await client.get("/api/admin/dashboard", headers=admin_headers)
+        assert r_dash.status == 200
+        d = await r_dash.json()
+        assert d["kpis"]["total_users"] == 1
+        assert d["kpis"]["total_downloads"] == 1
+        assert d["kpis"]["total_traffic_bytes"] == 52_428_800
+        assert d["kpis"]["sales_today_toman"] == 150_000
+        assert len(d["sales_7d"]) == 7
+        assert len(d["sales_30d"]) == 30
+        assert d["platform_share"][0]["id"] == "youtube"
+        assert d["top_consumers"]["daily"][0]["label"] == "Alice"
+
+        r_sync = await client.post("/api/admin/ops/sync-dashboard", headers=admin_headers)
+        assert r_sync.status == 200
+        assert (await r_sync.json())["ok"] is True
+
+    get_settings.cache_clear()

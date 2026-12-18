@@ -135,8 +135,8 @@ export function AdminSettingsTab({
       {/* Header + Dirty Indicator */}
       <div class="flex items-center justify-between gap-2 px-1">
         <div class="flex items-center gap-2">
-          <Settings size={16} class="text-[var(--accent)]" />
-          <h2 class="font-extrabold text-sm">تنظیمات سامانه</h2>
+          <Settings size={14} class="text-[var(--accent)]" />
+          <h2 class="font-extrabold text-[13px]">تنظیمات سامانه</h2>
         </div>
         {dirty && (
           <span class="px-2.5 py-1 rounded-full badge-warning text-[10.5px] font-bold inline-flex items-center gap-1.5">

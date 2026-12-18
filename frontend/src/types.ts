@@ -164,6 +164,67 @@ export interface AdminAnalytics {
   disk_used_pct: number;
 }
 
+export interface DashboardShareItem {
+  id?: string;
+  label: string;
+  count: number;
+  amount?: number;
+  bytes?: number;
+}
+
+export interface DashboardConsumerItem {
+  telegram_id: number;
+  label: string;
+  downloads: number;
+  bytes: number;
+}
+
+export interface AdminDashboardAnalytics {
+  kpis: {
+    total_users: number;
+    active_subscriptions: number;
+    total_downloads: number;
+    total_traffic_bytes: number;
+    sales_today_toman: number;
+    sales_30d_toman: number;
+    topups_30d_toman: number;
+    pending_topups_count: number;
+    cache_hits: number;
+    cache_saved_bytes: number;
+  };
+  sales_7d: { date: string; amount: number; count: number }[];
+  sales_30d: { date: string; amount: number; count: number }[];
+  plan_share: DashboardShareItem[];
+  payment_methods: DashboardShareItem[];
+  peak_hours: {
+    today: { hour: string; count: number; bytes: number }[];
+    yesterday: { hour: string; count: number; bytes: number }[];
+    peak_today: string;
+    peak_yesterday: string;
+  };
+  users_vs_renewals_7d: { date: string; new_users: number; renewals: number }[];
+  platform_share: DashboardShareItem[];
+  renewal_stats: {
+    rate_pct: number;
+    renewed_users: number;
+    paying_users: number;
+    expired_count: number;
+  };
+  risk_stats: {
+    risk_users_count: number;
+    banned_count: number;
+    failed_24h_users: { telegram_id: number; label: string; failed: number; total: number }[];
+  };
+  traffic_7d: { date: string; bytes: number; downloads: number }[];
+  media_share: DashboardShareItem[];
+  top_consumers: {
+    daily: DashboardConsumerItem[];
+    night: DashboardConsumerItem[];
+    days_7: DashboardConsumerItem[];
+    days_30: DashboardConsumerItem[];
+  };
+}
+
 export interface ReferralSummary {
   telegram_id: number;
   invite_link: string;

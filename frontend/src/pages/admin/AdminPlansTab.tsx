@@ -218,7 +218,7 @@ export function AdminPlansTab({
                 type="text"
                 value={planBadge}
                 onInput={(e) => setPlanBadge((e.target as HTMLInputElement).value)}
-                placeholder="برچسب (فروش ویژه)"
+                placeholder="برچسب (ویژه)"
                 class="input-base py-2 text-[11px]"
               />
               <input

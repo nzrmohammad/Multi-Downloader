@@ -74,6 +74,7 @@ from bot.services.referral_service import create_gift_code, list_gift_codes
 from bot.services.reports_service import (
     build_admin_report_csv,
     compute_analytics_summary,
+    compute_dashboard_analytics,
     compute_detailed_admin_report,
     format_nightly_report_html,
 )
@@ -137,6 +138,8 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/tickets/{ticket_id}/reply", handle_admin_reply_ticket)
     app.router.add_post("/api/admin/broadcast", handle_broadcast)
     app.router.add_get("/api/admin/analytics", handle_admin_analytics)
+    app.router.add_get("/api/admin/dashboard", handle_admin_dashboard)
+    app.router.add_post("/api/admin/ops/sync-dashboard", handle_admin_sync_dashboard)
     app.router.add_get("/api/admin/reports/detailed", handle_admin_detailed_report)
     app.router.add_get("/api/admin/reports/export.csv", handle_admin_export_csv)
     app.router.add_post("/api/admin/reports/send-nightly", handle_send_nightly_report)
@@ -793,6 +796,34 @@ async def handle_admin_analytics(request: web.Request) -> web.Response:
     async with sf() as session:
         summary = await compute_analytics_summary(session, days=7)
     return web.json_response({"ok": True, **summary})
+
+
+async def handle_admin_dashboard(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        dashboard = await compute_dashboard_analytics(session)
+    return web.json_response({"ok": True, **dashboard})
+
+
+async def handle_admin_sync_dashboard(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request)
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        dashboard = await compute_dashboard_analytics(session)
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="sync_dashboard",
+                target="analytics",
+                details={},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, **dashboard})
 
 
 async def handle_admin_detailed_report(request: web.Request) -> web.Response:

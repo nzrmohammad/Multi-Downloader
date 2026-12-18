@@ -95,14 +95,14 @@ export function SheetModal({
             class={`flex justify-between gap-2 ${subtitle || badgeText ? "items-start" : "items-center"}`}
           >
             <div class={`flex items-center gap-2.5 min-w-0 flex-1 ${headerLtr ? "text-left" : "text-start"}`}>
-              {icon && <IosTile color={iconColor} icon={icon} size={17} />}
+              {icon && <IosTile color={iconColor} icon={icon} size={15} />}
               <div class="min-w-0 flex-1 space-y-0.5">
                 {badgeText && (
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full badge-accent text-[10.5px] font-semibold truncate max-w-full">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full badge-accent text-[10px] font-semibold truncate max-w-full">
                     {badgeText}
                   </span>
                 )}
-                <div dir="auto" class="font-bold text-[14px] leading-snug truncate">{title}</div>
+                <div dir="auto" class="font-bold text-[13px] leading-snug truncate">{title}</div>
                 {subtitle && (
                   <div class={`text-[11px] text-[var(--text-secondary)] truncate ${headerLtr ? "text-left" : "text-start"}`}>
                     <bdi>{subtitle}</bdi>

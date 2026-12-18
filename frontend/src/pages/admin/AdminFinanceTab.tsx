@@ -74,19 +74,19 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
     <div class="space-y-3">
       {/* Top 2-Col Finance Summary */}
       <div class="grid grid-cols-2 gap-2.5">
-        <div class="glass-card rounded-3xl p-3 flex items-center justify-between gap-2">
+        <div class="glass-card rounded-3xl p-2.5 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-[11px] text-[var(--text-secondary)] truncate">واریز در انتظار</div>
-            <div class="font-extrabold text-lg text-status-warning tabular-nums mt-0.5">{filteredTopups.length}</div>
+            <div class="text-[10.5px] text-[var(--text-secondary)] truncate">واریز در انتظار</div>
+            <div class="font-extrabold text-base text-status-warning tabular-nums mt-0.5">{filteredTopups.length}</div>
           </div>
-          <IosTile color="amber" icon={Receipt} size={15} />
+          <IosTile color="amber" icon={Receipt} size={14} />
         </div>
-        <div class="glass-card rounded-3xl p-3 flex items-center justify-between gap-2">
+        <div class="glass-card rounded-3xl p-2.5 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-[11px] text-[var(--text-secondary)] truncate">تیکت‌های باز</div>
-            <div class="font-extrabold text-lg text-[var(--accent)] tabular-nums mt-0.5">{openTicketsCount}</div>
+            <div class="text-[10.5px] text-[var(--text-secondary)] truncate">تیکت‌های باز</div>
+            <div class="font-extrabold text-base text-[var(--accent)] tabular-nums mt-0.5">{openTicketsCount}</div>
           </div>
-          <IosTile color="blue" icon={MessageSquare} size={15} />
+          <IosTile color="blue" icon={MessageSquare} size={14} />
         </div>
       </div>
 

@@ -7,6 +7,7 @@ import type {
   AccessInviteItem,
   AdminAnalytics,
   AdminAuditLogItem,
+  AdminDashboardAnalytics,
   AdminDetailedReport,
   AdminOverview,
   AdminQueueJobItem,
@@ -39,6 +40,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
   const t = createT(lang);
   const [data, setData] = useState<AdminOverview | null>(null);
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
+  const [dashboard, setDashboard] = useState<AdminDashboardAnalytics | null>(null);
   const [detailedReport, setDetailedReport] = useState<AdminDetailedReport | null>(null);
   const [queueJobs, setQueueJobs] = useState<AdminQueueJobItem[]>([]);
   const [queueActiveCount, setQueueActiveCount] = useState(0);
@@ -72,13 +74,14 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
   async function loadAll() {
     setLoading(true);
     try {
-      const [ov, pl, cp, us, tk, an, gf, sp, pr, tl, hh, al, dr, qRes, apRes] = await Promise.all([
+      const [ov, pl, cp, us, tk, an, dbRes, gf, sp, pr, tl, hh, al, dr, qRes, apRes] = await Promise.all([
         api.get<AdminOverview>("/api/admin/overview"),
         api.get<{ ok: boolean; plans: AdminPlan[] }>("/api/admin/plans"),
         api.get<{ ok: boolean; coupons: AdminCoupon[] }>("/api/admin/coupons"),
         api.get<{ ok: boolean; users: AdminUser[] }>(`/api/admin/users?q=${encodeURIComponent(userSearch)}`),
         api.get<{ ok: boolean; tickets: SupportTicketItem[] }>("/api/admin/tickets"),
         api.get<{ ok: boolean } & AdminAnalytics>("/api/admin/analytics"),
+        api.get<{ ok: boolean } & AdminDashboardAnalytics>("/api/admin/dashboard"),
         api.get<{ ok: boolean; gifts: GiftCodeItem[] }>("/api/admin/gifts"),
         api.get<{ ok: boolean; sponsors: SponsorItem[] }>("/api/admin/sponsors"),
         api.get<{ ok: boolean; proxies: ProxyItem[]; auto_config?: { enabled: boolean } }>("/api/admin/proxies"),
@@ -100,6 +103,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
       setUsers(us.users);
       setTickets(tk.tickets);
       setAnalytics(an);
+      setDashboard(dbRes);
       setGifts(gf.gifts);
       setSponsors(sp.sponsors);
       setProxies(pr.proxies);
@@ -171,6 +175,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
           data={data}
           telemetry={telemetry}
           analytics={analytics}
+          dashboard={dashboard}
           detailedReport={detailedReport}
           auditLogs={auditLogs}
           queueJobs={queueJobs}
