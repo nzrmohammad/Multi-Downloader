@@ -107,6 +107,7 @@ Multi_Downloader/
 │   ├── services/                 # Quotas, billing, crypto, Shazam, Whisper, Creative Studio, Social/IG Monitor, Access Policy, Bridge, Groups, Backups, Reports
 │   └── web/                      # aiohttp API (User, Admin, Public Mix, Reseller X-API-Key, SSE, Bank SMS, JSON error middleware)
 ├── deploy/nginx.conf             # Production Nginx SSL + Webhook + SSE config
+├── docker/opera-proxy/           # Native Go multi-stage build for Opera Proxy
 ├── docker/psiphon/               # Native Alpine multi-stage build for Psiphon ConsoleClient
 ├── docs/assets/banner.png        # Project hero banner
 ├── frontend/                     # Preact + TypeScript + Vite + Tailwind Mini App
@@ -216,7 +217,7 @@ Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429
 | **`warp`** | `warp` | `socks5://warp:1080` | Cloudflare WARP WireGuard tunnel |
 | **`gluetun`** | `gluetun` | `http://gluetun:8888` | ProtonVPN / 30+ VPN providers (WireGuard or OpenVPN) |
 | **`gluetun-2`** | `gluetun2` | `http://gluetun-2:8888` | Optional 2nd isolated VPN account (e.g. Windscribe / 2nd Proton) |
-| **`opera-proxy`** | `opera` | `http://opera-proxy:18080` | Unlimited data Opera VPN HTTP/HTTPS proxy (`-country EU/AM/AS`, `-timeout 20s`) |
+| **`opera-proxy`** | `opera` | `http://opera-proxy:18080` | Unlimited data native `opera-proxy` build (`-country EU/US/AS`) |
 | **`psiphon`** | `psiphon` | `socks5://psiphon:1080` | Native `psiphon-tunnel-core` build (`http://psiphon:8080` also exposed); best as censorship/analysis fallback (~2 Mbps free speed cap) |
 
 ### Host Isolation Guarantee (Co-Hosting Safe)

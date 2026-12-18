@@ -140,13 +140,13 @@ services:
       - gluetun2_data:/gluetun
 
   opera-proxy:
-    image: ghcr.io/snawoot/opera-proxy:latest
+    build:
+      context: ./docker/opera-proxy
     restart: unless-stopped
     profiles: ["opera"]
     command:
       - "-bind-address=0.0.0.0:18080"
       - "-country=${OPERA_PROXY_COUNTRY:-EU}"
-      - "-timeout=${OPERA_PROXY_TIMEOUT:-20s}"
 
   psiphon:
     build:
