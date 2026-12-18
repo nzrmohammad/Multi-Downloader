@@ -320,8 +320,12 @@ async def mirror_to_archive_channel(
     source_url: str,
 ) -> None:
     """Mirror downloaded media via Telegram file_id to configured Archive Channel/Supergroup."""
-    settings = get_settings()
-    if not settings.ARCHIVE_CHANNEL_ID or not file_id:
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    store = get_cached_store_settings()
+    archive_ch = store.archive_channel_id or get_settings().ARCHIVE_CHANNEL_ID
+    archive_topic = store.archive_topic_id if store.archive_channel_id else get_settings().ARCHIVE_TOPIC_ID
+    if not archive_ch or not file_id:
         return
     archive_cap = (
         f"🗄 <b>آرشیو دانلود (#{escape(platform)})</b>\n"
@@ -330,29 +334,29 @@ async def mirror_to_archive_channel(
         f"🔗 <code>{escape(source_url[:180])}</code>"
     )
     kwargs: dict = {"parse_mode": "HTML"}
-    if settings.ARCHIVE_TOPIC_ID:
-        kwargs["message_thread_id"] = settings.ARCHIVE_TOPIC_ID
+    if archive_topic:
+        kwargs["message_thread_id"] = archive_topic
     try:
         if media_type == "video":
-            await bot.send_video(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+            await bot.send_video(archive_ch, file_id, caption=archive_cap, **kwargs)
         elif media_type == "audio":
-            await bot.send_audio(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+            await bot.send_audio(archive_ch, file_id, caption=archive_cap, **kwargs)
         elif media_type == "voice":
-            await bot.send_voice(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+            await bot.send_voice(archive_ch, file_id, caption=archive_cap, **kwargs)
         elif media_type == "video_note":
-            await bot.send_video_note(settings.ARCHIVE_CHANNEL_ID, file_id, **({"message_thread_id": settings.ARCHIVE_TOPIC_ID} if settings.ARCHIVE_TOPIC_ID else {}))
+            await bot.send_video_note(archive_ch, file_id, **({"message_thread_id": archive_topic} if archive_topic else {}))
         elif media_type == "photo":
-            await bot.send_photo(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+            await bot.send_photo(archive_ch, file_id, caption=archive_cap, **kwargs)
         elif media_type == "animation":
-            await bot.send_animation(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+            await bot.send_animation(archive_ch, file_id, caption=archive_cap, **kwargs)
         elif media_type == "sticker":
             await bot.send_sticker(
-                settings.ARCHIVE_CHANNEL_ID,
+                archive_ch,
                 file_id,
-                **({"message_thread_id": settings.ARCHIVE_TOPIC_ID} if settings.ARCHIVE_TOPIC_ID else {}),
+                **({"message_thread_id": archive_topic} if archive_topic else {}),
             )
         else:
-            await bot.send_document(settings.ARCHIVE_CHANNEL_ID, file_id, caption=archive_cap, **kwargs)
+            await bot.send_document(archive_ch, file_id, caption=archive_cap, **kwargs)
     except Exception as exc:
         logger.warning("Archive channel mirror failed: %s", exc)
 
@@ -462,9 +466,10 @@ async def execute_download_job(
     is_dedup_leader = False
 
     highest_pct = 0
+    last_bot_pct = -1
 
     async def _publish(pct: int, stage: str) -> None:
-        nonlocal highest_pct
+        nonlocal highest_pct, last_bot_pct
         if stage == "done":
             emitted_pct = 100
         elif stage == "rotating_proxy":
@@ -477,7 +482,10 @@ async def execute_download_job(
                 user_id,
                 {"job_uid": job_uid, "progress": emitted_pct, "status": stage},
             )
-        if status_chat_id and status_message_id and emitted_pct in (10, 35, 70, 95):
+        if status_chat_id and status_message_id and (
+            emitted_pct in (10, 35, 70, 95) or emitted_pct - last_bot_pct >= 15
+        ):
+            last_bot_pct = emitted_pct
             try:
                 await bot.edit_message_text(
                     chat_id=status_chat_id,
@@ -490,6 +498,9 @@ async def execute_download_job(
 
     try:
         async with session_factory() as session:
+            from bot.services.app_settings_service import get_store_settings
+
+            store = await get_store_settings(session)
             dl_repo = DownloadRepository(session)
             job = await dl_repo.get_by_uid(job_uid)
             if job is None or job.status == "cancelled":
@@ -661,6 +672,7 @@ async def execute_download_job(
                         url=item_url,
                         quality=job.quality,
                         target_format=inner_fmt,
+                        max_file_mb=ent.max_file_mb,
                         privacy_clean=req.privacy_clean,
                     )
                     sub_res = await _run_single_download(sub_prov, sub_req, sub_ctx)
@@ -762,7 +774,28 @@ async def execute_download_job(
                     )
                     await record_provider_success(session, job.platform)
                     await session.commit()
+                    if not is_adult and first_fid:
+                        await mirror_to_archive_channel(
+                            bot,
+                            "document",
+                            first_fid,
+                            job.platform,
+                            user_id,
+                            result.title,
+                            size_bytes,
+                            job.source_url,
+                        )
                     await _publish(100, "done")
+                    await _maybe_push_export_webhook(
+                        session,
+                        user_id,
+                        job_uid,
+                        job.platform,
+                        result.title,
+                        "document",
+                        size_bytes,
+                        first_fid,
+                    )
                     if status_chat_id and status_message_id:
                         try:
                             await bot.delete_message(status_chat_id, status_message_id)
@@ -775,7 +808,8 @@ async def execute_download_job(
 
             if result.media_type == "sticker_pack":
                 owner = await UserRepository(session).get_by_telegram_id(user_id)
-                owner_label = (owner.full_name or owner.username or "MediaPulse") if owner else "MediaPulse"
+                brand = store.app_name or "MediaPulse"
+                owner_label = (owner.full_name or owner.username or brand) if owner else brand
                 pack_url = await add_sticker_to_user_pack(
                     bot, user_id, owner_label, result.file_path
                 )
@@ -869,9 +903,13 @@ async def execute_download_job(
                 except Exception:
                     pass
 
-    except Exception as exc:
-        logger.exception("Download job %s failed", job_uid)
-        raw_err = (str(exc).strip() or exc.__class__.__name__)[:350]
+    except (Exception, asyncio.CancelledError) as exc:
+        is_cancelled = isinstance(exc, asyncio.CancelledError)
+        if is_cancelled:
+            logger.warning("Download job %s cancelled/timed out", job_uid)
+        else:
+            logger.exception("Download job %s failed", job_uid)
+        raw_err = "عملیات به دلیل پایان زمان پردازش متوقف شد." if is_cancelled else (str(exc).strip() or exc.__class__.__name__)[:350]
         friendly_err = sanitize_error_for_user(raw_err)
         async with session_factory() as err_session:
             dl_repo = DownloadRepository(err_session)
@@ -880,7 +918,7 @@ async def execute_download_job(
                 alert_tags: list[str] = []
                 if job.platform == "instagram" and ig_session_id is not None:
                     alert_tags.append(f"⚠️ خطا در سشن اینستاگرام #{ig_session_id}")
-                if is_ip_block_error(raw_err):
+                if not is_cancelled and is_ip_block_error(raw_err):
                     alert_tags.append(f"🛡 محدودیت IP / ضدربات در {escape(job.platform)}")
                 # Avoid double-messaging the admin when ADMIN_CHAT_ID points directly to the same DM
                 if alert_tags and settings.ADMIN_CHAT_ID != job.user_telegram_id:
@@ -891,7 +929,8 @@ async def execute_download_job(
                     )
                 await dl_repo.mark_status(job, "failed", error_message=raw_err)
                 await refund_job_extra_quota_if_needed(err_session, job)
-                await record_provider_failure(err_session, job.platform, raw_err, bot=bot)
+                if not is_cancelled:
+                    await record_provider_failure(err_session, job.platform, raw_err, bot=bot)
                 await err_session.commit()
                 if cache is not None:
                     progress_payload: dict[str, Any] = {
@@ -921,6 +960,8 @@ async def execute_download_job(
                         )
                     except Exception:
                         pass
+        if is_cancelled:
+            raise
     finally:
         if is_dedup_leader and dedup_key:
             from bot.services.dedup_service import resolve_inflight_leader

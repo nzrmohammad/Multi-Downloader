@@ -14,6 +14,7 @@ import {
   ACCENT_SWATCHES,
   type BadgeSideId,
   type CardStyleId,
+  type DensityId,
   type FontId,
   type GlassLevelId,
   type QuotaModeId,
@@ -71,6 +72,7 @@ interface Props {
   theme: "dark" | "light";
   accent: string;
   font: FontId;
+  density: DensityId;
   skin: SkinId;
   cardStyle: CardStyleId;
   glassLevel: GlassLevelId;
@@ -85,6 +87,7 @@ interface Props {
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
   onChangeFont: (font: FontId) => void;
+  onChangeDensity: (density: DensityId) => void;
   onChangeSkin: (skin: SkinId) => void;
   onChangeCardStyle: (style: CardStyleId) => void;
   onChangeGlassLevel: (level: GlassLevelId) => void;
@@ -97,11 +100,12 @@ interface Props {
   onChangeBadgeSide: (side: BadgeSideId) => void;
   onResetAppearance?: () => void;
   onReloadMe: () => void;
+  onOpenShop?: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
 export function SettingsPage(props: Props) {
-  const { me, lang, initialSection = "account", onReloadMe, onNotify } = props;
+  const { me, lang, initialSection = "account", onReloadMe, onOpenShop, onNotify } = props;
   const t = createT(lang);
 
   const [section, setSection] = useState<SettingsSection>(initialSection);
@@ -352,6 +356,7 @@ export function SettingsPage(props: Props) {
           referral={referral}
           leaderboard={leaderboard}
           onReloadMe={onReloadMe}
+          onOpenShop={onOpenShop}
           onNotify={onNotify}
         />
       )}

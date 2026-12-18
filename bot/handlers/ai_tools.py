@@ -14,9 +14,10 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import get_settings
-from bot.handlers.downloader import _PENDING_URLS
+from bot.handlers.downloader import _put_pending_url
 from bot.services.audio_recognition import recognize_song
 from bot.services.image_tools import extract_text_ocr, remove_image_background
+from bot.services.menu import is_channel_member
 from bot.services.music_search import search_music
 from bot.services.quota_service import resolve_entitlements
 from bot.services.transcription import summarize_transcript, transcribe_media
@@ -45,9 +46,12 @@ def _extract_media_file_id(msg: Message) -> tuple[str, str] | None:
 
 
 async def _ensure_ai_allowed(session: AsyncSession, message: Message, denied_msg: str) -> bool:
-    """Verify current AI entitlement before running or accepting FSM AI media."""
+    """Verify current AI entitlement and refresh cached StoreSettings before running AI tools."""
+    from bot.services.app_settings_service import get_store_settings
+
     if message.from_user is None:
         return False
+    await get_store_settings(session)
     ent = await resolve_entitlements(session, message.from_user.id)
     if not ent.allow_ai_tools:
         await message.reply(denied_msg, parse_mode="HTML")
@@ -114,9 +118,9 @@ async def _process_shazam(media_msg: Message, reply_to: Message, bot: Bot) -> No
                 platform = "youtube"
 
         kb = InlineKeyboardBuilder()
-        if dl_url:
+        if dl_url and reply_to.from_user is not None:
             token = uuid.uuid4().hex[:10]
-            _PENDING_URLS[token] = (reply_to.from_user.id, platform, dl_url, uuid.uuid4().hex[:8])
+            _put_pending_url(token, (reply_to.from_user.id, platform, dl_url, uuid.uuid4().hex[:8]))
             kb.button(text="⬇️ دانلود نسخه کامل MP3", callback_data=f"dl:{token}:audio:mp3")
         kb.adjust(1)
 
@@ -261,7 +265,16 @@ def _extract_photo_file_id(msg: Message) -> str | None:
 
 
 @router.message(Command("ocr"))
-async def cmd_ocr(message: Message, bot: Bot, state: FSMContext) -> None:
+async def cmd_ocr(message: Message, bot: Bot, session: AsyncSession, state: FSMContext) -> None:
+    if not await _ensure_ai_allowed(
+        session,
+        message,
+        "🔒 استخراج متن از تصویر (OCR) ویژه اشتراک‌های <b>Pro / VIP</b> است.\nاز /plans تهیه کنید.",
+    ):
+        return
+    if message.chat.type == "private" and not await is_channel_member(bot, message.from_user.id, session):
+        await message.answer("⚠️ ابتدا در کانال‌های رسمی عضو شوید (/start).")
+        return
     replied = message.reply_to_message
     if replied and _extract_photo_file_id(replied):
         await _process_ocr(replied, message, bot)
@@ -271,8 +284,14 @@ async def cmd_ocr(message: Message, bot: Bot, state: FSMContext) -> None:
 
 
 @router.message(AIToolsStates.waiting_ocr, F.photo | F.document)
-async def handle_ocr_media(message: Message, bot: Bot, state: FSMContext) -> None:
+async def handle_ocr_media(message: Message, bot: Bot, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
+    if not await _ensure_ai_allowed(
+        session,
+        message,
+        "🔒 استخراج متن از تصویر (OCR) ویژه اشتراک‌های <b>Pro / VIP</b> است.\nاز /plans تهیه کنید.",
+    ):
+        return
     await _process_ocr(message, message, bot)
 
 
@@ -295,7 +314,16 @@ async def _process_ocr(photo_msg: Message, reply_to: Message, bot: Bot) -> None:
 
 
 @router.message(Command("removebg"))
-async def cmd_removebg(message: Message, bot: Bot, state: FSMContext) -> None:
+async def cmd_removebg(message: Message, bot: Bot, session: AsyncSession, state: FSMContext) -> None:
+    if not await _ensure_ai_allowed(
+        session,
+        message,
+        "🔒 حذف پس‌زمینه تصویر ویژه اشتراک‌های <b>Pro / VIP</b> است.\nاز /plans تهیه کنید.",
+    ):
+        return
+    if message.chat.type == "private" and not await is_channel_member(bot, message.from_user.id, session):
+        await message.answer("⚠️ ابتدا در کانال‌های رسمی عضو شوید (/start).")
+        return
     replied = message.reply_to_message
     if replied and _extract_photo_file_id(replied):
         await _process_removebg(replied, message, bot)
@@ -305,8 +333,14 @@ async def cmd_removebg(message: Message, bot: Bot, state: FSMContext) -> None:
 
 
 @router.message(AIToolsStates.waiting_removebg, F.photo | F.document)
-async def handle_removebg_media(message: Message, bot: Bot, state: FSMContext) -> None:
+async def handle_removebg_media(message: Message, bot: Bot, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
+    if not await _ensure_ai_allowed(
+        session,
+        message,
+        "🔒 حذف پس‌زمینه تصویر ویژه اشتراک‌های <b>Pro / VIP</b> است.\nاز /plans تهیه کنید.",
+    ):
+        return
     await _process_removebg(message, message, bot)
 
 

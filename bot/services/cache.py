@@ -42,6 +42,22 @@ class FastCache:
         if self.redis is not None:
             await self.redis.delete(key)
 
+    async def pop_json(self, key: str) -> Any | None:
+        """Atomically fetch and remove a JSON key across local cache and Redis."""
+        entry = self._mem.pop(key, None)
+        mem_val = entry[1] if (entry is not None and entry[0] > time.monotonic()) else None
+        if self.redis is not None:
+            if hasattr(self.redis, "getdel"):
+                raw = await self.redis.getdel(key)
+            else:
+                raw = await self.redis.get(key)
+                if raw is not None:
+                    await self.redis.delete(key)
+            if isinstance(raw, (bytes, str)):
+                return json.loads(raw)
+            return None
+        return mem_val
+
     async def publish_progress(self, user_id: int, payload: dict[str, Any]) -> None:
         if self.redis is None:
             return

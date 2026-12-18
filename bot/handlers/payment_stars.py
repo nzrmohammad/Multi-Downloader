@@ -43,15 +43,17 @@ async def create_stars_invoice_link(
 
 @router.callback_query(F.data == "wallet:stars")
 async def show_stars_options(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
-    settings = get_settings()
-    if not settings.STARS_ENABLED:
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    if not store.stars_enabled or store.stars_rate_toman <= 0:
         await call.answer("پرداخت با Telegram Stars غیرفعال است.", show_alert=True)
         return
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
     kb = InlineKeyboardBuilder()
     for stars in (50, 100, 250, 500):
-        toman = stars * settings.STARS_RATE_TOMAN
+        toman = stars * store.stars_rate_toman
         kb.button(text=f"⭐ {stars} استارز ({fmt_toman(toman)} ت)", callback_data=f"stars:buy:{stars}")
     kb.button(text="🔙 بازگشت", callback_data="menu:wallet")
     kb.adjust(1)
@@ -60,7 +62,7 @@ async def show_stars_options(call: CallbackQuery, bot: Bot, session: AsyncSessio
         user,
         user_repo,
         f"⭐ <b>شارژ آنی کیف پول با Telegram Stars</b>\n\n"
-        f"نرخ تبدیل فعلی: هر ۱ استارز = <b>{fmt_toman(settings.STARS_RATE_TOMAN)} تومان</b>\n"
+        f"نرخ تبدیل فعلی: هر ۱ استارز = <b>{fmt_toman(store.stars_rate_toman)} تومان</b>\n"
         "مقدار مورد نظر را انتخاب کنید:",
         kb.as_markup(),
     )
@@ -68,9 +70,11 @@ async def show_stars_options(call: CallbackQuery, bot: Bot, session: AsyncSessio
 
 
 @router.callback_query(F.data.startswith("stars:buy:"))
-async def send_stars_invoice(call: CallbackQuery, bot: Bot) -> None:
-    settings = get_settings()
-    if not settings.STARS_ENABLED:
+async def send_stars_invoice(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    if not store.stars_enabled or store.stars_rate_toman <= 0:
         await call.answer("غیرفعال است.", show_alert=True)
         return
     try:
@@ -81,10 +85,10 @@ async def send_stars_invoice(call: CallbackQuery, bot: Bot) -> None:
     if stars <= 0 or stars > 100_000:
         await call.answer("مقدار استارز خارج از بازه مجاز است.", show_alert=True)
         return
-    toman_credit = stars * settings.STARS_RATE_TOMAN
+    toman_credit = stars * store.stars_rate_toman
     await bot.send_invoice(
         chat_id=call.from_user.id,
-        title=f"شارژ کیف پول {settings.APP_NAME}",
+        title=f"شارژ کیف پول {store.app_name}",
         description=f"شارژ {toman_credit:,} تومان با {stars} Telegram Stars",
         payload=f"stars_topup:{call.from_user.id}:{stars}",
         provider_token="",
@@ -95,9 +99,11 @@ async def send_stars_invoice(call: CallbackQuery, bot: Bot) -> None:
 
 
 @router.pre_checkout_query()
-async def stars_pre_checkout(query: PreCheckoutQuery) -> None:
-    settings = get_settings()
-    if not settings.STARS_ENABLED or query.currency != "XTR" or int(query.total_amount or 0) <= 0:
+async def stars_pre_checkout(query: PreCheckoutQuery, session: AsyncSession) -> None:
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    if not store.stars_enabled or store.stars_rate_toman <= 0 or query.currency != "XTR" or int(query.total_amount or 0) <= 0:
         await query.answer(ok=False, error_message="پرداخت Telegram Stars در حال حاضر غیرفعال یا نامعتبر است.")
         return
     await query.answer(ok=True)

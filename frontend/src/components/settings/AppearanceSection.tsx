@@ -6,6 +6,7 @@ import {
   ACCENT_SWATCHES,
   BADGE_SIDES,
   CARD_STYLES,
+  DENSITY_OPTIONS,
   FONT_OPTIONS,
   GLASS_LEVELS,
   QUOTA_MODES,
@@ -15,6 +16,7 @@ import {
   WALLET_CARD_COLORS,
   type BadgeSideId,
   type CardStyleId,
+  type DensityId,
   type FontId,
   type GlassLevelId,
   type QuotaModeId,
@@ -34,6 +36,7 @@ interface Props {
   theme: "dark" | "light";
   accent: string;
   font: FontId;
+  density: DensityId;
   skin: SkinId;
   cardStyle: CardStyleId;
   glassLevel: GlassLevelId;
@@ -48,6 +51,7 @@ interface Props {
   onToggleTheme: () => void;
   onChangeAccent: (hex: string) => void;
   onChangeFont: (font: FontId) => void;
+  onChangeDensity: (density: DensityId) => void;
   onChangeSkin: (skin: SkinId) => void;
   onChangeCardStyle: (style: CardStyleId) => void;
   onChangeGlassLevel: (level: GlassLevelId) => void;
@@ -71,6 +75,7 @@ export function AppearanceSection(props: Props) {
     theme,
     accent,
     font,
+    density,
     skin,
     cardStyle,
     glassLevel,
@@ -85,6 +90,7 @@ export function AppearanceSection(props: Props) {
     onToggleTheme,
     onChangeAccent,
     onChangeFont,
+    onChangeDensity,
     onChangeSkin,
     onChangeCardStyle,
     onChangeGlassLevel,
@@ -110,6 +116,7 @@ export function AppearanceSection(props: Props) {
       if (theme !== "dark") onToggleTheme();
       onChangeAccent(ACCENT_SWATCHES[0].hex);
       onChangeFont("vazirmatn");
+      onChangeDensity("normal");
       onChangeSkin("default");
       onChangeCardStyle("glass");
       onChangeGlassLevel("balanced");
@@ -275,6 +282,11 @@ export function AppearanceSection(props: Props) {
           <div class="pt-3 space-y-2">
             <div class="text-xs font-bold">{t("badge_side_label")}</div>
             <SegmentedBar value={badgeSide} onChange={onChangeBadgeSide} options={labelOf(BADGE_SIDES)} />
+          </div>
+
+          <div class="pt-3 space-y-2">
+            <div class="text-xs font-bold">{t("density_label")}</div>
+            <SegmentedBar value={density} onChange={onChangeDensity} options={labelOf(DENSITY_OPTIONS)} />
           </div>
         </div>
       </AccordionGroup>

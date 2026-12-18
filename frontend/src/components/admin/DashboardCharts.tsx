@@ -97,7 +97,7 @@ export function AreaTrendChart({
   const w = 320;
   const h = 148;
   const padL = 44;
-  const padR = 10;
+  const padR = 16;
   const padT = 12;
   const padB = 26;
   const plotW = w - padL - padR;
@@ -171,20 +171,24 @@ export function AreaTrendChart({
             </circle>
           ))}
 
-        {coords.map((pt, idx) =>
-          idx % labelStep === 0 || idx === coords.length - 1 ? (
+        {coords.map((pt, idx) => {
+          const isLast = idx === coords.length - 1;
+          const minGap = Math.max(2, Math.ceil(labelStep / 2));
+          const show = isLast || (idx % labelStep === 0 && coords.length - 1 - idx >= minGap);
+          if (!show) return null;
+          return (
             <text
               key={`lbl-${pt.label}`}
               x={pt.x}
               y={h - 6}
-              text-anchor="middle"
+              text-anchor={isLast && coords.length > 1 ? "end" : "middle"}
               fill="var(--text-secondary)"
               font-size="8.5"
             >
               {pt.label}
             </text>
-          ) : null,
-        )}
+          );
+        })}
       </svg>
     </div>
   );
@@ -284,11 +288,11 @@ export function VerticalBarChart({
   }
 
   const w = 320;
-  const h = rotateLabels ? 168 : 148;
-  const padL = 42;
-  const padR = 8;
+  const h = rotateLabels ? 174 : 148;
+  const padL = 44;
+  const padR = 10;
   const padT = 10;
-  const padB = rotateLabels ? 42 : 24;
+  const padB = rotateLabels ? 46 : 24;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
   const maxVal = Math.max(1, ...bars.map((b) => b.value));

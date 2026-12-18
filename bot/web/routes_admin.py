@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 import secrets
 import time
 from datetime import timedelta
 from html import escape
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 from aiogram.types import BufferedInputFile
 from aiohttp import web
@@ -110,7 +112,23 @@ from bot.services.user_admin_service import (
     list_admin_users_enriched,
     update_admin_user_profile,
 )
-from bot.web.auth import require_admin, require_admin_access
+from bot.web.auth import read_part_limited, require_admin_access
+
+_logger = logging.getLogger(__name__)
+_BACKGROUND_TASKS: set[asyncio.Task[Any]] = set()
+
+
+def _track_bg_task(coro: Any) -> asyncio.Task[Any]:
+    task = asyncio.create_task(coro)
+    _BACKGROUND_TASKS.add(task)
+
+    def _done(t: asyncio.Task[Any]) -> None:
+        _BACKGROUND_TASKS.discard(t)
+        if not t.cancelled() and t.exception() is not None:
+            _logger.error("Admin background task failed: %s", t.exception())
+
+    task.add_done_callback(_done)
+    return task
 
 
 def setup_admin_routes(app: web.Application) -> None:
@@ -222,7 +240,7 @@ def setup_admin_routes(app: web.Application) -> None:
 
 
 async def handle_overview(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "overview")
     sf = request.app["session_factory"]
     async with sf() as session:
         user_repo = UserRepository(session)
@@ -285,7 +303,7 @@ async def handle_overview(request: web.Request) -> web.Response:
 
 
 async def handle_toggle_provider(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "superadmin_only")
     platform_id = request.match_info["platform_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -311,7 +329,7 @@ async def handle_toggle_provider(request: web.Request) -> web.Response:
 
 
 async def handle_reset_provider_health(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     platform_id = request.match_info["platform_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -326,7 +344,7 @@ async def handle_reset_provider_health(request: web.Request) -> web.Response:
 
 
 async def handle_add_ig_session(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     label = str(body.get("label") or "").strip()
     username = str(body.get("username") or "").strip()
@@ -343,7 +361,7 @@ async def handle_add_ig_session(request: web.Request) -> web.Response:
 
 
 async def handle_reset_ig_session(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     session_id = int(request.match_info["session_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -361,7 +379,7 @@ async def handle_reset_ig_session(request: web.Request) -> web.Response:
 async def handle_delete_ig_session(request: web.Request) -> web.Response:
     from sqlalchemy import delete
 
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     session_id = int(request.match_info["session_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -371,7 +389,7 @@ async def handle_delete_ig_session(request: web.Request) -> web.Response:
 
 
 async def handle_add_tg_userbot(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     label = str(body.get("label") or "").strip()
     session_string = str(body.get("session_string") or "").strip()
@@ -387,7 +405,7 @@ async def handle_add_tg_userbot(request: web.Request) -> web.Response:
 
 
 async def handle_decide_topup(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "topups")
     topup_id = int(request.match_info["topup_id"])
     body = await request.json()
     approved = bool(body.get("approved"))
@@ -483,7 +501,7 @@ async def handle_bank_sms_webhook(request: web.Request) -> web.Response:
 
 
 async def handle_delete_tg_userbot(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     bot_id = int(request.match_info["bot_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -496,7 +514,7 @@ async def handle_delete_tg_userbot(request: web.Request) -> web.Response:
 
 
 async def handle_list_plans(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     sf = request.app["session_factory"]
     async with sf() as session:
         plans = await SubscriptionRepository(session).list_plans(active_only=False)
@@ -532,7 +550,7 @@ async def handle_list_plans(request: web.Request) -> web.Response:
 
 
 async def handle_create_plan(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     body = await request.json()
     slug = str(body.get("slug") or "").strip().lower()
     name_fa = str(body.get("name_fa") or "").strip()
@@ -565,6 +583,7 @@ async def handle_create_plan(request: web.Request) -> web.Response:
             allow_private_ig=bool(body.get("allow_private_ig", False)),
             priority_queue=bool(body.get("priority_queue", False)),
             remove_watermark_footer=bool(body.get("remove_watermark_footer", True)),
+            is_active=bool(body.get("is_active", True)),
             max_purchases=max_purchases,
             badge_text=badge_text,
             original_price_toman=original_price,
@@ -579,7 +598,7 @@ async def handle_create_plan(request: web.Request) -> web.Response:
 
 
 async def handle_toggle_plan(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     plan_id = int(request.match_info["plan_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -596,7 +615,7 @@ async def handle_toggle_plan(request: web.Request) -> web.Response:
 
 
 async def handle_update_plan(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     plan_id = int(request.match_info["plan_id"])
     body = await request.json()
     sf = request.app["session_factory"]
@@ -606,7 +625,10 @@ async def handle_update_plan(request: web.Request) -> web.Response:
             return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
         if "name_fa" in body and str(body["name_fa"]).strip():
             plan.name_fa = str(body["name_fa"]).strip()[:96]
-            plan.name_en = str(body.get("name_en") or plan.name_fa).strip()[:96]
+            if not (plan.name_en or "").strip():
+                plan.name_en = plan.name_fa
+        if "name_en" in body and str(body["name_en"]).strip():
+            plan.name_en = str(body["name_en"]).strip()[:96]
         if "slug" in body and str(body["slug"]).strip():
             plan.slug = str(body["slug"]).strip().lower()[:48]
         if "description_fa" in body:
@@ -650,7 +672,7 @@ async def handle_update_plan(request: web.Request) -> web.Response:
 async def handle_bulk_toggle_plans(request: web.Request) -> web.Response:
     from sqlalchemy import update
 
-    require_admin(request)
+    await require_admin_access(request, "plans")
     body = await request.json()
     is_active = bool((body or {}).get("is_active", True))
     sf = request.app["session_factory"]
@@ -664,7 +686,7 @@ async def handle_bulk_toggle_plans(request: web.Request) -> web.Response:
 
 
 async def handle_reorder_plans(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     body = await request.json()
     plan_ids = [int(x) for x in (body or {}).get("plan_ids") or []]
     sf = request.app["session_factory"]
@@ -684,7 +706,7 @@ async def handle_reorder_plans(request: web.Request) -> web.Response:
 async def handle_delete_plan(request: web.Request) -> web.Response:
     from sqlalchemy import delete
 
-    require_admin(request)
+    await require_admin_access(request, "plans")
     plan_id = int(request.match_info["plan_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -707,7 +729,7 @@ async def handle_delete_plan(request: web.Request) -> web.Response:
 
 
 async def handle_list_addons(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     sf = request.app["session_factory"]
     async with sf() as session:
         rows = (await session.execute(select(AddonPack).order_by(AddonPack.sort_order, AddonPack.id))).scalars().all()
@@ -732,7 +754,7 @@ async def handle_list_addons(request: web.Request) -> web.Response:
 
 
 async def handle_create_addon(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     body = await request.json()
     slug = str(body.get("slug") or "").strip().lower()[:48]
     name_fa = str(body.get("name_fa") or "").strip()[:96]
@@ -757,7 +779,7 @@ async def handle_create_addon(request: web.Request) -> web.Response:
 
 
 async def handle_toggle_addon(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     addon_id = int(request.match_info["addon_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -774,7 +796,7 @@ async def handle_toggle_addon(request: web.Request) -> web.Response:
 
 
 async def handle_update_addon(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     addon_id = int(request.match_info["addon_id"])
     body = await request.json()
     sf = request.app["session_factory"]
@@ -800,7 +822,7 @@ async def handle_update_addon(request: web.Request) -> web.Response:
 async def handle_delete_addon(request: web.Request) -> web.Response:
     from sqlalchemy import delete
 
-    require_admin(request)
+    await require_admin_access(request, "plans")
     addon_id = int(request.match_info["addon_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -815,7 +837,7 @@ async def handle_delete_addon(request: web.Request) -> web.Response:
 async def handle_get_birthday_config(request: web.Request) -> web.Response:
     from bot.services.birthday_service import get_birthday_reward_config
 
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         cfg = await get_birthday_reward_config(session)
@@ -825,7 +847,7 @@ async def handle_get_birthday_config(request: web.Request) -> web.Response:
 async def handle_set_birthday_config(request: web.Request) -> web.Response:
     from bot.services.birthday_service import set_birthday_reward_config
 
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -843,7 +865,7 @@ async def handle_set_birthday_config(request: web.Request) -> web.Response:
 
 
 async def handle_list_coupons(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     sf = request.app["session_factory"]
     async with sf() as session:
         rows = (await session.execute(select(Coupon).order_by(Coupon.created_at.desc()))).scalars().all()
@@ -869,7 +891,7 @@ async def handle_list_coupons(request: web.Request) -> web.Response:
 
 
 async def handle_create_coupon(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     body = await request.json()
     code = str(body.get("code") or "").strip().upper()
     if not code:
@@ -891,7 +913,7 @@ async def handle_create_coupon(request: web.Request) -> web.Response:
 
 
 async def handle_toggle_coupon(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     coupon_id = int(request.match_info["coupon_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -907,7 +929,7 @@ async def handle_toggle_coupon(request: web.Request) -> web.Response:
 async def handle_delete_coupon(request: web.Request) -> web.Response:
     from sqlalchemy import delete
 
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     coupon_id = int(request.match_info["coupon_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -917,7 +939,7 @@ async def handle_delete_coupon(request: web.Request) -> web.Response:
 
 
 async def handle_list_users(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "users_read")
     q = str(request.query.get("q") or "").strip()
     limit = min(500, max(10, int(request.query.get("limit") or 200)))
     sf = request.app["session_factory"]
@@ -927,7 +949,7 @@ async def handle_list_users(request: web.Request) -> web.Response:
 
 
 async def handle_create_user(request: web.Request) -> web.Response:
-    admin = await require_admin_access(request)
+    admin = await require_admin_access(request, "superadmin_only")
     body = await request.json()
     try:
         tg_id = int(body.get("telegram_id") or 0)
@@ -964,7 +986,7 @@ async def handle_create_user(request: web.Request) -> web.Response:
 
 
 async def handle_get_user_avatar(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "users_read")
     try:
         tg_id = int(request.match_info["tg_id"])
     except (TypeError, ValueError):
@@ -1013,7 +1035,7 @@ async def handle_get_user_avatar(request: web.Request) -> web.Response:
 
 
 async def handle_get_user_detail(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "users_read")
     tg_id = int(request.match_info["tg_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1024,7 +1046,7 @@ async def handle_get_user_detail(request: web.Request) -> web.Response:
 
 
 async def handle_update_user_profile(request: web.Request) -> web.Response:
-    admin = await require_admin_access(request)
+    admin = await require_admin_access(request, "users")
     tg_id = int(request.match_info["tg_id"])
     body = await request.json()
     sf = request.app["session_factory"]
@@ -1038,7 +1060,7 @@ async def handle_update_user_profile(request: web.Request) -> web.Response:
 
 
 async def handle_extend_user_quota(request: web.Request) -> web.Response:
-    admin = await require_admin_access(request)
+    admin = await require_admin_access(request, "superadmin_only")
     tg_id = int(request.match_info["tg_id"])
     body = await request.json()
     plan_id = int(body.get("plan_id") or 0) or None
@@ -1069,7 +1091,7 @@ async def handle_extend_user_quota(request: web.Request) -> web.Response:
 
 
 async def handle_delete_user(request: web.Request) -> web.Response:
-    admin = await require_admin_access(request)
+    admin = await require_admin_access(request, "superadmin_only")
     tg_id = int(request.match_info["tg_id"])
     purge = request.query.get("purge_downloads") in ("1", "true", "yes")
     sf = request.app["session_factory"]
@@ -1090,7 +1112,7 @@ async def handle_delete_user(request: web.Request) -> web.Response:
 
 
 async def handle_bulk_users(request: web.Request) -> web.Response:
-    admin = await require_admin_access(request)
+    admin = await require_admin_access(request, "superadmin_only")
     body = await request.json()
     telegram_ids = body.get("telegram_ids") or []
     action = str(body.get("action") or "").strip()
@@ -1125,7 +1147,7 @@ async def handle_bulk_users(request: web.Request) -> web.Response:
 
 
 async def handle_toggle_ban(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "users")
     tg_id = int(request.match_info["tg_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1139,7 +1161,7 @@ async def handle_toggle_ban(request: web.Request) -> web.Response:
 
 
 async def handle_adjust_user_wallet(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "wallet")
     tg_id = int(request.match_info["tg_id"])
     body = await request.json()
     delta = int(body.get("delta") or 0)
@@ -1155,7 +1177,7 @@ async def handle_adjust_user_wallet(request: web.Request) -> web.Response:
 
 
 async def handle_grant_user_plan(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "plans")
     tg_id = int(request.match_info["tg_id"])
     body = await request.json()
     plan_id = int(body.get("plan_id") or 0)
@@ -1177,7 +1199,7 @@ async def handle_grant_user_plan(request: web.Request) -> web.Response:
 
 
 async def handle_admin_list_tickets(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "tickets")
     sf = request.app["session_factory"]
     async with sf() as session:
         tickets = await list_tickets(session, limit=40)
@@ -1201,7 +1223,7 @@ async def handle_admin_list_tickets(request: web.Request) -> web.Response:
 
 
 async def handle_admin_reply_ticket(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "tickets")
     ticket_id = int(request.match_info["ticket_id"])
     body = await request.json()
     reply = str(body.get("reply") or "").strip()
@@ -1222,7 +1244,7 @@ async def handle_admin_reply_ticket(request: web.Request) -> web.Response:
     try:
         await bot.send_message(
             target_uid,
-            f"💬 <b>پاسخ پشتیبانی به تیکت #{ticket_id} ({subj}):</b>\n\n{reply}",
+            f"💬 <b>پاسخ پشتیبانی به تیکت #{ticket_id} ({escape(subj)}):</b>\n\n{escape(reply)}",
             parse_mode="HTML",
         )
     except Exception:
@@ -1231,7 +1253,7 @@ async def handle_admin_reply_ticket(request: web.Request) -> web.Response:
 
 
 async def handle_broadcast(request: web.Request) -> web.Response:
-    admin = await require_admin_access(request)
+    admin = await require_admin_access(request, "superadmin_only")
     body = await request.json()
     text = str(body.get("text") or "").strip()
     segment = str(body.get("segment") or "all").strip().lower()
@@ -1268,7 +1290,7 @@ async def handle_broadcast(request: web.Request) -> web.Response:
                 f"📣 <b>ارسال همگانی تکمیل شد ({escape(segment)})</b>\n✅ موفق: {sent_n} · ❌ ناموفق: {failed_n}",
             )
 
-        asyncio.create_task(_bg())
+        _track_bg_task(_bg())
         return web.json_response({"ok": True, "queued": True, "sent": len(rows), "failed": 0, "target_count": len(rows)})
 
     sent, failed = await execute_broadcast(bot, rows, text, photo=photo_arg)
@@ -1276,7 +1298,7 @@ async def handle_broadcast(request: web.Request) -> web.Response:
 
 
 async def handle_admin_analytics(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "overview")
     sf = request.app["session_factory"]
     async with sf() as session:
         summary = await compute_analytics_summary(session, days=7)
@@ -1284,7 +1306,7 @@ async def handle_admin_analytics(request: web.Request) -> web.Response:
 
 
 async def handle_admin_dashboard(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "overview")
     sf = request.app["session_factory"]
     async with sf() as session:
         dashboard = await compute_dashboard_analytics(session)
@@ -1292,7 +1314,7 @@ async def handle_admin_dashboard(request: web.Request) -> web.Response:
 
 
 async def handle_admin_sync_dashboard(request: web.Request) -> web.Response:
-    admin = await require_admin_access(request)
+    admin = await require_admin_access(request, "superadmin_only")
     cache = request.app.get("cache")
     if cache is not None:
         await cache.delete("catalog:v1")
@@ -1312,7 +1334,7 @@ async def handle_admin_sync_dashboard(request: web.Request) -> web.Response:
 
 
 async def handle_admin_detailed_report(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "overview")
     days = max(1, min(90, int(request.query.get("days") or 14)))
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1349,7 +1371,7 @@ async def _csv_response_or_tg(
 
 
 async def handle_admin_export_csv(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "overview")
     sf = request.app["session_factory"]
     async with sf() as session:
         csv_bytes = await build_admin_report_csv(session)
@@ -1363,7 +1385,7 @@ async def handle_admin_export_csv(request: web.Request) -> web.Response:
 
 
 async def handle_finance_export_csv(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "topups")
     kind = str(request.query.get("kind") or "all").strip().lower()
     days = max(1, min(3650, int(request.query.get("days") or 30)))
     sf = request.app["session_factory"]
@@ -1379,7 +1401,7 @@ async def handle_finance_export_csv(request: web.Request) -> web.Response:
 
 
 async def handle_list_campaigns(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     bot = request.app.get("bot")
     async with sf() as session:
@@ -1388,7 +1410,7 @@ async def handle_list_campaigns(request: web.Request) -> web.Response:
 
 
 async def handle_create_campaign(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     title = str(body.get("title") or "").strip()
     source = str(body.get("source") or "تلگرام").strip()
@@ -1406,7 +1428,7 @@ async def handle_create_campaign(request: web.Request) -> web.Response:
 
 
 async def handle_delete_campaign(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     campaign_id = request.match_info["campaign_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1416,7 +1438,7 @@ async def handle_delete_campaign(request: web.Request) -> web.Response:
 
 
 async def handle_list_raffles(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         items = await list_raffles(session)
@@ -1424,7 +1446,7 @@ async def handle_list_raffles(request: web.Request) -> web.Response:
 
 
 async def handle_create_raffle(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     title = str(body.get("title") or "").strip()
     if not title:
@@ -1444,7 +1466,7 @@ async def handle_create_raffle(request: web.Request) -> web.Response:
 
 
 async def handle_draw_raffle(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     raffle_id = request.match_info["raffle_id"]
     sf = request.app["session_factory"]
     bot = request.app.get("bot")
@@ -1458,7 +1480,7 @@ async def handle_draw_raffle(request: web.Request) -> web.Response:
 
 
 async def handle_delete_raffle(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     raffle_id = request.match_info["raffle_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1468,7 +1490,7 @@ async def handle_delete_raffle(request: web.Request) -> web.Response:
 
 
 async def handle_verify_crypto_txid(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "topups")
     body = await request.json()
     txid = str(body.get("txid") or "").strip()
     network = str(body.get("network") or "auto").strip()
@@ -1482,7 +1504,7 @@ async def handle_verify_crypto_txid(request: web.Request) -> web.Response:
 
 
 async def handle_send_nightly_report(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
@@ -1492,7 +1514,7 @@ async def handle_send_nightly_report(request: web.Request) -> web.Response:
 
 
 async def handle_list_gifts(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     sf = request.app["session_factory"]
     async with sf() as session:
         rows = await list_gift_codes(session)
@@ -1518,7 +1540,7 @@ async def handle_list_gifts(request: web.Request) -> web.Response:
 
 
 async def handle_create_gift(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     body = await request.json()
     code = str(body.get("code") or "").strip().upper()
     if not code:
@@ -1537,7 +1559,7 @@ async def handle_create_gift(request: web.Request) -> web.Response:
 
 
 async def handle_create_gift_batch(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     body = await request.json()
     prefix = str(body.get("prefix") or "GIFT-").strip().upper()[:16]
     count = max(1, min(50, int(body.get("count") or 5)))
@@ -1569,7 +1591,7 @@ async def handle_create_gift_batch(request: web.Request) -> web.Response:
 
 
 async def handle_toggle_gift(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     gift_id = int(request.match_info["gift_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1585,7 +1607,7 @@ async def handle_toggle_gift(request: web.Request) -> web.Response:
 async def handle_delete_gift(request: web.Request) -> web.Response:
     from sqlalchemy import delete
 
-    require_admin(request)
+    await require_admin_access(request, "coupons")
     gift_id = int(request.match_info["gift_id"])
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1596,7 +1618,7 @@ async def handle_delete_gift(request: web.Request) -> web.Response:
 
 
 async def handle_list_sponsors(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         channels = await get_sponsor_channels(session)
@@ -1604,7 +1626,7 @@ async def handle_list_sponsors(request: web.Request) -> web.Response:
 
 
 async def handle_add_sponsor(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     chat_id = str(body.get("chat_id") or "").strip()
     if not chat_id:
@@ -1622,7 +1644,7 @@ async def handle_add_sponsor(request: web.Request) -> web.Response:
 
 
 async def handle_delete_sponsor(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sponsor_id = request.match_info["sponsor_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1632,7 +1654,7 @@ async def handle_delete_sponsor(request: web.Request) -> web.Response:
 
 
 async def handle_run_winback(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
@@ -1642,7 +1664,7 @@ async def handle_run_winback(request: web.Request) -> web.Response:
 
 
 async def handle_list_proxies(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         proxies = await list_proxies(session)
@@ -1651,7 +1673,7 @@ async def handle_list_proxies(request: web.Request) -> web.Response:
 
 
 async def handle_proxy_auto_fetch(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         res = await auto_fetch_and_verify_proxies(session)
@@ -1660,7 +1682,7 @@ async def handle_proxy_auto_fetch(request: web.Request) -> web.Response:
 
 
 async def handle_proxy_auto_config(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1670,7 +1692,7 @@ async def handle_proxy_auto_config(request: web.Request) -> web.Response:
 
 
 async def handle_warp_status(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         warp = await check_warp_status(session=session)
@@ -1678,7 +1700,7 @@ async def handle_warp_status(request: web.Request) -> web.Response:
 
 
 async def handle_native_tunnels_status(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     probe_defaults = str(request.query.get("probe_defaults") or "") in ("1", "true", "yes")
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1687,7 +1709,7 @@ async def handle_native_tunnels_status(request: web.Request) -> web.Response:
 
 
 async def handle_quick_add_tunnel(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     tunnel_id = str(body.get("tunnel_id") or "").strip().lower()
     custom_url = str(body.get("url") or "").strip()
@@ -1702,7 +1724,7 @@ async def handle_quick_add_tunnel(request: web.Request) -> web.Response:
 
 
 async def handle_add_proxy(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     body = await request.json()
     sf = request.app["session_factory"]
     try:
@@ -1715,7 +1737,7 @@ async def handle_add_proxy(request: web.Request) -> web.Response:
 
 
 async def handle_delete_proxy(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     pid = request.match_info["proxy_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1725,7 +1747,7 @@ async def handle_delete_proxy(request: web.Request) -> web.Response:
 
 
 async def handle_check_proxy(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     pid = request.match_info["proxy_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1737,19 +1759,19 @@ async def handle_check_proxy(request: web.Request) -> web.Response:
 
 
 async def handle_admin_telemetry(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "overview")
     tel = await collect_server_telemetry(cache=request.app.get("cache"))
     return web.json_response({"ok": True, **tel})
 
 
 async def handle_cleanup_temp(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     removed, freed_mb = await asyncio.to_thread(cleanup_temp_dir_detailed)
     return web.json_response({"ok": True, "removed": removed, "freed_mb": freed_mb})
 
 
 async def handle_run_canary_check(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     from bot.services.provider_health import run_synthetic_canary_check
 
     sf = request.app["session_factory"]
@@ -1770,9 +1792,11 @@ async def _read_backup_multipart(request: web.Request) -> tuple[bytes, str, str]
         if part is None:
             break
         if part.name == "file":
-            file_bytes = await part.read(decode=False)
-            if len(file_bytes) > 25 * 1024 * 1024:
-                raise ValueError("حداکثر حجم مجاز بکاپ ۲۵ مگابایت است.")
+            file_bytes = await read_part_limited(
+                part,
+                max_bytes=25 * 1024 * 1024,
+                err_msg="حداکثر حجم مجاز بکاپ ۲۵ مگابایت است.",
+            )
         elif part.name == "mode":
             mode = (await part.text()).strip().lower() or "merge"
         elif part.name == "password":
@@ -1783,7 +1807,7 @@ async def _read_backup_multipart(request: web.Request) -> tuple[bytes, str, str]
 
 
 async def handle_admin_backup_download(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     password = (request.query.get("password") or "").strip() or None
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1796,7 +1820,7 @@ async def handle_admin_backup_download(request: web.Request) -> web.Response:
 
 
 async def handle_admin_backup_preview(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     try:
         zip_bytes, _, password = await _read_backup_multipart(request)
         info = preview_encrypted_backup(zip_bytes, password=password or None)
@@ -1806,7 +1830,7 @@ async def handle_admin_backup_preview(request: web.Request) -> web.Response:
 
 
 async def handle_admin_backup_restore(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "superadmin_only")
     try:
         zip_bytes, mode, password = await _read_backup_multipart(request)
         sf = request.app["session_factory"]
@@ -1825,7 +1849,7 @@ async def handle_admin_backup_restore(request: web.Request) -> web.Response:
 
 
 async def handle_get_happy_hour(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         cfg = await get_happy_hour_config(session)
@@ -1833,7 +1857,7 @@ async def handle_get_happy_hour(request: web.Request) -> web.Response:
 
 
 async def handle_set_happy_hour(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "superadmin_only")
     body = await request.json()
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1857,7 +1881,7 @@ async def handle_set_happy_hour(request: web.Request) -> web.Response:
 
 
 async def handle_list_audit_logs(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         rows = (
@@ -1882,7 +1906,7 @@ async def handle_list_audit_logs(request: web.Request) -> web.Response:
 
 
 async def handle_proxy_speedtest(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         res = await run_server_speedtest(session)
@@ -1891,7 +1915,7 @@ async def handle_proxy_speedtest(request: web.Request) -> web.Response:
 
 
 async def handle_admin_queue_inspector(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin_access(request, "overview")
     sf = request.app["session_factory"]
     async with sf() as session:
         dl_repo = DownloadRepository(session)
@@ -1923,7 +1947,7 @@ async def handle_admin_queue_inspector(request: web.Request) -> web.Response:
 
 
 async def handle_admin_retry_job(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "superadmin_only")
     job_uid = request.match_info["job_uid"]
     sf = request.app["session_factory"]
     bot = request.app["bot"]
@@ -1949,7 +1973,7 @@ async def handle_admin_retry_job(request: web.Request) -> web.Response:
 
 
 async def handle_admin_cancel_job(request: web.Request) -> web.Response:
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "superadmin_only")
     job_uid = request.match_info["job_uid"]
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1975,7 +1999,7 @@ async def handle_get_access_policy(request: web.Request) -> web.Response:
         list_waitlist,
     )
 
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     sf = request.app["session_factory"]
     async with sf() as session:
         policy = await get_access_policy(session)
@@ -2000,7 +2024,7 @@ async def handle_get_access_policy(request: web.Request) -> web.Response:
 async def handle_update_access_policy(request: web.Request) -> web.Response:
     from bot.services.access_policy_service import update_access_policy
 
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "superadmin_only")
     body = await request.json()
     sf = request.app["session_factory"]
     bot = request.app["bot"]
@@ -2025,7 +2049,7 @@ async def handle_update_access_policy(request: web.Request) -> web.Response:
 async def handle_admin_create_invite(request: web.Request) -> web.Response:
     from bot.services.access_policy_service import create_invite_code
 
-    admin = require_admin(request)
+    admin = await require_admin_access(request, "superadmin_only")
     body = await request.json()
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -2042,7 +2066,7 @@ async def handle_admin_create_invite(request: web.Request) -> web.Response:
 async def handle_admin_decide_waitlist(request: web.Request) -> web.Response:
     from bot.services.access_policy_service import decide_waitlist
 
-    require_admin(request)
+    await require_admin_access(request, "superadmin_only")
     tg_id = int(request.match_info["tg_id"])
     body = await request.json()
     approved = bool(body.get("approved", True))
@@ -2190,9 +2214,7 @@ async def _read_multipart_image(
         if part is None:
             break
         if part.name in ("file", "image"):
-            img_bytes = await part.read(decode=False)
-            if len(img_bytes) > max_bytes:
-                raise ValueError(size_msg)
+            img_bytes = await read_part_limited(part, max_bytes=max_bytes, err_msg=size_msg)
     if not img_bytes:
         raise ValueError(empty_msg)
     return img_bytes

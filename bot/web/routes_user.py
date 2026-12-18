@@ -88,7 +88,12 @@ from bot.services.referral_service import (
 )
 from bot.services.team_service import add_team_member, list_team_members, remove_team_member
 from bot.services.watcher_service import create_watcher, delete_watcher, list_watchers
-from bot.web.auth import create_web_session_token, require_user, verify_web_otp_code
+from bot.web.auth import (
+    create_web_session_token,
+    read_part_limited,
+    require_user,
+    verify_web_otp_code,
+)
 
 
 def setup_user_routes(app: web.Application) -> None:
@@ -403,8 +408,11 @@ async def _ensure_provider_allowed(
     settings,
 ) -> tuple[int, str] | None:
     """Enforce provider enable switch and 18+ age-verification uniformly."""
+    from bot.services.app_settings_service import get_store_settings
+
     if provider.requires_age_verification:
-        if not settings.ADULT_ENABLED:
+        store = await get_store_settings(session)
+        if not store.adult_enabled:
             return 403, "این بخش غیرفعال است."
         if not user.is_age_verified:
             return 403, "ابتدا تایید سن ۱۸+ را در تنظیمات انجام دهید."
@@ -422,6 +430,7 @@ async def handle_analyze(request: web.Request) -> web.Response:
     if not url:
         return web.json_response({"ok": False, "error": "لینک وارد نشده است."}, status=400)
 
+    url = await expand_short_url(url)
     provider = get_registry().match_url(url)
     if provider is None:
         return web.json_response({"ok": False, "error": "این پلتفرم پشتیبانی نمی‌شود."}, status=400)
@@ -430,6 +439,7 @@ async def handle_analyze(request: web.Request) -> web.Response:
     sf = request.app["session_factory"]
     async with sf() as session:
         user = await UserRepository(session).get_or_create(tg_id)
+        store = await get_store_settings(session)
         prov_err = await _ensure_provider_allowed(session, provider, user, settings)
         if prov_err is not None:
             return web.json_response({"ok": False, "error": prov_err[1]}, status=prov_err[0])
@@ -437,8 +447,6 @@ async def handle_analyze(request: web.Request) -> web.Response:
         work_dir = settings.temp_dir_path / f"probe_{uuid.uuid4().hex[:8]}"
         work_dir.mkdir(parents=True, exist_ok=True)
         try:
-            url = await expand_short_url(url)
-            provider = get_registry().match_url(url) or provider
             ctx = DownloadContext(
                 work_dir=work_dir,
                 tg_api_id=settings.TG_API_ID,
@@ -457,7 +465,7 @@ async def handle_analyze(request: web.Request) -> web.Response:
         except Exception as exc:
             await session.commit()
             payload: dict = {"ok": False, "error": format_download_error(exc)}
-            if tg_id in settings.ADMIN_IDS:
+            if resolve_admin_role(tg_id, store) is not None:
                 payload["admin_error"] = str(exc)[:350]
             return web.json_response(payload, status=400)
         finally:
@@ -547,6 +555,8 @@ async def handle_download(request: web.Request) -> web.Response:
     use_logo_overlay = bool(body.get("use_logo_overlay", False))
     use_intro_outro = bool(body.get("use_intro_outro", False))
 
+    if url:
+        url = await expand_short_url(url)
     provider = get_registry().match_url(url)
     if provider is None:
         return web.json_response({"ok": False, "error": "لینک پشتیبانی نمی‌شود."}, status=400)
@@ -753,7 +763,11 @@ async def handle_music_search(request: web.Request) -> web.Response:
 async def handle_webcode_login(request: web.Request) -> web.Response:
     body = await request.json()
     code = str(body.get("code") or "").strip()
-    user_data = await verify_web_otp_code(request.app.get("cache"), code)
+    user_data = await verify_web_otp_code(
+        request.app.get("cache"),
+        code,
+        client_key=request.remote or "unknown",
+    )
     if not user_data:
         return web.json_response({"ok": False, "error": "کد ورود نامعتبر یا منقضی شده است."}, status=401)
     token = create_web_session_token(user_data)
@@ -830,11 +844,12 @@ async def handle_list_jobs(request: web.Request) -> web.Response:
     platform = request.query.get("platform") or None
     sf = request.app["session_factory"]
     async with sf() as session:
+        store = await get_store_settings(session)
+        page_limit = max(5, min(100, int(store.history_page_size or 40)))
         repo = DownloadRepository(session)
-        jobs = await repo.list_user_jobs(tg_id, limit=40, platform=platform)
+        jobs = await repo.list_user_jobs(tg_id, limit=page_limit, platform=platform)
         positions = await repo.get_queue_positions()
-    settings = get_settings()
-    caller_is_admin = tg_id in settings.ADMIN_IDS
+    caller_is_admin = resolve_admin_role(tg_id, store) is not None
     return web.json_response(
         {
             "ok": True,
@@ -1040,7 +1055,10 @@ async def handle_public_export(request: web.Request) -> web.Response:
         mtype = job.media_type
         fmt = job.target_format
 
-    payload = await _fetch_telegram_file_bytes(bot, file_id)
+    try:
+        payload = await _fetch_telegram_file_bytes(bot, file_id)
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": f"خطا در دریافت فایل: {exc}"}, status=502)
     ext = fmt if fmt and fmt != "original" else ("mp3" if mtype == "audio" else "mp4")
     return serve_bytes_with_range(
         request,
@@ -1196,17 +1214,7 @@ async def _read_multipart_upload(request: web.Request, max_bytes: int = 16 * 102
         if part.name == "kind":
             kind = (await part.text()).strip().lower()
         elif part.name == "file":
-            chunks: list[bytes] = []
-            total = 0
-            while True:
-                chunk = await part.read_chunk(size=65536)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > max_bytes:
-                    raise ValueError("حجم فایل زیاد است.")
-                chunks.append(chunk)
-            data_bytes = b"".join(chunks)
+            data_bytes = await read_part_limited(part, max_bytes=max_bytes)
     return kind, data_bytes
 
 
@@ -1227,7 +1235,7 @@ async def handle_upload_asset(request: web.Request) -> web.Response:
     dest_dir = Path("data") / "uploads" / str(tg_id)
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_file = dest_dir / f"{kind}{ext}"
-    dest_file.write_bytes(data_bytes)
+    await asyncio.to_thread(dest_file.write_bytes, data_bytes)
 
     sf = request.app["session_factory"]
     async with sf() as session:
@@ -1238,8 +1246,20 @@ async def handle_upload_asset(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "kind": kind, "path": str(dest_file)})
 
 
+async def _ensure_ai_tools_access(request: web.Request, tg_id: int) -> web.Response | None:
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ent = await resolve_entitlements(session, tg_id)
+    if not ent.allow_ai_tools:
+        return web.json_response({"ok": False, "error": "ابزارهای هوش مصنوعی در پلن فعلی شما فعال نیست."}, status=403)
+    return None
+
+
 async def handle_tool_ocr(request: web.Request) -> web.Response:
-    require_user(request)
+    tg_user = require_user(request)
+    denied = await _ensure_ai_tools_access(request, int(tg_user["id"]))
+    if denied is not None:
+        return denied
     try:
         _, data_bytes = await _read_multipart_upload(request, max_bytes=10 * 1024 * 1024)
     except ValueError as exc:
@@ -1250,7 +1270,7 @@ async def handle_tool_ocr(request: web.Request) -> web.Response:
     work_dir.mkdir(parents=True, exist_ok=True)
     try:
         img = work_dir / "in.jpg"
-        img.write_bytes(data_bytes)
+        await asyncio.to_thread(img.write_bytes, data_bytes)
         txt = await extract_text_ocr(img)
         return web.json_response({"ok": True, "text": txt})
     except Exception as exc:
@@ -1261,7 +1281,10 @@ async def handle_tool_ocr(request: web.Request) -> web.Response:
 
 
 async def handle_tool_removebg(request: web.Request) -> web.Response:
-    require_user(request)
+    tg_user = require_user(request)
+    denied = await _ensure_ai_tools_access(request, int(tg_user["id"]))
+    if denied is not None:
+        return denied
     try:
         _, data_bytes = await _read_multipart_upload(request, max_bytes=10 * 1024 * 1024)
     except ValueError as exc:
@@ -1273,9 +1296,10 @@ async def handle_tool_removebg(request: web.Request) -> web.Response:
     try:
         src = work_dir / "in.png"
         out = work_dir / "out.png"
-        src.write_bytes(data_bytes)
+        await asyncio.to_thread(src.write_bytes, data_bytes)
         await remove_image_background(src, out)
-        return web.Response(body=out.read_bytes(), content_type="image/png")
+        body_bytes = await asyncio.to_thread(out.read_bytes)
+        return web.Response(body=body_bytes, content_type="image/png")
     except Exception as exc:
         return web.json_response({"ok": False, "error": str(exc)}, status=400)
     finally:
@@ -1400,7 +1424,7 @@ async def handle_resend_job(request: web.Request) -> web.Response:
             tg_id,
             job.media_type,
             job.telegram_file_id,
-            caption=f"✨ <b>{job.title or 'Media'}</b>",
+            caption=f"✨ <b>{html.escape(job.title or 'Media')}</b>",
             title=job.title,
         )
     return web.json_response({"ok": True})
@@ -1479,7 +1503,7 @@ async def handle_create_topup(request: web.Request) -> web.Response:
         f"💳 <b>فیش جدید از مینی‌اپ #{topup.id}</b>\n"
         f"👤 کاربر: <code>{tg_id}</code>\n"
         f"💰 مبلغ: <b>{amount:,} تومان</b>\n"
-        f"🧾 پیگیری: <code>{tracking_code or '—'}</code>",
+        f"🧾 پیگیری: <code>{html.escape(str(tracking_code or '—'))}</code>",
     )
     return web.json_response({"ok": True, "topup_id": topup.id})
 
@@ -1768,15 +1792,16 @@ async def handle_create_paylink(request: web.Request) -> web.Response:
     tg_id = int(tg_user["id"])
     body = await request.json()
     plan_id = int(body.get("plan_id") or 0)
+    coupon_code = str(body.get("coupon_code") or "").strip() or None
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
-        res = await create_shared_payment_link(session, tg_id, plan_id)
+        res = await create_shared_payment_link(session, tg_id, plan_id, coupon_code=coupon_code)
         if not res.get("ok"):
             return web.json_response({"ok": False, "error": res.get("error")}, status=400)
         await session.commit()
-    me_bot = await bot.me()
-    share_url = f"https://t.me/{me_bot.username}?start=pay_{res['code']}"
+    bot_uname = await _resolve_bot_username(bot)
+    share_url = f"https://t.me/{bot_uname}?start=pay_{res['code']}" if bot_uname else ""
     return web.json_response({"ok": True, **res, "share_url": share_url})
 
 
@@ -1847,8 +1872,8 @@ async def handle_create_ticket(request: web.Request) -> web.Response:
             "ADMIN_TOPIC_SUPPORT",
             f"🎫 <b>تیکت پشتیبانی جدید #{tk.id}</b>\n"
             f"👤 کاربر: <code>{tg_id}</code>\n"
-            f"📌 موضوع: <b>{subject}</b>\n"
-            f"💬 پیام: {message[:500]}",
+            f"📌 موضوع: <b>{html.escape(subject)}</b>\n"
+            f"💬 پیام: {html.escape(message[:500])}",
         )
     return web.json_response({"ok": True, "ticket_id": tk.id})
 
@@ -1892,8 +1917,10 @@ async def handle_progress_sse(request: web.Request) -> web.StreamResponse:
     except Exception:
         pass
     finally:
-        await pubsub.unsubscribe(f"progress:{tg_id}")
-        await pubsub.close()
+        with contextlib.suppress(Exception):
+            await pubsub.unsubscribe(f"progress:{tg_id}")
+        with contextlib.suppress(Exception):
+            await pubsub.close()
     return resp
 
 
@@ -2138,24 +2165,31 @@ async def handle_cloud_sync_job(request: web.Request) -> web.Response:
 
 
 async def handle_studio_cover(request: web.Request) -> web.Response:
+    from bot.services.app_settings_service import get_store_settings
     from bot.services.creative_studio import render_cover_card
 
     require_user(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        store = await get_store_settings(session)
     reader = await request.multipart()
     img_bytes = b""
-    title = "MediaPulse"
+    title = store.app_name or "MediaPulse"
     subtitle = ""
     while True:
         part = await reader.next()
         if part is None:
             break
         if part.name == "file":
-            img_bytes = await part.read(decode=False)
+            try:
+                img_bytes = await read_part_limited(part, max_bytes=10 * 1024 * 1024)
+            except ValueError as exc:
+                return web.json_response({"ok": False, "error": str(exc)}, status=413)
         elif part.name == "title":
             title = (await part.text()).strip() or title
         elif part.name == "subtitle":
             subtitle = (await part.text()).strip()
-    if not img_bytes or len(img_bytes) > 10 * 1024 * 1024:
+    if not img_bytes:
         return web.json_response({"ok": False, "error": "تصویر معتبر (حداکثر ۱۰MB) ارسال کنید."}, status=400)
 
     work_dir = get_settings().temp_dir_path / f"cover_{uuid.uuid4().hex[:8]}"
@@ -2163,9 +2197,10 @@ async def handle_studio_cover(request: web.Request) -> web.Response:
     try:
         src = work_dir / "src.jpg"
         out = work_dir / "cover_card.jpg"
-        src.write_bytes(img_bytes)
+        await asyncio.to_thread(src.write_bytes, img_bytes)
         await asyncio.to_thread(render_cover_card, src, title, subtitle, out)
-        return web.Response(body=out.read_bytes(), content_type="image/jpeg")
+        out_bytes = await asyncio.to_thread(out.read_bytes)
+        return web.Response(body=out_bytes, content_type="image/jpeg")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -2218,17 +2253,23 @@ async def handle_studio_reel(request: web.Request) -> web.Response:
             if part is None:
                 break
             if part.name == "images":
-                data = await part.read(decode=False)
+                try:
+                    data = await read_part_limited(part, max_bytes=10 * 1024 * 1024)
+                except ValueError as exc:
+                    return web.json_response({"ok": False, "error": str(exc)}, status=413)
                 if data and idx < 15:
                     p = work_dir / f"img_{idx}.jpg"
-                    p.write_bytes(data)
+                    await asyncio.to_thread(p.write_bytes, data)
                     img_paths.append(p)
                     idx += 1
             elif part.name == "audio":
-                adata = await part.read(decode=False)
+                try:
+                    adata = await read_part_limited(part, max_bytes=20 * 1024 * 1024)
+                except ValueError as exc:
+                    return web.json_response({"ok": False, "error": str(exc)}, status=413)
                 if adata:
                     audio_path = work_dir / "bgm.mp3"
-                    audio_path.write_bytes(adata)
+                    await asyncio.to_thread(audio_path.write_bytes, adata)
         if not img_paths:
             return web.json_response({"ok": False, "error": "حداقل یک تصویر ارسال کنید."}, status=400)
         out_mp4 = await create_photo_slideshow_reel(img_paths, work_dir, audio_path=audio_path)
@@ -2243,7 +2284,8 @@ async def handle_studio_reel(request: web.Request) -> web.Response:
                 supports_streaming=True,
                 parse_mode="HTML",
             )
-        return web.Response(body=out_mp4.read_bytes(), content_type="video/mp4")
+        mp4_bytes = await asyncio.to_thread(out_mp4.read_bytes)
+        return web.Response(body=mp4_bytes, content_type="video/mp4")
     except Exception as exc:
         return web.json_response({"ok": False, "error": str(exc)}, status=400)
     finally:
@@ -2440,17 +2482,20 @@ async def handle_upsert_group(request: web.Request) -> web.Response:
         return web.json_response({"ok": False, "error": "شناسه عددی گروه نامعتبر است."}, status=400)
     sf = request.app["session_factory"]
     async with sf() as session:
-        g = await upsert_group_config(
-            session,
-            chat_id=int(raw_chat),
-            owner_telegram_id=int(tg_user["id"]),
-            allowed_platforms=body.get("allowed_platforms") or [],
-            max_file_mb=int(body.get("max_file_mb") or 100),
-            vip_only=bool(body.get("vip_only", False)),
-            admin_tag=str(body.get("admin_tag") or ""),
-            is_enabled=bool(body.get("is_enabled", True)),
-        )
-        await session.commit()
+        try:
+            g = await upsert_group_config(
+                session,
+                chat_id=int(raw_chat),
+                owner_telegram_id=int(tg_user["id"]),
+                allowed_platforms=body.get("allowed_platforms") or [],
+                max_file_mb=int(body.get("max_file_mb") or 100),
+                vip_only=bool(body.get("vip_only", False)),
+                admin_tag=str(body.get("admin_tag") or ""),
+                is_enabled=bool(body.get("is_enabled", True)),
+            )
+            await session.commit()
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=403)
     return web.json_response({"ok": True, "chat_id": g.chat_id})
 
 
@@ -2528,11 +2573,18 @@ async def handle_decide_moderation(request: web.Request) -> web.Response:
 async def handle_flush_digest(request: web.Request) -> web.Response:
     from bot.services.watcher_service import flush_watcher_digests_once
 
-    require_user(request)
+    tg_user = require_user(request)
+    raw_wid = request.match_info.get("watcher_id")
+    watcher_id = int(raw_wid) if raw_wid and raw_wid.isdigit() else None
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
-        sent = await flush_watcher_digests_once(session, bot)
+        sent = await flush_watcher_digests_once(
+            session,
+            bot,
+            watcher_id=watcher_id,
+            owner_telegram_id=int(tg_user["id"]),
+        )
         await session.commit()
     return web.json_response({"ok": True, "sent": sent})
 

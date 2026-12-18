@@ -28,6 +28,21 @@ router = Router(name="admin")
 _PENDING_RESTORE_ZIPS: dict[int, bytes] = {}
 
 
+async def _has_admin_scope(session: AsyncSession, user_id: int, scope: str | None = None) -> bool:
+    from bot.services.app_settings_service import (
+        get_store_settings,
+        has_admin_permission,
+        resolve_admin_role,
+    )
+
+    env_ids = get_settings().ADMIN_IDS
+    if user_id in env_ids:
+        return True
+    store = await get_store_settings(session)
+    role = resolve_admin_role(user_id, env_admin_ids=env_ids, delegated_roles=store.admin_roles)
+    return has_admin_permission(role, scope)
+
+
 def _is_admin(user_id: int) -> bool:
     return user_id in get_settings().ADMIN_IDS
 
@@ -41,7 +56,7 @@ def _resolve_admin_tma_url() -> str:
 
 @router.callback_query(F.data == "menu:admin")
 async def admin_menu(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
-    if not _is_admin(call.from_user.id):
+    if not await _has_admin_scope(session, call.from_user.id, None):
         await call.answer("⛔ دسترسی غیرمجاز", show_alert=True)
         return
 
@@ -82,7 +97,7 @@ async def admin_menu(call: CallbackQuery, bot: Bot, session: AsyncSession) -> No
 
 @router.callback_query(F.data.startswith("adm:topup:"))
 async def handle_topup_decision(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
-    if not _is_admin(call.from_user.id):
+    if not await _has_admin_scope(session, call.from_user.id, "topups"):
         await call.answer("⛔ دسترسی غیرمجاز", show_alert=True)
         return
 
@@ -124,7 +139,7 @@ async def handle_topup_decision(call: CallbackQuery, bot: Bot, session: AsyncSes
 
 @router.message(Command("backup"))
 async def cmd_admin_backup(message: Message, session: AsyncSession) -> None:
-    if not _is_admin(message.from_user.id):
+    if not await _has_admin_scope(session, message.from_user.id, "*"):
         return
     fname, payload = await build_encrypted_backup_bytes(session)
     await message.answer_document(
@@ -139,8 +154,8 @@ async def cmd_admin_backup(message: Message, session: AsyncSession) -> None:
 
 
 @router.message(F.chat.type == "private", F.document, F.caption.startswith("/restore"))
-async def cmd_admin_restore_zip(message: Message, bot: Bot) -> None:
-    if not _is_admin(message.from_user.id) or message.document is None:
+async def cmd_admin_restore_zip(message: Message, bot: Bot, session: AsyncSession) -> None:
+    if not await _has_admin_scope(session, message.from_user.id, "*") or message.document is None:
         return
     if (message.document.file_size or 0) > 25 * 1024 * 1024:
         await message.reply("⚠️ حداکثر حجم فایل بکاپ ۲۵ مگابایت است.")
@@ -177,7 +192,7 @@ async def cmd_admin_restore_zip(message: Message, bot: Bot) -> None:
 
 @router.callback_query(F.data.startswith("adm:restore:"))
 async def cb_admin_restore(call: CallbackQuery, session: AsyncSession) -> None:
-    if not _is_admin(call.from_user.id):
+    if not await _has_admin_scope(session, call.from_user.id, "*"):
         await call.answer("⛔ دسترسی غیرمجاز", show_alert=True)
         return
     mode = call.data.split(":", 2)[2]

@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Image as ImageIcon, Megaphone, Plus, Send, Upload } from "lucide-preact";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
@@ -27,6 +27,14 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setSegment("all");
+      setPhotoUrl("");
+      setText("");
+    }
+  }, [open]);
 
   const activeSeg = SEGMENTS.find((s) => s.id === segment) || SEGMENTS[0];
 
@@ -151,7 +159,12 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
               type="file"
               accept="image/*"
               class="hidden"
-              onChange={(e) => handleFileUpload((e.target as HTMLInputElement).files?.[0])}
+              onChange={(e) => {
+                const input = e.target as HTMLInputElement;
+                const f = input.files?.[0];
+                input.value = "";
+                handleFileUpload(f);
+              }}
             />
             <input
               type="text"

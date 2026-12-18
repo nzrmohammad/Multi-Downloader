@@ -44,10 +44,14 @@ interface Props {
 const TOPUP_KINDS = new Set(["topup", "crypto", "stars", "wheel", "referral", "gift_received"]);
 const TRANSFER_KINDS = new Set(["transfer_in", "transfer_out", "gift_sent", "gift_drop"]);
 
-export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "indigo", onReloadMe, onNotify }: Props) {
+export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onReloadMe, onNotify }: Props) {
   const t = createT(lang);
   const [topupOpen, setTopupOpen] = useState(false);
-  const [topupPreset, setTopupPreset] = useState<number>(100_000);
+  const [topupPreset, setTopupPreset] = useState<number>(me.wallet.min_topup || 100_000);
+  const resolvedCardColor = (walletCardColor ||
+    (me.wallet.card_blubank_color as WalletCardColorId) ||
+    "indigo") as WalletCardColorId;
+  const resolvedCard3d = walletCard3d && me.wallet.card_graphical_view_enabled !== false;
   const [giftOpen, setGiftOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
 
@@ -114,11 +118,11 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
       <HappyHourBanner entitlements={me.entitlements} lang={lang} />
 
       {/* 3D Flipping Metallic Wallet Card (or classic fallback if disabled in Settings) */}
-      {walletCard3d ? (
+      {resolvedCard3d ? (
         <WalletCard3d
           me={me}
           lang={lang}
-          cardColor={walletCardColor}
+          cardColor={resolvedCardColor}
           hideBalance={hideBalance}
           onTogglePrivacy={togglePrivacy}
           onNotify={onNotify}
@@ -184,7 +188,9 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor = "i
           type="button"
           onClick={() => {
             hapticImpact("light");
-            setTopupPreset(100_000);
+            const minT = me.wallet.min_topup || 10_000;
+            const maxT = me.wallet.max_topup || 50_000_000;
+            setTopupPreset(Math.max(minT, Math.min(maxT, 100_000)));
             setTopupOpen(true);
           }}
           class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"

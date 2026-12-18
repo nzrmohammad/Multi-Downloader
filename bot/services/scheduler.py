@@ -64,28 +64,31 @@ async def run_expiry_and_autorenew_once(session: AsyncSession, bot: Bot | None =
         if sub.auto_renew and plan.is_active:
             wallet = await wallet_repo.get_wallet(sub.user_telegram_id)
             if wallet.balance >= plan.price_toman:
-                if plan.price_toman > 0:
-                    await wallet_repo.adjust_balance(
-                        sub.user_telegram_id,
-                        -plan.price_toman,
-                        kind="auto_renew",
-                        reference=f"plan:{plan.slug}",
-                        note=f"تمدید خودکار {plan.name_fa}",
-                    )
-                sub.expires_at = now + timedelta(days=plan.duration_days)
-                sub.reminded_before_expiry = False
-                await sub_repo.create_order(sub.user_telegram_id, plan, plan.price_toman)
-                stats["renewed"] += 1
-                if bot is not None:
-                    try:
-                        await bot.send_message(
+                try:
+                    if plan.price_toman > 0:
+                        await wallet_repo.adjust_balance(
                             sub.user_telegram_id,
-                            f"🔄 <b>اشتراک {plan.name_fa} به‌صورت خودکار تمدید شد!</b>",
-                            parse_mode="HTML",
+                            -plan.price_toman,
+                            kind="auto_renew",
+                            reference=f"plan:{plan.slug}",
+                            note=f"تمدید خودکار {plan.name_fa}",
                         )
-                    except Exception:
-                        pass
-                continue
+                    sub.expires_at = now + timedelta(days=plan.duration_days)
+                    sub.reminded_before_expiry = False
+                    await sub_repo.create_order(sub.user_telegram_id, plan, plan.price_toman)
+                    stats["renewed"] += 1
+                    if bot is not None:
+                        try:
+                            await bot.send_message(
+                                sub.user_telegram_id,
+                                f"🔄 <b>اشتراک {plan.name_fa} به‌صورت خودکار تمدید شد!</b>",
+                                parse_mode="HTML",
+                            )
+                        except Exception:
+                            pass
+                    continue
+                except ValueError:
+                    pass
 
         sub.status = "expired"
         stats["expired"] += 1

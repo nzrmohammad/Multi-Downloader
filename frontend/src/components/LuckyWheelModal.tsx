@@ -72,6 +72,9 @@ export function LuckyWheelModal({
   const startYRef = useRef<number | null>(null);
   const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const spinTimerRef = useRef<number | null>(null);
+  const tickTimersRef = useRef<number[]>([]);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const prizes = wheelStatus?.prizes?.length ? wheelStatus.prizes : DEFAULT_PRIZES;
   const canSpin = Boolean(wheelStatus?.can_spin) && !wonResult && cooldownSec <= 0;
@@ -100,20 +103,38 @@ export function LuckyWheelModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape" && !spinning) onClose();
+      if (ev.key === "Escape" && !spinning) onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     const releaseScroll = acquireBodyScrollLock();
     const unbindBack = bindTelegramBackButton(() => {
-      if (!spinning) onClose();
+      if (!spinning) onCloseRef.current();
     });
     return () => {
       window.removeEventListener("keydown", onKey);
       releaseScroll();
       unbindBack();
-      if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
     };
-  }, [open, spinning, onClose]);
+  }, [open, spinning]);
+
+  useEffect(() => {
+    if (!open) {
+      if (spinTimerRef.current) {
+        window.clearTimeout(spinTimerRef.current);
+        spinTimerRef.current = null;
+      }
+      tickTimersRef.current.forEach((id) => window.clearTimeout(id));
+      tickTimersRef.current = [];
+    }
+    return () => {
+      if (spinTimerRef.current) {
+        window.clearTimeout(spinTimerRef.current);
+        spinTimerRef.current = null;
+      }
+      tickTimersRef.current.forEach((id) => window.clearTimeout(id));
+      tickTimersRef.current = [];
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -181,9 +202,10 @@ export function LuckyWheelModal({
       const nextRot = rotation + 5 * 360 + diff;
       setRotation(nextRot);
 
-      [120, 260, 440, 680, 1000, 1420, 1950, 2580, 3250].forEach((delay) => {
-        window.setTimeout(() => hapticImpact("light"), delay);
-      });
+      tickTimersRef.current.forEach((id) => window.clearTimeout(id));
+      tickTimersRef.current = [120, 260, 440, 680, 1000, 1420, 1950, 2580, 3250].map((delay) =>
+        window.setTimeout(() => hapticImpact("light"), delay),
+      );
 
       spinTimerRef.current = window.setTimeout(() => {
         const formattedLabel = fixPlusLtr(res.label);

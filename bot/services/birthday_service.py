@@ -183,7 +183,9 @@ async def _already_claimed_this_year(session: AsyncSession, telegram_id: int, ja
 
 
 async def get_user_birthday_summary(session: AsyncSession, user: User) -> dict[str, Any]:
-    tz_name = get_settings().TIMEZONE
+    from bot.services.app_settings_service import get_store_settings
+
+    tz_name = (await get_store_settings(session)).timezone or get_settings().TIMEZONE
     cfg = await get_birthday_reward_config(session)
     bdate = user.birth_date_jalali
     days_left = days_until_jalali_birthday(bdate, tz_name)
@@ -210,10 +212,22 @@ async def claim_birthday_gift(
     bot: Bot | None = None,
 ) -> dict[str, Any]:
     """Idempotently grant annual birthday gifts (extra downloads, personal coupon, wallet gift)."""
-    tz_name = get_settings().TIMEZONE
+    from bot.db.models import Order
+    from bot.services.app_settings_service import get_store_settings
+
+    tz_name = (await get_store_settings(session)).timezone or get_settings().TIMEZONE
     cfg = await get_birthday_reward_config(session)
     if not cfg.get("enabled", True):
         return {"ok": False, "error": "سیستم هدیه تولد در حال حاضر غیرفعال است."}
+
+    if cfg.get("require_paid_order"):
+        paid_order = (
+            await session.execute(
+                select(Order.id).where(Order.user_telegram_id == user.telegram_id).limit(1)
+            )
+        ).first()
+        if paid_order is None:
+            return {"ok": False, "error": "دریافت هدیه تولد نیازمند داشتن حداقل یک خرید موفق است."}
 
     days_left = days_until_jalali_birthday(user.birth_date_jalali, tz_name)
     if days_left != 0:
@@ -311,10 +325,13 @@ async def claim_birthday_gift(
 
 async def run_birthday_sweep_once(session: AsyncSession, bot: Bot | None = None) -> int:
     """Grant annual birthday gifts to all eligible non-banned users whose Jalali birthday is today."""
+    from bot.services.app_settings_service import get_store_settings
+
     cfg = await get_birthday_reward_config(session)
     if not cfg.get("enabled", True):
         return 0
-    today_j = _jalali_today(get_settings().TIMEZONE)
+    tz_name = (await get_store_settings(session)).timezone or get_settings().TIMEZONE
+    today_j = _jalali_today(tz_name)
     m_str = f"{today_j.month:02d}"
     d_str = f"{today_j.day:02d}"
 

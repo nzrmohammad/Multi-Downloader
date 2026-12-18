@@ -10,7 +10,6 @@ from urllib.parse import urlparse
 
 import httpx
 
-from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -27,6 +26,7 @@ from bot.downloaders.providers.direct_file import (
     sanitize_filename,
     stream_url_to_file,
 )
+from bot.services.app_settings_service import get_cached_store_settings
 
 _ARXIV_RE = re.compile(r"arxiv\.org/(?:abs|pdf)/([0-9]+\.[0-9]+(?:v\d+)?)", re.IGNORECASE)
 _DOC_EXT_RE = re.compile(r"\.(pdf|epub|docx|pptx|doc|xlsx|txt)(\?.*)?$", re.IGNORECASE)
@@ -80,7 +80,7 @@ class DocumentsDownloader(BaseDownloader):
 
         await progress(20, "downloading")
         dest = ctx.work_dir / filename
-        cap_mb = req.max_file_mb if (req.max_file_mb and req.max_file_mb > 0 and not req.auto_split) else max(50, get_settings().FREE_MAX_FILE_MB) * 10
+        cap_mb = req.max_file_mb if (req.max_file_mb and req.max_file_mb > 0 and not req.auto_split) else max(50, get_cached_store_settings().free_max_file_mb) * 10
         max_bytes = cap_mb * 1024 * 1024
         async with build_safe_http_client(
             timeout=httpx.Timeout(45.0, connect=10.0),

@@ -89,7 +89,7 @@ def render_wrapped_stats_card(
 
     earned_count = sum(1 for b in (stats.get("badges") or []) if b.get("earned"))
     draw.text((110, 820), f"Unlocked Badges: {earned_count} / {len(stats.get('badges') or [])}", font=f_sub, fill=(251, 191, 36))
-    draw.text((110, 910), "Generated automatically by MediaPulse", font=f_label, fill=(100, 116, 139))
+    draw.text((110, 910), f"Generated automatically by {app_name or 'MediaPulse'}", font=f_label, fill=(100, 116, 139))
 
     img.save(str(out_path), format="PNG")
     return out_path

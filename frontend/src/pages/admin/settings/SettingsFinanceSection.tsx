@@ -79,6 +79,7 @@ export function SettingsFinanceSection({
   const [ratesModalOpen, setRatesModalOpen] = useState(false);
   const [ratesBusy, setRatesBusy] = useState(false);
   const [liveRates, setLiveRates] = useState<CryptoLiveRatesPayload | null>(null);
+  const [ratesError, setRatesError] = useState<string | null>(null);
 
   const webhookUrl =
     typeof window !== "undefined" ? `${window.location.origin}/api/webhooks/bank-sms` : "/api/webhooks/bank-sms";
@@ -97,12 +98,16 @@ export function SettingsFinanceSection({
 
   async function openOnlineRates() {
     setRatesModalOpen(true);
+    setLiveRates(null);
+    setRatesError(null);
     setRatesBusy(true);
     try {
       const res = await api.get<CryptoLiveRatesPayload>("/api/admin/settings/crypto-rates?force=1");
       setLiveRates(res);
     } catch (err) {
-      onNotify((err as Error).message, true);
+      const msg = (err as Error).message;
+      setRatesError(msg);
+      onNotify(msg, true);
     } finally {
       setRatesBusy(false);
     }
@@ -128,8 +133,6 @@ export function SettingsFinanceSection({
         <AccordionGroup
           title="کارت بانکی و قوانین شارژ"
           subtitle="شماره کارت، نام و سقف شارژ"
-          badge={settings.card_enabled ? "فعال" : "غیرفعال"}
-          badgeTone={settings.card_enabled ? "success" : "muted"}
           color="green"
           icon={CreditCard}
           open={openBox === "card"}
@@ -430,8 +433,6 @@ export function SettingsFinanceSection({
         <AccordionGroup
           title="قیمت ارزهای دیجیتال و کیف پول کریپتو"
           subtitle="قیمت تتر، قیمت تون، ترون، استارز و استعلام آنلاین"
-          badge={settings.crypto_enabled || settings.stars_enabled ? "فعال" : "غیرفعال"}
-          badgeTone={settings.crypto_enabled || settings.stars_enabled ? "accent" : "muted"}
           color="cyan"
           icon={Coins}
           open={openBox === "crypto"}
@@ -577,11 +578,16 @@ export function SettingsFinanceSection({
                   max={50}
                   dir="ltr"
                   value={settings.crypto_auto_rate_max_delta_pct}
-                  onInput={(e) =>
-                    onPatch({
-                      crypto_auto_rate_max_delta_pct: Number((e.target as HTMLInputElement).value) || 15,
-                    })
-                  }
+                  onInput={(e) => {
+                    const val = (e.target as HTMLInputElement).value;
+                    if (val === "") return;
+                    const n = Number(val);
+                    if (!Number.isNaN(n)) onPatch({ crypto_auto_rate_max_delta_pct: n });
+                  }}
+                  onBlur={(e) => {
+                    const n = Math.min(50, Math.max(3, Number((e.target as HTMLInputElement).value) || 15));
+                    onPatch({ crypto_auto_rate_max_delta_pct: n });
+                  }}
                   class="input-base font-mono text-start"
                 />
               </div>
@@ -710,7 +716,7 @@ export function SettingsFinanceSection({
             </>
           ) : (
             <div class="inset-box p-4 rounded-2xl text-center text-status-danger">
-              {liveRates?.error || "خطا در استعلام نرخ لحظه‌ای"}
+              {ratesError || liveRates?.error || "خطا در استعلام نرخ لحظه‌ای"}
             </div>
           )}
         </div>

@@ -412,15 +412,19 @@ html.scale-lg {
 }
 
 html.admin-mode {
-  font-size: 14.25px;
+  font-size: 13px;
 }
 
 html.admin-mode.scale-sm {
-  font-size: 13.25px;
+  font-size: 12px;
 }
 
 html.admin-mode.scale-lg {
-  font-size: 15.25px;
+  font-size: 14px;
+}
+
+html.admin-mode .font-normal {
+  font-weight: 400;
 }
 
 html.admin-mode .input-base {

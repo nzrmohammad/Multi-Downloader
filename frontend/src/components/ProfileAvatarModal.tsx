@@ -73,7 +73,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             onClose();
           }}
           aria-label="Close"
-          class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full badge-muted flex items-center justify-center z-10"
+          class="absolute top-3.5 end-3.5 w-8 h-8 rounded-full badge-muted flex items-center justify-center z-10"
         >
           <X size={15} />
         </button>
@@ -93,7 +93,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
               )}
             </div>
             {me.user.phone_verified && (
-              <span class="avatar-check-pulse absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center shadow-lg">
+              <span class="avatar-check-pulse absolute bottom-1.5 end-1.5 w-7 h-7 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center shadow-lg">
                 <Check size={14} strokeWidth={3} />
               </span>
             )}

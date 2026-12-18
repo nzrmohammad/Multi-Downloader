@@ -1,15 +1,17 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { BookOpen, Check, Coins, Gift, Save, Settings } from "lucide-preact";
 import { SearchPillInput } from "../../components/SearchPillInput";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type {
+  AccessInviteItem,
   AdminAuditLogItem,
   AdminStoreSettings,
   HappyHourConfig,
   ProviderItem,
   SponsorItem,
   SystemAccessPolicy,
+  WaitlistEntry,
 } from "../../types";
 import { SettingsAppsSection, type AppsBoxId } from "./settings/SettingsAppsSection";
 import { SettingsFinanceSection, type FinanceBoxId } from "./settings/SettingsFinanceSection";
@@ -31,6 +33,8 @@ interface Props {
   auditLogs: AdminAuditLogItem[];
   accessPolicy: SystemAccessPolicy;
   setAccessPolicy: (p: SystemAccessPolicy) => void;
+  waitlist: WaitlistEntry[];
+  adminInvites: AccessInviteItem[];
   happyHour: HappyHourConfig;
   setHappyHour: (h: HappyHourConfig) => void;
   onReload: () => Promise<void>;
@@ -43,6 +47,8 @@ export function AdminSettingsTab({
   auditLogs,
   accessPolicy,
   setAccessPolicy,
+  waitlist,
+  adminInvites,
   happyHour,
   setHappyHour,
   onReload,
@@ -55,6 +61,8 @@ export function AdminSettingsTab({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
 
   const [openGeneralBox, setOpenGeneralBox] = useState<GeneralBoxId | null>(null);
   const [openFinanceBox, setOpenFinanceBox] = useState<FinanceBoxId | null>(null);
@@ -62,7 +70,9 @@ export function AdminSettingsTab({
   const [openAppsBox, setOpenAppsBox] = useState<AppsBoxId | null>(null);
 
   useEffect(() => {
-    setDraftPolicy(accessPolicy);
+    if (!dirtyRef.current) {
+      setDraftPolicy(accessPolicy);
+    }
   }, [accessPolicy]);
 
   async function loadSettings() {
@@ -87,6 +97,15 @@ export function AdminSettingsTab({
     setDirty(true);
   }
 
+  function syncSettingsField(patch: Partial<AdminStoreSettings>) {
+    setStoreSettings((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+
+  function patchHappyHour(next: HappyHourConfig) {
+    setHappyHour(next);
+    setDirty(true);
+  }
+
   function patchPolicy(patch: Partial<SystemAccessPolicy>) {
     setDraftPolicy((prev) => ({ ...prev, ...patch }));
     setDirty(true);
@@ -103,10 +122,12 @@ export function AdminSettingsTab({
           storeSettings,
         ),
         api.post<{ ok: boolean; policy: SystemAccessPolicy }>("/api/admin/access-policy", draftPolicy),
+        api.post("/api/admin/happy-hour", happyHour),
       ]);
       setStoreSettings(settingsRes.settings);
       setAccessPolicy(policyRes.policy);
       setDirty(false);
+      dirtyRef.current = false;
       hapticNotify("success");
       if (settingsRes.warnings && settingsRes.warnings.length > 0) {
         onNotify(`⚠️ ذخیره شد (${settingsRes.warnings[0]})`);
@@ -139,7 +160,7 @@ export function AdminSettingsTab({
   if (!storeSettings) return null;
 
   return (
-    <div class="space-y-3 pb-4">
+    <div class={`space-y-3 ${dirty ? "pb-20" : "pb-4"}`}>
       {/* Header + Dirty Indicator */}
       <div class="flex items-center justify-between gap-2 px-1">
         <div class="flex items-center gap-2">
@@ -190,8 +211,11 @@ export function AdminSettingsTab({
         <SettingsGeneralSection
           settings={storeSettings}
           onPatch={patchSettings}
+          onSyncField={syncSettingsField}
           accessPolicy={draftPolicy}
           onPatchAccessPolicy={patchPolicy}
+          waitlist={waitlist}
+          adminInvites={adminInvites}
           providers={providers}
           sponsors={sponsors}
           auditLogs={auditLogs}
@@ -219,7 +243,7 @@ export function AdminSettingsTab({
           settings={storeSettings}
           onPatch={patchSettings}
           happyHour={happyHour}
-          setHappyHour={setHappyHour}
+          setHappyHour={patchHappyHour}
           onReload={onReload}
           onNotify={onNotify}
           openBox={openSalesBox}

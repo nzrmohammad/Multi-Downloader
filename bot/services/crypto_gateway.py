@@ -38,7 +38,9 @@ def _coins_from_settings(cfg) -> list[dict]:
 
 
 def get_enabled_crypto_coins() -> list[dict]:
-    return _coins_from_settings(get_settings())
+    from bot.services.app_settings_service import get_cached_store_settings
+
+    return _coins_from_settings(get_cached_store_settings())
 
 
 async def get_enabled_crypto_coins_async(session: AsyncSession) -> list[dict]:

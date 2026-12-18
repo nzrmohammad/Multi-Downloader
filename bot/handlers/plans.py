@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.common.formatting import fmt_toman, format_datetime
 from bot.common.helpers import SEPARATOR
-from bot.config import get_settings
 from bot.db.repositories.subscription_repo import SubscriptionRepository
 from bot.db.repositories.user_repo import UserRepository
 from bot.db.repositories.wallet_repo import WalletRepository
@@ -57,7 +56,11 @@ async def show_plans(call: CallbackQuery, bot: Bot, session: AsyncSession) -> No
 
 @router.callback_query(F.data.startswith("plan:buy:"))
 async def buy_plan(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
-    plan_id = int(call.data.split(":")[2])
+    try:
+        plan_id = int(call.data.split(":")[2])
+    except (IndexError, ValueError):
+        await call.answer("شناسه پلن نامعتبر است.", show_alert=True)
+        return
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
     res = await purchase_subscription(session, user.telegram_id, plan_id)
@@ -90,15 +93,19 @@ async def buy_plan(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None
 
 @router.callback_query(F.data == "menu:profile")
 async def show_profile(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
-    settings = get_settings()
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
     ent = await resolve_entitlements(session, user.telegram_id)
     wallet = await WalletRepository(session).get_wallet(user.telegram_id)
 
+    from bot.common.helpers import resolve_bot_username
+
     rem = "نامحدود" if ent.remaining_today is None else f"{ent.remaining_today} / {ent.daily_quota}"
-    bot_username = ((await bot.me()).username or "").lstrip("@") or "YourBot"
-    ref_link = f"https://t.me/{bot_username}?start=ref_{user.telegram_id}"
+    bot_username = (await resolve_bot_username(bot)).lstrip("@")
+    ref_link = f"https://t.me/{bot_username}?start=ref_{user.telegram_id}" if bot_username else ""
     text = (
         f"👤 <b>حساب کاربری شما</b>\n{SEPARATOR}\n"
         f"🆔 آیدی: <code>{user.telegram_id}</code>\n"
@@ -107,13 +114,13 @@ async def show_profile(call: CallbackQuery, bot: Bot, session: AsyncSession) -> 
         f"📊 سهمیه باقی‌مانده امروز: <b>{rem}</b>\n"
         f"🎬 سقف کیفیت: <code>{ent.max_quality}</code> · سقف حجم: <b>{ent.max_file_mb} MB</b>\n"
         f"👛 موجودی کیف پول: <b>{fmt_toman(wallet.balance)} تومان</b>\n\n"
-        f"🤝 <b>لینک دعوت دوستان ({settings.REFERRAL_COMMISSION_PERCENT}٪ پورسانت کیف پول):</b>\n<code>{ref_link}</code>"
+        f"🤝 <b>لینک دعوت دوستان ({store.referral_commission_percent}٪ پورسانت کیف پول):</b>\n<code>{ref_link}</code>"
     )
     if ent.expires_at:
         from datetime import datetime
 
         dt = datetime.fromisoformat(ent.expires_at)
-        text += f"\n⏳ انقضای اشتراک: <b>{format_datetime(dt, user.language, settings.TIMEZONE)}</b>"
+        text += f"\n⏳ انقضای اشتراک: <b>{format_datetime(dt, user.language, store.timezone)}</b>"
 
     kb = InlineKeyboardBuilder()
     kb.button(text="💎 ارتقا / تمدید اشتراک", callback_data="menu:plans")

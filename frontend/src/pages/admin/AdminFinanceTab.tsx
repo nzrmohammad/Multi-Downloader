@@ -32,6 +32,7 @@ import {
   CreateRaffleModal,
   type RaffleItem,
 } from "../../components/admin/AdminFinanceModals";
+import { ConfirmActionModal } from "../../components/ConfirmActionModal";
 import { IosTile } from "../../components/IosTile";
 import { api } from "../../lib/api";
 import { deliverAdminCsv } from "../../lib/download";
@@ -42,6 +43,7 @@ import type { AdminOverview, SupportTicketItem } from "../../types";
 
 interface Props {
   lang: Lang;
+  adminRole?: "superadmin" | "finance" | "support" | null;
   data: AdminOverview;
   tickets: SupportTicketItem[];
   onReload: () => Promise<void>;
@@ -69,15 +71,18 @@ interface TxVerifyResult {
   onchain_error: string | null;
 }
 
-export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Props) {
+export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNotify }: Props) {
   const t = createT(lang);
+  const isSupportOnly = adminRole === "support";
+  const canCampaigns = !adminRole || adminRole === "superadmin";
+  const canTickets = !adminRole || adminRole === "superadmin" || adminRole === "support";
   const [subtab, setSubtab] = useState<FinanceSubtab>("topups");
 
   // Topups & CSV state
   const [csvKind, setCsvKind] = useState("all");
   const [csvDays, setCsvDays] = useState("30");
   const [csvBusy, setCsvBusy] = useState(false);
-  const [ticketsOpen, setTicketsOpen] = useState(false);
+  const [ticketsOpen, setTicketsOpen] = useState(isSupportOnly);
   const [replyMap, setReplyMap] = useState<Record<number, string>>({});
 
   // Campaigns & Raffles state
@@ -93,6 +98,12 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
   const [txidInput, setTxidInput] = useState("");
   const [txBusy, setTxBusy] = useState(false);
   const [txResult, setTxResult] = useState<TxVerifyResult | null>(null);
+  const [actionBusyKey, setActionBusyKey] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    kind: "delete_campaign" | "delete_raffle" | "draw_raffle";
+    id: string;
+    label: string;
+  } | null>(null);
 
   const activeNetworkMeta = BLOCKCHAIN_NETWORKS.find((n) => n.id === txNetwork) || BLOCKCHAIN_NETWORKS[0];
   const openTicketsCount = tickets.filter((tk) => tk.status !== "answered").length;
@@ -105,8 +116,8 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
       ]);
       setCampaigns(cRes.campaigns || []);
       setRaffles(rRes.raffles || []);
-    } catch {
-      /* ignore transient fetch failure */
+    } catch (err) {
+      onNotify((err as Error).message, true);
     }
   }
 
@@ -117,6 +128,8 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
   }, [subtab]);
 
   async function decideTopup(id: number, approved: boolean) {
+    if (actionBusyKey) return;
+    setActionBusyKey(`topup_${id}`);
     hapticImpact("medium");
     try {
       await api.post(`/api/admin/topups/${id}/decide`, { approved });
@@ -125,12 +138,15 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
       await onReload();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setActionBusyKey(null);
     }
   }
 
   async function replyTicket(ticketId: number) {
     const reply = (replyMap[ticketId] || "").trim();
-    if (!reply) return;
+    if (!reply || actionBusyKey) return;
+    setActionBusyKey(`ticket_${ticketId}`);
     try {
       await api.post(`/api/admin/tickets/${ticketId}/reply`, { reply });
       setReplyMap((prev) => ({ ...prev, [ticketId]: "" }));
@@ -139,6 +155,8 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
       await onReload();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setActionBusyKey(null);
     }
   }
 
@@ -165,16 +183,29 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
     setTimeout(() => setCopiedId(null), 1400);
   }
 
-  async function drawRaffle(id: string) {
+  async function runConfirmAction() {
+    if (!confirmAction || actionBusyKey) return;
+    setActionBusyKey(`confirm_${confirmAction.kind}_${confirmAction.id}`);
     hapticImpact("medium");
     try {
-      await api.post(`/api/admin/finance/raffles/${id}/draw`);
+      if (confirmAction.kind === "draw_raffle") {
+        await api.post(`/api/admin/finance/raffles/${confirmAction.id}/draw`);
+        onNotify("🎉 برندگان قرعه‌کشی انتخاب و جایزه واریز شد!");
+      } else if (confirmAction.kind === "delete_campaign") {
+        await api.del(`/api/admin/finance/campaigns/${confirmAction.id}`);
+        onNotify("🗑 کمپین حذف شد.");
+      } else {
+        await api.del(`/api/admin/finance/raffles/${confirmAction.id}`);
+        onNotify("🗑 قرعه‌کشی حذف شد.");
+      }
       hapticNotify("success");
-      onNotify("🎉 برندگان قرعه‌کشی انتخاب و جایزه واریز شد!");
+      setConfirmAction(null);
       await loadCampaignData();
     } catch (err) {
       hapticNotify("error");
       onNotify((err as Error).message, true);
+    } finally {
+      setActionBusyKey(null);
     }
   }
 
@@ -212,54 +243,60 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
   return (
     <div class="space-y-3">
       {/* Top 3-Tab Switcher (Matching Remna Hub Screenshot 2, 3, 5) */}
-      <div class="ios-segment-track">
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setSubtab("topups");
-          }}
-          class={`ios-segment-btn flex items-center justify-center gap-1 ${
-            subtab === "topups" ? "ios-segment-active" : ""
-          }`}
-        >
-          <Receipt size={12} class="text-status-success" />
-          <span>فیش‌های واریزی</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setSubtab("campaigns");
-          }}
-          class={`ios-segment-btn flex items-center justify-center gap-1 ${
-            subtab === "campaigns" ? "ios-segment-active" : ""
-          }`}
-        >
-          <Sparkles size={12} class="text-[var(--accent)]" />
-          <span>کمپین‌ها</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setSubtab("txid");
-          }}
-          class={`ios-segment-btn flex items-center justify-center gap-1 ${
-            subtab === "txid" ? "ios-segment-active" : ""
-          }`}
-        >
-          <Search size={12} />
-          <span>استعلام TxID</span>
-        </button>
-      </div>
+      {!isSupportOnly && (
+        <div class="ios-segment-track">
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setSubtab("topups");
+            }}
+            class={`ios-segment-btn flex items-center justify-center gap-1 ${
+              subtab === "topups" ? "ios-segment-active" : ""
+            }`}
+          >
+            <Receipt size={12} class="text-status-success" />
+            <span>فیش‌های واریزی</span>
+          </button>
+          {canCampaigns && (
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setSubtab("campaigns");
+              }}
+              class={`ios-segment-btn flex items-center justify-center gap-1 ${
+                subtab === "campaigns" ? "ios-segment-active" : ""
+              }`}
+            >
+              <Sparkles size={12} class="text-[var(--accent)]" />
+              <span>کمپین‌ها</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setSubtab("txid");
+            }}
+            class={`ios-segment-btn flex items-center justify-center gap-1 ${
+              subtab === "txid" ? "ios-segment-active" : ""
+            }`}
+          >
+            <Search size={12} />
+            <span>استعلام TxID</span>
+          </button>
+        </div>
+      )}
 
       {/* ================================================================ */}
       {/* SUBTAB 1: Pending Topups + CSV Accounting Export + Tickets       */}
       {/* ================================================================ */}
-      {subtab === "topups" && (
+      {(subtab === "topups" || isSupportOnly) && (
         <div class="space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
+          {!isSupportOnly && (
+            <>
+              <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <IosTile color="green" icon={Receipt} size={14} compact />
               <span class="font-extrabold text-xs">فیش‌های واریزی در انتظار بررسی</span>
@@ -302,6 +339,7 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
                   <div class="flex gap-1.5 shrink-0">
                     <button
                       type="button"
+                      disabled={actionBusyKey === `topup_${item.id}`}
                       onClick={() => decideTopup(item.id, true)}
                       aria-label="Approve"
                       class="w-8 h-8 rounded-full badge-success flex items-center justify-center"
@@ -310,6 +348,7 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
                     </button>
                     <button
                       type="button"
+                      disabled={actionBusyKey === `topup_${item.id}`}
                       onClick={() => decideTopup(item.id, false)}
                       aria-label="Reject"
                       class="w-8 h-8 rounded-full badge-danger flex items-center justify-center"
@@ -363,65 +402,70 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
               </button>
             </div>
           </div>
+            </>
+          )}
 
-          {/* Support Tickets Accordion (Collapsed by default, Preserves Ticket Workflow) */}
-          <AccordionGroup
-            title={t("admin_tickets_title", { count: tickets.length })}
-            subtitle="پاسخ مستقیم به پیام‌های پشتیبانی کاربران"
-            badge={openTicketsCount > 0 ? `${openTicketsCount} جدید` : `${tickets.length}`}
-            badgeTone={openTicketsCount > 0 ? "accent" : "muted"}
-            color="blue"
-            icon={MessageSquare}
-            open={ticketsOpen}
-            onToggle={() => setTicketsOpen((v) => !v)}
-          >
-            <div class="space-y-2">
-              {tickets.length === 0 ? (
-                <div class="inset-box p-3 rounded-2xl text-center text-xs text-[var(--text-secondary)]">
-                  هیچ تیکت پشتیبانی ثبت نشده است.
-                </div>
-              ) : (
-                tickets.map((tk) => (
-                  <div key={tk.id} class="inset-box p-3 rounded-2xl space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-bold truncate">
-                        #{tk.id} · {tk.subject}{" "}
-                        <span class="text-[var(--text-secondary)]">({tk.user_telegram_id})</span>
-                      </span>
-                      <span
-                        class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${
-                          tk.status === "answered" ? "badge-success" : "badge-warning"
-                        }`}
-                      >
-                        {tk.status}
-                      </span>
-                    </div>
-                    <div class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{tk.message}</div>
-                    <div class="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={replyMap[tk.id] || ""}
-                        onInput={(e) => setReplyMap({ ...replyMap, [tk.id]: (e.target as HTMLInputElement).value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") replyTicket(tk.id);
-                        }}
-                        placeholder={t("admin_ticket_reply_ph")}
-                        class="input-base rounded-2xl flex-1 py-2 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => replyTicket(tk.id)}
-                        class="btn-primary w-auto px-3.5 py-2 rounded-2xl text-xs shrink-0 flex items-center gap-1"
-                      >
-                        <Send size={12} />
-                        <span>{t("resend_btn")}</span>
-                      </button>
-                    </div>
+          {/* Support Tickets Accordion */}
+          {canTickets && (
+            <AccordionGroup
+              title={t("admin_tickets_title", { count: tickets.length })}
+              subtitle="پاسخ مستقیم به پیام‌های پشتیبانی کاربران"
+              badge={openTicketsCount > 0 ? `${openTicketsCount} جدید` : `${tickets.length}`}
+              badgeTone={openTicketsCount > 0 ? "accent" : "muted"}
+              color="blue"
+              icon={MessageSquare}
+              open={ticketsOpen}
+              onToggle={() => setTicketsOpen((v) => !v)}
+            >
+              <div class="space-y-2">
+                {tickets.length === 0 ? (
+                  <div class="inset-box p-3 rounded-2xl text-center text-xs text-[var(--text-secondary)]">
+                    هیچ تیکت پشتیبانی ثبت نشده است.
                   </div>
-                ))
-              )}
-            </div>
-          </AccordionGroup>
+                ) : (
+                  tickets.map((tk) => (
+                    <div key={tk.id} class="inset-box p-3 rounded-2xl space-y-2 text-xs">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold truncate">
+                          #{tk.id} · {tk.subject}{" "}
+                          <span class="text-[var(--text-secondary)]">({tk.user_telegram_id})</span>
+                        </span>
+                        <span
+                          class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${
+                            tk.status === "answered" ? "badge-success" : "badge-warning"
+                          }`}
+                        >
+                          {tk.status === "answered" ? "پاسخ‌داده‌شده" : tk.status === "closed" ? "بسته‌شده" : "باز"}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{tk.message}</div>
+                      <div class="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={replyMap[tk.id] || ""}
+                          onInput={(e) => setReplyMap({ ...replyMap, [tk.id]: (e.target as HTMLInputElement).value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") replyTicket(tk.id);
+                          }}
+                          placeholder={t("admin_ticket_reply_ph")}
+                          class="input-base rounded-2xl flex-1 py-2 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={actionBusyKey === `ticket_${tk.id}`}
+                          onClick={() => replyTicket(tk.id)}
+                          class="btn-primary w-auto px-3.5 py-2 rounded-2xl text-xs shrink-0 flex items-center gap-1"
+                        >
+                          <Send size={12} />
+                          <span>{lang === "en" ? "Send" : "ارسال"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </AccordionGroup>
+          )}
         </div>
       )}
 
@@ -493,10 +537,8 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
                       </button>
                       <button
                         type="button"
-                        onClick={async () => {
-                          await api.del(`/api/admin/finance/campaigns/${c.id}`);
-                          await loadCampaignData();
-                        }}
+                        disabled={actionBusyKey !== null}
+                        onClick={() => setConfirmAction({ kind: "delete_campaign", id: c.id, label: c.title })}
                         class="w-7 h-7 rounded-xl badge-danger flex items-center justify-center shrink-0"
                         title="حذف"
                       >
@@ -560,7 +602,7 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
                         : r.reward_type === "bonus_days"
                           ? "روز اشتراک"
                           : "دانلود هدیه"}{" "}
-                      · {r.winners_count} برنده · پایان: {fmtJalaliShortDate(r.ends_at)}
+                      · {r.winners_count} برنده · پایان: {fmtJalaliShortDate(r.ends_at, lang)}
                     </div>
 
                     {r.status === "drawn" && r.winners.length > 0 && (
@@ -577,7 +619,8 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
                       {r.status !== "drawn" && (
                         <button
                           type="button"
-                          onClick={() => drawRaffle(r.id)}
+                          disabled={actionBusyKey !== null}
+                          onClick={() => setConfirmAction({ kind: "draw_raffle", id: r.id, label: r.title })}
                           class="flex-1 py-1.5 rounded-xl badge-accent font-bold text-[10.5px] flex items-center justify-center gap-1"
                         >
                           <Trophy size={12} />
@@ -586,10 +629,8 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
                       )}
                       <button
                         type="button"
-                        onClick={async () => {
-                          await api.del(`/api/admin/finance/raffles/${r.id}`);
-                          await loadCampaignData();
-                        }}
+                        disabled={actionBusyKey !== null}
+                        onClick={() => setConfirmAction({ kind: "delete_raffle", id: r.id, label: r.title })}
                         class="px-3 py-1.5 rounded-xl badge-danger font-bold text-[10.5px] flex items-center justify-center gap-1"
                       >
                         <Trash2 size={11} />
@@ -697,7 +738,14 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
                   </div>
                   <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] text-start tabular-nums">
                     User #{txResult.invoice.user_telegram_id} · {txResult.invoice.expected_coin_amount}{" "}
-                    {txResult.invoice.coin} · {txResult.invoice.status}
+                    {txResult.invoice.coin} ·{" "}
+                    {txResult.invoice.status === "paid"
+                      ? "پرداخت‌شده"
+                      : txResult.invoice.status === "expired"
+                        ? "منقضی"
+                        : txResult.invoice.status === "pending"
+                          ? "در انتظار"
+                          : txResult.invoice.status}
                   </div>
                 </div>
               )}
@@ -745,6 +793,28 @@ export function AdminFinanceTab({ lang, data, tickets, onReload, onNotify }: Pro
         value={txNetwork}
         onSelect={setTxNetwork}
         onClose={() => setNetworkPickerOpen(false)}
+      />
+      <ConfirmActionModal
+        open={Boolean(confirmAction)}
+        title={
+          confirmAction?.kind === "draw_raffle"
+            ? "تایید اجرای قرعه‌کشی"
+            : confirmAction?.kind === "delete_campaign"
+              ? "حذف کمپین تبلیغاتی"
+              : "حذف قرعه‌کشی"
+        }
+        message={
+          confirmAction?.kind === "draw_raffle"
+            ? `آیا از انتخاب تصادفی برندگان و واریز فوری جایزه برای «${confirmAction.label}» مطمئن هستید؟`
+            : `آیا از حذف «${confirmAction?.label || ""}» اطمینان دارید؟`
+        }
+        confirmLabel={confirmAction?.kind === "draw_raffle" ? "قرعه‌کشی و واریز" : "بله، حذف شود"}
+        danger={confirmAction?.kind !== "draw_raffle"}
+        busy={actionBusyKey !== null}
+        onCancel={() => {
+          if (!actionBusyKey) setConfirmAction(null);
+        }}
+        onConfirm={runConfirmAction}
       />
     </div>
   );

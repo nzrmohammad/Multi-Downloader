@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   AlertTriangle,
   Award,
@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Copy,
   Crown,
   Flame,
   Gem,
@@ -59,12 +60,25 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
   const [topupPrefill, setTopupPrefill] = useState<number | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [createdPaylink, setCreatedPaylink] = useState<{ code: string; url: string } | null>(null);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const flash = me.flash_sale;
+  const flashEndMs = flash?.ends_at ? new Date(flash.ends_at).getTime() : null;
+  const flashActive = Boolean(
+    flash?.active && (flash.discount_pct || 0) > 0 && (flashEndMs === null || flashEndMs > nowMs),
+  );
+  const flashHoursLeft = flashActive && flashEndMs ? Math.max(1, Math.ceil((flashEndMs - nowMs) / 3_600_000)) : null;
 
   function calcFinalPrice(plan: PlanItem): number {
     let disc = 0;
-    const flash = me.flash_sale;
     let effectiveBase = plan.price_toman;
-    if (flash?.active && plan.price_toman > 0 && plan.price_toman >= (flash.min_price_toman || 0)) {
+    if (flashActive && flash && plan.price_toman > 0 && plan.price_toman >= (flash.min_price_toman || 0)) {
       const flashDisc = Math.floor((plan.price_toman * flash.discount_pct) / 100);
       disc = Math.min(plan.price_toman, Math.max(0, flashDisc));
       effectiveBase = Math.max(0, plan.price_toman - disc);
@@ -102,7 +116,10 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
         code: string;
         discount_percent: number;
         discount_amount: number;
-      }>("/api/user/coupons/preview", { coupon_code: clean });
+      }>("/api/user/coupons/preview", {
+        coupon_code: clean,
+        plan_id: checkoutPlan?.id || detailPlan?.id || undefined,
+      });
       setCouponInput(res.code);
       setAppliedCoupon(res.code);
       setCouponPreview({
@@ -129,10 +146,13 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
     try {
       const res = await api.post<{ message: string }>("/api/user/plans/buy", {
         plan_id: planId,
-        coupon_code: appliedCoupon || couponInput.trim() || null,
+        coupon_code: appliedCoupon || null,
       });
       hapticNotify("success");
       onNotify(`🎉 ${res.message}`);
+      setAppliedCoupon("");
+      setCouponInput("");
+      setCouponPreview(null);
       setCheckoutPlan(null);
       onReloadMe();
     } catch (err) {
@@ -147,11 +167,28 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
     hapticImpact("light");
     setBusy(true);
     try {
-      const res = await api.post<{ share_url: string }>("/api/user/paylinks", { plan_id: planId });
-      await navigator.clipboard.writeText(res.share_url).catch(() => {});
-      hapticNotify("success");
-      onNotify(t("paylink_copied"));
-      setCheckoutPlan(null);
+      const res = await api.post<{ code: string; share_url: string }>("/api/user/paylinks", {
+        plan_id: planId,
+        coupon_code: appliedCoupon || null,
+      });
+      const fallbackUrl =
+        res.share_url ||
+        (me.bot_username ? `https://t.me/${me.bot_username.replace(/^@/, "")}?start=pay_${res.code}` : "");
+      let copiedOk = false;
+      if (fallbackUrl) {
+        copiedOk = await navigator.clipboard.writeText(fallbackUrl).then(
+          () => true,
+          () => false,
+        );
+      }
+      if (copiedOk) {
+        hapticNotify("success");
+        onNotify(t("paylink_copied"));
+        setCreatedPaylink(null);
+        setCheckoutPlan(null);
+      } else {
+        setCreatedPaylink({ code: res.code, url: fallbackUrl || `/start pay_${res.code}` });
+      }
     } catch (err) {
       onNotify((err as Error).message, true);
     } finally {
@@ -177,10 +214,14 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
   }
 
   async function addTeamMember() {
-    if (!teamMemberId.trim()) return;
+    const cleanId = teamMemberId.trim();
+    if (!/^\d{5,15}$/.test(cleanId)) {
+      onNotify(lang === "en" ? "Enter a valid numeric Telegram user ID." : "شناسه عددی تلگرام معتبر وارد کنید.", true);
+      return;
+    }
     setBusy(true);
     try {
-      await api.post("/api/user/team", { member_telegram_id: teamMemberId.trim() });
+      await api.post("/api/user/team", { member_telegram_id: cleanId });
       setTeamMemberId("");
       hapticNotify("success");
       onReloadMe();
@@ -193,11 +234,15 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
   }
 
   async function removeTeamMember(memberId: number) {
+    if (busy) return;
+    setBusy(true);
     try {
       await api.del(`/api/user/team/${memberId}`);
       onReloadMe();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -260,27 +305,32 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
 
       {tab === "plans" && (
         <div class="space-y-3">
-          {me.flash_sale?.active && me.flash_sale.discount_pct > 0 && (
+          {flashActive && flash && (
             <div class="notice-warning-box px-3.5 py-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <Flame size={16} class="text-status-warning shrink-0" />
                 <div class="min-w-0">
                   <div class="font-extrabold text-xs text-status-warning truncate">
-                    {me.flash_sale.title || (lang === "fa" ? "فروش شگفت‌انگیز محدود" : "Limited Flash Sale")}
+                    {flash.title || (lang === "fa" ? "فروش شگفت‌انگیز محدود" : "Limited Flash Sale")}
                   </div>
                   <div class="text-[10.5px] text-[var(--text-secondary)]">
-                    {me.flash_sale.min_price_toman > 0
+                    {flash.min_price_toman > 0
                       ? lang === "fa"
-                        ? `${me.flash_sale.discount_pct}% تخفیف خودکار برای پلن‌های بالای ${fmtToman(me.flash_sale.min_price_toman, lang)}`
-                        : `${me.flash_sale.discount_pct}% off plans over ${fmtToman(me.flash_sale.min_price_toman, lang)}`
+                        ? `${flash.discount_pct}% تخفیف خودکار برای پلن‌های بالای ${fmtToman(flash.min_price_toman, lang)}`
+                        : `${flash.discount_pct}% off plans over ${fmtToman(flash.min_price_toman, lang)}`
                       : lang === "fa"
-                        ? `${me.flash_sale.discount_pct}% تخفیف خودکار روی همه بسته‌ها`
-                        : `${me.flash_sale.discount_pct}% automatic discount on all plans`}
+                        ? `${flash.discount_pct}% تخفیف خودکار روی همه بسته‌ها`
+                        : `${flash.discount_pct}% automatic discount on all plans`}
+                    {flashHoursLeft !== null && (
+                      <span class="mx-1.5 text-status-warning font-bold tabular-nums">
+                        · {flashHoursLeft >= 48 ? t("shop_days_left", { days: Math.ceil(flashHoursLeft / 24) }) : t("shop_time_left", { hours: flashHoursLeft })}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
               <span class="badge-warning px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 tabular-nums">
-                -{me.flash_sale.discount_pct}%
+                -{flash.discount_pct}%
               </span>
             </div>
           )}
@@ -336,7 +386,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
             const hasLimit = typeof p.max_purchases === "number" && p.max_purchases > 0;
             const remaining = hasLimit ? Math.max(0, (p.max_purchases || 0) - (p.purchases_count || 0)) : null;
             const soldOut = hasLimit && remaining === 0;
-            const saleLeftMs = p.sale_ends_at ? new Date(p.sale_ends_at).getTime() - Date.now() : null;
+            const saleLeftMs = p.sale_ends_at ? new Date(p.sale_ends_at).getTime() - nowMs : null;
             const saleExpired = saleLeftMs !== null && saleLeftMs <= 0;
             const isUnavailable = soldOut || saleExpired;
             const saleHours = saleLeftMs && saleLeftMs > 0 ? Math.ceil(saleLeftMs / 3600000) : null;
@@ -371,7 +421,9 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                 {ribbon && (
                   <div
                     class={`${
-                      badgeSide === "right" ? "shop-ribbon-right" : "shop-ribbon-left"
+                      badgeSide === "right" || (badgeSide === "auto" && lang === "en")
+                        ? "shop-ribbon-right"
+                        : "shop-ribbon-left"
                     } z-10 ${ribbonTone === "popular" ? "shop-ribbon-popular" : "shop-ribbon-value"}`}
                   >
                     {hasLimit ? <Flame size={10} /> : <Sparkles size={10} />}
@@ -411,7 +463,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         <div class="font-bold text-[13.5px] truncate">{englishTitle}</div>
                       </div>
                     </div>
-                    <div dir="rtl" class="shrink-0 text-end">
+                    <div dir={lang === "en" ? "ltr" : "rtl"} class="shrink-0 text-end">
                       {compareAt && (
                         <div class="text-[10px] text-[var(--text-secondary)] line-through tabular-nums">
                           {fmtToman(compareAt, lang)}
@@ -529,7 +581,15 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                     >
                       <Store size={14} />
                       <span>
-                        {isUnavailable ? t("shop_sold_out") : isCurrent ? t("shop_renew_current") : t("shop_buy_now")}
+                        {soldOut
+                          ? t("shop_sold_out")
+                          : saleExpired
+                            ? lang === "en"
+                              ? "Sale Ended"
+                              : "فروش پایان یافت"
+                            : isCurrent
+                              ? t("shop_renew_current")
+                              : t("shop_buy_now")}
                       </span>
                     </button>
                   </div>
@@ -634,7 +694,10 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
           ) : (
             <div class="space-y-2.5">
               {me.addon_packs.map((pack, idx) => {
-                const perDl = Math.max(1, Math.round(pack.price_toman / Math.max(1, pack.downloads_count)));
+                const perDl =
+                  pack.price_toman > 0
+                    ? Math.max(1, Math.round(pack.price_toman / Math.max(1, pack.downloads_count)))
+                    : 0;
                 const packTitle = lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa;
                 const isBest = idx === (me.addon_packs?.length || 1) - 1;
                 return (
@@ -697,24 +760,26 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
             <div class="font-bold text-sm">{t("team_title")}</div>
             <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">{t("team_desc")}</p>
           </div>
-          <div class="flex gap-2">
-            <input
-              type="text"
-              dir="ltr"
-              value={teamMemberId}
-              onInput={(e) => setTeamMemberId((e.target as HTMLInputElement).value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !busy && teamMemberId.trim()) {
-                  addTeamMember();
-                }
-              }}
-              placeholder={t("team_add_ph")}
-              class="input-base rounded-2xl flex-1"
-            />
-            <button type="button" disabled={busy || !teamMemberId.trim()} onClick={addTeamMember} class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0">
-              {t("team_add_btn")}
-            </button>
-          </div>
+          {!me.entitlements.is_team_member && (
+            <div class="flex gap-2">
+              <input
+                type="text"
+                dir="ltr"
+                value={teamMemberId}
+                onInput={(e) => setTeamMemberId((e.target as HTMLInputElement).value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !busy && teamMemberId.trim()) {
+                    addTeamMember();
+                  }
+                }}
+                placeholder={t("team_add_ph")}
+                class="input-base rounded-2xl flex-1"
+              />
+              <button type="button" disabled={busy || !teamMemberId.trim()} onClick={addTeamMember} class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0">
+                {t("team_add_btn")}
+              </button>
+            </div>
+          )}
           {me.team_members && me.team_members.length > 0 ? (
             <div class="space-y-1.5">
               {me.team_members.map((m) => (
@@ -722,8 +787,9 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   <span class="font-bold">{m.name}</span>
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => removeTeamMember(m.telegram_id)}
-                    class="w-8 h-8 rounded-full badge-danger flex items-center justify-center shrink-0"
+                    class="w-8 h-8 rounded-full badge-danger flex items-center justify-center shrink-0 disabled:opacity-50"
                     aria-label="Remove"
                   >
                     <Trash2 size={14} />
@@ -799,6 +865,16 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
       >
         {checkoutPlan && (
           <>
+            {(me.store_logo_url || me.invoice_company_name) && (
+              <div class="flex items-center gap-2.5 pb-1">
+                {me.store_logo_url && (
+                  <img src={me.store_logo_url} alt={me.invoice_company_name || me.app_name} class="w-8 h-8 rounded-xl object-contain inset-box p-0.5 shrink-0" />
+                )}
+                {me.invoice_company_name && (
+                  <span class="text-xs font-extrabold truncate">{me.invoice_company_name}</span>
+                )}
+              </div>
+            )}
             <div class="inset-box divide-y divide-[var(--border-subtle)] rounded-2xl overflow-hidden text-xs">
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-[var(--text-secondary)]">{t("invoice_plan_row")}</span>
@@ -827,18 +903,19 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                 <span class="text-[var(--text-secondary)]">{t("invoice_file_limit_row")}</span>
                 <span dir="ltr" class="font-bold tabular-nums">{fmtMbLimit(checkoutPlan.max_file_mb)}</span>
               </div>
-              {(appliedCoupon || couponInput.trim()) && (
+              {appliedCoupon && (
                 <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <span class="text-[var(--text-secondary)]">{t("shop_coupon_discount")}</span>
                   <div class="flex items-center gap-1.5">
                     <code dir="ltr" class="px-2 py-0.5 rounded-full badge-success font-mono font-bold text-[11px]">
-                      {appliedCoupon || couponInput.trim().toUpperCase()}
+                      {appliedCoupon}
                     </code>
                     <button
                       type="button"
                       onClick={() => {
                         setAppliedCoupon("");
                         setCouponInput("");
+                        setCouponPreview(null);
                       }}
                       aria-label="Clear coupon"
                       class="w-5 h-5 rounded-full badge-muted flex items-center justify-center shrink-0"
@@ -911,6 +988,32 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                 </button>
               )}
 
+              {createdPaylink && (
+                <div class="inset-box p-2.5 rounded-2xl space-y-1.5 text-[11px]">
+                  <div class="font-bold text-status-info">
+                    {lang === "en" ? "Shareable Payment Link:" : "لینک پرداخت مشترک آماده شد:"}
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <code dir="ltr" class="flex-1 truncate font-mono text-[10.5px] bg-[var(--bg-surface)] px-2 py-1 rounded-xl">
+                      {createdPaylink.url}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard
+                          .writeText(createdPaylink.url)
+                          .then(() => onNotify(t("paylink_copied")))
+                          .catch(() => {});
+                      }}
+                      class="badge-accent px-2.5 py-1 rounded-xl font-bold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Copy size={12} />
+                      <span>{t("copy_btn")}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div class="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -924,7 +1027,10 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => setCheckoutPlan(null)}
+                  onClick={() => {
+                    setCreatedPaylink(null);
+                    setCheckoutPlan(null);
+                  }}
                   class="btn-secondary rounded-full text-[11px]"
                 >
                   {t("invoice_cancel")}
@@ -1014,20 +1120,28 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
         iconColor="cyan"
         maxWidthClass="max-w-[400px]"
         footer={
-          detailPlan ? (
-            <button
-              type="button"
-              onClick={() => {
-                const chosen = detailPlan;
-                setDetailPlan(null);
-                handleSelectPlan(chosen);
-              }}
-              class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs flex items-center justify-center gap-1.5"
-            >
-              <Store size={14} />
-              <span>{t("shop_buy_now")}</span>
-            </button>
-          ) : undefined
+          detailPlan ? (() => {
+            const hasLim = typeof detailPlan.max_purchases === "number" && detailPlan.max_purchases > 0;
+            const sold = hasLim && Math.max(0, (detailPlan.max_purchases || 0) - (detailPlan.purchases_count || 0)) === 0;
+            const exp = detailPlan.sale_ends_at ? new Date(detailPlan.sale_ends_at).getTime() <= Date.now() : false;
+            const unavail = sold || exp;
+            return (
+              <button
+                type="button"
+                disabled={unavail}
+                onClick={() => {
+                  if (unavail) return;
+                  const chosen = detailPlan;
+                  setDetailPlan(null);
+                  handleSelectPlan(chosen);
+                }}
+                class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <Store size={14} />
+                <span>{sold ? t("shop_sold_out") : exp ? (lang === "en" ? "Sale Ended" : "پایان فروش") : t("shop_buy_now")}</span>
+              </button>
+            );
+          })() : undefined
         }
       >
         {detailPlan && (

@@ -50,6 +50,7 @@ import type {
 
 interface Props {
   lang: Lang;
+  adminRole?: "superadmin" | "finance" | "support" | null;
   data: AdminOverview;
   telemetry: ServerTelemetry | null;
   analytics: AdminAnalytics | null;
@@ -85,15 +86,25 @@ function fmtCompactToman(v: number): string {
 }
 
 function fmtCompactGb(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 MB";
   const gb = bytes / (1024 * 1024 * 1024);
   if (gb >= 1) return `${gb.toFixed(1).replace(/\.0$/, "")} GB`;
   const mb = bytes / (1024 * 1024);
   if (mb >= 1) return `${Math.round(mb)} MB`;
-  return "0";
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
+
+const JOB_STATUS_LABELS: Record<string, string> = {
+  pending: "در صف",
+  running: "در حال اجرا",
+  done: "انجام‌شده",
+  failed: "ناموفق",
+  cancelled: "لغو شده",
+};
 
 export function AdminOverviewTab({
   lang,
+  adminRole,
   data,
   telemetry,
   analytics,
@@ -105,6 +116,7 @@ export function AdminOverviewTab({
   onNotify,
 }: Props) {
   const t = createT(lang);
+  const isSuperAdmin = !adminRole || adminRole === "superadmin";
   const [dashTab, setDashTab] = useState<DashSubtab>("sales");
   const [peakDay, setPeakDay] = useState<"today" | "yesterday">("today");
   const [consumerWin, setConsumerWin] = useState<ConsumerWindow>("daily");
@@ -115,7 +127,9 @@ export function AdminOverviewTab({
     telemetry && telemetry.ram_total_mb > 0
       ? Math.min(100, Math.round((telemetry.ram_used_mb / telemetry.ram_total_mb) * 100))
       : 0;
-  const healthyCount = data.providers.filter((p) => !p.health_status || p.health_status === "healthy").length;
+  const healthyCount = data.providers.filter(
+    (p) => p.is_enabled && (!p.health_status || p.health_status === "healthy"),
+  ).length;
 
   const kpis = dashboard?.kpis;
   const sales7Total = (dashboard?.sales_7d || []).reduce((s, x) => s + x.amount, 0);
@@ -217,8 +231,8 @@ export function AdminOverviewTab({
             <span class="text-[10px] text-[var(--text-secondary)]">تومان</span>
           </div>
           <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full inset-box text-[9.5px] font-bold tabular-nums">
-            <span class={data.pending_topups.length > 0 ? "text-status-warning" : "text-[var(--text-secondary)]"}>
-              فیش منتظر: {data.pending_topups.length}
+            <span class={(kpis?.pending_topups_count ?? data.pending_topups.length) > 0 ? "text-status-warning" : "text-[var(--text-secondary)]"}>
+              فیش منتظر: {kpis?.pending_topups_count ?? data.pending_topups.length}
             </span>
           </div>
         </div>
@@ -704,64 +718,65 @@ export function AdminOverviewTab({
               </div>
             ) : (
               <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
-                {queueJobs.slice(0, 20).map((qj) => (
+                {queueJobs.map((qj) => (
                   <div
                     key={qj.job_uid}
-                    dir="ltr"
                     class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px]"
                   >
-                    <div class="min-w-0 flex-1 text-left">
-                      <div class="font-bold truncate">
+                    <div class="min-w-0 flex-1 text-start">
+                      <div dir="auto" class="font-bold truncate">
                         {qj.title} <span class="text-[var(--text-secondary)]">({qj.platform})</span>
                       </div>
-                      <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">
-                        #{qj.user_telegram_id} · {qj.status} ({qj.progress}%)
+                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] tabular-nums text-start">
+                        #{qj.user_telegram_id} · {JOB_STATUS_LABELS[qj.status] || qj.status} ({qj.progress}%)
                       </div>
                     </div>
-                    <div class="flex gap-1 shrink-0">
-                      {(qj.status === "failed" || qj.status === "cancelled") && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            hapticImpact("light");
-                            try {
-                              await api.post(`/api/admin/ops/jobs/${qj.job_uid}/retry`);
-                              hapticNotify("success");
-                              onNotify("🔄 جاب مجدداً به صف اضافه شد.");
-                              await onReload();
-                            } catch (err) {
-                              hapticNotify("error");
-                              onNotify((err as Error).message, true);
-                            }
-                          }}
-                          class="px-2.5 py-1 rounded-full badge-success font-bold text-[10px] inline-flex items-center gap-1"
-                        >
-                          <RotateCcw size={11} />
-                          <span>Retry</span>
-                        </button>
-                      )}
-                      {qj.status !== "done" && qj.status !== "failed" && qj.status !== "cancelled" && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            hapticImpact("light");
-                            try {
-                              await api.post(`/api/admin/ops/jobs/${qj.job_uid}/cancel`);
-                              hapticNotify("success");
-                              onNotify("❌ جاب لغو شد.");
-                              await onReload();
-                            } catch (err) {
-                              hapticNotify("error");
-                              onNotify((err as Error).message, true);
-                            }
-                          }}
-                          class="px-2.5 py-1 rounded-full badge-danger font-bold text-[10px] inline-flex items-center gap-1"
-                        >
-                          <X size={11} />
-                          <span>Cancel</span>
-                        </button>
-                      )}
-                    </div>
+                    {isSuperAdmin && (
+                      <div class="flex gap-1 shrink-0">
+                        {(qj.status === "failed" || qj.status === "cancelled") && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              hapticImpact("light");
+                              try {
+                                await api.post(`/api/admin/ops/jobs/${qj.job_uid}/retry`);
+                                hapticNotify("success");
+                                onNotify("🔄 جاب مجدداً به صف اضافه شد.");
+                                await onReload();
+                              } catch (err) {
+                                hapticNotify("error");
+                                onNotify((err as Error).message, true);
+                              }
+                            }}
+                            class="px-2.5 py-1 rounded-full badge-success font-bold text-[10px] inline-flex items-center gap-1"
+                          >
+                            <RotateCcw size={11} />
+                            <span>تلاش مجدد</span>
+                          </button>
+                        )}
+                        {qj.status !== "done" && qj.status !== "failed" && qj.status !== "cancelled" && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              hapticImpact("light");
+                              try {
+                                await api.post(`/api/admin/ops/jobs/${qj.job_uid}/cancel`);
+                                hapticNotify("success");
+                                onNotify("❌ جاب لغو شد.");
+                                await onReload();
+                              } catch (err) {
+                                hapticNotify("error");
+                                onNotify((err as Error).message, true);
+                              }
+                            }}
+                            class="px-2.5 py-1 rounded-full badge-danger font-bold text-[10px] inline-flex items-center gap-1"
+                          >
+                            <X size={11} />
+                            <span>لغو</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -771,37 +786,39 @@ export function AdminOverviewTab({
       )}
 
       {/* Bottom 2-Column Executive Quick Action Bar */}
-      <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setBroadcastOpen(true);
-          }}
-          class="glass-card rounded-2xl p-3 flex items-center gap-2.5 text-start transition active:scale-[0.98]"
-        >
-          <IosTile color="amber" icon={Megaphone} size={15} />
-          <div class="min-w-0">
-            <div class="font-bold text-xs truncate">پیام همگانی</div>
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">ارسال سریع به کاربران</div>
-          </div>
-        </button>
+      {isSuperAdmin && (
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setBroadcastOpen(true);
+            }}
+            class="glass-card rounded-2xl p-3 flex items-center gap-2.5 text-start transition active:scale-[0.98]"
+          >
+            <IosTile color="amber" icon={Megaphone} size={15} />
+            <div class="min-w-0">
+              <div class="font-bold text-xs truncate">پیام همگانی</div>
+              <div class="text-[10px] text-[var(--text-secondary)] truncate">ارسال سریع به کاربران</div>
+            </div>
+          </button>
 
-        <button
-          type="button"
-          disabled={syncing}
-          onClick={syncAllData}
-          class="glass-card rounded-2xl p-3 flex items-center gap-2.5 text-start transition active:scale-[0.98] disabled:opacity-60"
-        >
-          <span class="w-8 h-8 rounded-xl inset-box flex items-center justify-center shrink-0">
-            <RefreshCw size={15} class={syncing ? "animate-spin text-[var(--accent)]" : ""} />
-          </span>
-          <div class="min-w-0">
-            <div class="font-bold text-xs truncate">سینک کامل داده‌ها</div>
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">به‌روزرسانی کش و آمار</div>
-          </div>
-        </button>
-      </div>
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={syncAllData}
+            class="glass-card rounded-2xl p-3 flex items-center gap-2.5 text-start transition active:scale-[0.98] disabled:opacity-60"
+          >
+            <span class="w-8 h-8 rounded-xl inset-box flex items-center justify-center shrink-0">
+              <RefreshCw size={15} class={syncing ? "animate-spin text-[var(--accent)]" : ""} />
+            </span>
+            <div class="min-w-0">
+              <div class="font-bold text-xs truncate">سینک کامل داده‌ها</div>
+              <div class="text-[10px] text-[var(--text-secondary)] truncate">به‌روزرسانی کش و آمار</div>
+            </div>
+          </button>
+        </div>
+      )}
 
       <BroadcastModal open={broadcastOpen} onClose={() => setBroadcastOpen(false)} onNotify={onNotify} />
     </div>

@@ -44,6 +44,7 @@ export function DashboardQueueAndMixes({
 }: Props) {
   const t = createT(lang);
   const [sendingUid, setSendingUid] = useState<string | null>(null);
+  const [upvotingMixId, setUpvotingMixId] = useState<number | null>(null);
 
   async function quickResend(jobUid: string) {
     setSendingUid(jobUid);
@@ -71,18 +72,27 @@ export function DashboardQueueAndMixes({
                 <div class="min-w-0 flex-1">
                   <div class="font-bold truncate">{mix.name}</div>
                   <div class="text-[10.5px] text-[var(--text-secondary)]">
-                    {mix.items_count} tracks {mix.share_slug ? `· #${mix.share_slug}` : ""}
+                    {mix.items_count} {lang === "en" ? "tracks" : "قطعه"} {mix.share_slug ? `· #${mix.share_slug}` : ""}
                   </div>
                 </div>
                 <button
                   type="button"
+                  disabled={upvotingMixId === mix.id}
                   onClick={async () => {
-                    const res = await api.post<{ upvotes: number; voted: boolean }>(
-                      `/api/user/collections/${mix.id}/upvote`,
-                    );
-                    onUpdateMixes((prev) =>
-                      prev.map((m) => (m.id === mix.id ? { ...m, upvotes: res.upvotes, voted: res.voted } : m)),
-                    );
+                    if (upvotingMixId === mix.id) return;
+                    setUpvotingMixId(mix.id);
+                    try {
+                      const res = await api.post<{ upvotes: number; voted: boolean }>(
+                        `/api/user/collections/${mix.id}/upvote`,
+                      );
+                      onUpdateMixes((prev) =>
+                        prev.map((m) => (m.id === mix.id ? { ...m, upvotes: res.upvotes, voted: res.voted } : m)),
+                      );
+                    } catch (err) {
+                      onNotify((err as Error).message, true);
+                    } finally {
+                      setUpvotingMixId(null);
+                    }
                   }}
                   class={`px-2.5 py-1 rounded-xl text-[11px] font-bold ${
                     mix.voted ? "badge-accent" : "badge-muted"
@@ -172,7 +182,7 @@ export function DashboardQueueAndMixes({
             {recentJobs.slice(0, 3).map((job) => {
               const cleanTitle = cleanMediaTitle(job.title);
               return (
-                <div key={job.job_uid} dir="ltr" class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
+                <div key={job.job_uid} class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
                   <PlatformThumb
                     platform={job.platform}
                     thumbnailUrl={job.thumbnail_url}

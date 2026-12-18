@@ -22,11 +22,29 @@ from bot.services.menu import get_unjoined_channels, render_menu
 router = Router(name="start")
 
 
-def _join_gate_keyboard(lang: str, channels: list[dict] | None = None) -> InlineKeyboardBuilder:
+def _is_bot_admin(user_id: int, store) -> bool:
+    from bot.services.app_settings_service import resolve_admin_role
+
+    return (
+        resolve_admin_role(
+            user_id,
+            env_admin_ids=get_settings().ADMIN_IDS,
+            delegated_roles=store.admin_roles,
+        )
+        is not None
+    )
+
+
+def _join_gate_keyboard(
+    lang: str,
+    channels: list[dict] | None = None,
+    *,
+    fallback_channel: str | None = None,
+) -> InlineKeyboardBuilder:
     kb = InlineKeyboardBuilder()
     items = channels or []
     if not items:
-        url = format_channel_link(get_settings().REQUIRED_CHANNEL)
+        url = format_channel_link(fallback_channel if fallback_channel is not None else get_settings().REQUIRED_CHANNEL)
         if url:
             kb.button(text=t(lang, "btn_join_channel"), url=url)
     else:
@@ -137,30 +155,35 @@ async def cmd_start(
             except Exception:
                 pass
 
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
     unjoined = await get_unjoined_channels(bot, message.from_user.id, session)
     if unjoined:
         await message.answer(
             t(lang, "join_gate_title"),
-            reply_markup=_join_gate_keyboard(lang, unjoined).as_markup(),
+            reply_markup=_join_gate_keyboard(lang, unjoined, fallback_channel=store.join_gate_channel).as_markup(),
             parse_mode="HTML",
         )
         return
 
-    is_admin = message.from_user.id in settings.ADMIN_IDS
+    is_admin = _is_bot_admin(message.from_user.id, store)
     # Reset menu message id on explicit /start so the menu appears at bottom of chat
     await user_repo.set_menu_message_id(user, None)
     await render_menu(
         bot,
         user,
         user_repo,
-        t(lang, "welcome", app_name=settings.APP_NAME),
+        t(lang, "welcome", app_name=store.app_name),
         main_menu_keyboard(lang, is_admin),
     )
 
 
 @router.callback_query(F.data == "gate:check")
 async def check_join_gate(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
-    settings = get_settings()
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
     lang = user.language or "fa"
@@ -170,13 +193,13 @@ async def check_join_gate(call: CallbackQuery, bot: Bot, session: AsyncSession) 
         await call.answer(t(lang, "join_gate_not_joined"), show_alert=True)
         return
 
-    is_admin = call.from_user.id in settings.ADMIN_IDS
+    is_admin = _is_bot_admin(call.from_user.id, store)
     await user_repo.set_menu_message_id(user, call.message.message_id)
     await render_menu(
         bot,
         user,
         user_repo,
-        t(lang, "welcome", app_name=settings.APP_NAME),
+        t(lang, "welcome", app_name=store.app_name),
         main_menu_keyboard(lang, is_admin),
     )
     await call.answer("✅")
@@ -212,35 +235,39 @@ async def cmd_webcode(message: Message, bot: Bot, session: AsyncSession) -> None
 
 @router.message(Command("lang"))
 async def cmd_toggle_language(message: Message, bot: Bot, session: AsyncSession) -> None:
-    settings = get_settings()
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(message.from_user.id, message.from_user.username)
     next_lang = "en" if (user.language or "fa") == "fa" else "fa"
     await user_repo.set_language(user, next_lang)
-    is_admin = message.from_user.id in settings.ADMIN_IDS
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    is_admin = _is_bot_admin(message.from_user.id, store)
     await user_repo.set_menu_message_id(user, None)
     await render_menu(
         bot,
         user,
         user_repo,
-        f"{t(next_lang, 'lang_switched')}\n\n{t(next_lang, 'welcome', app_name=settings.APP_NAME)}",
+        f"{t(next_lang, 'lang_switched')}\n\n{t(next_lang, 'welcome', app_name=store.app_name)}",
         main_menu_keyboard(next_lang, is_admin),
     )
 
 
 @router.callback_query(F.data == "lang:toggle")
 async def cb_toggle_language(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
-    settings = get_settings()
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
     next_lang = "en" if (user.language or "fa") == "fa" else "fa"
     await user_repo.set_language(user, next_lang)
-    is_admin = call.from_user.id in settings.ADMIN_IDS
+    is_admin = _is_bot_admin(call.from_user.id, store)
     await render_menu(
         bot,
         user,
         user_repo,
-        t(next_lang, "welcome", app_name=settings.APP_NAME),
+        t(next_lang, "welcome", app_name=store.app_name),
         main_menu_keyboard(next_lang, is_admin),
     )
     await call.answer(t(next_lang, "lang_switched"))
@@ -248,17 +275,19 @@ async def cb_toggle_language(call: CallbackQuery, bot: Bot, session: AsyncSessio
 
 @router.callback_query(F.data == "nav:main_menu")
 async def nav_main_menu(call: CallbackQuery, bot: Bot, session: AsyncSession, state: FSMContext) -> None:
+    from bot.services.app_settings_service import get_store_settings
+
     await state.clear()
-    settings = get_settings()
+    store = await get_store_settings(session)
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
     lang = user.language or "fa"
-    is_admin = call.from_user.id in settings.ADMIN_IDS
+    is_admin = _is_bot_admin(call.from_user.id, store)
     await render_menu(
         bot,
         user,
         user_repo,
-        t(lang, "welcome", app_name=settings.APP_NAME),
+        t(lang, "welcome", app_name=store.app_name),
         main_menu_keyboard(lang, is_admin),
     )
     await call.answer()
@@ -279,9 +308,11 @@ async def prompt_verify_phone(call: CallbackQuery, session: AsyncSession) -> Non
 @router.message(F.contact)
 async def handle_user_contact(message: Message, session: AsyncSession) -> None:
     """Anti-fraud phone verification matching Remnabot's contact ownership + Iran +98 rules."""
+    from bot.services.app_settings_service import get_store_settings
+
     if not message.contact:
         return
-    settings = get_settings()
+    store = await get_store_settings(session)
     user_repo = UserRepository(session)
     user = await user_repo.get_or_create(
         message.from_user.id,
@@ -302,7 +333,7 @@ async def handle_user_contact(message: Message, session: AsyncSession) -> None:
     if phone and not phone.startswith("+"):
         phone = "+" + phone
 
-    if settings.CARD_PHONE_IRAN_ONLY:
+    if store.card_phone_iran_only:
         clean = phone.lstrip("+")
         if not (clean.startswith("98") or clean.startswith("09")):
             await message.answer(
@@ -369,9 +400,11 @@ async def cmd_my_stats(message: Message, session: AsyncSession) -> None:
 
     from bot.common.formatting import fmt_bytes
     from bot.services.achievements_service import render_wrapped_stats_card
+    from bot.services.app_settings_service import get_store_settings
     from bot.services.reports_service import compute_user_report
 
     settings = get_settings()
+    store = await get_store_settings(session)
     user = await UserRepository(session).get_or_create(
         message.from_user.id, message.from_user.username, message.from_user.full_name
     )
@@ -381,7 +414,7 @@ async def cmd_my_stats(message: Message, session: AsyncSession) -> None:
     try:
         out_png = work_dir / "wrapped.png"
         label = user.username or user.full_name or str(user.telegram_id)
-        await asyncio.to_thread(render_wrapped_stats_card, label, settings.APP_NAME, report, out_png)
+        await asyncio.to_thread(render_wrapped_stats_card, label, store.app_name, report, out_png)
         earned = [f"{b['icon']} {b['title_fa']}" for b in report["badges"] if b["earned"]]
         badges_txt = " · ".join(earned) if earned else "هنوز نشانی باز نشده"
         await message.answer_photo(

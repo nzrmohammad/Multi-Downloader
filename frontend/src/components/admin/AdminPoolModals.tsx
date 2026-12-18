@@ -17,6 +17,13 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!open) {
+      setUrl("");
+      setLabel("");
+    }
+  }, [open]);
+
   async function submit() {
     if (!url.trim()) {
       onNotify("آدرس پروکسی را وارد کنید.", true);
@@ -147,7 +154,17 @@ export function AddPoolAccountModal({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open) setKind(initialKind);
+    if (open) {
+      setKind(initialKind);
+    } else {
+      setIgLabel("");
+      setIgUser("");
+      setIgProxy("");
+      setIgCookie("");
+      setUbLabel("");
+      setUbPhone("");
+      setUbSession("");
+    }
   }, [open, initialKind]);
 
   // IG fields

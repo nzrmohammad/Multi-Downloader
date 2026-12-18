@@ -206,7 +206,7 @@ async def build_finance_csv(session: AsyncSession, *, kind: str = "all", days: i
 
 async def list_campaigns(session: AsyncSession, bot: Bot | None = None) -> list[dict[str, Any]]:
     items = await _load_list_setting(session, CAMPAIGNS_KEY)
-    uname = await resolve_bot_username(bot) if bot is not None else get_settings().BOT_USERNAME
+    uname = await resolve_bot_username(bot) if bot is not None else ""
     for item in items:
         slug = str(item.get("slug") or "")
         item["share_url"] = f"https://t.me/{uname}?start=cmp_{slug}" if uname else f"?start=cmp_{slug}"

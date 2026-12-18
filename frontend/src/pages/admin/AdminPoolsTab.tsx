@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   Bot,
   Camera,
@@ -21,6 +21,7 @@ import {
   type NativeTunnelItem,
   type PoolResultModalState,
 } from "../../components/admin/AdminPoolModals";
+import { ConfirmActionModal } from "../../components/ConfirmActionModal";
 import { IosTile } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
 import { SearchPillInput } from "../../components/SearchPillInput";
@@ -81,8 +82,21 @@ export function AdminPoolsTab({
   const [canaryBusy, setCanaryBusy] = useState(false);
   const [testingProxyId, setTestingProxyId] = useState<string | null>(null);
   const [confirmDeleteProxy, setConfirmDeleteProxy] = useState<ProxyItem | null>(null);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState<{
+    kind: "ig" | "tg";
+    id: number;
+    label: string;
+  } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [actionBusyKey, setActionBusyKey] = useState<string | null>(null);
   const [resultModal, setResultModal] = useState<PoolResultModalState | null>(null);
+
+  useEffect(() => {
+    api
+      .get<{ configured: boolean; active: boolean; ip?: string; colo?: string; warp?: string }>("/api/admin/proxies/warp-status")
+      .then((res) => setWarpInfo(res))
+      .catch(() => {});
+  }, []);
 
   const [addProxyOpen, setAddProxyOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
@@ -91,7 +105,9 @@ export function AdminPoolsTab({
   const healthyProxies = proxies.filter((px) => px.healthy).length;
   const healthyIg = data.ig_sessions.filter((s) => s.status === "healthy").length;
   const totalIgRequests = data.ig_sessions.reduce((acc, s) => acc + (s.request_count || 0), 0);
-  const healthyProviders = data.providers.filter((p) => !p.health_status || p.health_status === "healthy").length;
+  const healthyProviders = data.providers.filter(
+    (p) => p.is_enabled && (!p.health_status || p.health_status === "healthy"),
+  ).length;
   const enabledProviders = data.providers.filter((p) => p.is_enabled).length;
 
   const avgLatencyMs = useMemo(() => {
@@ -117,6 +133,8 @@ export function AdminPoolsTab({
   }, [data.providers, providerFilter, providerQuery]);
 
   async function toggleProvider(platformId: string) {
+    if (actionBusyKey) return;
+    setActionBusyKey(`provider_${platformId}`);
     hapticImpact("light");
     try {
       await api.post(`/api/admin/providers/${platformId}/toggle`);
@@ -124,10 +142,14 @@ export function AdminPoolsTab({
       await onReload();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setActionBusyKey(null);
     }
   }
 
   async function resetIG(id: number) {
+    if (actionBusyKey) return;
+    setActionBusyKey(`reset_ig_${id}`);
     hapticImpact("light");
     try {
       await api.post(`/api/admin/ig-sessions/${id}/reset`);
@@ -136,28 +158,38 @@ export function AdminPoolsTab({
       await onReload();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setActionBusyKey(null);
     }
   }
 
   async function deleteIG(id: number) {
+    setDeleteBusy(true);
     try {
       await api.del(`/api/admin/ig-sessions/${id}`);
       hapticNotify("success");
       onNotify("🗑 سشن اینستاگرام حذف شد.");
+      setConfirmDeleteAccount(null);
       await onReload();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
   async function deleteUserbot(id: number) {
+    setDeleteBusy(true);
     try {
       await api.del(`/api/admin/tg-userbots/${id}`);
       hapticNotify("success");
       onNotify("🗑 یوزربات MTProto حذف شد.");
+      setConfirmDeleteAccount(null);
       await onReload();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -441,7 +473,10 @@ export function AdminPoolsTab({
                   <button
                     key={tun.id}
                     type="button"
+                    disabled={actionBusyKey === `tunnel_${tun.id}`}
                     onClick={async () => {
+                      if (actionBusyKey) return;
+                      setActionBusyKey(`tunnel_${tun.id}`);
                       hapticImpact("light");
                       try {
                         await api.post("/api/admin/proxies/quick-add-tunnel", { tunnel_id: tun.id });
@@ -450,9 +485,11 @@ export function AdminPoolsTab({
                         await onReload();
                       } catch (err) {
                         onNotify((err as Error).message, true);
+                      } finally {
+                        setActionBusyKey(null);
                       }
                     }}
-                    class={`inset-box p-2 rounded-2xl text-center space-y-1 transition ${
+                    class={`inset-box p-2 rounded-2xl text-center space-y-1 transition disabled:opacity-60 ${
                       tun.active ? "border-[var(--status-success)]" : ""
                     }`}
                   >
@@ -492,6 +529,8 @@ export function AdminPoolsTab({
               }
               checked={autoProxyEnabled}
               onToggle={async () => {
+                if (actionBusyKey === "auto_config") return;
+                setActionBusyKey("auto_config");
                 const nextVal = !autoProxyEnabled;
                 try {
                   await api.post("/api/admin/proxies/auto-config", { enabled: nextVal });
@@ -499,6 +538,8 @@ export function AdminPoolsTab({
                   onNotify(nextVal ? "✅ دریافت خودکار ۶ ساعته فعال شد" : "⏸ دریافت خودکار متوقف شد");
                 } catch (err) {
                   onNotify((err as Error).message, true);
+                } finally {
+                  setActionBusyKey(null);
                 }
               }}
             />
@@ -713,6 +754,7 @@ export function AdminPoolsTab({
                     <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
                       <button
                         type="button"
+                        disabled={actionBusyKey === `reset_ig_${s.id}`}
                         onClick={() => resetIG(s.id)}
                         class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-[var(--accent)]"
                       >
@@ -721,7 +763,8 @@ export function AdminPoolsTab({
                       </button>
                       <button
                         type="button"
-                        onClick={() => deleteIG(s.id)}
+                        disabled={deleteBusy}
+                        onClick={() => setConfirmDeleteAccount({ kind: "ig", id: s.id, label: s.label || s.username })}
                         class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-danger"
                       >
                         <Trash2 size={11} />
@@ -765,7 +808,8 @@ export function AdminPoolsTab({
 
                     <button
                       type="button"
-                      onClick={() => deleteUserbot(b.id)}
+                      disabled={deleteBusy}
+                      onClick={() => setConfirmDeleteAccount({ kind: "tg", id: b.id, label: b.label })}
                       class="w-full inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-[10.5px] font-bold text-status-danger"
                     >
                       <Trash2 size={11} />
@@ -870,6 +914,7 @@ export function AdminPoolsTab({
                     <div class="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        disabled={actionBusyKey === `provider_${p.platform_id}`}
                         onClick={() => toggleProvider(p.platform_id)}
                         class={`px-2.5 py-1 rounded-full text-[9.5px] font-bold flex items-center gap-1 ${
                           p.is_enabled ? "badge-success" : "badge-danger"
@@ -881,13 +926,18 @@ export function AdminPoolsTab({
                       {p.health_status && p.health_status !== "healthy" && (
                         <button
                           type="button"
+                          disabled={actionBusyKey === `reset_prov_${p.platform_id}`}
                           onClick={async () => {
+                            if (actionBusyKey) return;
+                            setActionBusyKey(`reset_prov_${p.platform_id}`);
                             try {
                               await api.post(`/api/admin/providers/${p.platform_id}/reset-health`);
                               onNotify("✅ وضعیت سلامت سرویس ریست شد.");
                               await onReload();
                             } catch (err) {
                               onNotify((err as Error).message, true);
+                            } finally {
+                              setActionBusyKey(null);
                             }
                           }}
                           title="ریست سلامت سرویس"
@@ -909,19 +959,19 @@ export function AdminPoolsTab({
 
                   {/* Bottom row: Name & slug aligned LEFT */}
                   <div class="min-w-0 text-left">
-                    <div class="flex items-center justify-end gap-1">
+                    <div class="flex items-center justify-between gap-1" dir="ltr">
+                      <span class="text-[11px] font-extrabold truncate">
+                        {p.display_name}
+                      </span>
                       {p.health_status && p.health_status !== "healthy" && (
                         <span
                           class={`text-[9px] px-1.5 py-0.5 rounded-md font-bold shrink-0 ${
                             p.health_status === "down" ? "badge-danger" : "badge-warning"
                           }`}
                         >
-                          {p.health_status}
+                          {p.health_status === "down" ? "قطع" : "ناپایدار"}
                         </span>
                       )}
-                      <span dir="ltr" class="text-[11px] font-extrabold truncate">
-                        {p.display_name}
-                      </span>
                     </div>
                     <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-left font-mono truncate">
                       {p.platform_id}
@@ -971,6 +1021,23 @@ export function AdminPoolsTab({
         }}
       />
       <PoolActionResultModal state={resultModal} onClose={() => setResultModal(null)} />
+      <ConfirmActionModal
+        open={Boolean(confirmDeleteAccount)}
+        title={confirmDeleteAccount?.kind === "ig" ? "حذف سشن اینستاگرام" : "حذف یوزربات MTProto"}
+        message={`آیا از حذف «${confirmDeleteAccount?.label || ""}» مطمئن هستید؟`}
+        confirmLabel="بله، حذف شود"
+        busy={deleteBusy}
+        onCancel={() => {
+          if (!deleteBusy) setConfirmDeleteAccount(null);
+        }}
+        onConfirm={() => {
+          if (!confirmDeleteAccount) return;
+          if (confirmDeleteAccount.kind === "ig") {
+            return deleteIG(confirmDeleteAccount.id);
+          }
+          return deleteUserbot(confirmDeleteAccount.id);
+        }}
+      />
     </div>
   );
 }

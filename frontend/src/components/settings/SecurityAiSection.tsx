@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Copy, Download, Film, Image, Key, KeyRound, Loader2, Mic, Scissors, Sparkles, Trash2, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
+import { triggerBlobDownload } from "../../lib/download";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { MePayload } from "../../types";
@@ -27,6 +28,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
   const [keyName, setKeyName] = useState("");
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
 
   const [ocrText, setOcrText] = useState<string | null>(null);
   const [cutoutUrl, setCutoutUrl] = useState<string | null>(null);
@@ -54,8 +56,9 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
   }
 
   async function runImageTool(tool: "removebg" | "ocr", file: File | undefined) {
-    if (!file) return;
-    setSaving(true);
+    if (!file || imageBusy) return;
+    setImageBusy(true);
+    setOcrText(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
@@ -72,7 +75,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
       hapticNotify("error");
       onNotify((err as Error).message, true);
     } finally {
-      setSaving(false);
+      setImageBusy(false);
     }
   }
 
@@ -138,18 +141,22 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
               type="file"
               accept="image/*"
               multiple
+              disabled={studioBusy}
               class="hidden"
               onChange={async (e) => {
-                const files = (e.target as HTMLInputElement).files;
+                const input = e.target as HTMLInputElement;
+                const files = input.files;
                 if (!files || !files.length) return;
+                const selected = Array.from(files).slice(0, 12);
+                input.value = "";
                 setStudioBusy(true);
                 try {
                   const fd = new FormData();
-                  Array.from(files)
-                    .slice(0, 12)
-                    .forEach((f) => fd.append("images", f));
-                  await api.uploadBlob("/api/user/studio/reel", fd);
-                  onNotify("🎬 ریلز اسلایدشو آماده و ارسال شد!");
+                  selected.forEach((f) => fd.append("images", f));
+                  const blob = await api.uploadBlob("/api/user/studio/reel", fd);
+                  triggerBlobDownload(blob, "reel_slideshow.mp4");
+                  hapticNotify("success");
+                  onNotify(lang === "en" ? "🎬 Reel slideshow ready!" : "🎬 ریلز اسلایدشو آماده و دانلود شد!");
                 } catch (err) {
                   onNotify((err as Error).message, true);
                 } finally {
@@ -185,7 +192,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
                   await api.post("/api/user/studio/article-podcast", { input: podcastInput.trim() });
                   setPodcastInput("");
                   hapticNotify("success");
-                  onNotify("✅ پادکست در تلگرام برایتان ارسال شد!");
+                  onNotify(lang === "en" ? "✅ Podcast sent to your Telegram!" : "✅ پادکست در تلگرام برایتان ارسال شد!");
                 } catch (err) {
                   onNotify((err as Error).message, true);
                 } finally {
@@ -213,23 +220,21 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
               <input
                 type="file"
                 accept="image/*"
+                disabled={studioBusy}
                 class="hidden"
                 onChange={async (e) => {
-                  const file = (e.target as HTMLInputElement).files?.[0];
+                  const input = e.target as HTMLInputElement;
+                  const file = input.files?.[0];
+                  input.value = "";
                   if (!file) return;
                   setStudioBusy(true);
                   try {
                     const fd = new FormData();
                     fd.append("file", file);
-                    fd.append("title", coverTitle.trim() || "MediaPulse Cover");
+                    fd.append("title", coverTitle.trim() || me.app_name || "");
                     const blob = await api.uploadBlob("/api/user/studio/cover", fd);
-                    const objUrl = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = objUrl;
-                    a.download = "cover_card.jpg";
-                    a.click();
-                    URL.revokeObjectURL(objUrl);
-                    onNotify("✅ کاور با موفقیت دانلود شد!");
+                    triggerBlobDownload(blob, "cover_card.jpg");
+                    onNotify(lang === "en" ? "✅ Cover card downloaded!" : "✅ کاور با موفقیت دانلود شد!");
                   } catch (err) {
                     onNotify((err as Error).message, true);
                   } finally {
@@ -286,8 +291,14 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
             <input
               type="file"
               accept="image/*"
+              disabled={imageBusy}
               class="hidden"
-              onChange={(e) => runImageTool("removebg", (e.target as HTMLInputElement).files?.[0])}
+              onChange={(e) => {
+                const input = e.target as HTMLInputElement;
+                const f = input.files?.[0];
+                input.value = "";
+                runImageTool("removebg", f);
+              }}
             />
           </label>
           <label class="btn-primary rounded-full text-center cursor-pointer">
@@ -295,13 +306,19 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
             <input
               type="file"
               accept="image/*"
+              disabled={imageBusy}
               class="hidden"
-              onChange={(e) => runImageTool("ocr", (e.target as HTMLInputElement).files?.[0])}
+              onChange={(e) => {
+                const input = e.target as HTMLInputElement;
+                const f = input.files?.[0];
+                input.value = "";
+                runImageTool("ocr", f);
+              }}
             />
           </label>
         </div>
 
-        {(studioBusy || saving) && (
+        {imageBusy && (
           <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
             <Loader2 size={14} class="animate-spin shrink-0" />
             <span>{t("ai_processing_label")}</span>
@@ -436,8 +453,9 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
               <code dir="ltr" class="text-[11px] break-all">{newApiKey}</code>
               <button
                 type="button"
+                aria-label={t("copied_toast")}
                 onClick={async () => {
-                  await navigator.clipboard.writeText(newApiKey);
+                  await navigator.clipboard.writeText(newApiKey).catch(() => {});
                   onNotify(t("copied_toast"));
                 }}
                 class="p-1.5 rounded-full badge-accent"
@@ -469,10 +487,12 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
             {me.reseller_keys.map((k) => (
               <div key={k.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between text-xs">
                 <div>
-                  <span class="font-bold">{k.name}</span> · <code dir="ltr">{k.key_prefix}...</code> ({k.requests_count} req)
+                  <span class="font-bold">{k.name}</span> · <code dir="ltr">{k.key_prefix}...</code> (
+                  {k.requests_count} {lang === "en" ? "req" : "درخواست"})
                 </div>
                 <button
                   type="button"
+                  aria-label={lang === "en" ? "Revoke API key" : "حذف کلید API"}
                   onClick={async () => {
                     try {
                       await api.del(`/api/user/reseller-keys/${k.id}`);

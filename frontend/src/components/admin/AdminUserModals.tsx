@@ -51,6 +51,7 @@ export function UserDossierModal({
 }) {
   const [detail, setDetail] = useState<AdminUserDetailPayload | null>(null);
   const [loading, setLoading] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
   const [txFilter, setTxFilter] = useState<"all" | "success" | "pending">("all");
   const [editing, setEditing] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -68,12 +69,14 @@ export function UserDossierModal({
       setEditing(false);
       return;
     }
+    let cancelled = false;
     setLoading(true);
     setEditing(false);
     setTxFilter("all");
     api
       .get<{ ok: boolean } & AdminUserDetailPayload>(`/api/admin/users/${user.telegram_id}`)
       .then((res) => {
+        if (cancelled) return;
         setDetail(res);
         setForm({
           full_name: res.user.full_name || "",
@@ -83,8 +86,15 @@ export function UserDossierModal({
           birth_date_jalali: res.user.birth_date_jalali || "",
         });
       })
-      .catch((err) => onNotify((err as Error).message, true))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) onNotify((err as Error).message, true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   async function copyValue(key: string, val: string) {
@@ -95,7 +105,8 @@ export function UserDossierModal({
   }
 
   async function saveProfile() {
-    if (!user) return;
+    if (!user || profileBusy) return;
+    setProfileBusy(true);
     try {
       await api.post(`/api/admin/users/${user.telegram_id}/update`, form);
       hapticNotify("success");
@@ -106,6 +117,8 @@ export function UserDossierModal({
       setDetail(refreshed);
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setProfileBusy(false);
     }
   }
 
@@ -223,11 +236,11 @@ export function UserDossierModal({
                 class="input-base text-xs"
               />
               <div class="flex gap-2 pt-1">
-                <button type="button" onClick={() => setEditing(false)} class="btn-secondary flex-1 rounded-xl text-xs">
+                <button type="button" disabled={profileBusy} onClick={() => setEditing(false)} class="btn-secondary flex-1 rounded-xl text-xs">
                   انصراف
                 </button>
-                <button type="button" onClick={saveProfile} class="btn-primary flex-1 rounded-xl text-xs">
-                  ذخیره تغییرات
+                <button type="button" disabled={profileBusy} onClick={saveProfile} class="btn-primary flex-1 rounded-xl text-xs">
+                  {profileBusy ? "در حال ذخیره..." : "ذخیره تغییرات"}
                 </button>
               </div>
             </div>
@@ -534,7 +547,7 @@ export function UserWalletModal({
             type="button"
             disabled={busy}
             onClick={submit}
-            class={`flex-1 py-2.5 rounded-2xl font-bold text-xs ${mode === "add" ? "btn-emerald" : "badge-danger"}`}
+            class={`flex-1 py-2.5 rounded-2xl font-bold text-xs ${mode === "add" ? "btn-emerald-instant" : "badge-danger"}`}
           >
             {busy ? "در حال ثبت..." : "ثبت تغییر موجودی"}
           </button>
@@ -714,15 +727,35 @@ export function UserDownloadsModal({
 }) {
   const [items, setItems] = useState<AdminUserDetailPayload["recent_downloads"]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setItems([]);
+      setLoadError(null);
+      return;
+    }
+    let cancelled = false;
+    setItems([]);
+    setLoadError(null);
     setLoading(true);
     api
       .get<{ ok: boolean } & AdminUserDetailPayload>(`/api/admin/users/${user.telegram_id}`)
-      .then((res) => setItems(res.recent_downloads || []))
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!cancelled) setItems(res.recent_downloads || []);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setItems([]);
+          setLoadError((err as Error).message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   return (
@@ -736,6 +769,8 @@ export function UserDownloadsModal({
       <div class="space-y-2 text-xs">
         {loading ? (
           <div class="py-6 text-center text-[var(--text-secondary)]">در حال بارگذاری...</div>
+        ) : loadError ? (
+          <div class="inset-box p-4 text-center text-status-danger">{loadError}</div>
         ) : items.length === 0 ? (
           <div class="inset-box p-5 text-center text-[var(--text-secondary)]">هنوز دانلودی ثبت نشده است.</div>
         ) : (
@@ -807,7 +842,7 @@ export function UserBanConfirmModal({
             type="button"
             disabled={busy}
             onClick={confirmBan}
-            class={`flex-1 py-2.5 rounded-2xl font-bold text-xs ${user?.is_banned ? "btn-emerald" : "badge-danger"}`}
+            class={`flex-1 py-2.5 rounded-2xl font-bold text-xs ${user?.is_banned ? "btn-emerald-instant" : "badge-danger"}`}
           >
             {user?.is_banned ? "بله، رفع مسدودی" : "بله، مسدود کردن"}
           </button>
@@ -1047,6 +1082,15 @@ export function UserBulkModal({
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (open) {
+      setAction("gift_wallet");
+      setDelta("50000");
+      setMsg("");
+      setPlanId(plans[0] ? String(plans[0].id) : "");
+    }
+  }, [open, plans]);
+
   async function submit() {
     setBusy(true);
     try {
@@ -1147,6 +1191,10 @@ export function UserDirectMessageModal({
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setText("");
+  }, [user]);
 
   async function send() {
     if (!user || !text.trim()) return;

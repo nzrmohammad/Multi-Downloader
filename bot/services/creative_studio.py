@@ -12,7 +12,8 @@ import httpx
 from PIL import Image, ImageDraw, ImageFont
 
 from bot.downloaders.media_pipeline import _run_ffmpeg, build_subtitle_filter
-from bot.downloaders.providers.direct_file import is_safe_public_url
+from bot.downloaders.providers.direct_file import build_safe_http_client, is_safe_public_url
+from bot.services.app_settings_service import get_cached_store_settings
 from bot.services.transcription import summarize_transcript, transcribe_media
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -94,7 +95,8 @@ def render_cover_card(
 
     title_font = _resolve_font(54)
     sub_font = _resolve_font(28)
-    draw.text((84, 525), (title_text or "MediaPulse")[:48], font=title_font, fill=(255, 255, 255, 255))
+    fallback_brand = get_cached_store_settings().app_name or "MediaPulse"
+    draw.text((84, 525), (title_text or fallback_brand)[:48], font=title_font, fill=(255, 255, 255, 255))
     if subtitle_text:
         draw.text((84, 608), subtitle_text[:68], font=sub_font, fill=(210, 220, 235, 235))
 
@@ -175,14 +177,12 @@ async def article_to_podcast(url_or_text: str, work_dir: Path) -> tuple[Path, st
     if raw_input.startswith(("http://", "https://")):
         if not await asyncio.to_thread(is_safe_public_url, raw_input):
             raise ValueError("آدرس لینک نامعتبر یا مسدود است.")
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        async with build_safe_http_client(timeout=20.0) as client:
             resp = await client.get(raw_input, headers={"User-Agent": "Mozilla/5.0 MediaPulseBot"})
             resp.raise_for_status()
             cleaned = _SCRIPT_STYLE_RE.sub(" ", resp.text)
             cleaned = _HTML_TAG_RE.sub(" ", cleaned)
             extracted_text = " ".join(html.unescape(cleaned).split())
-
-    from bot.services.app_settings_service import get_cached_store_settings
 
     script = extracted_text[:3500]
     if get_cached_store_settings().llm_api_key.strip():

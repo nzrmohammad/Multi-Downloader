@@ -73,11 +73,7 @@ export function SettingsAppsSection({
     onPatch({ visual_tutorials: next });
   }
 
-  async function removeTutorial(index: number) {
-    const item = tutorials[index];
-    if (item?.image_url) {
-      await api.post("/api/admin/settings/delete-media", { url: item.image_url }).catch(() => {});
-    }
+  function removeTutorial(index: number) {
     const next = tutorials.filter((_, idx) => idx !== index);
     onPatch({ visual_tutorials: next });
   }
@@ -136,8 +132,6 @@ export function SettingsAppsSection({
         <AccordionGroup
           title="کانال آموزش استفاده از ربات"
           subtitle="لینک کانال رسمی ویدیوها و نکات دانلود برای نمایش به کاربران"
-          badge={settings.tutorial_channel_url ? "متصل" : "اختیاری"}
-          badgeTone={settings.tutorial_channel_url ? "success" : "muted"}
           color="cyan"
           icon={Tv}
           open={openBox === "channel"}
@@ -167,8 +161,6 @@ export function SettingsAppsSection({
         <AccordionGroup
           title="آموزش‌های تصویری گام‌به‌گام"
           subtitle="کارت‌های راهنمای تصویری (دانلود خصوصی، کیفیت 4K، استوری و...)"
-          badge={`${tutorials.length} آموزش`}
-          badgeTone={tutorials.length > 0 ? "accent" : "muted"}
           color="blue"
           icon={BookOpen}
           open={openBox === "tutorials"}
@@ -271,7 +263,9 @@ export function SettingsAppsSection({
                             accept="image/png,image/jpeg,image/webp"
                             class="hidden"
                             onChange={(e) => {
-                              const f = (e.target as HTMLInputElement).files?.[0];
+                              const input = e.target as HTMLInputElement;
+                              const f = input.files?.[0];
+                              input.value = "";
                               if (f) uploadTutorialImage(idx, f);
                             }}
                           />
@@ -279,12 +273,7 @@ export function SettingsAppsSection({
                         {tut.image_url && (
                           <button
                             type="button"
-                            onClick={async () => {
-                              await api
-                                .post("/api/admin/settings/delete-media", { url: tut.image_url })
-                                .catch(() => {});
-                              updateTutorial(idx, { image_url: "" });
-                            }}
+                            onClick={() => updateTutorial(idx, { image_url: "" })}
                             class="badge-danger px-2.5 py-1 rounded-lg text-[10px] font-bold ms-2"
                           >
                             حذف تصویر
@@ -312,8 +301,6 @@ export function SettingsAppsSection({
         <AccordionGroup
           title="پروکسی تلگرام"
           subtitle="افزودن لینک پروکسی تلگرام برای نمایش به تمام کاربران ربات و مینی‌اپ"
-          badge={`${proxies.filter((p) => p.active).length} فعال`}
-          badgeTone={proxies.some((p) => p.active) ? "success" : "muted"}
           color="violet"
           icon={Globe}
           open={openBox === "proxies"}

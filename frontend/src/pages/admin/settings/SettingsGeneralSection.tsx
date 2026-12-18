@@ -27,18 +27,22 @@ import {
 } from "lucide-preact";
 import { AccordionGroup } from "../../../components/AccordionGroup";
 import { BackupRestorePanel } from "../../../components/admin/BackupRestorePanel";
+import { ConfirmActionModal } from "../../../components/ConfirmActionModal";
 import { IosTile } from "../../../components/IosTile";
 import { IosToggleRow, SegmentedBar } from "../../../components/settings/SettingControls";
 import { SheetModal } from "../../../components/SheetModal";
 import { api } from "../../../lib/api";
+import { fmtJalaliShortDate } from "../../../lib/format";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type {
+  AccessInviteItem,
   AdminAuditLogItem,
   AdminRoleId,
   AdminStoreSettings,
   ProviderItem,
   SponsorItem,
   SystemAccessPolicy,
+  WaitlistEntry,
 } from "../../../types";
 
 export type GeneralBoxId = "general" | "topics" | "branding" | "banner" | "rbac" | "infra_ai";
@@ -46,8 +50,11 @@ export type GeneralBoxId = "general" | "topics" | "branding" | "banner" | "rbac"
 interface Props {
   settings: AdminStoreSettings;
   onPatch: (patch: Partial<AdminStoreSettings>) => void;
+  onSyncField?: (patch: Partial<AdminStoreSettings>) => void;
   accessPolicy: SystemAccessPolicy;
   onPatchAccessPolicy: (patch: Partial<SystemAccessPolicy>) => void;
+  waitlist: WaitlistEntry[];
+  adminInvites: AccessInviteItem[];
   providers: ProviderItem[];
   sponsors: SponsorItem[];
   auditLogs: AdminAuditLogItem[];
@@ -110,8 +117,11 @@ function randomSecretToken(len = 24): string {
 export function SettingsGeneralSection({
   settings,
   onPatch,
+  onSyncField,
   accessPolicy,
   onPatchAccessPolicy,
+  waitlist,
+  adminInvites,
   providers,
   sponsors,
   auditLogs,
@@ -124,13 +134,20 @@ export function SettingsGeneralSection({
   const [sponsorTitle, setSponsorTitle] = useState("");
   const [sponsorChat, setSponsorChat] = useState("");
   const [sponsorLink, setSponsorLink] = useState("");
+  const [sponsorBusy, setSponsorBusy] = useState(false);
+  const [confirmSponsor, setConfirmSponsor] = useState<SponsorItem | null>(null);
   const [accessModalOpen, setAccessModalOpen] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteMaxUses, setInviteMaxUses] = useState("1");
+  const [waitlistBusyId, setWaitlistBusyId] = useState<number | null>(null);
   const [tzModalOpen, setTzModalOpen] = useState(false);
   const [bannerModalOpen, setBannerModalOpen] = useState(false);
   const [rbacModalRole, setRbacModalRole] = useState<AdminRoleId | null>(null);
   const [newSubAdminId, setNewSubAdminId] = useState("");
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
+  const [liveAuditLogs, setLiveAuditLogs] = useState<AdminAuditLogItem[]>(auditLogs);
+  const [auditBusy, setAuditBusy] = useState(false);
   const [testingTopic, setTestingTopic] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
@@ -168,13 +185,27 @@ export function SettingsGeneralSection({
     }
   }
 
+  async function openAuditExplorer() {
+    setLiveAuditLogs(auditLogs);
+    setAuditModalOpen(true);
+    setAuditBusy(true);
+    try {
+      const res = await api.get<{ ok: boolean; logs: AdminAuditLogItem[] }>("/api/admin/audit-logs");
+      setLiveAuditLogs(res.logs || []);
+    } catch (err) {
+      onNotify((err as Error).message, true);
+    } finally {
+      setAuditBusy(false);
+    }
+  }
+
   async function uploadLogo(file: File) {
     setUploadingLogo(true);
     try {
       const fd = new FormData();
       fd.append("file", file);
       const res = await api.upload<{ logo_url: string }>("/api/admin/settings/upload-logo", fd);
-      onPatch({ store_logo_url: res.logo_url });
+      (onSyncField || onPatch)({ store_logo_url: res.logo_url });
       hapticNotify("success");
       onNotify("✅ لوگوی جدید با موفقیت ذخیره شد.");
     } catch (err) {
@@ -188,7 +219,7 @@ export function SettingsGeneralSection({
     setUploadingLogo(true);
     try {
       await api.post("/api/admin/settings/delete-logo");
-      onPatch({ store_logo_url: "" });
+      (onSyncField || onPatch)({ store_logo_url: "" });
       onNotify("لوگو حذف شد.");
     } catch (err) {
       onNotify((err as Error).message, true);
@@ -230,8 +261,6 @@ export function SettingsGeneralSection({
         <AccordionGroup
           title="تنظیمات عمومی و کنترل دسترسی"
           subtitle="دسترسی ربات، عضویت اجباری، پشتیبانی و منطقه زمانی"
-          badge={accessBadgeText}
-          badgeTone={accessMode === "open" ? "success" : accessMode === "maintenance" ? "warning" : "accent"}
           color="blue"
           icon={Settings}
           open={openBox === "general"}
@@ -296,9 +325,16 @@ export function SettingsGeneralSection({
                 max={100}
                 dir="ltr"
                 value={settings.history_page_size}
-                onInput={(e) =>
-                  onPatch({ history_page_size: Number((e.target as HTMLInputElement).value) || 15 })
-                }
+                onInput={(e) => {
+                  const val = (e.target as HTMLInputElement).value;
+                  if (val === "") return;
+                  const n = Number(val);
+                  if (!Number.isNaN(n)) onPatch({ history_page_size: n });
+                }}
+                onBlur={(e) => {
+                  const n = Math.min(100, Math.max(5, Number((e.target as HTMLInputElement).value) || 15));
+                  onPatch({ history_page_size: n });
+                }}
                 class="input-base font-mono font-bold text-start"
               />
             </div>
@@ -331,9 +367,16 @@ export function SettingsGeneralSection({
                     max={4000}
                     dir="ltr"
                     value={settings.free_max_file_mb}
-                    onInput={(e) =>
-                      onPatch({ free_max_file_mb: Number((e.target as HTMLInputElement).value) || 50 })
-                    }
+                    onInput={(e) => {
+                      const val = (e.target as HTMLInputElement).value;
+                      if (val === "") return;
+                      const n = Number(val);
+                      if (!Number.isNaN(n)) onPatch({ free_max_file_mb: n });
+                    }}
+                    onBlur={(e) => {
+                      const n = Math.min(4000, Math.max(10, Number((e.target as HTMLInputElement).value) || 50));
+                      onPatch({ free_max_file_mb: n });
+                    }}
                     class="input-base py-2 font-mono text-center"
                   />
                 </div>
@@ -419,11 +462,9 @@ export function SettingsGeneralSection({
                     </div>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await api.del(`/api/admin/sponsors/${sp.id}`);
-                        onNotify("کانال اسپانسر حذف شد.");
-                        await onReload();
-                      }}
+                      disabled={sponsorBusy}
+                      aria-label="حذف اسپانسر"
+                      onClick={() => setConfirmSponsor(sp)}
                       class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
                     >
                       <Trash2 size={12} />
@@ -457,23 +498,31 @@ export function SettingsGeneralSection({
                 </div>
                 <button
                   type="button"
+                  disabled={sponsorBusy}
                   onClick={async () => {
                     if (!sponsorChat.trim()) return;
-                    await api.post("/api/admin/sponsors", {
-                      title: sponsorTitle.trim() || sponsorChat.trim(),
-                      chat_id: sponsorChat.trim(),
-                      invite_link: sponsorLink.trim(),
-                    });
-                    setSponsorTitle("");
-                    setSponsorChat("");
-                    setSponsorLink("");
-                    onNotify("✅ کانال اسپانسر اضافه شد.");
-                    await onReload();
+                    setSponsorBusy(true);
+                    try {
+                      await api.post("/api/admin/sponsors", {
+                        title: sponsorTitle.trim() || sponsorChat.trim(),
+                        chat_id: sponsorChat.trim(),
+                        invite_link: sponsorLink.trim(),
+                      });
+                      setSponsorTitle("");
+                      setSponsorChat("");
+                      setSponsorLink("");
+                      onNotify("✅ کانال اسپانسر اضافه شد.");
+                      await onReload();
+                    } catch (err) {
+                      onNotify((err as Error).message, true);
+                    } finally {
+                      setSponsorBusy(false);
+                    }
                   }}
                   class="btn-secondary w-full py-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1"
                 >
                   <Plus size={13} />
-                  <span>افزودن کانال اسپانسر</span>
+                  <span>{sponsorBusy ? "در حال ثبت..." : "افزودن کانال اسپانسر"}</span>
                 </button>
               </div>
             </div>
@@ -486,8 +535,6 @@ export function SettingsGeneralSection({
         <AccordionGroup
           title="شناسه تاپیک‌های تلگرام"
           subtitle="تفکیک فیش، سفارشات، تیکت، هشدار و خطا (همراه تست آنی)"
-          badge="۹ تاپیک"
-          badgeTone="muted"
           color="amber"
           icon={Inbox}
           open={openBox === "topics"}
@@ -574,9 +621,16 @@ export function SettingsGeneralSection({
                   max={20}
                   dir="ltr"
                   value={settings.backup_keep_count}
-                  onInput={(e) =>
-                    onPatch({ backup_keep_count: Number((e.target as HTMLInputElement).value) || 5 })
-                  }
+                  onInput={(e) => {
+                    const val = (e.target as HTMLInputElement).value;
+                    if (val === "") return;
+                    const n = Number(val);
+                    if (!Number.isNaN(n)) onPatch({ backup_keep_count: n });
+                  }}
+                  onBlur={(e) => {
+                    const n = Math.min(20, Math.max(1, Number((e.target as HTMLInputElement).value) || 5));
+                    onPatch({ backup_keep_count: n });
+                  }}
                   class="input-base py-2 text-[11px] font-mono"
                 />
               </div>
@@ -618,7 +672,9 @@ export function SettingsGeneralSection({
                       class="hidden"
                       disabled={uploadingLogo}
                       onChange={(e) => {
-                        const f = (e.target as HTMLInputElement).files?.[0];
+                        const input = e.target as HTMLInputElement;
+                        const f = input.files?.[0];
+                        input.value = "";
                         if (f) uploadLogo(f);
                       }}
                     />
@@ -680,8 +736,6 @@ export function SettingsGeneralSection({
         <AccordionGroup
           title="بنر هوشمند نگهداری سرویس‌ها"
           subtitle="نمایش اعلان اختلال یا نگهداری فقط برای سرویس‌ها یا کل کاربران"
-          badge={settings.platform_maintenance_enabled ? "فعال" : "غیرفعال"}
-          badgeTone={settings.platform_maintenance_enabled ? "warning" : "muted"}
           color="amber"
           icon={AlertTriangle}
           open={openBox === "banner"}
@@ -729,8 +783,6 @@ export function SettingsGeneralSection({
         <AccordionGroup
           title="تیم ادمین‌ها، متریک و بازیابی بکاپ"
           subtitle="تفکیک دسترسی مالی/پشتیبانی، توکن /metrics و بازیابی امن دیتابیس"
-          badge={subAdminEntries.length > 0 ? `${subAdminEntries.length} ادمین` : undefined}
-          badgeTone="accent"
           color="green"
           icon={Shield}
           open={openBox === "rbac"}
@@ -746,7 +798,10 @@ export function SettingsGeneralSection({
                     <button
                       key={role.id}
                       type="button"
-                      onClick={() => setRbacModalRole(role.id)}
+                      onClick={() => {
+                        setNewSubAdminId("");
+                        setRbacModalRole(role.id);
+                      }}
                       class="inset-box rounded-2xl p-2.5 flex flex-col items-center gap-1.5 transition active:scale-95"
                     >
                       <IosTile color={role.color} icon={Icon} size={15} />
@@ -838,7 +893,7 @@ export function SettingsGeneralSection({
               </button>
               <button
                 type="button"
-                onClick={() => setAuditModalOpen(true)}
+                onClick={openAuditExplorer}
                 class="btn-secondary py-2.5 rounded-2xl text-[11px] flex items-center justify-center gap-1.5"
               >
                 <FileText size={13} class="text-status-success" />
@@ -854,8 +909,6 @@ export function SettingsGeneralSection({
         <AccordionGroup
           title="تونل‌های ضدتحریم و کلیدهای هوش مصنوعی"
           subtitle="پراکسی Fallback، موتورهای کمکی دانلود، هشدار Canary و کلیدهای AI"
-          badge="Runtime"
-          badgeTone="accent"
           color="cyan"
           icon={Globe}
           open={openBox === "infra_ai"}
@@ -935,9 +988,16 @@ export function SettingsGeneralSection({
                       max={7200}
                       dir="ltr"
                       value={settings.proxy_cooldown_seconds}
-                      onInput={(e) =>
-                        onPatch({ proxy_cooldown_seconds: Math.max(30, Number((e.target as HTMLInputElement).value) || 300) })
-                      }
+                      onInput={(e) => {
+                        const val = (e.target as HTMLInputElement).value;
+                        if (val === "") return;
+                        const n = Number(val);
+                        if (!Number.isNaN(n)) onPatch({ proxy_cooldown_seconds: n });
+                      }}
+                      onBlur={(e) => {
+                        const n = Math.min(7200, Math.max(30, Number((e.target as HTMLInputElement).value) || 300));
+                        onPatch({ proxy_cooldown_seconds: n });
+                      }}
                       class="input-base py-1.5 text-[11px] font-mono text-start"
                     />
                   </div>
@@ -1115,6 +1175,151 @@ export function SettingsGeneralSection({
               {accessMode === opt.id && <Check size={16} class="text-[var(--accent)] shrink-0" />}
             </button>
           ))}
+
+          {/* Invite Codes Section */}
+          <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[11px] text-[var(--text-primary)]">کدهای دعوت دسترسی (Invite-Only)</span>
+              <span class="badge-muted px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums">
+                {adminInvites.length}
+              </span>
+            </div>
+            <div class="flex gap-1.5">
+              <input
+                type="number"
+                min={1}
+                max={100}
+                dir="ltr"
+                value={inviteMaxUses}
+                onInput={(e) => setInviteMaxUses((e.target as HTMLInputElement).value)}
+                placeholder="سقف استفاده"
+                class="input-base w-24 py-1.5 text-[11px] font-mono"
+              />
+              <button
+                type="button"
+                disabled={inviteBusy}
+                onClick={async () => {
+                  setInviteBusy(true);
+                  try {
+                    const uses = Math.max(1, Math.min(100, Number(inviteMaxUses) || 1));
+                    const res = await api.post<{ code: string }>("/api/admin/access-policy/invites", {
+                      max_uses: uses,
+                    });
+                    await navigator.clipboard?.writeText(res.code).catch(() => {});
+                    hapticNotify("success");
+                    onNotify(`کد دعوت ${res.code} ساخته و کپی شد.`);
+                    await onReload();
+                  } catch (err) {
+                    hapticNotify("error");
+                    onNotify((err as Error).message, true);
+                  } finally {
+                    setInviteBusy(false);
+                  }
+                }}
+                class="flex-1 py-1.5 px-3 rounded-2xl btn-secondary text-[11px] font-bold inline-flex items-center justify-center gap-1"
+              >
+                <Plus size={13} />
+                <span>{inviteBusy ? "در حال ساخت..." : "ساخت کد دعوت جدید"}</span>
+              </button>
+            </div>
+            {adminInvites.length > 0 && (
+              <div class="space-y-1 max-h-36 overflow-y-auto no-scrollbar">
+                {adminInvites.map((inv) => (
+                  <div key={inv.code} class="inset-box px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 text-[11px]">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <code dir="ltr" class="font-mono font-bold truncate">
+                        {inv.code}
+                      </code>
+                      <span class="text-[10px] text-[var(--text-secondary)] tabular-nums">
+                        {inv.used_count}/{inv.max_uses}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard?.writeText(inv.code).catch(() => {});
+                        onNotify(`کد ${inv.code} کپی شد.`);
+                      }}
+                      class="badge-info px-2 py-0.5 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Copy size={11} />
+                      <span>کپی</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Pending Waitlist Entries */}
+          <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[11px] text-[var(--text-primary)]">صف انتظار ورود (Waitlist)</span>
+              <span class="badge-warning px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums">
+                {waitlist.length} در انتظار
+              </span>
+            </div>
+            {waitlist.length === 0 ? (
+              <div class="inset-box p-2.5 rounded-xl text-center text-[11px] text-[var(--text-secondary)]">
+                درخواست در انتظاری در صف نیست.
+              </div>
+            ) : (
+              <div class="space-y-1.5 max-h-44 overflow-y-auto no-scrollbar">
+                {waitlist.map((w) => (
+                  <div key={w.user_telegram_id} class="inset-box p-2 rounded-xl flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0">
+                      <code dir="ltr" class="font-mono font-bold">#{w.user_telegram_id}</code>
+                      {w.note && <div class="text-[10px] text-[var(--text-secondary)] truncate">{w.note}</div>}
+                    </div>
+                    <div class="flex gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={waitlistBusyId === w.user_telegram_id}
+                        onClick={async () => {
+                          setWaitlistBusyId(w.user_telegram_id);
+                          try {
+                            await api.post(`/api/admin/access-policy/waitlist/${w.user_telegram_id}/decide`, {
+                              approved: true,
+                            });
+                            onNotify(`کاربر #${w.user_telegram_id} تایید شد.`);
+                            await onReload();
+                          } catch (err) {
+                            onNotify((err as Error).message, true);
+                          } finally {
+                            setWaitlistBusyId(null);
+                          }
+                        }}
+                        class="badge-success px-2 py-1 rounded-lg text-[10px] font-bold"
+                      >
+                        تایید
+                      </button>
+                      <button
+                        type="button"
+                        disabled={waitlistBusyId === w.user_telegram_id}
+                        onClick={async () => {
+                          setWaitlistBusyId(w.user_telegram_id);
+                          try {
+                            await api.post(`/api/admin/access-policy/waitlist/${w.user_telegram_id}/decide`, {
+                              approved: false,
+                            });
+                            onNotify(`درخواست #${w.user_telegram_id} رد شد.`);
+                            await onReload();
+                          } catch (err) {
+                            onNotify((err as Error).message, true);
+                          } finally {
+                            setWaitlistBusyId(null);
+                          }
+                        }}
+                        class="badge-danger px-2 py-1 rounded-lg text-[10px] font-bold"
+                      >
+                        رد
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </SheetModal>
 
@@ -1241,6 +1446,9 @@ export function SettingsGeneralSection({
                 </code>
               </div>
             )}
+            <div class="badge-warning px-3 py-2 rounded-2xl text-[10.5px] font-semibold">
+              پس از افزودن یا حذف شناسه ادمین، برای ثبت در سرور حتماً دکمه «ذخیره تنظیمات» پایین صفحه را بزنید.
+            </div>
           </div>
         )}
       </SheetModal>
@@ -1265,19 +1473,21 @@ export function SettingsGeneralSection({
         iconColor="green"
       >
         <div class="space-y-2 max-h-80 overflow-y-auto no-scrollbar text-xs">
-          {auditLogs.length === 0 ? (
+          {auditBusy ? (
+            <div class="py-6 text-center text-[var(--text-secondary)]">در حال بارگذاری...</div>
+          ) : liveAuditLogs.length === 0 ? (
             <div class="inset-box p-4 rounded-2xl text-center text-[var(--text-secondary)]">
               لاگی ثبت نشده است.
             </div>
           ) : (
-            auditLogs.map((log) => (
+            liveAuditLogs.map((log) => (
               <div key={log.id} class="inset-box p-2.5 rounded-2xl flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="font-bold truncate">
                     {log.action} {log.target ? `· ${log.target}` : ""}
                   </div>
                   <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] text-start">
-                    {log.created_at}
+                    {fmtJalaliShortDate(log.created_at)}
                   </div>
                 </div>
                 <code dir="ltr" class="text-[10.5px] font-mono badge-muted px-2 py-0.5 rounded-full shrink-0">
@@ -1288,6 +1498,29 @@ export function SettingsGeneralSection({
           )}
         </div>
       </SheetModal>
+
+      <ConfirmActionModal
+        open={Boolean(confirmSponsor)}
+        title="حذف کانال اسپانسر"
+        message={`آیا از حذف کانال اسپانسر «${confirmSponsor?.title || confirmSponsor?.chat_id || ""}» مطمئن هستید؟`}
+        confirmLabel="حذف کانال"
+        busy={sponsorBusy}
+        onCancel={() => setConfirmSponsor(null)}
+        onConfirm={async () => {
+          if (!confirmSponsor) return;
+          setSponsorBusy(true);
+          try {
+            await api.del(`/api/admin/sponsors/${confirmSponsor.id}`);
+            onNotify("کانال اسپانسر حذف شد.");
+            setConfirmSponsor(null);
+            await onReload();
+          } catch (err) {
+            onNotify((err as Error).message, true);
+          } finally {
+            setSponsorBusy(false);
+          }
+        }}
+      />
     </div>
   );
 }

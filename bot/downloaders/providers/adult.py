@@ -10,7 +10,6 @@ from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 
-from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -33,6 +32,7 @@ from bot.downloaders.ytdlp_helper import (
     extract_ytdlp_info,
     run_ytdlp_pipeline,
 )
+from bot.services.app_settings_service import get_cached_store_settings
 
 _AGE_BYPASS_COOKIES = {
     "age_verified": "1",
@@ -293,7 +293,7 @@ class AdultMediaDownloader(BaseDownloader):
             if not candidates:
                 raise primary_exc
 
-            cap_mb = req.max_file_mb or get_settings().FREE_MAX_FILE_MB
+            cap_mb = req.max_file_mb or get_cached_store_settings().free_max_file_mb
             max_bytes = max(1, cap_mb) * 1024 * 1024
             final_title = (og_title or "18+ Video")[:120]
 

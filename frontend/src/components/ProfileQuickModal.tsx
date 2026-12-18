@@ -56,44 +56,51 @@ export function ProfileQuickModal({
       `${t("today_quota")}: ${quotaLabel}`,
       `${t("profile_account_type")}: ${planBadge}`,
     ].join("\n");
-    navigator.clipboard.writeText(lines).catch(() => {});
-    setCopied(true);
-    onNotify?.(t("copied_toast"));
-    window.setTimeout(() => setCopied(false), 1800);
+    navigator.clipboard
+      .writeText(lines)
+      .then(() => {
+        setCopied(true);
+        onNotify?.(t("copied_toast"));
+        window.setTimeout(() => setCopied(false), 1800);
+      })
+      .catch(() => {});
   }
 
   return (
-    <SheetModal
-      open={open}
-      onClose={onClose}
-      title={t("profile_quick_title")}
-      icon={User}
-      iconColor="blue"
-      maxWidthClass="max-w-[400px]"
-    >
-      <div class="inset-box p-4 rounded-2xl space-y-3.5 select-text">
-        <div dir="ltr" class="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              hapticImpact("light");
-              setAvatarOpen(true);
-            }}
-            aria-label="Zoom avatar"
-            class={`w-[52px] h-[52px] rounded-full p-0.5 shrink-0 shadow-sm transition active:scale-95 ${ringCls}`}
-          >
-            {photoUrl ? (
-              <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
-            ) : (
-              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-bold text-base text-[var(--accent)]">
-                {displayName.slice(0, 1).toUpperCase()}
-              </div>
-            )}
-          </button>
-          <div class="min-w-0 flex-1 text-left select-text">
-            <div class="font-bold text-sm truncate text-[var(--text-primary)]">
-              <span>{displayName}</span>
-              {me.user.username ? (
+    <>
+      <SheetModal
+        open={open}
+        onClose={() => {
+          if (!avatarOpen) onClose();
+        }}
+        title={t("profile_quick_title")}
+        icon={User}
+        iconColor="blue"
+        maxWidthClass="max-w-[400px]"
+      >
+        <div class="inset-box p-4 rounded-2xl space-y-3.5 select-text">
+          <div dir="ltr" class="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setAvatarOpen(true);
+              }}
+              aria-label="Zoom avatar"
+              class={`w-[52px] h-[52px] rounded-full p-0.5 shrink-0 shadow-sm transition active:scale-95 ${ringCls}`}
+            >
+              {photoUrl ? (
+                <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
+              ) : (
+                <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-bold text-base text-[var(--accent)]">
+                  {displayName.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+            </button>
+            <div class="min-w-0 flex-1 text-left select-text">
+              <div class="font-bold text-sm truncate text-[var(--text-primary)]">
+                <span dir="auto">{displayName}</span>
+                {me.user.username ? (
                 <>
                   <span class="text-[var(--text-secondary)]"> - </span>
                   <span class="text-xs font-semibold text-[var(--accent)]">@{me.user.username}</span>
@@ -190,13 +197,14 @@ export function ProfileQuickModal({
           <span>{t("profile_quick_full")}</span>
         </button>
       </div>
-      <ProfileAvatarModal
-        open={avatarOpen}
-        me={me}
-        lang={lang}
-        photoUrl={photoUrl}
-        onClose={() => setAvatarOpen(false)}
-      />
     </SheetModal>
+    <ProfileAvatarModal
+      open={avatarOpen}
+      me={me}
+      lang={lang}
+      photoUrl={photoUrl}
+      onClose={() => setAvatarOpen(false)}
+    />
+    </>
   );
 }

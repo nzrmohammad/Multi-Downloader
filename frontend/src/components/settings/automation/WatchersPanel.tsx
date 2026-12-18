@@ -219,11 +219,14 @@ export function WatchersPanel({
             <div key={bn.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px]">
               <div class="min-w-0">
                 <div class="font-bold truncate">{lang === "en" ? bn.title_en : bn.title_fa}</div>
-                <div class="text-[10px] text-[var(--text-secondary)] truncate">{bn.desc_fa}</div>
+                <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? bn.title_en : bn.desc_fa}</div>
               </div>
               <button
                 type="button"
+                disabled={saving}
                 onClick={async () => {
+                  if (saving) return;
+                  setSaving(true);
                   try {
                     const r = await api.post<{ installed_count: number }>(`/api/user/watchers/bundles/${bn.id}/install`, {
                       target_chat_id: watchTargetChat.trim(),
@@ -231,13 +234,19 @@ export function WatchersPanel({
                       require_moderation: watchModeration,
                       digest_mode: watchDigest,
                     });
-                    onNotify(`✅ ${r.installed_count} فید از پکیج نصب شد!`);
+                    onNotify(
+                      lang === "en"
+                        ? `✅ Installed ${r.installed_count} feeds!`
+                        : `✅ ${r.installed_count} فید از پکیج نصب شد!`,
+                    );
                     onReloadWatchers();
                   } catch (err) {
                     onNotify((err as Error).message, true);
+                  } finally {
+                    setSaving(false);
                   }
                 }}
-                class="badge-accent px-2.5 py-1 rounded-full font-bold text-[10px] shrink-0"
+                class="badge-accent px-2.5 py-1 rounded-full font-bold text-[10px] shrink-0 disabled:opacity-50"
               >
                 {lang === "en" ? "+ Install" : "+ نصب"}
               </button>
@@ -262,13 +271,19 @@ export function WatchersPanel({
               <div class="flex gap-1 shrink-0">
                 <button
                   type="button"
+                  disabled={saving}
+                  aria-label={lang === "en" ? "Approve" : "تایید"}
                   onClick={async () => {
+                    if (saving) return;
+                    setSaving(true);
                     try {
                       await api.post(`/api/user/moderation/${m.id}/decide`, { approve: true });
                       onNotify(lang === "en" ? "✅ Published to channel." : "✅ در کانال منتشر شد.");
                       onReloadWatchers();
                     } catch (err) {
                       onNotify((err as Error).message, true);
+                    } finally {
+                      setSaving(false);
                     }
                   }}
                   class="w-7 h-7 rounded-full badge-success font-bold text-[10px] flex items-center justify-center"
@@ -277,12 +292,18 @@ export function WatchersPanel({
                 </button>
                 <button
                   type="button"
+                  disabled={saving}
+                  aria-label={lang === "en" ? "Reject" : "رد"}
                   onClick={async () => {
+                    if (saving) return;
+                    setSaving(true);
                     try {
                       await api.post(`/api/user/moderation/${m.id}/decide`, { approve: false });
                       onReloadWatchers();
                     } catch (err) {
                       onNotify((err as Error).message, true);
+                    } finally {
+                      setSaving(false);
                     }
                   }}
                   class="w-7 h-7 rounded-full badge-danger font-bold text-[10px] flex items-center justify-center"
@@ -300,13 +321,18 @@ export function WatchersPanel({
           <span>{lang === "en" ? "Invite Codes" : "کدهای دعوت دسترسی"}</span>
           <button
             type="button"
+            disabled={saving}
             onClick={async () => {
+              if (saving) return;
+              setSaving(true);
               try {
                 const res = await api.post<{ code: string }>("/api/user/invites");
-                onNotify(`🎟 کد دعوت ساخته شد: ${res.code}`);
+                onNotify(lang === "en" ? `🎟 Invite created: ${res.code}` : `🎟 کد دعوت ساخته شد: ${res.code}`);
                 onReloadWatchers();
               } catch (err) {
                 onNotify((err as Error).message, true);
+              } finally {
+                setSaving(false);
               }
             }}
             class="badge-info px-2.5 py-0.5 rounded-full text-[10px]"
@@ -325,15 +351,19 @@ export function WatchersPanel({
           />
           <button
             type="button"
+            disabled={saving || !redeemCode.trim()}
             onClick={async () => {
-              if (!redeemCode.trim()) return;
+              if (!redeemCode.trim() || saving) return;
+              setSaving(true);
               try {
                 await api.post("/api/user/invites/redeem", { code: redeemCode.trim() });
                 setRedeemCode("");
-                onNotify("✅ کد دعوت فعال شد.");
+                onNotify(lang === "en" ? "✅ Invite code activated." : "✅ کد دعوت فعال شد.");
                 onReloadMe();
               } catch (err) {
                 onNotify((err as Error).message, true);
+              } finally {
+                setSaving(false);
               }
             }}
             class="btn-secondary rounded-full px-3.5 py-1.5 text-xs"
@@ -341,13 +371,23 @@ export function WatchersPanel({
             {lang === "en" ? "Redeem" : "ثبت کد"}
           </button>
         </div>
-        {myInvites.slice(0, 3).map((ic) => (
-          <div key={ic.code} dir="ltr" class="inset-box px-3 py-1.5 rounded-2xl flex justify-between text-[10px] font-mono">
+        {myInvites.map((ic) => (
+          <button
+            key={ic.code}
+            type="button"
+            dir="ltr"
+            onClick={async () => {
+              await navigator.clipboard.writeText(ic.code).catch(() => {});
+              hapticImpact("light");
+              onNotify(t("copied_toast"));
+            }}
+            class="w-full inset-box px-3 py-1.5 rounded-2xl flex justify-between text-[10px] font-mono"
+          >
             <span>{ic.code}</span>
             <span class="text-[var(--text-secondary)] tabular-nums">
               {ic.used_count}/{ic.max_uses}
             </span>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -367,21 +407,30 @@ export function WatchersPanel({
                   </div>
                 </div>
                 <div class="flex gap-1.5 shrink-0">
+                  {w.platform === "instagram" && (
+                    <button
+                      type="button"
+                      aria-label={lang === "en" ? "Watcher filters" : "فیلتر دیده‌بان"}
+                      onClick={() => setEditingWatcherId(editingWatcherId === w.id ? null : w.id)}
+                      class="w-8 h-8 rounded-full badge-info flex items-center justify-center"
+                    >
+                      <Sliders size={13} />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setEditingWatcherId(editingWatcherId === w.id ? null : w.id)}
-                    class="w-8 h-8 rounded-full badge-info flex items-center justify-center"
-                  >
-                    <Sliders size={13} />
-                  </button>
-                  <button
-                    type="button"
+                    disabled={saving}
+                    aria-label={lang === "en" ? "Delete watcher" : "حذف دیده‌بان"}
                     onClick={async () => {
+                      if (saving) return;
+                      setSaving(true);
                       try {
                         await api.del(`/api/user/watchers/${w.id}`);
                         onReloadWatchers();
                       } catch (err) {
                         onNotify((err as Error).message, true);
+                      } finally {
+                        setSaving(false);
                       }
                     }}
                     class="w-8 h-8 rounded-full badge-danger flex items-center justify-center"
@@ -390,7 +439,7 @@ export function WatchersPanel({
                   </button>
                 </div>
               </div>
-              {editingWatcherId === w.id && (
+              {editingWatcherId === w.id && w.platform === "instagram" && (
                 <div class="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-[var(--border-subtle)] text-[10px]">
                   {(
                     [
@@ -406,12 +455,17 @@ export function WatchersPanel({
                       <button
                         key={flagKey}
                         type="button"
+                        disabled={saving}
                         onClick={async () => {
+                          if (saving) return;
+                          setSaving(true);
                           try {
                             await api.post(`/api/user/watchers/${w.id}/config`, { [flagKey]: !enabled });
                             onReloadWatchers();
                           } catch (err) {
                             onNotify((err as Error).message, true);
+                          } finally {
+                            setSaving(false);
                           }
                         }}
                         class={`px-2.5 py-1.5 rounded-full font-bold ${enabled ? "badge-success" : "badge-muted"}`}

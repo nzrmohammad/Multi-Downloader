@@ -276,7 +276,7 @@ async def get_admin_user_detail(session: AsyncSession, tg_id: int) -> dict | Non
                 "direction": "in",
                 "status": "success" if inv.status == "paid" else "pending" if inv.status == "pending" else "failed",
                 "status_label": "موفق" if inv.status == "paid" else "در انتظار" if inv.status == "pending" else "منقضی",
-                "ref": inv.invoice_code,
+                "ref": inv.code,
                 "created_at": (_ensure_aware(inv.created_at) or utcnow()).isoformat(),
             }
         )

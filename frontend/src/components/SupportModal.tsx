@@ -4,7 +4,7 @@ import { SheetModal } from "./SheetModal";
 import { SegmentedBar } from "./settings/SettingControls";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
-import { hapticImpact, hapticNotify } from "../lib/telegram";
+import { hapticImpact, hapticNotify, openTelegramUrl } from "../lib/telegram";
 import type { SupportTicketItem } from "../types";
 
 type SupportTab = "new" | "history";
@@ -12,11 +12,20 @@ type SupportTab = "new" | "history";
 interface Props {
   open: boolean;
   lang: Lang;
+  supportContact?: string;
+  supportDirectEnabled?: boolean;
   onClose: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-export function SupportModal({ open, lang, onClose, onNotify }: Props) {
+export function SupportModal({
+  open,
+  lang,
+  supportContact = "",
+  supportDirectEnabled = false,
+  onClose,
+  onNotify,
+}: Props) {
   const t = createT(lang);
   const [tab, setTab] = useState<SupportTab>("new");
   const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
@@ -123,6 +132,21 @@ export function SupportModal({ open, lang, onClose, onNotify }: Props) {
             <Headphones size={14} class="text-[var(--accent)] shrink-0 mt-0.5" />
             <span>{t("support_hint")}</span>
           </div>
+
+          {supportDirectEnabled && supportContact.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                const raw = supportContact.trim();
+                const href = raw.startsWith("http") ? raw : `https://t.me/${raw.replace(/^@/, "")}`;
+                openTelegramUrl(href);
+              }}
+              class="inset-box w-full py-2 px-3 rounded-2xl text-[11px] font-bold flex items-center justify-between gap-2 text-[var(--accent)]"
+            >
+              <span>{lang === "en" ? "Direct Telegram Support" : "پشتیبانی مستقیم تلگرام"}</span>
+              <span dir="ltr" class="font-mono">{supportContact.trim()}</span>
+            </button>
+          )}
 
           <button
             type="button"

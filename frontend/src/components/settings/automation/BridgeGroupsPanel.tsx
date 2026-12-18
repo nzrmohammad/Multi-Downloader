@@ -116,12 +116,17 @@ export function BridgeGroupsPanel({
             <div class="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                disabled={saving}
                 onClick={async () => {
+                  if (saving) return;
+                  setSaving(true);
                   try {
                     await api.post(`/api/user/bridges/${b.id}/toggle`);
                     onReloadWatchers();
                   } catch (err) {
                     onNotify((err as Error).message, true);
+                  } finally {
+                    setSaving(false);
                   }
                 }}
                 class={`px-2.5 py-1 rounded-full text-[10px] font-bold ${b.is_active ? "badge-success" : "badge-muted"}`}
@@ -130,12 +135,18 @@ export function BridgeGroupsPanel({
               </button>
               <button
                 type="button"
+                disabled={saving}
+                aria-label={lang === "en" ? "Delete bridge" : "حذف پل"}
                 onClick={async () => {
+                  if (saving) return;
+                  setSaving(true);
                   try {
                     await api.del(`/api/user/bridges/${b.id}`);
                     onReloadWatchers();
                   } catch (err) {
                     onNotify((err as Error).message, true);
+                  } finally {
+                    setSaving(false);
                   }
                 }}
                 class="w-8 h-8 rounded-full badge-danger flex items-center justify-center"
@@ -191,10 +202,15 @@ export function BridgeGroupsPanel({
             type="button"
             disabled={saving || !grpChatId.trim()}
             onClick={async () => {
+              const cleanChat = grpChatId.trim();
+              if (!/^-?\d{5,20}$/.test(cleanChat)) {
+                onNotify(lang === "en" ? "Enter a valid numeric Telegram group/channel ID." : "شناسه عددی گروه تلگرام معتبر نیست.", true);
+                return;
+              }
               setSaving(true);
               try {
                 await api.post("/api/user/groups", {
-                  chat_id: grpChatId.trim(),
+                  chat_id: cleanChat,
                   allowed_platforms: grpAllowed
                     .split(",")
                     .map((x) => x.trim())
@@ -202,6 +218,8 @@ export function BridgeGroupsPanel({
                   max_file_mb: Number(grpMaxMb || 100),
                   vip_only: grpVipOnly,
                 });
+                setGrpChatId("");
+                setGrpAllowed("");
                 onNotify(lang === "en" ? "✅ Group rules saved!" : "✅ قوانین گروه ذخیره شد!");
                 onReloadWatchers();
               } catch (err) {

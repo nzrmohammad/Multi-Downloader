@@ -12,6 +12,7 @@ from bot.config import get_settings
 from bot.db.models import (
     DownloadJob,
     LuckyWheelSpin,
+    Order,
     SharedPaymentLink,
     SupportTicket,
     User,
@@ -20,6 +21,12 @@ from bot.db.models import (
 from bot.db.repositories.subscription_repo import SubscriptionRepository
 from bot.db.repositories.user_repo import UserRepository
 from bot.db.repositories.wallet_repo import WalletRepository
+from bot.services.purchase_service import (
+    award_order_referral_commission,
+    compute_plan_pricing,
+    reserve_limited_plan_stock,
+    validate_plan_availability,
+)
 
 WHEEL_PRIZES: tuple[tuple[str, int, str, int], ...] = (
     ("bonus_downloads", 2, "🎁 +۲ دانلود رایگان امروز", 35),
@@ -219,21 +226,28 @@ async def create_shared_payment_link(
     session: AsyncSession,
     creator_telegram_id: int,
     plan_id: int,
+    coupon_code: str | None = None,
 ) -> dict:
     plan = await SubscriptionRepository(session).get_plan(plan_id)
-    if plan is None or not plan.is_active:
-        return {"ok": False, "error": "پلن یافت نشد."}
+    avail_err = await validate_plan_availability(plan)
+    if avail_err or plan is None:
+        return {"ok": False, "error": avail_err or "پلن یافت نشد."}
+    final_amount, _disc, _cp, _store, price_err = await compute_plan_pricing(
+        session, creator_telegram_id, plan, coupon_code=coupon_code
+    )
+    if price_err:
+        return {"ok": False, "error": price_err}
     code = f"PAY{secrets.token_hex(4).upper()}"
     row = SharedPaymentLink(
         code=code,
         creator_telegram_id=creator_telegram_id,
         plan_id=plan.id,
-        amount=plan.price_toman,
+        amount=final_amount,
         status="pending",
     )
     session.add(row)
     await session.flush()
-    return {"ok": True, "code": code, "amount": plan.price_toman, "plan_name": plan.name_fa}
+    return {"ok": True, "code": code, "amount": final_amount, "plan_name": plan.name_fa}
 
 
 async def settle_shared_payment_link(
@@ -250,8 +264,9 @@ async def settle_shared_payment_link(
     sub_repo = SubscriptionRepository(session)
     wallet_repo = WalletRepository(session)
     plan = await sub_repo.get_plan(link.plan_id)
-    if plan is None:
-        return {"ok": False, "error": "پلن مرتبط یافت نشد."}
+    avail_err = await validate_plan_availability(plan)
+    if avail_err or plan is None:
+        return {"ok": False, "error": avail_err or "پلن مرتبط یافت نشد."}
 
     payer_wallet = await wallet_repo.get_wallet(payer_telegram_id)
     if payer_wallet.balance < link.amount:
@@ -265,6 +280,10 @@ async def settle_shared_payment_link(
     if upd.rowcount != 1:
         return {"ok": False, "error": "این لینک پرداخت معتبر نیست یا قبلاً پرداخت شده است."}
 
+    if not await reserve_limited_plan_stock(session, plan):
+        await session.rollback()
+        return {"ok": False, "error": "ظرفیت فروش این بسته محدود به اتمام رسیده است."}
+
     if link.amount > 0:
         try:
             payer_wallet = await wallet_repo.adjust_balance(
@@ -275,14 +294,34 @@ async def settle_shared_payment_link(
                 note=f"پرداخت اشتراکی برای کاربر {link.creator_telegram_id}",
             )
         except ValueError:
+            await session.rollback()
             return {"ok": False, "error": f"موجودی کیف پول شما کافی نیست (نیاز: {link.amount:,} تومان)."}
 
+    prior_paid_count = int(
+        (
+            await session.execute(
+                select(func.count(Order.id)).where(
+                    Order.user_telegram_id == link.creator_telegram_id,
+                    Order.amount > 0,
+                )
+            )
+        ).scalar_one()
+        or 0
+    )
     await sub_repo.activate_plan(link.creator_telegram_id, plan)
-    await sub_repo.create_order(
+    order = await sub_repo.create_order(
         telegram_id=link.creator_telegram_id,
         plan=plan,
         amount=link.amount,
+        discount_amount=max(0, plan.price_toman - link.amount),
         coupon_code=f"PAYLINK:{clean}",
+    )
+    await award_order_referral_commission(
+        session,
+        link.creator_telegram_id,
+        order.id,
+        link.amount,
+        prior_paid_count,
     )
     await session.refresh(link)
     await session.flush()

@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Check, Gift, Globe, Plus, Sparkles } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../IosTile";
 import { SheetModal } from "../SheetModal";
@@ -68,6 +68,14 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
   const [source, setSource] = useState("کانال تلگرام");
   const [slug, setSlug] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setTitle("");
+      setSource("کانال تلگرام");
+      setSlug("");
+    }
+  }, [open]);
 
   async function submit() {
     if (!title.trim()) {
@@ -174,6 +182,16 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
   const [winnersCount, setWinnersCount] = useState(3);
   const [durationHours, setDurationHours] = useState(24);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setTitle("");
+      setRewardType("extra_downloads");
+      setRewardAmount(5);
+      setWinnersCount(3);
+      setDurationHours(24);
+    }
+  }, [open]);
 
   async function submit() {
     if (!title.trim()) {

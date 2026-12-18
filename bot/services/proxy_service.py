@@ -338,15 +338,16 @@ def _parse_proxy_candidates(raw_text: str, default_scheme: str = "socks5") -> li
 async def get_auto_proxy_config(session: AsyncSession) -> dict:
     row = (await session.execute(select(AppSetting).where(AppSetting.key == AUTO_PROXY_CFG_KEY))).scalar_one_or_none()
     settings = get_settings()
+    store = await get_store_settings(session)
     if row is None or not isinstance(row.value_json, dict):
         return {
             "enabled": bool(settings.AUTO_PROXY_FETCH_ENABLED),
-            "warp_proxy_url": settings.WARP_PROXY_URL.strip(),
+            "warp_proxy_url": store.warp_proxy_url.strip(),
             "max_pool": int(settings.AUTO_PROXY_MAX_POOL),
         }
     return {
         "enabled": bool(row.value_json.get("enabled", settings.AUTO_PROXY_FETCH_ENABLED)),
-        "warp_proxy_url": str(row.value_json.get("warp_proxy_url") or settings.WARP_PROXY_URL).strip(),
+        "warp_proxy_url": str(row.value_json.get("warp_proxy_url") or store.warp_proxy_url).strip(),
         "max_pool": max(3, min(30, int(row.value_json.get("max_pool") or settings.AUTO_PROXY_MAX_POOL))),
     }
 

@@ -107,7 +107,7 @@ export function WalletCard3d({
           <div class="relative z-10 flex items-center justify-between text-[10.5px] font-bold opacity-90">
             <span class="flex items-center gap-1.5">
               <CreditCard size={12} />
-              <span>MediaPulse Card</span>
+              <span>{me.app_name ? `${me.app_name} Card` : "MediaPulse Card"}</span>
             </span>
             <span class="flex items-center gap-1">
               <RotateCw size={11} />

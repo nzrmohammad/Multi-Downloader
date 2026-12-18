@@ -3,6 +3,7 @@ import { Award, CheckCircle2, Copy, Download, Flame, Share2, Sparkles, Zap } fro
 import { SheetModal } from "./SheetModal";
 import { SegmentedBar } from "./settings/SettingControls";
 import { api } from "../lib/api";
+import { triggerBlobDownload } from "../lib/download";
 import { fmtBytes } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getTelegramUserPhoto, hapticImpact, hapticNotify, openTelegramUrl } from "../lib/telegram";
@@ -22,20 +23,27 @@ interface Props {
 export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Props) {
   const t = createT(lang);
   const [qrUrl, setQrUrl] = useState<string>("");
+  const [qrFailed, setQrFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [posterTheme, setPosterTheme] = useState<PosterTheme>("classic");
 
   useEffect(() => {
     if (!open) return;
     let objUrl = "";
+    let cancelled = false;
+    setQrFailed(false);
     api
       .downloadBlob("/api/user/referral/qr")
       .then((blob) => {
+        if (cancelled) return;
         objUrl = URL.createObjectURL(blob);
         setQrUrl(objUrl);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setQrFailed(true);
+      });
     return () => {
+      cancelled = true;
       if (objUrl) URL.revokeObjectURL(objUrl);
       setQrUrl("");
     };
@@ -45,19 +53,16 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
 
   const photoUrl = getTelegramUserPhoto();
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
-  const inviteLink = me.referral?.invite_link || `https://t.me/${me.bot_username || ""}?start=ref_${me.user.telegram_id}`;
+  const inviteLink =
+    me.referral?.invite_link ||
+    (me.bot_username ? `https://t.me/${me.bot_username}?start=ref_${me.user.telegram_id}` : "");
 
   async function downloadPosterPng() {
     setDownloading(true);
     hapticImpact("medium");
     try {
       const blob = await api.downloadBlob("/api/user/reports/card");
-      const u = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = u;
-      a.download = "mediapulse_wrapped.png";
-      a.click();
-      URL.revokeObjectURL(u);
+      triggerBlobDownload(blob, "mediapulse_wrapped.png");
       hapticNotify("success");
     } catch (err) {
       onNotify((err as Error).message, true);
@@ -117,7 +122,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
         <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
           <div class="flex items-center gap-1.5 font-bold text-xs">
             <Zap size={15} class="text-status-info" />
-            <span>{me.app_name || "Media Hub"}</span>
+            <span>{me.app_name || "MediaPulse"}</span>
           </div>
           <span class="px-2.5 py-0.5 rounded-full badge-warning text-[10.5px] font-bold inline-flex items-center gap-1">
             <Sparkles size={10} />
@@ -169,6 +174,10 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
         <div class="story-poster-inset p-2.5 flex items-center gap-2.5 text-start">
           {qrUrl ? (
             <img src={qrUrl} alt="Referral QR" class="w-12 h-12 rounded-xl bg-[var(--text-on-accent)] p-0.5 shrink-0" />
+          ) : qrFailed ? (
+            <div class="w-12 h-12 rounded-xl inset-box flex items-center justify-center text-[10px] font-bold text-[var(--text-secondary)] shrink-0">
+              QR
+            </div>
           ) : (
             <div class="w-12 h-12 rounded-xl anim-shimmer shrink-0" />
           )}
@@ -194,20 +203,23 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
         </button>
         <button
           type="button"
+          disabled={!inviteLink}
           onClick={sharePosterOrLink}
-          class="badge-accent py-2.5 px-2 rounded-full font-bold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
+          class="badge-accent py-2.5 px-2 rounded-full font-bold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-50"
         >
           <Share2 size={12} />
           <span class="truncate">{t("story_share_btn")}</span>
         </button>
         <button
           type="button"
+          disabled={!inviteLink}
           onClick={async () => {
+            if (!inviteLink) return;
             await navigator.clipboard.writeText(inviteLink).catch(() => {});
             hapticNotify("success");
             onNotify(t("referral_copied"));
           }}
-          class="btn-secondary py-2.5 px-2 rounded-full text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
+          class="btn-secondary py-2.5 px-2 rounded-full text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-50"
         >
           <Copy size={12} />
           <span class="truncate">{t("story_copy_ref_btn")}</span>

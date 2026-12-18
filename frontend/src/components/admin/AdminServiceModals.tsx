@@ -414,6 +414,16 @@ export function CreateCouponModal({
   const [expDays, setExpDays] = useState("30");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (open) {
+      setCode("");
+      setPct("20");
+      setFixedAmt("0");
+      setMaxUses("50");
+      setExpDays("30");
+    }
+  }, [open]);
+
   async function submit() {
     if (!code.trim()) return;
     setBusy(true);
@@ -545,7 +555,16 @@ export function BatchGiftModal({
   const [copiedAll, setCopiedAll] = useState(false);
 
   useEffect(() => {
-    if (open) setGenerated([]);
+    if (open) {
+      setDownloads("15");
+      setDays("0");
+      setCount("10");
+      setPrefix("GIFT-");
+      setMaxUses("1");
+      setExpDays("0");
+      setGenerated([]);
+      setCopiedAll(false);
+    }
   }, [open]);
 
   async function submit() {

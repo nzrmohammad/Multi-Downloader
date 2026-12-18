@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 
-from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -21,6 +20,7 @@ from bot.downloaders.ytdlp_helper import (
     fetch_og_metadata,
     run_ytdlp_pipeline,
 )
+from bot.services.app_settings_service import get_cached_store_settings
 
 _THREADS_ID_RE = re.compile(r"/post/([A-Za-z0-9_-]+)", re.IGNORECASE)
 
@@ -98,7 +98,7 @@ class ThreadsDownloader(BaseDownloader):
                 raise
             is_vid = bool(og_video and media_url == og_video)
             raw_path = ctx.work_dir / f"threads_fallback.{'mp4' if is_vid else 'jpg'}"
-            cap_mb = req.max_file_mb or get_settings().FREE_MAX_FILE_MB
+            cap_mb = req.max_file_mb or get_cached_store_settings().free_max_file_mb
             async with build_safe_http_client(timeout=30.0, proxy_url=ctx.proxy_url) as client:
                 await stream_url_to_file(
                     client,

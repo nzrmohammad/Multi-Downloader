@@ -6,7 +6,6 @@ from typing import Any
 
 import httpx
 
-from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -20,6 +19,7 @@ from bot.downloaders.base import (
 from bot.downloaders.media_pipeline import convert_media
 from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
 from bot.downloaders.ytdlp_helper import download_thumbnail, extract_ytdlp_info, run_ytdlp_pipeline
+from bot.services.app_settings_service import get_cached_store_settings
 
 _X_ID_RE = re.compile(r"/status/(\d+)", re.IGNORECASE)
 
@@ -186,7 +186,7 @@ class TwitterDownloader(BaseDownloader):
                 raise exc
             ext = "mp4" if videos else "jpg"
             raw_path = ctx.work_dir / f"fxtwitter.{ext}"
-            cap_mb = req.max_file_mb or get_settings().FREE_MAX_FILE_MB
+            cap_mb = req.max_file_mb or get_cached_store_settings().free_max_file_mb
             async with build_safe_http_client(
                 timeout=httpx.Timeout(45.0, connect=10.0),
                 proxy_url=ctx.proxy_url,

@@ -682,13 +682,13 @@ def _coerce_store_settings(merged: dict[str, Any]) -> StoreSettings:
     )
 
 
-_RUNTIME_STORE_CACHE: tuple[int, StoreSettings] | None = None
+_RUNTIME_STORE_CACHE: tuple[Any, StoreSettings] | None = None
 
 
 def get_cached_store_settings() -> StoreSettings:
     """Return latest DB-backed StoreSettings snapshot for sync/no-session callers, or .env defaults."""
     env = get_settings()
-    if _RUNTIME_STORE_CACHE is not None and _RUNTIME_STORE_CACHE[0] == id(env):
+    if _RUNTIME_STORE_CACHE is not None and _RUNTIME_STORE_CACHE[0] is env:
         return _RUNTIME_STORE_CACHE[1]
     return _coerce_store_settings(_defaults_from_env())
 
@@ -702,7 +702,7 @@ async def get_store_settings(session: AsyncSession) -> StoreSettings:
     if isinstance(stored, dict):
         base.update({k: v for k, v in stored.items() if v is not None or k.startswith("topic_") or k == "archive_topic_id"})
     coerced = _coerce_store_settings(base)
-    _RUNTIME_STORE_CACHE = (id(env), coerced)
+    _RUNTIME_STORE_CACHE = (env, coerced)
     return coerced
 
 
@@ -775,7 +775,7 @@ async def update_store_settings(session: AsyncSession, body: dict[str, Any]) -> 
 
     await repo.set(STORE_SETTINGS_KEY, coerced.to_dict())
     global _RUNTIME_STORE_CACHE
-    _RUNTIME_STORE_CACHE = (id(get_settings()), coerced)
+    _RUNTIME_STORE_CACHE = (get_settings(), coerced)
 
     warnings: list[str] = []
     if coerced.card_auto_enabled and not coerced.sms_webhook_secret:

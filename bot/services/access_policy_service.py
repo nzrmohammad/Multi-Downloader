@@ -8,7 +8,7 @@ import time
 from typing import Any
 
 from aiogram import Bot
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import get_settings
@@ -221,7 +221,18 @@ async def redeem_access_invite_code(session: AsyncSession, telegram_id: int, cod
     if inv is None or not inv.is_active or inv.used_count >= inv.max_uses:
         return {"ok": False, "error": "کد دعوت نامعتبر یا منقضی شده است."}
 
-    inv.used_count += 1
+    res = await session.execute(
+        update(AccessInviteCode)
+        .where(
+            AccessInviteCode.id == inv.id,
+            AccessInviteCode.is_active.is_(True),
+            AccessInviteCode.used_count < AccessInviteCode.max_uses,
+        )
+        .values(used_count=AccessInviteCode.used_count + 1)
+    )
+    if res.rowcount != 1:
+        return {"ok": False, "error": "کد دعوت نامعتبر یا منقضی شده است."}
+    await session.refresh(inv)
     if inv.used_count >= inv.max_uses:
         inv.is_active = False
 

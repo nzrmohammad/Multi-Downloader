@@ -3,9 +3,6 @@ from __future__ import annotations
 
 import html
 import re
-from pathlib import Path
-
-import httpx
 
 from bot.downloaders.base import (
     BaseDownloader,
@@ -18,6 +15,7 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.media_pipeline import convert_media
+from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
 from bot.downloaders.ytdlp_helper import download_thumbnail, extract_ytdlp_info, run_ytdlp_pipeline
 
 _OG_TITLE_RE = re.compile(r'<meta\s+(?:property|name)="og:title"\s+content="([^"]+)"', re.IGNORECASE)
@@ -43,8 +41,8 @@ class PodcastDownloader(BaseDownloader):
     )
 
     @staticmethod
-    async def _scrape_episode(url: str) -> tuple[str, str | None, str | None]:
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+    async def _scrape_episode(url: str, proxy_url: str | None = None) -> tuple[str, str | None, str | None]:
+        async with build_safe_http_client(timeout=15.0, proxy_url=proxy_url) as client:
             resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
             body = resp.text
         tm = _OG_TITLE_RE.search(body)
@@ -68,7 +66,7 @@ class PodcastDownloader(BaseDownloader):
             media_id = str(info.get("id") or media_id)
         except Exception:
             try:
-                title, thumb, _ = await self._scrape_episode(url)
+                title, thumb, _ = await self._scrape_episode(url, proxy_url=ctx.proxy_url)
             except Exception:
                 pass
 
@@ -105,15 +103,14 @@ class PodcastDownloader(BaseDownloader):
             )
         except Exception:
             await progress(25, "downloading")
-            title, thumb, audio_url = await self._scrape_episode(req.url)
+            title, thumb, audio_url = await self._scrape_episode(req.url, proxy_url=ctx.proxy_url)
             if not audio_url:
                 raise RuntimeError("فایل صوتی مستقیم این اپیزود قابل استخراج نبود.") from None
             raw_path = ctx.work_dir / "episode_raw.mp3"
-            async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
-                r = await client.get(audio_url)
-                r.raise_for_status()
-                Path(raw_path).write_bytes(r.content)
-            cover = await download_thumbnail(thumb, ctx.work_dir / "cover.jpg")
+            max_bytes = max(50, int(req.max_file_mb or 500)) * 1024 * 1024
+            async with build_safe_http_client(timeout=60.0, proxy_url=ctx.proxy_url) as client:
+                await stream_url_to_file(client, audio_url, raw_path, max_bytes=max_bytes)
+            cover = await download_thumbnail(thumb, ctx.work_dir / "cover.jpg", proxy_url=ctx.proxy_url)
             final_path, media_type = await convert_media(
                 raw_path,
                 req.target_format,
@@ -122,6 +119,7 @@ class PodcastDownloader(BaseDownloader):
                 cover_path=cover,
                 trim_start=req.trim_start,
                 trim_end=req.trim_end,
+                privacy_clean=req.privacy_clean,
             )
             await progress(95, "uploading")
             return DownloadResult(file_path=final_path, media_type=media_type, title=title, thumbnail_path=cover)

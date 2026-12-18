@@ -49,6 +49,7 @@ type SortMode = "default" | "most_used" | "nearest_expiry" | "highest_balance";
 const PAGE_SIZE = 10;
 
 export function AdminUsersTab({
+  lang,
   users,
   plans,
   userSearch,
@@ -333,7 +334,7 @@ export function AdminUsersTab({
                     )}
 
                     <div class="text-start tabular-nums">
-                      <div class="font-extrabold text-xs text-status-success">{fmtToman(u.balance)}</div>
+                      <div class="font-extrabold text-xs text-status-success">{fmtToman(u.balance, lang)}</div>
                       <div class="text-[9.5px] text-[var(--text-secondary)]">تومان</div>
                     </div>
                   </div>
@@ -360,7 +361,8 @@ export function AdminUsersTab({
                             hapticImpact("light");
                             setDossierUser(u);
                           }}
-                          class="font-bold text-xs truncate hover:text-[var(--accent)] text-left"
+                          dir="auto"
+                          class="font-bold text-xs truncate hover:text-[var(--accent)] text-start"
                         >
                           {u.full_name || u.username || `#${u.telegram_id}`}
                         </button>
@@ -414,7 +416,7 @@ export function AdminUsersTab({
                       <div class="glass-card rounded-xl p-2 flex items-center justify-between gap-1.5">
                         <div class="min-w-0">
                           <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-end tabular-nums">
-                            {u.expires_at ? `تا ${fmtJalaliShortDate(u.expires_at)}` : "نامحدود"}
+                            {u.expires_at ? `تا ${fmtJalaliShortDate(u.expires_at, lang)}` : "نامحدود"}
                           </div>
                           <div class="text-[10.5px] font-bold text-status-success tabular-nums truncate">
                             {u.days_left != null ? `${u.days_left} روز اعتبار` : "دائمی"}
@@ -562,7 +564,10 @@ export function AdminUsersTab({
         open={bulkOpen}
         targetIds={selectedIds}
         plans={plans}
-        onClose={() => setBulkOpen(false)}
+        onClose={() => {
+          setBulkOpen(false);
+          if (!selectMode) setSelectedIds([]);
+        }}
         onDone={() => {
           setSelectMode(false);
           setSelectedIds([]);

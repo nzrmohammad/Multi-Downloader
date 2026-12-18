@@ -127,13 +127,15 @@ async def build_encrypted_backup_bytes(
     password: str | None = None,
 ) -> tuple[str, bytes]:
     """Create a compressed, SHA-256 verified encrypted zip snapshot of all core tables."""
-    settings = get_settings()
+    from bot.services.app_settings_service import get_store_settings
+
     secret = _resolve_backup_secret(password)
+    app_name = (await get_store_settings(session)).app_name or get_settings().APP_NAME
 
     snapshot: dict[str, Any] = {
         "schema_version": 2,
         "exported_at": datetime.now(timezone.utc).isoformat(),
-        "app": settings.APP_NAME,
+        "app": app_name,
     }
     counts: dict[str, int] = {}
     for key, model, _ in _BACKUP_TABLES:
@@ -147,7 +149,7 @@ async def build_encrypted_backup_bytes(
     encrypted_payload = encrypt_secret(raw_json, secret)
     manifest = {
         "schema_version": 2,
-        "app": settings.APP_NAME,
+        "app": app_name,
         "exported_at": snapshot["exported_at"],
         "sha256": checksum,
         "counts": counts,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
   Activity,
   Award,
@@ -43,6 +43,7 @@ interface Props {
   referral: ReferralSummary | null;
   leaderboard: ReferralLeaderboardItem[];
   onReloadMe: () => void;
+  onOpenShop?: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -55,6 +56,7 @@ export function AccountSection({
   referral,
   leaderboard,
   onReloadMe,
+  onOpenShop,
   onNotify,
 }: Props) {
   const t = createT(lang);
@@ -63,11 +65,13 @@ export function AccountSection({
   const [guidesOpen, setGuidesOpen] = useState(false);
   const [proxiesOpen, setProxiesOpen] = useState(false);
   const [copiedProxyId, setCopiedProxyId] = useState<string | null>(null);
+  const proxyCopyTimerRef = useRef<number | null>(null);
   const [showQr, setShowQr] = useState(false);
 
   const activeTutorials = (me.visual_tutorials || []).filter((tItem) => tItem.active);
   const activeProxies = (me.telegram_proxies || []).filter((px) => px.active);
   const [qrUrl, setQrUrl] = useState("");
+  const [qrFailed, setQrFailed] = useState(false);
   const [emailInput, setEmailInput] = useState(me.user.email || "");
   const [editingEmail, setEditingEmail] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
@@ -117,38 +121,63 @@ export function AccountSection({
   const bday = me.birthday;
 
   useEffect(() => {
+    return () => {
+      if (proxyCopyTimerRef.current !== null) {
+        window.clearTimeout(proxyCopyTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!showQr) {
       setQrUrl("");
+      setQrFailed(false);
       return;
     }
     let objUrl = "";
+    let cancelled = false;
+    setQrFailed(false);
     api
       .downloadBlob("/api/user/referral/qr")
       .then((blob) => {
+        if (cancelled) return;
         objUrl = URL.createObjectURL(blob);
         setQrUrl(objUrl);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setQrFailed(true);
+      });
     return () => {
+      cancelled = true;
       if (objUrl) URL.revokeObjectURL(objUrl);
     };
   }, [showQr]);
 
   async function copyText(val: string, toastMsg?: string) {
-    await navigator.clipboard.writeText(val).catch(() => {});
-    hapticNotify("success");
-    onNotify(toastMsg || t("copied_toast"));
+    try {
+      await navigator.clipboard.writeText(val);
+      hapticNotify("success");
+      onNotify(toastMsg || t("copied_toast"));
+    } catch {
+      hapticNotify("error");
+      onNotify(lang === "en" ? "Clipboard access blocked." : "دسترسی به کلیپ‌بورد مسدود است.", true);
+    }
   }
 
   function shareReferralLink() {
-    const link = referral?.invite_link || `https://t.me/?start=ref_${me.user.telegram_id}`;
+    const botSlug = (me.bot_username || "").replace(/^@/, "");
+    const fallbackLink = botSlug ? `https://t.me/${botSlug}?start=ref_${me.user.telegram_id}` : "";
+    const link = referral?.invite_link || fallbackLink;
+    if (!link) return;
     const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(t("referral_share_text"))}`;
     openTelegramUrl(shareUrl);
   }
 
   const loyaltyPts = me.loyalty?.points ?? 0;
-  const nextTierPts = Math.max(100, Math.ceil((loyaltyPts + 1) / 100) * 100);
-  const loyaltyPct = Math.min(100, Math.round((loyaltyPts / nextTierPts) * 100));
+  const rawNextTierPts = me.loyalty?.next_target_points;
+  const maxTierReached = rawNextTierPts === null || rawNextTierPts === undefined;
+  const nextTierPts = rawNextTierPts || Math.max(100, loyaltyPts);
+  const loyaltyPct = maxTierReached ? 100 : Math.min(100, Math.round((loyaltyPts / nextTierPts) * 100));
 
   return (
     <div class="space-y-2.5">
@@ -353,7 +382,7 @@ export function AccountSection({
             icon={Zap}
             color="green"
             ltr={false}
-            verified
+            verified={Boolean(me.entitlements.is_paid)}
           />
           {me.streak && (
             <InfoValueRow
@@ -371,7 +400,9 @@ export function AccountSection({
             <div class="grid grid-cols-3 gap-2">
               {me.streak.milestones.map((m) => (
                 <div key={m.days} class={`inset-box p-2 text-center ${m.reached ? "border border-[var(--accent)]" : ""}`}>
-                  <div class="text-[11px] font-bold">{m.days}d</div>
+                  <div class="text-[11px] font-bold">
+                    {m.days} {lang === "en" ? "d" : "روز"}
+                  </div>
                   <div class={`text-[10.5px] font-bold ${m.reached ? "text-status-success" : "text-[var(--text-secondary)]"}`}>
                     +{m.downloads} {m.coupon_percent > 0 ? `+ ${m.coupon_percent}%` : ""}
                   </div>
@@ -422,7 +453,13 @@ export function AccountSection({
             <div class="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
               <span>{t("loyalty_points", { pts: me.loyalty.points })}</span>
               <span>
-                {lang === "fa" ? `هدف بعدی: ${nextTierPts} امتیاز` : `Next tier: ${nextTierPts} pts`}
+                {maxTierReached
+                  ? lang === "fa"
+                    ? "بالاترین سطح وفاداری 🎉"
+                    : "Max tier unlocked 🎉"
+                  : lang === "fa"
+                    ? `هدف بعدی: ${nextTierPts} امتیاز`
+                    : `Next tier: ${nextTierPts} pts`}
               </span>
             </div>
             <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
@@ -438,7 +475,7 @@ export function AccountSection({
       )}
 
       {/* 4. Referral Hub (Screenshot 9: 3 KPIs, progress bar, URL + Promo Copy & Share) */}
-      {referral && (
+      {referral && referral.referral_enabled !== false && (
         <AccordionGroup
           title={t("referral_title")}
           subtitle={t("referral_sub_clean", {
@@ -485,6 +522,7 @@ export function AccountSection({
             </code>
             <button
               type="button"
+              aria-label={t("referral_copy")}
               onClick={() => copyText(referral.invite_link, t("referral_copied"))}
               class="shrink-0 p-1.5 rounded-lg badge-accent"
             >
@@ -548,6 +586,10 @@ export function AccountSection({
             <div class="inset-box p-4 rounded-2xl flex justify-center">
               {qrUrl ? (
                 <img src={qrUrl} alt="Referral QR" class="w-48 h-48 rounded-2xl bg-[var(--text-on-accent)] p-2 shadow-sm" />
+              ) : qrFailed ? (
+                <div class="w-48 h-48 rounded-2xl flex items-center justify-center text-xs text-[var(--text-secondary)]">
+                  {lang === "en" ? "QR unavailable" : "کد QR در دسترس نیست"}
+                </div>
               ) : (
                 <div class="w-48 h-48 rounded-2xl skeleton-pulse" />
               )}
@@ -558,6 +600,7 @@ export function AccountSection({
               </code>
               <button
                 type="button"
+                aria-label={t("referral_copy")}
                 onClick={() => copyText(referral.invite_link, t("referral_copied"))}
                 class="w-7 h-7 rounded-full badge-accent flex items-center justify-center shrink-0"
               >
@@ -573,6 +616,26 @@ export function AccountSection({
               <span>{t("referral_share")}</span>
             </button>
           </SheetModal>
+
+          {/* Referral Milestones */}
+          {referral.milestones && referral.milestones.length > 0 && (
+            <div class="pt-1 border-t border-[var(--border-subtle)] space-y-1.5">
+              <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("milestones_title")}</div>
+              <div class="flex flex-wrap gap-1.5">
+                {referral.milestones.map((m) => (
+                  <span
+                    key={m.target}
+                    class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold tabular-nums ${
+                      m.reached || m.claimed ? "badge-success" : "badge-muted"
+                    }`}
+                  >
+                    {m.reached || m.claimed ? "✓ " : ""}
+                    {m.target} → +{m.bonus_downloads} DL
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Note banner */}
           <div class="notice-warning-box px-3 py-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">
@@ -615,7 +678,7 @@ export function AccountSection({
           </div>
         </div>
         <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
-          {me.providers.filter((p) => p.is_enabled).length} ✓
+          {me.providers.filter((p) => p.is_enabled && (!p.health_status || p.health_status === "healthy")).length} ✓
         </span>
       </button>
 
@@ -632,16 +695,28 @@ export function AccountSection({
           <div class="flex items-center gap-3 min-w-0">
             <IosTile color="blue" icon={BookOpen} size={17} />
             <div class="min-w-0">
-              <div class="font-bold text-[14px] leading-snug truncate">آموزش استفاده و راهنمای تصویری</div>
+              <div class="font-bold text-[14px] leading-snug truncate">
+                {lang === "en" ? "Guides & Visual Tutorials" : "آموزش استفاده و راهنمای تصویری"}
+              </div>
               <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">
                 {activeTutorials.length > 0
-                  ? `${activeTutorials.length} آموزش گام‌به‌گام دانلود`
-                  : "مشاهده کانال رسمی آموزش و ترفندها"}
+                  ? lang === "en"
+                    ? `${activeTutorials.length} step-by-step guides`
+                    : `${activeTutorials.length} آموزش گام‌به‌گام دانلود`
+                  : lang === "en"
+                    ? "Open official tutorials channel"
+                    : "مشاهده کانال رسمی آموزش و ترفندها"}
               </div>
             </div>
           </div>
           <span class="px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-bold shrink-0 whitespace-nowrap">
-            {activeTutorials.length > 0 ? `${activeTutorials.length} راهنما` : "کانال"}
+            {activeTutorials.length > 0
+              ? lang === "en"
+                ? `${activeTutorials.length} guides`
+                : `${activeTutorials.length} راهنما`
+              : lang === "en"
+                ? "Channel"
+                : "کانال"}
           </span>
         </button>
       )}
@@ -659,14 +734,16 @@ export function AccountSection({
           <div class="flex items-center gap-3 min-w-0">
             <IosTile color="violet" icon={Globe} size={17} />
             <div class="min-w-0">
-              <div class="font-bold text-[14px] leading-snug truncate">پروکسی‌های اختصاصی تلگرام</div>
+              <div class="font-bold text-[14px] leading-snug truncate">
+                {lang === "en" ? "Telegram MTProto Proxies" : "پروکسی‌های اختصاصی تلگرام"}
+              </div>
               <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">
-                اتصال سریع و رایگان در صورت اختلال اینترنت
+                {lang === "en" ? "Fast fallback connection during network issues" : "اتصال سریع و رایگان در صورت اختلال اینترنت"}
               </div>
             </div>
           </div>
           <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
-            {activeProxies.length} سرور
+            {activeProxies.length} {lang === "en" ? "servers" : "سرور"}
           </span>
         </button>
       )}
@@ -674,7 +751,7 @@ export function AccountSection({
       <SheetModal
         open={guidesOpen}
         onClose={() => setGuidesOpen(false)}
-        title="آموزش‌های گام‌به‌گام"
+        title={lang === "en" ? "Step-by-step Guides" : "آموزش‌های گام‌به‌گام"}
         icon={BookOpen}
         iconColor="blue"
       >
@@ -694,7 +771,7 @@ export function AccountSection({
               class="btn-primary w-full py-2.5 rounded-2xl font-bold flex items-center justify-center gap-2"
             >
               <Tv size={14} />
-              <span>مشاهده کانال آموزش در تلگرام</span>
+              <span>{lang === "en" ? "Open Tutorials Channel" : "مشاهده کانال آموزش در تلگرام"}</span>
               <ExternalLink size={13} />
             </button>
           )}
@@ -702,7 +779,7 @@ export function AccountSection({
             <div key={tut.id} class="inset-box p-3 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <div class="font-bold text-xs">
-                  {idx + 1}. {tut.title || "راهنما"}
+                  {idx + 1}. {tut.title || (lang === "en" ? "Guide" : "راهنما")}
                 </div>
                 {tut.tag && <span class="badge-info px-2 py-0.5 rounded-lg text-[10px] font-bold">{tut.tag}</span>}
               </div>
@@ -726,7 +803,7 @@ export function AccountSection({
       <SheetModal
         open={proxiesOpen}
         onClose={() => setProxiesOpen(false)}
-        title="پروکسی‌های تلگرام"
+        title={lang === "en" ? "Telegram Proxies" : "پروکسی‌های تلگرام"}
         icon={Globe}
         iconColor="violet"
       >
@@ -742,10 +819,17 @@ export function AccountSection({
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  aria-label={t("copied_toast")}
                   onClick={async () => {
                     await navigator.clipboard.writeText(px.url).catch(() => {});
                     setCopiedProxyId(px.id);
-                    setTimeout(() => setCopiedProxyId(null), 1500);
+                    if (proxyCopyTimerRef.current !== null) {
+                      window.clearTimeout(proxyCopyTimerRef.current);
+                    }
+                    proxyCopyTimerRef.current = window.setTimeout(() => {
+                      proxyCopyTimerRef.current = null;
+                      setCopiedProxyId(null);
+                    }, 1500);
                   }}
                   class="glass-card p-2 rounded-xl"
                 >
@@ -756,7 +840,7 @@ export function AccountSection({
                   onClick={() => openTelegramUrl(px.url)}
                   class="btn-primary px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1"
                 >
-                  <span>اتصال</span>
+                  <span>{lang === "en" ? "Connect" : "اتصال"}</span>
                   <ExternalLink size={12} />
                 </button>
               </div>
@@ -781,6 +865,7 @@ export function AccountSection({
         lang={lang}
         onClose={() => setHealthOpen(false)}
         onRefresh={onReloadMe}
+        onOpenShop={onOpenShop}
         onNotify={onNotify}
       />
     </div>

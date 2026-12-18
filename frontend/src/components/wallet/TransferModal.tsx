@@ -27,10 +27,10 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
   useEffect(() => {
     if (open) {
       setRecipient("");
-      setAmount(50_000);
+      setAmount(balance >= 5_000 ? Math.min(50_000, balance) : 5_000);
       setNote("");
     }
-  }, [open]);
+  }, [open, balance]);
 
   if (!open) return null;
 
@@ -105,7 +105,6 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
           <input
             type="number"
             min={5000}
-            step={1000}
             dir="ltr"
             value={amount || ""}
             onInput={(e) => setAmount(Number((e.target as HTMLInputElement).value) || 0)}

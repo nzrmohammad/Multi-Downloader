@@ -403,6 +403,7 @@ async def fetch_subtitles_srt(
         cookies_file=cookies_file,
         proxy_url=proxy_url,
         allow_playlist=False,
+        target_url=target_url,
     )
     opts.update({
         "skip_download": True,

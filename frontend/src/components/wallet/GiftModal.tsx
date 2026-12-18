@@ -98,6 +98,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
 
   const canSubmit =
     !busy &&
+    totalCost <= me.wallet.balance &&
     (giftType === "group_packet"
       ? packetAmount >= packetPeople * 5_000 && packetPeople >= 2 && packetPeople <= 50
       : giftType === "plan"
@@ -356,8 +357,17 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                       min={2}
                       max={50}
                       dir="ltr"
-                      value={packetPeople}
-                      onInput={(e) => setPacketPeople(Math.max(2, Math.min(50, Number((e.target as HTMLInputElement).value) || 2)))}
+                      value={packetPeople || ""}
+                      onInput={(e) => {
+                        const raw = (e.target as HTMLInputElement).value;
+                        if (raw === "") {
+                          setPacketPeople(0);
+                          return;
+                        }
+                        const n = Number(raw);
+                        if (!Number.isNaN(n)) setPacketPeople(n);
+                      }}
+                      onBlur={() => setPacketPeople((p) => Math.max(2, Math.min(50, p || 2)))}
                       class="input-base rounded-2xl px-3 py-2 font-mono font-bold text-left"
                     />
                   </div>

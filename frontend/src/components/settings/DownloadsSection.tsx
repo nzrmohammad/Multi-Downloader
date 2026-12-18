@@ -1,28 +1,30 @@
 import { useEffect, useState } from "preact/hooks";
-import { Film, Headphones, Instagram, Mic, Music2, PlaySquare, Radio, Sliders, Sparkles, Tag, Video, Zap } from "lucide-preact";
+import { Film, Globe, Headphones, Instagram, Mic, Music2, PlaySquare, Radio, Sliders, Sparkles, Tag, Video, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { IosTile, type IosTileColor } from "../IosTile";
 import { api } from "../../lib/api";
+import { cleanProviderName } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { MePayload } from "../../types";
 import { IosToggleRow } from "./SettingControls";
 
-const PLATFORM_DEFAULT_OPTIONS: {
-  id: string;
-  label: string;
-  formats: string[];
-  icon: typeof PlaySquare;
-  color: IosTileColor;
-}[] = [
-  { id: "youtube", label: "YouTube", formats: ["original", "mp4", "mp3"], icon: PlaySquare, color: "pink" },
-  { id: "instagram", label: "Instagram", formats: ["original", "mp4", "mp3"], icon: Instagram, color: "violet" },
-  { id: "tiktok", label: "TikTok", formats: ["original", "mp4", "mp3"], icon: Video, color: "cyan" },
-  { id: "twitter", label: "Twitter / X", formats: ["original", "mp4", "mp3"], icon: Radio, color: "indigo" },
-  { id: "soundcloud", label: "SoundCloud", formats: ["mp3", "m4a", "original"], icon: Headphones, color: "amber" },
-  { id: "spotify", label: "Spotify", formats: ["mp3", "flac", "original"], icon: Music2, color: "green" },
-  { id: "clubhouse", label: "Clubhouse", formats: ["mp3", "m4a", "voice"], icon: Mic, color: "amber" },
-];
+const PROVIDER_META_MAP: Record<string, { formats: string[]; icon: typeof PlaySquare; color: IosTileColor }> = {
+  youtube: { formats: ["original", "mp4", "mp3"], icon: PlaySquare, color: "pink" },
+  instagram: { formats: ["original", "mp4", "mp3"], icon: Instagram, color: "violet" },
+  tiktok: { formats: ["original", "mp4", "mp3"], icon: Video, color: "cyan" },
+  twitter: { formats: ["original", "mp4", "mp3"], icon: Radio, color: "indigo" },
+  soundcloud: { formats: ["mp3", "m4a", "original"], icon: Headphones, color: "amber" },
+  spotify: { formats: ["mp3", "flac", "original"], icon: Music2, color: "green" },
+  clubhouse: { formats: ["mp3", "m4a", "voice"], icon: Mic, color: "amber" },
+};
+
+function sanitizeFormats(formats: string[] | undefined): string[] {
+  if (!formats || formats.length === 0) return ["original", "mp4", "mp3"];
+  const picked = formats.filter((f) => ["original", "mp4", "mp3", "m4a", "flac", "voice"].includes(f));
+  const merged = picked.length > 0 ? Array.from(new Set(picked)) : ["original"];
+  return merged.slice(0, 3);
+}
 
 interface Props {
   me: MePayload;
@@ -36,6 +38,8 @@ interface Props {
 export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadMe, onNotify }: Props) {
   const t = createT(lang);
   const [saving, setSaving] = useState(false);
+  const [savingPlatformId, setSavingPlatformId] = useState<string | null>(null);
+  const [localDefaults, setLocalDefaults] = useState<Record<string, string>>(me.user.presets?.platform_defaults || {});
 
   const [captionTpl, setCaptionTpl] = useState(me.user.presets?.caption_template || "");
   const [stripLinks, setStripLinks] = useState(Boolean(me.user.presets?.strip_source_links));
@@ -45,31 +49,60 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
     setCaptionTpl(me.user.presets?.caption_template || "");
     setStripLinks(Boolean(me.user.presets?.strip_source_links));
     setAutoSplitPreset(Boolean(me.user.presets?.auto_split));
-  }, [me.user.presets?.caption_template, me.user.presets?.strip_source_links, me.user.presets?.auto_split]);
+    setLocalDefaults(me.user.presets?.platform_defaults || {});
+  }, [
+    me.user.presets?.caption_template,
+    me.user.presets?.strip_source_links,
+    me.user.presets?.auto_split,
+    me.user.presets?.platform_defaults,
+  ]);
 
-  const platformDefaults = me.user.presets?.platform_defaults || {};
+  const dynamicPlatformOptions = me.providers
+    .filter((p) => p.is_enabled && (p.capabilities?.supported_formats?.length || PROVIDER_META_MAP[p.platform_id]))
+    .map((p) => {
+      const meta = PROVIDER_META_MAP[p.platform_id];
+      return {
+        id: p.platform_id,
+        label: cleanProviderName(p.display_name),
+        formats: meta?.formats || sanitizeFormats(p.capabilities?.supported_formats),
+        icon: meta?.icon || Globe,
+        color: meta?.color || ("indigo" as IosTileColor),
+      };
+    });
+
   const presetKeys = ["auto_best", "strip_caption", "privacy_clean"] as const;
   const presetsOnCount = presetKeys.filter((k) => Boolean(me.user.presets?.[k])).length;
 
   async function savePlatformDefault(platformId: string, format: string) {
+    if (savingPlatformId) return;
+    setSavingPlatformId(platformId);
     hapticImpact("light");
+    const nextMap = { ...localDefaults, [platformId]: format };
+    setLocalDefaults(nextMap);
     try {
       await api.post("/api/user/settings", {
-        presets: { platform_defaults: { ...platformDefaults, [platformId]: format } },
+        presets: { platform_defaults: nextMap },
       });
       onReloadMe();
     } catch (err) {
+      setLocalDefaults(me.user.presets?.platform_defaults || {});
       onNotify((err as Error).message, true);
+    } finally {
+      setSavingPlatformId(null);
     }
   }
 
   async function togglePreset(key: (typeof presetKeys)[number]) {
+    if (saving) return;
+    setSaving(true);
     const nextVal = !me.user.presets?.[key];
     try {
       await api.post("/api/user/settings", { presets: { [key]: nextVal } });
       onReloadMe();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -78,15 +111,15 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
       {/* 1. Platform Default Format: Icon & Name on Left, Selectable Format Pills on Right */}
       <AccordionGroup
         title={t("platform_defaults_title")}
-        badge={`${PLATFORM_DEFAULT_OPTIONS.length}`}
+        badge={`${dynamicPlatformOptions.length}`}
         color="blue"
         icon={Film}
         open={openGroup === "defaults"}
         onToggle={() => onToggleGroup("defaults")}
       >
         <div class="space-y-2">
-          {PLATFORM_DEFAULT_OPTIONS.map((plat) => {
-            const current = platformDefaults[plat.id] || plat.formats[0];
+          {dynamicPlatformOptions.map((plat) => {
+            const current = localDefaults[plat.id] || plat.formats[0];
             return (
               <div
                 key={plat.id}
@@ -104,8 +137,9 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                       <button
                         key={fmt}
                         type="button"
+                        disabled={savingPlatformId !== null}
                         onClick={() => savePlatformDefault(plat.id, fmt)}
-                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10.5px] font-bold uppercase text-center transition ${
+                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10.5px] font-bold uppercase text-center transition disabled:opacity-60 ${
                           active
                             ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
                             : "badge-muted"

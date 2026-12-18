@@ -280,6 +280,13 @@ async def claim_user_gift(session: AsyncSession, claimer: User, raw_code: str) -
     if any(int(c.get("telegram_id", 0)) == claimer.telegram_id for c in claimers if isinstance(c, dict)):
         return {"ok": False, "error": "شما قبلاً از این هدیه استفاده کرده‌اید."}
 
+    sub_repo = SubscriptionRepository(session)
+    plan = None
+    if gift.gift_type == "plan" and gift.plan_id:
+        plan = await sub_repo.get_plan(gift.plan_id)
+        if plan is None:
+            return {"ok": False, "error": "بسته مرتبط با این هدیه یافت نشد."}
+
     remaining_slots = max(1, gift.max_claims - gift.claimed_count)
     share_toman = 0
     if gift.gift_type in {"wallet_credit", "group_packet"}:
@@ -317,11 +324,7 @@ async def claim_user_gift(session: AsyncSession, claimer: User, raw_code: str) -
             note=gift.note or "دریافت هدیه شانس",
         )
         message = f"🎁 {share_toman:,} تومان به کیف پول شما اضافه شد!"
-    elif gift.gift_type == "plan" and gift.plan_id:
-        sub_repo = SubscriptionRepository(session)
-        plan = await sub_repo.get_plan(gift.plan_id)
-        if plan is None:
-            return {"ok": False, "error": "بسته مرتبط با این هدیه یافت نشد."}
+    elif plan is not None:
         await sub_repo.activate_plan(claimer.telegram_id, plan)
         await sub_repo.create_order(
             telegram_id=claimer.telegram_id,

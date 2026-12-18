@@ -49,7 +49,11 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
   }
 
   async function copyBookmarklet(isShareUrl: boolean) {
-    const botUser = (me.bot_username || "MediaPulseBot").replace(/^@/, "");
+    const botUser = (me.bot_username || "").replace(/^@/, "");
+    if (!botUser) {
+      onNotify(lang === "en" ? "Bot username is not configured yet." : "نام کاربری ربات هنوز تنظیم نشده است.", true);
+      return;
+    }
     const payload = isShareUrl
       ? `https://t.me/${botUser}?start=dl_`
       : `javascript:(function(){var u=btoa(unescape(encodeURIComponent(location.href))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');window.open('https://t.me/${botUser}?start=dl_'+u,'_blank');})();`;
@@ -180,19 +184,33 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 <input
                   type="file"
                   accept={accept}
+                  disabled={saving}
                   class="hidden"
-                  onChange={(e) => uploadBrandAsset(kind, (e.target as HTMLInputElement).files?.[0])}
+                  onChange={(e) => {
+                    const input = e.target as HTMLInputElement;
+                    const f = input.files?.[0];
+                    input.value = "";
+                    uploadBrandAsset(kind, f);
+                  }}
                 />
               </label>
               {hasAsset && (
                 <button
                   type="button"
+                  disabled={saving}
+                  aria-label={lang === "en" ? "Delete asset" : "حذف فایل"}
                   onClick={async () => {
+                    if (saving) return;
+                    setSaving(true);
                     try {
                       await api.del(`/api/user/assets/${kind}`);
+                      hapticNotify("success");
+                      onNotify(lang === "en" ? "Asset removed." : "فایل برند حذف شد.");
                       onReloadMe();
                     } catch (err) {
                       onNotify((err as Error).message, true);
+                    } finally {
+                      setSaving(false);
                     }
                   }}
                   class="w-8 h-8 rounded-full badge-danger flex items-center justify-center"

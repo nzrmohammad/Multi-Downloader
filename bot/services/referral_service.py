@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from aiogram import Bot
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import GiftCode, GiftRedemption, Order, User, WalletLedger, utcnow
@@ -259,6 +259,14 @@ async def redeem_gift_code(session: AsyncSession, user_telegram_id: int, raw_cod
     if already is not None:
         return {"ok": False, "error": "شما قبلاً از این کد هدیه استفاده کرده‌اید."}
 
+    claim_res = await session.execute(
+        update(GiftCode)
+        .where(GiftCode.id == gift.id, GiftCode.used_count < GiftCode.max_uses)
+        .values(used_count=GiftCode.used_count + 1)
+    )
+    if claim_res.rowcount != 1:
+        return {"ok": False, "error": "ظرفیت استفاده از این کد هدیه تکمیل شده است."}
+
     user = await UserRepository(session).get_or_create(user_telegram_id)
     if gift.bonus_downloads > 0:
         user.extra_quota_balance += gift.bonus_downloads
@@ -278,7 +286,6 @@ async def redeem_gift_code(session: AsyncSession, user_telegram_id: int, raw_cod
                 new_sub.auto_renew = False
                 new_sub.expires_at = utcnow() + timedelta(days=gift.bonus_days)
 
-    gift.used_count += 1
     session.add(GiftRedemption(gift_code_id=gift.id, user_telegram_id=user_telegram_id))
     await session.flush()
     return {

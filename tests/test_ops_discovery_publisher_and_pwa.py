@@ -10,7 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
 from bot.config import get_settings
-from bot.db.models import utcnow
+from bot.db.models import SubscriptionPlan, UserSubscription, utcnow
 from bot.db.repositories.download_repo import DownloadRepository
 from bot.db.repositories.user_repo import UserRepository
 from bot.services.channel_publisher_service import (
@@ -82,8 +82,40 @@ async def test_image_background_remover_and_ocr_api(db_session_factory, tmp_path
         assert rgba.getpixel((0, 0))[3] == 0  # Corner transparent
         assert rgba.getpixel((10, 10))[3] > 200  # Foreground opaque
 
+    async with db_session_factory() as session:
+        await UserRepository(session).get_or_create(501)
+        ai_plan = SubscriptionPlan(
+            slug="ai_test",
+            name_fa="تست هوش مصنوعی",
+            name_en="AI Test",
+            duration_days=30,
+            price_toman=50_000,
+            daily_quota=20,
+            max_file_mb=500,
+            max_quality="1080p",
+            allow_ai_tools=True,
+            is_active=True,
+        )
+        session.add(ai_plan)
+        await session.flush()
+        session.add(
+            UserSubscription(
+                user_telegram_id=501,
+                plan_id=ai_plan.id,
+                expires_at=utcnow() + timedelta(days=30),
+                status="active",
+            )
+        )
+        await session.commit()
+
     app = create_web_app(session_factory=db_session_factory, bot=AsyncMock(), cache=None)
     async with TestClient(TestServer(app)) as client:
+        free_hdr = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 502})}
+        free_form = FormData()
+        free_form.add_field("file", src.read_bytes(), filename="sample.png", content_type="image/png")
+        r_denied = await client.post("/api/user/tools/removebg", headers=free_hdr, data=free_form)
+        assert r_denied.status == 403
+
         hdr = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 501})}
         form = FormData()
         form.add_field("file", src.read_bytes(), filename="sample.png", content_type="image/png")

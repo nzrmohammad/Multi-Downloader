@@ -14,10 +14,61 @@ from aiohttp import web
 from bot.config import get_settings
 
 _WEB_OTP_STORE: dict[str, tuple[dict, float]] = {}
+_WEB_OTP_FAILS: dict[str, tuple[int, float]] = {}
+_WEB_OTP_MAX_ATTEMPTS = 5
+_WEB_OTP_LOCKOUT_SECONDS = 300
+
+
+def _prune_expired_otp_entries(now: float) -> None:
+    if len(_WEB_OTP_STORE) > 512:
+        for k in [key for key, (_, exp) in _WEB_OTP_STORE.items() if exp < now]:
+            _WEB_OTP_STORE.pop(k, None)
+    if len(_WEB_OTP_FAILS) > 512:
+        for k in [key for key, (_, exp) in _WEB_OTP_FAILS.items() if exp < now]:
+            _WEB_OTP_FAILS.pop(k, None)
+
+
+async def _is_otp_locked(cache, client_key: str) -> bool:
+    redis = getattr(cache, "redis", None)
+    if redis is not None:
+        raw = await redis.get(f"webcode_fail:{client_key}")
+        try:
+            return int(raw or 0) >= _WEB_OTP_MAX_ATTEMPTS
+        except (TypeError, ValueError):
+            return False
+    entry = _WEB_OTP_FAILS.get(client_key)
+    if entry and entry[1] >= time.time():
+        return entry[0] >= _WEB_OTP_MAX_ATTEMPTS
+    _WEB_OTP_FAILS.pop(client_key, None)
+    return False
+
+
+async def _record_otp_failure(cache, client_key: str) -> None:
+    redis = getattr(cache, "redis", None)
+    if redis is not None:
+        key = f"webcode_fail:{client_key}"
+        count = await redis.incr(key)
+        if count == 1:
+            await redis.expire(key, _WEB_OTP_LOCKOUT_SECONDS)
+        return
+    now = time.time()
+    count, exp = _WEB_OTP_FAILS.get(client_key, (0, 0.0))
+    if exp < now:
+        _WEB_OTP_FAILS[client_key] = (1, now + _WEB_OTP_LOCKOUT_SECONDS)
+    else:
+        _WEB_OTP_FAILS[client_key] = (count + 1, exp)
+
+
+async def _clear_otp_failures(cache, client_key: str) -> None:
+    _WEB_OTP_FAILS.pop(client_key, None)
+    redis = getattr(cache, "redis", None)
+    if redis is not None:
+        await redis.delete(f"webcode_fail:{client_key}")
 
 
 async def issue_web_otp_code(cache, user_data: dict, ttl_seconds: int = 300) -> str:
     """Generate a 6-digit one-time login code for standalone PWA browser login."""
+    _prune_expired_otp_entries(time.time())
     code = f"{secrets.randbelow(900000) + 100000}"
     if cache is not None and getattr(cache, "redis", None) is not None:
         await cache.set_json(f"webcode:{code}", user_data, ttl_seconds=ttl_seconds)
@@ -26,19 +77,48 @@ async def issue_web_otp_code(cache, user_data: dict, ttl_seconds: int = 300) -> 
     return code
 
 
-async def verify_web_otp_code(cache, raw_code: str) -> dict | None:
+async def verify_web_otp_code(cache, raw_code: str, client_key: str = "global") -> dict | None:
     code = raw_code.strip()
-    if not code:
+    if not code or not code.isdigit() or len(code) != 6:
+        await _record_otp_failure(cache, client_key)
         return None
+    if await _is_otp_locked(cache, client_key):
+        return None
+
+    data: dict | None = None
     if cache is not None and getattr(cache, "redis", None) is not None:
-        data = await cache.get_json(f"webcode:{code}")
-        if data:
-            await cache.delete(f"webcode:{code}")
-            return data
-    entry = _WEB_OTP_STORE.pop(code, None)
-    if entry and entry[1] >= time.time():
-        return entry[0]
+        pop_fn = getattr(cache, "pop_json", None)
+        if callable(pop_fn):
+            data = await pop_fn(f"webcode:{code}")
+        else:
+            data = await cache.get_json(f"webcode:{code}")
+            if data:
+                await cache.delete(f"webcode:{code}")
+    else:
+        entry = _WEB_OTP_STORE.pop(code, None)
+        if entry and entry[1] >= time.time():
+            data = entry[0]
+
+    if data:
+        await _clear_otp_failures(cache, client_key)
+        return data
+    await _record_otp_failure(cache, client_key)
     return None
+
+
+async def read_part_limited(part, max_bytes: int, err_msg: str = "حجم فایل زیاد است.") -> bytes:
+    """Stream multipart field chunks with an explicit upper bound to prevent memory exhaustion."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await part.read_chunk(size=65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise ValueError(err_msg)
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def create_web_session_token(user_data: dict, ttl_seconds: int = 7 * 86400) -> str:

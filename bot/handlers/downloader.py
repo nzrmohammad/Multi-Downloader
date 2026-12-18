@@ -52,6 +52,32 @@ def _put_pending_url(token: str, value: tuple[int, str, str, str | None]) -> Non
     _PENDING_URLS[token] = value
 
 
+async def _check_platform_gate(
+    session: AsyncSession,
+    user,
+    ent,
+    platform_id: str,
+) -> str | None:
+    """Validate provider availability, adult 18+ restriction, and access policy gate."""
+    from bot.services.access_policy_service import evaluate_download_access_gate
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    prov = get_registry().get(platform_id)
+    if prov is not None and prov.requires_age_verification:
+        if not store.adult_enabled:
+            return "⛔ دسترسی به سایت‌های +۱۸ در تنظیمات ربات غیرفعال است."
+        if not user.is_age_verified:
+            return "🔞 برای استفاده از این سرویس ابتدا باید سن بالای ۱۸ سال را تأیید کنید (/verify_age)."
+
+    cfg = await SessionPoolRepository(session).get_provider(platform_id)
+    if cfg is not None and not cfg.is_enabled:
+        return "⚠️ این سرویس موقتاً توسط مدیریت غیرفعال شده است."
+
+    _, gate_err = await evaluate_download_access_gate(session, user.telegram_id, ent)
+    return gate_err
+
+
 class QueueCapError(RuntimeError):
     """Raised when a user reaches their fair-share concurrent download cap."""
 
@@ -319,7 +345,6 @@ async def _enqueue_batch_urls(
     is_group: bool = False,
 ) -> None:
     """Enqueue multiple supported URLs from a chat message or uploaded .txt file."""
-    settings = get_settings()
     ent = await resolve_entitlements(session, user.telegram_id)
     from bot.services.access_policy_service import evaluate_download_access_gate
 
@@ -333,6 +358,9 @@ async def _enqueue_batch_urls(
     skipped = 0
     cap_hit = False
 
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
     for item_url in urls:
         if not ent.can_download:
             break
@@ -340,7 +368,7 @@ async def _enqueue_batch_urls(
         if prov is None:
             skipped += 1
             continue
-        if prov.requires_age_verification and (not settings.ADULT_ENABLED or not user.is_age_verified):
+        if prov.requires_age_verification and (not store.adult_enabled or not user.is_age_verified):
             skipped += 1
             continue
         cfg = await SessionPoolRepository(session).get_provider(prov.platform_id)
@@ -433,6 +461,10 @@ async def handle_ig_username_story_shortcut(message: Message, bot: Bot, session:
         return
 
     ent = await resolve_entitlements(session, user.telegram_id)
+    gate_err = await _check_platform_gate(session, user, ent, "instagram")
+    if gate_err:
+        await message.reply(gate_err)
+        return
 
     if not ent.can_download:
         await message.reply("⚠️ سهمیه دانلود شما پر شده است.")
@@ -467,10 +499,13 @@ async def handle_url_message(
     all_urls = [override_url] if override_url else extract_all_urls(message.text, limit=10)
     if not all_urls:
         return
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
     if len(all_urls) > 1:
         settings = get_settings()
         is_group = message.chat.type in ("group", "supergroup")
-        if is_group and not settings.GROUP_MODE_ENABLED:
+        if is_group and not store.group_mode_enabled:
             return
         user = await UserRepository(session).get_or_create(
             message.from_user.id,
@@ -487,7 +522,7 @@ async def handle_url_message(
 
     settings = get_settings()
     is_group = message.chat.type in ("group", "supergroup")
-    if is_group and not settings.GROUP_MODE_ENABLED:
+    if is_group and not store.group_mode_enabled:
         return
 
     user_repo = UserRepository(session)
@@ -510,7 +545,7 @@ async def handle_url_message(
         return
 
     if provider.requires_age_verification:
-        if not settings.ADULT_ENABLED:
+        if not store.adult_enabled:
             await message.reply("⛔ دسترسی به سایت‌های +۱۸ در تنظیمات ربات غیرفعال است.")
             return
         if not user.is_age_verified:
@@ -668,16 +703,24 @@ async def handle_url_message(
 @router.callback_query(F.data.startswith("gdm:"))
 async def group_send_dm_callback(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
     token = call.data.split(":", 1)[1]
-    entry = _PENDING_URLS.pop(token, None)
+    entry = _PENDING_URLS.get(token)
     if entry is None:
         await call.answer("⏳ این دکمه منقضی شده است.", show_alert=True)
         return
     owner_id, platform, url, media_id = entry
+    if owner_id != call.from_user.id:
+        await call.answer("⛔ این درخواست متعلق به شما نیست.", show_alert=True)
+        return
     user = await UserRepository(session).get_or_create(call.from_user.id, call.from_user.username)
     ent = await resolve_entitlements(session, call.from_user.id)
+    gate_err = await _check_platform_gate(session, user, ent, platform)
+    if gate_err:
+        await call.answer(gate_err, show_alert=True)
+        return
     if not ent.can_download:
         await call.answer("⚠️ سهمیه دانلود شما پر شده است.", show_alert=True)
         return
+    _PENDING_URLS.pop(token, None)
     try:
         await enqueue_download(
             bot=bot,
@@ -701,7 +744,7 @@ async def group_send_dm_callback(call: CallbackQuery, bot: Bot, session: AsyncSe
 @router.callback_query(F.data.startswith("dl:"))
 async def pick_quality_callback(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
     _, token, quality, target_fmt = call.data.split(":", 3)
-    entry = _PENDING_URLS.pop(token, None)
+    entry = _PENDING_URLS.get(token)
     if entry is None:
         await call.answer("⏳ این دکمه منقضی شده، لینک را دوباره بفرستید.", show_alert=True)
         return
@@ -711,15 +754,23 @@ async def pick_quality_callback(call: CallbackQuery, bot: Bot, session: AsyncSes
         await call.answer("⛔ این درخواست متعلق به شما نیست.", show_alert=True)
         return
 
+    user = await UserRepository(session).get_or_create(call.from_user.id, call.from_user.username)
     ent = await resolve_entitlements(session, call.from_user.id)
+    gate_err = await _check_platform_gate(session, user, ent, platform)
+    if gate_err:
+        await call.answer(gate_err, show_alert=True)
+        return
+    if target_fmt != "original" and not ent.allow_format_convert:
+        await call.answer("تبدیل فرمت ویژه کاربران اشتراکی است.", show_alert=True)
+        return
     if not ent.can_download:
         await call.answer("سهمیه روزانه شما پر شده است.", show_alert=True)
         return
     if not ent.is_quality_allowed(quality):
         await call.answer(f"کیفیت {quality} مخصوص پلن‌های بالاتر است (سقف فعلی: {ent.max_quality}).", show_alert=True)
         return
+    _PENDING_URLS.pop(token, None)
 
-    user = await UserRepository(session).get_or_create(call.from_user.id, call.from_user.username)
     presets = dict(user.presets_json or {})
     lang = user.language or "fa"
 

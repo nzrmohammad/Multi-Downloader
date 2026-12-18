@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
+from html import escape
 
 from aiogram import Bot
 from sqlalchemy import select
@@ -40,7 +41,7 @@ async def schedule_channel_post(
         user_telegram_id=user_telegram_id,
         target_chat_id=clean_chat[:64],
         job_uid=job_uid,
-        caption=caption.strip()[:1000] or f"✨ <b>{job.title or 'Media'}</b>",
+        caption=caption.strip()[:1000] or f"✨ <b>{escape(job.title or 'Media')}</b>",
         publish_at=when,
         status="pending",
     )

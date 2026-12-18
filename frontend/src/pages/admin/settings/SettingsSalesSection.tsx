@@ -78,6 +78,7 @@ export function SettingsSalesSection({
   matchesSearch,
 }: Props) {
   const [birthdayTagHint, setBirthdayTagHint] = useState("");
+  const [hhBusy, setHhBusy] = useState(false);
 
   const bday: AdminBirthdayConfig = settings.birthday || {
     enabled: false,
@@ -111,8 +112,6 @@ export function SettingsSalesSection({
         <AccordionGroup
           title="سیستم دعوت از دوستان (رفرال)"
           subtitle="پورسانت نقدی کیف پول، پاداش دانلود و سطوح همکاران فروش"
-          badge={settings.referral_enabled ? `${settings.referral_commission_percent}% پورسانت` : "غیرفعال"}
-          badgeTone={settings.referral_enabled ? "success" : "muted"}
           color="indigo"
           icon={Users}
           open={openBox === "referral"}
@@ -134,11 +133,13 @@ export function SettingsSalesSection({
                 <input
                   type="number"
                   min={0}
-                  max={80}
+                  max={50}
                   dir="ltr"
                   value={settings.referral_commission_percent}
                   onInput={(e) =>
-                    onPatch({ referral_commission_percent: Number((e.target as HTMLInputElement).value) || 0 })
+                    onPatch({
+                      referral_commission_percent: Math.min(50, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
+                    })
                   }
                   class="input-base py-2 text-xs font-mono"
                 />
@@ -253,8 +254,6 @@ export function SettingsSalesSection({
         <AccordionGroup
           title="جشن تولد و هدیه هوشمند"
           subtitle="دانلود رایگان، کد تخفیف و پیام شخصی‌سازی‌شده در روز تولد کاربر"
-          badge={bday.enabled ? "فعال" : "غیرفعال"}
-          badgeTone={bday.enabled ? "success" : "muted"}
           color="pink"
           icon={Cake}
           open={openBox === "birthday"}
@@ -368,8 +367,6 @@ export function SettingsSalesSection({
         <AccordionGroup
           title="باشگاه مشتریان و سطوح وفاداری"
           subtitle="تنظیم حد آستانه امتیاز و درصد تخفیف سطوح وفاداری کاربران"
-          badge={settings.loyalty_enabled ? `${(settings.loyalty_tiers || []).length} سطح` : "غیرفعال"}
-          badgeTone={settings.loyalty_enabled ? "success" : "muted"}
           color="amber"
           icon={Crown}
           open={openBox === "loyalty"}
@@ -436,8 +433,6 @@ export function SettingsSalesSection({
         <AccordionGroup
           title="فروش ویژه"
           subtitle="پنجره تخفیف شگفت‌انگیز ساعتی روی بسته‌های فروشگاه"
-          badge={settings.flash_sale_enabled ? `${settings.flash_sale_discount_pct}% تخفیف` : "غیرفعال"}
-          badgeTone={settings.flash_sale_enabled ? "warning" : "muted"}
           color="amber"
           icon={Zap}
           open={openBox === "flash_sale"}
@@ -457,11 +452,13 @@ export function SettingsSalesSection({
                 <input
                   type="number"
                   min={0}
-                  max={90}
+                  max={80}
                   dir="ltr"
                   value={settings.flash_sale_discount_pct}
                   onInput={(e) =>
-                    onPatch({ flash_sale_discount_pct: Number((e.target as HTMLInputElement).value) || 0 })
+                    onPatch({
+                      flash_sale_discount_pct: Math.min(80, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
+                    })
                   }
                   class="input-base py-2 text-xs font-mono"
                 />
@@ -511,7 +508,14 @@ export function SettingsSalesSection({
                 value={toDatetimeLocalValue(settings.flash_sale_ends_at)}
                 onInput={(e) => {
                   const val = (e.target as HTMLInputElement).value;
-                  onPatch({ flash_sale_ends_at: val ? new Date(val).toISOString() : "" });
+                  if (!val) {
+                    onPatch({ flash_sale_ends_at: "" });
+                    return;
+                  }
+                  const d = new Date(val);
+                  if (!Number.isNaN(d.getTime())) {
+                    onPatch({ flash_sale_ends_at: d.toISOString() });
+                  }
                 }}
                 class="input-base py-2 text-xs font-mono"
               />
@@ -540,8 +544,6 @@ export function SettingsSalesSection({
         <AccordionGroup
           title="ساعت طلایی شارژ کیف پول"
           subtitle="هدیه درصدی خودکار روی همه درگاه‌های واریز کیف پول (کارت، استارز و کریپتو)"
-          badge={settings.wallet_bonus_enabled ? `+${settings.wallet_bonus_percent}% شارژ` : "غیرفعال"}
-          badgeTone={settings.wallet_bonus_enabled ? "success" : "muted"}
           color="pink"
           icon={Gift}
           open={openBox === "wallet_bonus"}
@@ -622,8 +624,6 @@ export function SettingsSalesSection({
         <AccordionGroup
           title="ساعت آزاد دانلود شبانه (Happy Hour)"
           subtitle="فعال‌سازی دانلود رایگان یا سهمیه دو برابر در ساعات کم‌ترافیک شبانه"
-          badge={happyHour.enabled ? `${happyHour.start_hour}:00–${happyHour.end_hour}:00` : "خاموش"}
-          badgeTone={happyHour.enabled ? "success" : "muted"}
           color="indigo"
           icon={Moon}
           open={openBox === "happy_hour"}
@@ -677,15 +677,24 @@ export function SettingsSalesSection({
             </div>
             <button
               type="button"
+              disabled={hhBusy}
               onClick={async () => {
-                await api.post("/api/admin/happy-hour", happyHour);
-                hapticNotify("success");
-                onNotify("🌙 تنظیمات ساعت آزاد ذخیره شد.");
-                await onReload();
+                setHhBusy(true);
+                try {
+                  await api.post("/api/admin/happy-hour", happyHour);
+                  hapticNotify("success");
+                  onNotify("🌙 تنظیمات ساعت آزاد ذخیره شد.");
+                  await onReload();
+                } catch (err) {
+                  hapticNotify("error");
+                  onNotify((err as Error).message, true);
+                } finally {
+                  setHhBusy(false);
+                }
               }}
               class="btn-secondary w-full py-2 rounded-xl text-xs"
             >
-              ذخیره تنظیمات Happy Hour
+              {hhBusy ? "در حال ذخیره..." : "ذخیره تنظیمات Happy Hour"}
             </button>
           </div>
         </AccordionGroup>

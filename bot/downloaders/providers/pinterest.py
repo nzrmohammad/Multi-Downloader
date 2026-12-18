@@ -5,7 +5,6 @@ import re
 
 import httpx
 
-from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -23,6 +22,7 @@ from bot.downloaders.ytdlp_helper import (
     fetch_og_metadata,
     run_ytdlp_pipeline,
 )
+from bot.services.app_settings_service import get_cached_store_settings
 
 _PIN_ID_RE = re.compile(r"/pin/(\d+)", re.IGNORECASE)
 
@@ -110,7 +110,7 @@ class PinterestDownloader(BaseDownloader):
 
             is_vid = bool(og_video and media_url == og_video)
             raw_path = ctx.work_dir / f"{meta.media_id}.{'mp4' if is_vid else 'jpg'}"
-            cap_mb = req.max_file_mb or get_settings().FREE_MAX_FILE_MB
+            cap_mb = req.max_file_mb or get_cached_store_settings().free_max_file_mb
             max_bytes = max(1, cap_mb) * 1024 * 1024
             async with build_safe_http_client(timeout=httpx.Timeout(30.0, connect=10.0), proxy_url=ctx.proxy_url) as client:
                 await stream_url_to_file(client, media_url, raw_path, max_bytes=max_bytes, reject_html=True)

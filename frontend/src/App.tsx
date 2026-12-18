@@ -31,6 +31,7 @@ import {
   WALLET_CARD_COLORS,
   type BadgeSideId,
   type CardStyleId,
+  type DensityId,
   type FontId,
   type GlassLevelId,
   type QuotaModeId,
@@ -93,6 +94,7 @@ export function App() {
   const [theme, setTheme] = useState<"dark" | "light">(initialPrefs?.theme || getTelegramTheme());
   const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#0284c7");
   const [font, setFont] = useState<FontId>(initialPrefs?.font === "handwriting" ? "handwriting" : "vazirmatn");
+  const [density, setDensity] = useState<DensityId>(initialPrefs?.density === "compact" ? "compact" : "normal");
   const [skin, setSkin] = useState<SkinId>(initialPrefs?.skin || "default");
   const [cardStyle, setCardStyle] = useState<CardStyleId>(
     initialPrefs?.card_style === "solid" ? "solid" : "glass",
@@ -143,12 +145,19 @@ export function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const lang: Lang = me?.user.language === "en" ? "en" : "fa";
+  const toastTimerRef = useRef<number | null>(null);
+  const lang: Lang = me ? (me.user.language === "en" ? "en" : "fa") : loginLang;
   const t = createT(lang);
 
   function notify(msg: string, isError = false) {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast({ msg, isError });
-    window.setTimeout(() => setToast(null), 3500);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 3500);
   }
 
   async function loadMe() {
@@ -164,6 +173,11 @@ export function App() {
         setFont(prefs.font);
       } else if (prefs.font) {
         setFont("vazirmatn");
+      }
+      if (prefs.density === "compact" || prefs.density === "normal") {
+        setDensity(prefs.density);
+      } else if (prefs.density) {
+        setDensity("normal");
       }
       if (prefs.skin && THEME_SKINS.some((s) => s.id === prefs.skin)) {
         setSkin(prefs.skin);
@@ -206,7 +220,7 @@ export function App() {
         return res.jobs.map((job) => {
           const live = liveMap.get(job.job_uid);
           const isTerminal = job.status === "done" || job.status === "failed" || job.status === "cancelled";
-          if (!isTerminal && live && live.progress > job.progress) {
+          if (!isTerminal && live && live.status === job.status && live.progress > job.progress) {
             return { ...job, progress: live.progress, status: live.status };
           }
           return job;
@@ -265,7 +279,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    applyDocumentTheme({ theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
+    applyDocumentTheme({ theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
     const resolvedAccent = resolveAccentTokens(accent, theme);
     writeCachedJson(BOOT_KEY, {
       theme,
@@ -274,6 +288,7 @@ export function App() {
       accentBorder: resolvedAccent.border,
       accentSolid: resolvedAccent.solid,
       font,
+      density,
       skin,
       cardStyle,
       glassLevel,
@@ -281,47 +296,68 @@ export function App() {
       reduceMotion,
       lang,
     });
-  }, [theme, accent, font, skin, cardStyle, glassLevel, textScale, reduceMotion, lang]);
+  }, [theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang]);
 
   useEffect(() => {
     const initData = getInitData();
     const webToken = getWebSessionToken();
     if (!initData && !webToken) return;
-    const authQ = initData ? `initData=${encodeURIComponent(initData)}` : `webToken=${encodeURIComponent(webToken)}`;
-    const es = new EventSource(`/api/user/progress?${authQ}`);
-    es.onmessage = (ev) => {
-      try {
-        const update = JSON.parse(ev.data) as { job_uid: string; progress: number; status: string };
-        const isTerminal = update.status === "done" || update.status === "failed" || update.status === "cancelled";
-        setJobs((prev) =>
-          prev.map((j) =>
-            j.job_uid === update.job_uid
-              ? {
-                  ...j,
-                  progress: isTerminal ? update.progress : Math.max(j.progress, update.progress),
-                  status: update.status,
-                }
-              : j,
-          ),
-        );
-        if (update.status === "done" || update.status === "failed" || update.status === "cancelled") {
-          loadJobs();
-          loadMe();
+    let closed = false;
+    let es: EventSource | null = null;
+    let reconnectTimer: number | null = null;
+
+    const connectSse = () => {
+      if (closed) return;
+      const authQ = initData ? `initData=${encodeURIComponent(initData)}` : `webToken=${encodeURIComponent(webToken)}`;
+      es = new EventSource(`/api/user/progress?${authQ}`);
+      es.onmessage = (ev) => {
+        try {
+          const update = JSON.parse(ev.data) as { job_uid: string; progress: number; status: string };
+          const isTerminal = update.status === "done" || update.status === "failed" || update.status === "cancelled";
+          setJobs((prev) =>
+            prev.map((j) =>
+              j.job_uid === update.job_uid
+                ? {
+                    ...j,
+                    progress: isTerminal || update.status !== j.status ? update.progress : Math.max(j.progress, update.progress),
+                    status: update.status,
+                  }
+                : j,
+            ),
+          );
+          if (isTerminal) {
+            loadJobs();
+            loadMe();
+          }
+        } catch {
+          // ignore heartbeat
         }
-      } catch {
-        // ignore heartbeat
-      }
+      };
+      es.onerror = () => {
+        es?.close();
+        es = null;
+        if (!closed && reconnectTimer === null) {
+          reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null;
+            connectSse();
+          }, 5000);
+        }
+      };
     };
+
+    connectSse();
     const timer = setInterval(() => {
       if (hasActiveJobsRef.current) {
         loadJobs();
       }
     }, 6000);
     return () => {
-      es.close();
+      closed = true;
+      es?.close();
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       clearInterval(timer);
     };
-  }, []);
+  }, [Boolean(me)]);
 
   function updateUiPref(patch: Record<string, string | boolean>) {
     setMe((prev) => {
@@ -336,7 +372,9 @@ export function App() {
       writeCachedJson(CACHE_ME_KEY, nextMe);
       return nextMe;
     });
-    api.post("/api/user/settings", { ui_preferences: patch }).catch(() => {});
+    api.post("/api/user/settings", { ui_preferences: patch }).catch((err) => {
+      notify((err as Error).message, true);
+    });
   }
 
   function resetAllAppearance() {
@@ -344,6 +382,7 @@ export function App() {
     setTheme("dark");
     setAccent(defaultAccent);
     setFont("vazirmatn");
+    setDensity("normal");
     setSkin("default");
     setCardStyle("glass");
     setGlassLevel("balanced");
@@ -356,6 +395,7 @@ export function App() {
       theme: "dark",
       accent: defaultAccent,
       font: "vazirmatn",
+      density: "normal",
       skin: "default",
       card_style: "glass",
       glass_level: "balanced",
@@ -373,7 +413,9 @@ export function App() {
     const updatedMe = { ...me, user: { ...me.user, language: next } };
     setMe(updatedMe);
     writeCachedJson(CACHE_ME_KEY, updatedMe);
-    api.post("/api/user/settings", { language: next }).catch(() => {});
+    api.post("/api/user/settings", { language: next }).catch((err) => {
+      notify((err as Error).message, true);
+    });
   }
 
   function toggleQuickLanguage() {
@@ -478,6 +520,8 @@ export function App() {
           </button>
           <button
             type="button"
+            aria-label={theme === "dark" ? t("theme_light") : t("theme_dark")}
+            title={theme === "dark" ? t("theme_light") : t("theme_dark")}
             onClick={() => {
               hapticImpact("light");
               const next = theme === "dark" ? "light" : "dark";
@@ -524,6 +568,8 @@ export function App() {
 
       {toast && (
         <div
+          role="status"
+          aria-live="polite"
           class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto toast-island px-3.5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 ${
             toast.isError ? "text-status-danger" : "text-status-success"
           }`}
@@ -537,6 +583,7 @@ export function App() {
         (me.system_status.maintenance_mode ||
           me.system_status.drain_mode ||
           me.system_status.vip_only_mode ||
+          me.system_status.platform_maintenance_enabled ||
           (me.system_status.invite_only && !me.system_status.invite_authorized)) && (
           <div class="mb-3 glass-card rounded-3xl p-3 text-xs space-y-2">
             {me.system_status.maintenance_mode && (
@@ -545,6 +592,17 @@ export function App() {
                 <span class="min-w-0">
                   {me.system_status.maintenance_message || t("sys_maintenance_fallback")}
                   {me.system_status.maintenance_eta ? ` (${me.system_status.maintenance_eta})` : ""}
+                </span>
+              </div>
+            )}
+            {me.system_status.platform_maintenance_enabled && (
+              <div class="flex items-center gap-2 font-bold text-status-warning">
+                <IosTile color="amber" icon={AlertTriangle} size={13} />
+                <span class="min-w-0">
+                  {me.system_status.platform_maintenance_message || t("sys_maintenance_fallback")}
+                  {me.system_status.platform_maintenance_targets?.length
+                    ? ` (${me.system_status.platform_maintenance_targets.join("، ")})`
+                    : ""}
                 </span>
               </div>
             )}
@@ -631,6 +689,7 @@ export function App() {
               theme={theme}
               accent={accent}
               font={font}
+              density={density}
               skin={skin}
               cardStyle={cardStyle}
               glassLevel={glassLevel}
@@ -654,6 +713,10 @@ export function App() {
               onChangeFont={(f) => {
                 setFont(f);
                 updateUiPref({ font: f });
+              }}
+              onChangeDensity={(d) => {
+                setDensity(d);
+                updateUiPref({ density: d });
               }}
               onChangeSkin={(s) => {
                 setSkin(s);
@@ -699,6 +762,7 @@ export function App() {
               }}
               onResetAppearance={resetAllAppearance}
               onReloadMe={loadMe}
+              onOpenShop={() => selectTab("shop")}
               onNotify={notify}
             />
           </Suspense>
@@ -758,6 +822,8 @@ export function App() {
       <SupportModal
         open={supportModalOpen}
         lang={lang}
+        supportContact={me.support_contact}
+        supportDirectEnabled={me.support_direct_enabled}
         onClose={() => setSupportModalOpen(false)}
         onNotify={notify}
       />

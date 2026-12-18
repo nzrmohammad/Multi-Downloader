@@ -31,6 +31,12 @@ class RateLimitMiddleware(BaseMiddleware):
             return await handler(event, data)
 
         now = time.monotonic()
+        if len(self._buckets) > 2000:
+            stale = [
+                uid for uid, dq in self._buckets.items() if not dq or now - dq[-1] > self.window
+            ]
+            for uid in stale:
+                self._buckets.pop(uid, None)
         bucket = self._buckets[from_user.id]
         while bucket and now - bucket[0] > self.window:
             bucket.popleft()

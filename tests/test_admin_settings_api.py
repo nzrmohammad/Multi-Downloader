@@ -29,6 +29,8 @@ async def test_admin_settings_crud_validation_and_runtime_propagation(db_session
     monkeypatch.setenv("ADMIN_CHAT_ID", "-1001234567890")
     get_settings.cache_clear()
 
+
+
     fake_bot = AsyncMock()
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     app["uploads_dir"] = tmp_path / "uploads"
@@ -167,6 +169,8 @@ async def test_admin_settings_crud_validation_and_runtime_propagation(db_session
         assert r_del_logo.status == 200
 
     get_settings.cache_clear()
+
+
 
 
 
@@ -337,6 +341,8 @@ async def test_phase2_sales_promotions_referral_loyalty_and_tutorials(db_session
 
 
 
+
+
 @pytest.mark.asyncio
 async def test_admin_executive_dashboard_endpoint_and_sync(db_session_factory, monkeypatch):
     from bot.db.models import DownloadJob, Order, SubscriptionPlan, utcnow
@@ -345,6 +351,8 @@ async def test_admin_executive_dashboard_endpoint_and_sync(db_session_factory, m
     monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     get_settings.cache_clear()
+
+
 
     fake_bot = AsyncMock()
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
@@ -409,6 +417,8 @@ async def test_admin_executive_dashboard_endpoint_and_sync(db_session_factory, m
 
 
 
+
+
 @pytest.mark.asyncio
 async def test_admin_user_management_dossier_quota_bulk_and_delete(db_session_factory, monkeypatch):
     from bot.db.models import SubscriptionPlan
@@ -417,6 +427,8 @@ async def test_admin_user_management_dossier_quota_bulk_and_delete(db_session_fa
     monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     get_settings.cache_clear()
+
+
 
     fake_bot = AsyncMock()
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
@@ -499,6 +511,8 @@ async def test_admin_user_management_dossier_quota_bulk_and_delete(db_session_fa
     get_settings.cache_clear()
 
 
+
+
 @pytest.mark.asyncio
 async def test_admin_services_plans_addons_batch_gifts_and_coupons(db_session_factory, monkeypatch):
     from bot.db.models import SubscriptionPlan
@@ -506,6 +520,8 @@ async def test_admin_services_plans_addons_batch_gifts_and_coupons(db_session_fa
     monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     get_settings.cache_clear()
+
+
 
     fake_bot = AsyncMock()
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
@@ -661,6 +677,8 @@ async def test_admin_services_plans_addons_batch_gifts_and_coupons(db_session_fa
     get_settings.cache_clear()
 
 
+
+
 @pytest.mark.asyncio
 async def test_admin_broadcast_campaigns_raffles_csv_and_txid(db_session_factory, monkeypatch):
     from datetime import timedelta
@@ -777,6 +795,8 @@ async def test_admin_broadcast_campaigns_raffles_csv_and_txid(db_session_factory
     get_settings.cache_clear()
 
 
+
+
 @pytest.mark.asyncio
 async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_session_factory, monkeypatch):
     from bot.services import proxy_service
@@ -786,6 +806,8 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
     monkeypatch.setenv("OPERA_PROXY_URL", "http://opera-proxy:18080")
     monkeypatch.setenv("PSIPHON_PROXY_URL", "socks5://psiphon:1080")
     get_settings.cache_clear()
+
+
 
     # 1) Fallback ordering prefers Opera over Psiphon when WARP/OUTBOUND unset and pool empty
     async with db_session_factory() as session:
@@ -838,6 +860,8 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
     get_settings.cache_clear()
 
 
+
+
 @pytest.mark.asyncio
 async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_factory, monkeypatch):
     from bot.services import proxy_service
@@ -846,6 +870,8 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
     monkeypatch.setenv("BOT_TOKEN", "123456:TEST_RUNTIME")
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     get_settings.cache_clear()
+
+
 
     fake_bot = AsyncMock()
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
@@ -890,6 +916,8 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
     get_settings.cache_clear()
 
 
+
+
 @pytest.mark.asyncio
 async def test_admin_ops_cleanup_temp_and_csv_telegram_delivery(db_session_factory, monkeypatch, tmp_path):
     dl_temp = tmp_path / "dl_temp"
@@ -898,6 +926,8 @@ async def test_admin_ops_cleanup_temp_and_csv_telegram_delivery(db_session_facto
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     monkeypatch.setenv("DOWNLOAD_TEMP_DIR", str(dl_temp))
     get_settings.cache_clear()
+
+
 
     orphan_dir = dl_temp / "orphan_job"
     orphan_dir.mkdir(parents=True, exist_ok=True)
@@ -927,6 +957,8 @@ async def test_admin_ops_cleanup_temp_and_csv_telegram_delivery(db_session_facto
     get_settings.cache_clear()
 
 
+
+
 @pytest.mark.asyncio
 async def test_admin_proxy_check_records_error_and_canary_modal_skips_bot_chat(db_session_factory, monkeypatch):
     from bot.services import provider_health, proxy_service
@@ -934,6 +966,8 @@ async def test_admin_proxy_check_records_error_and_canary_modal_skips_bot_chat(d
     monkeypatch.setenv("BOT_TOKEN", "123456:TEST_POOL_CHECK")
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     get_settings.cache_clear()
+
+
 
     class _FailingClient:
         def __init__(self, *args, **kwargs):
@@ -1008,6 +1042,120 @@ async def test_admin_proxy_check_records_error_and_canary_modal_skips_bot_chat(d
         assert (await r_av_ok.read()).startswith(b"\xff\xd8\xff")
 
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_bugfixes_crypto_invoice_dossier_campaigns_idor_and_rbac(db_session_factory, monkeypatch):
+    from datetime import timedelta
+
+    from bot.db.models import CryptoInvoice, WatchSubscription, utcnow
+    from bot.db.repositories.user_repo import UserRepository
+    from bot.services.app_settings_service import update_store_settings
+    from bot.services.finance_ops_service import create_campaign, list_campaigns
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_SECURITY")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    async with db_session_factory() as session:
+        await UserRepository(session).get_or_create(1001, "owner_a", "Owner A")
+        await UserRepository(session).get_or_create(1002, "user_b", "User B")
+        await UserRepository(session).get_or_create(777, "fin_admin", "Finance SubAdmin")
+        await update_store_settings(session, {"admin_roles": {"777": "finance"}})
+
+        session.add(
+            CryptoInvoice(
+                code="CRDEADBE1",
+                user_telegram_id=1001,
+                coin="TON",
+                amount_toman=120000,
+                expected_coin_amount="1.250",
+                wallet_address="UQTest",
+                status="pending",
+                expires_at=utcnow() + timedelta(hours=1),
+            )
+        )
+        session.add(
+            WatchSubscription(
+                user_telegram_id=1001,
+                platform="youtube",
+                source_url="https://youtube.com/@a",
+                label="Owner A Feed",
+                is_active=True,
+                digest_mode=True,
+                filters_json={"pending_digest": [{"url": "https://youtu.be/abc", "title": "A"}]},
+            )
+        )
+        await create_campaign(session, title="Summer Sale", source="Telegram", slug="summer")
+        await session.commit()
+
+        # list_campaigns with bot=None must not raise AttributeError for BOT_USERNAME
+        campaigns = await list_campaigns(session, bot=None)
+        assert len(campaigns) == 1
+        assert campaigns[0]["slug"] == "summer"
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    super_headers = {
+        "X-Telegram-Init-Data": _build_init_data("123456:TEST_SECURITY", {"id": 555, "first_name": "Super"})
+    }
+    finance_headers = {
+        "X-Telegram-Init-Data": _build_init_data("123456:TEST_SECURITY", {"id": 777, "first_name": "Fin"})
+    }
+    owner_a_headers = {
+        "X-Telegram-Init-Data": _build_init_data("123456:TEST_SECURITY", {"id": 1001, "first_name": "A"})
+    }
+    user_b_headers = {
+        "X-Telegram-Init-Data": _build_init_data("123456:TEST_SECURITY", {"id": 1002, "first_name": "B"})
+    }
+
+    async with TestClient(TestServer(app)) as client:
+        # 1) User dossier with CryptoInvoice succeeds and returns inv.code
+        r_det = await client.get("/api/admin/users/1001", headers=super_headers)
+        assert r_det.status == 200
+        txs = (await r_det.json())["transactions"]
+        assert any(tx["ref"] == "CRDEADBE1" for tx in txs)
+
+        # 2) GroupConfig IDOR blocked: User B cannot overwrite Owner A's group
+        r_g1 = await client.post(
+            "/api/user/groups",
+            headers=owner_a_headers,
+            json={"chat_id": -100999, "allowed_platforms": ["youtube"]},
+        )
+        assert r_g1.status == 200
+        r_g2 = await client.post(
+            "/api/user/groups",
+            headers=user_b_headers,
+            json={"chat_id": -100999, "allowed_platforms": ["tiktok"]},
+        )
+        assert r_g2.status == 403
+
+        # 3) Watcher digest flush scoped to caller only
+        r_fl = await client.post("/api/user/watchers/1/flush-digest", headers=user_b_headers)
+        assert r_fl.status == 200
+        assert (await r_fl.json())["sent"] == 0
+
+        # 4) RBAC: finance subadmin can read overview/plans, blocked from superadmin bulk/delete/broadcast
+        assert (await client.get("/api/admin/overview", headers=finance_headers)).status == 200
+        assert (await client.get("/api/admin/plans", headers=finance_headers)).status == 200
+        assert (
+            await client.post(
+                "/api/admin/users/bulk",
+                headers=finance_headers,
+                json={"telegram_ids": [1001], "action": "ban"},
+            )
+        ).status == 403
+        assert (await client.delete("/api/admin/users/1001", headers=finance_headers)).status == 403
+        assert (
+            await client.post(
+                "/api/admin/broadcast",
+                headers=finance_headers,
+                json={"text": "hi", "segment": "all"},
+            )
+        ).status == 403
+
+    get_settings.cache_clear()
+
 
 
 

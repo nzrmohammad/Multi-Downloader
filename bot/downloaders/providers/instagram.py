@@ -129,6 +129,10 @@ class InstagramDownloader(BaseDownloader):
                     await progress(95, "uploading")
                     return DownloadResult(file_path=pdf_path, media_type="document", title="Instagram Album PDF")
                 if len(files) > 1:
+                    if req.privacy_clean:
+                        from bot.downloaders.media_pipeline import strip_media_metadata
+
+                        files = [await strip_media_metadata(f, ctx.work_dir) for f in files]
                     title = str(info.get("title") or "Instagram Carousel")[:120]
                     types = [
                         "photo" if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") else "video"

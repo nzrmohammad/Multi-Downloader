@@ -120,6 +120,7 @@ async def test_profile_referral_commission_uses_config(db_session_factory, monke
     from types import SimpleNamespace
 
     from bot.handlers import plans
+    from bot.services import app_settings_service
 
     captured: list[str] = []
 
@@ -127,8 +128,8 @@ async def test_profile_referral_commission_uses_config(db_session_factory, monke
         captured.append(text)
 
     monkeypatch.setattr(plans, "render_menu", fake_render)
-    fake_settings = plans.get_settings().model_copy(update={"REFERRAL_COMMISSION_PERCENT": 25})
-    monkeypatch.setattr(plans, "get_settings", lambda: fake_settings)
+    fake_settings = app_settings_service.get_settings().model_copy(update={"REFERRAL_COMMISSION_PERCENT": 25})
+    monkeypatch.setattr(app_settings_service, "get_settings", lambda: fake_settings)
 
     class FakeBot:
         async def me(self):

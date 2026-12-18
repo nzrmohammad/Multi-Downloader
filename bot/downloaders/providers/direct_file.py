@@ -12,7 +12,6 @@ from urllib.parse import unquote, urlparse
 
 import httpx
 
-from bot.config import get_settings
 from bot.downloaders.base import (
     BaseDownloader,
     DownloadContext,
@@ -24,6 +23,7 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.media_pipeline import convert_media
+from bot.services.app_settings_service import get_cached_store_settings
 
 _EXT_TO_TYPE = {
     ".mp4": "video",
@@ -212,7 +212,7 @@ class DirectFileDownloader(BaseDownloader):
         await progress(10, "downloading")
         fname = _filename_from_url(req.url)
         raw_path = ctx.work_dir / fname
-        cap_mb = req.max_file_mb if (req.max_file_mb and req.max_file_mb > 0 and not req.compress_mb and not req.auto_split) else max(50, get_settings().FREE_MAX_FILE_MB) * 20
+        cap_mb = req.max_file_mb if (req.max_file_mb and req.max_file_mb > 0 and not req.compress_mb and not req.auto_split) else max(50, get_cached_store_settings().free_max_file_mb) * 20
         max_bytes = cap_mb * 1024 * 1024
 
         async def _on_chunk(downloaded: int, total: int) -> None:
@@ -231,6 +231,10 @@ class DirectFileDownloader(BaseDownloader):
         fmt = (req.target_format or "original").lower().strip()
         ext = raw_path.suffix.lower()
         if fmt == "original" and ext not in _EXT_TO_TYPE:
+            if req.privacy_clean:
+                from bot.downloaders.media_pipeline import strip_media_metadata
+
+                raw_path = await strip_media_metadata(raw_path, ctx.work_dir)
             await progress(95, "uploading")
             return DownloadResult(file_path=raw_path, media_type="document", title=fname)
 
@@ -248,6 +252,7 @@ class DirectFileDownloader(BaseDownloader):
             overlay_logo_path=Path(req.overlay_logo_path) if req.overlay_logo_path else None,
             intro_clip_path=Path(req.intro_clip_path) if req.intro_clip_path else None,
             outro_clip_path=Path(req.outro_clip_path) if req.outro_clip_path else None,
+            privacy_clean=req.privacy_clean,
         )
         await progress(95, "uploading")
         return DownloadResult(file_path=final_path, media_type=media_type, title=fname)

@@ -37,18 +37,21 @@ export function AccordionGroup({
     <div class="glass-card rounded-3xl overflow-hidden transition-all">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => {
           hapticImpact("light");
           onToggle();
         }}
-        class="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-start"
+        class="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-start"
       >
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <IosTile color={color} icon={icon} size={15} />
           <div class="min-w-0 flex-1">
-            <div class="font-bold text-[12.5px] leading-snug truncate">{title}</div>
+            <div class="font-bold text-[12px] leading-snug">{title}</div>
             {subtitle && (
-              <div class="text-[10.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">{subtitle}</div>
+              <div class="text-[10.5px] font-normal leading-relaxed text-[var(--text-secondary)] mt-0.5">
+                {subtitle}
+              </div>
             )}
           </div>
         </div>

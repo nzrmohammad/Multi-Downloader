@@ -1,6 +1,8 @@
 import { useState } from "preact/hooks";
 import { Download, Upload } from "lucide-preact";
+import { ConfirmActionModal } from "../ConfirmActionModal";
 import { api } from "../../lib/api";
+import { triggerBlobDownload } from "../../lib/download";
 import type { BackupPreviewInfo } from "../../types";
 
 interface Props {
@@ -13,6 +15,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
   const [backupPassword, setBackupPassword] = useState("");
   const [backupPreview, setBackupPreview] = useState<BackupPreviewInfo | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [confirmReplaceOpen, setConfirmReplaceOpen] = useState(false);
 
   async function runRestore(mode: "merge" | "replace") {
     if (!backupFile) return;
@@ -47,12 +50,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
           try {
             const q = backupPassword.trim() ? `?password=${encodeURIComponent(backupPassword.trim())}` : "";
             const blob = await api.downloadBlob(`/api/admin/backup/download${q}`);
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "mediapulse_backup.zip";
-            a.click();
-            URL.revokeObjectURL(url);
+            triggerBlobDownload(blob, "mediapulse_backup.zip");
             onNotify("✅ فایل بکاپ رمزنگاری‌شده دانلود شد.");
           } catch (err) {
             onNotify((err as Error).message, true);
@@ -82,7 +80,9 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             accept=".zip,application/zip"
             class="hidden"
             onChange={(e) => {
-              const f = (e.target as HTMLInputElement).files?.[0] || null;
+              const input = e.target as HTMLInputElement;
+              const f = input.files?.[0] || null;
+              input.value = "";
               setBackupFile(f);
               setBackupPreview(null);
             }}
@@ -125,7 +125,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
           <button
             type="button"
             disabled={backupBusy}
-            onClick={() => runRestore("replace")}
+            onClick={() => setConfirmReplaceOpen(true)}
             class="badge-danger py-2 rounded-2xl text-[11px] font-bold"
           >
             جایگزینی کامل
@@ -145,6 +145,19 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        open={confirmReplaceOpen}
+        title="هشدار جایگزینی کامل بکاپ"
+        message="جایگزینی کامل (Replace) داده‌های فعلی را با محتوای فایل بکاپ جایگزین می‌کند. آیا از انجام این عملیات مطمئن هستید؟"
+        confirmLabel="تایید جایگزینی کامل"
+        busy={backupBusy}
+        onCancel={() => setConfirmReplaceOpen(false)}
+        onConfirm={async () => {
+          setConfirmReplaceOpen(false);
+          await runRestore("replace");
+        }}
+      />
     </div>
   );
 }

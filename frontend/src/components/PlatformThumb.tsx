@@ -118,6 +118,7 @@ function BrandGlyph({ platform, size }: { platform: string; size: number }) {
     case "torrent":
       return <HardDrive size={size} strokeWidth={2} />;
     case "adult":
+    case "adult_18":
       return <ShieldAlert size={size} strokeWidth={2} />;
     default:
       return <Film size={size} strokeWidth={2} />;

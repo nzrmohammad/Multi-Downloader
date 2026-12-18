@@ -1,8 +1,21 @@
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../lib/api";
 
+const MAX_AVATAR_CACHE = 200;
 const avatarCache = new Map<number, string | null>();
 const pendingRequests = new Map<number, Promise<string | null>>();
+
+function cacheAvatar(tgId: number, url: string | null) {
+  if (avatarCache.size >= MAX_AVATAR_CACHE && !avatarCache.has(tgId)) {
+    const oldest = avatarCache.keys().next().value;
+    if (oldest !== undefined) {
+      const oldUrl = avatarCache.get(oldest);
+      if (oldUrl) URL.revokeObjectURL(oldUrl);
+      avatarCache.delete(oldest);
+    }
+  }
+  avatarCache.set(tgId, url);
+}
 
 async function loadAvatarUrl(tgId: number): Promise<string | null> {
   if (avatarCache.has(tgId)) {
@@ -15,15 +28,15 @@ async function loadAvatarUrl(tgId: number): Promise<string | null> {
     .downloadBlob(`/api/admin/users/${tgId}/avatar`)
     .then((blob) => {
       if (!blob || blob.size === 0) {
-        avatarCache.set(tgId, null);
+        cacheAvatar(tgId, null);
         return null;
       }
       const url = URL.createObjectURL(blob);
-      avatarCache.set(tgId, url);
+      cacheAvatar(tgId, url);
       return url;
     })
     .catch(() => {
-      avatarCache.set(tgId, null);
+      cacheAvatar(tgId, null);
       return null;
     })
     .finally(() => {

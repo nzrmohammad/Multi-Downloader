@@ -1,6 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { AlertTriangle, CheckCircle2, ClipboardList, Moon, ShieldCheck, Sun } from "lucide-preact";
-import { AdminBottomNav, type AdminSubTab } from "./components/AdminBottomNav";
+import { AdminBottomNav, allowedAdminTabs, type AdminSubTab } from "./components/AdminBottomNav";
 import { IosTile } from "./components/IosTile";
 import { LanguageFlag } from "./components/LanguageFlag";
 import { ScrollTopButton } from "./components/ScrollTopButton";
@@ -29,6 +29,7 @@ export function AdminApp() {
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
 
   async function openAuditLogsModal() {
     hapticImpact("light");
@@ -37,8 +38,9 @@ export function AdminApp() {
     try {
       const res = await api.get<{ ok: boolean; logs: AdminAuditLogItem[] }>("/api/admin/audit-logs");
       setAuditLogs(res.logs || []);
-    } catch {
+    } catch (err) {
       setAuditLogs([]);
+      notify((err as Error).message, true);
     } finally {
       setAuditLoading(false);
     }
@@ -46,10 +48,19 @@ export function AdminApp() {
 
   const lang: Lang = me ? (me.user.language === "en" ? "en" : "fa") : loginLang;
   const t = createT(lang);
+  const effectiveAdminRole = me?.admin_role ?? null;
+  const visibleTabs = allowedAdminTabs(effectiveAdminRole);
+  const activeAdminTab: AdminSubTab = visibleTabs.includes(adminTab) ? adminTab : "overview";
 
   function notify(msg: string, isError = false) {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast({ msg, isError });
-    window.setTimeout(() => setToast(null), 3500);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 3500);
   }
 
   async function loadMe() {
@@ -151,12 +162,12 @@ export function AdminApp() {
         </div>
 
         <div class="app-header-actions ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">
-          {me?.is_admin && (
+          {me?.is_admin && (!effectiveAdminRole || effectiveAdminRole === "superadmin") && (
             <button
               type="button"
               onClick={openAuditLogsModal}
-              title="لاگ ممیزی عملیات ادمین"
-              aria-label="لاگ ممیزی عملیات ادمین"
+              title={lang === "en" ? "Admin Audit Logs" : "لاگ ممیزی عملیات ادمین"}
+              aria-label={lang === "en" ? "Admin Audit Logs" : "لاگ ممیزی عملیات ادمین"}
               class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
             >
               <ClipboardList size={15} />
@@ -164,11 +175,15 @@ export function AdminApp() {
           )}
           <button
             type="button"
+            aria-label={theme === "dark" ? (lang === "en" ? "Light mode" : "حالت روشن") : (lang === "en" ? "Dark mode" : "حالت تاریک")}
+            title={theme === "dark" ? (lang === "en" ? "Light mode" : "حالت روشن") : (lang === "en" ? "Dark mode" : "حالت تاریک")}
             onClick={() => {
               hapticImpact("light");
               const next = theme === "dark" ? "light" : "dark";
               setTheme(next);
-              api.post("/api/user/settings", { ui_preferences: { theme: next } }).catch(() => {});
+              api.post("/api/user/settings", { ui_preferences: { theme: next } }).catch((err) => {
+                notify((err as Error).message, true);
+              });
             }}
             class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
           >
@@ -188,6 +203,8 @@ export function AdminApp() {
 
       {toast && (
         <div
+          role="status"
+          aria-live="polite"
           class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto toast-island px-3.5 py-2.5 rounded-full text-xs font-extrabold flex items-center gap-2 ${
             toast.isError ? "text-status-danger" : "text-status-success"
           }`}
@@ -207,17 +224,19 @@ export function AdminApp() {
         </div>
       ) : (
         <>
-          <main key={adminTab} class="anim-fade-up">
+          <main class="anim-fade-up">
             <AdminPage
               lang={lang}
-              subTab={adminTab}
+              subTab={activeAdminTab}
+              adminRole={effectiveAdminRole}
               onPendingCountChange={setPendingTopups}
               onNotify={notify}
             />
           </main>
           <AdminBottomNav
-            active={adminTab}
+            active={activeAdminTab}
             lang={lang}
+            adminRole={effectiveAdminRole}
             pendingTopupsCount={pendingTopups}
             onSelect={(next) => {
               setAdminTab(next);
@@ -225,37 +244,43 @@ export function AdminApp() {
             }}
           />
           <ScrollTopButton />
-          <SheetModal
-            open={auditModalOpen}
-            onClose={() => setAuditModalOpen(false)}
-            title="لاگ ممیزی عملیات ادمین"
-            icon={ClipboardList}
-            iconColor="pink"
-          >
-            <div class="space-y-1.5 max-h-80 overflow-y-auto no-scrollbar text-xs">
-              {auditLoading ? (
-                <div class="py-6 text-center text-[var(--text-secondary)]">در حال بارگذاری...</div>
-              ) : auditLogs.length === 0 ? (
-                <div class="inset-box p-4 text-center text-[var(--text-secondary)]">هنوز لاگی ثبت نشده است.</div>
-              ) : (
-                auditLogs.slice(0, 30).map((log) => (
-                  <div key={log.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                    <div class="min-w-0">
-                      <div class="font-bold truncate">
-                        {log.action} {log.target ? `· ${log.target}` : ""}
-                      </div>
-                      <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-start tabular-nums">
-                        {fmtJalaliShortDate(log.created_at)}
-                      </div>
-                    </div>
-                    <span dir="ltr" class="text-[10px] text-[var(--text-secondary)] shrink-0 tabular-nums">
-                      #{log.admin_telegram_id}
-                    </span>
+          {(!effectiveAdminRole || effectiveAdminRole === "superadmin") && (
+            <SheetModal
+              open={auditModalOpen}
+              onClose={() => setAuditModalOpen(false)}
+              title={lang === "en" ? "Admin Audit Logs" : "لاگ ممیزی عملیات ادمین"}
+              icon={ClipboardList}
+              iconColor="pink"
+            >
+              <div class="space-y-1.5 max-h-80 overflow-y-auto no-scrollbar text-xs">
+                {auditLoading ? (
+                  <div class="py-6 text-center text-[var(--text-secondary)]">
+                    {lang === "en" ? "Loading..." : "در حال بارگذاری..."}
                   </div>
-                ))
-              )}
-            </div>
-          </SheetModal>
+                ) : auditLogs.length === 0 ? (
+                  <div class="inset-box p-4 text-center text-[var(--text-secondary)]">
+                    {lang === "en" ? "No audit logs recorded yet." : "هنوز لاگی ثبت نشده است."}
+                  </div>
+                ) : (
+                  auditLogs.slice(0, 30).map((log) => (
+                    <div key={log.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                      <div class="min-w-0">
+                        <div class="font-bold truncate">
+                          {log.action} {log.target ? `· ${log.target}` : ""}
+                        </div>
+                        <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-start tabular-nums">
+                          {fmtJalaliShortDate(log.created_at, lang)}
+                        </div>
+                      </div>
+                      <span dir="ltr" class="text-[10px] text-[var(--text-secondary)] shrink-0 tabular-nums">
+                        #{log.admin_telegram_id}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </SheetModal>
+          )}
         </>
       )}
     </div>

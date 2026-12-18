@@ -111,6 +111,7 @@ export function HomePage({
   const [analyzing, setAnalyzing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [cancellingUid, setCancellingUid] = useState<string | null>(null);
+  const [downloadingHitId, setDownloadingHitId] = useState<string | null>(null);
   const [preview, setPreview] = useState<AnalyzedMedia | null>(null);
   const [selectedQuality, setSelectedQuality] = useState("best");
   const [selectedFormat, setSelectedFormat] = useState("original");
@@ -125,6 +126,11 @@ export function HomePage({
   const [liveDurationSec, setLiveDurationSec] = useState("");
   const [privacyClean, setPrivacyClean] = useState(Boolean(me.user.presets?.privacy_clean));
   const [autoSplit, setAutoSplit] = useState(Boolean(me.user.presets?.auto_split));
+
+  useEffect(() => {
+    setPrivacyClean(Boolean(me.user.presets?.privacy_clean));
+    setAutoSplit(Boolean(me.user.presets?.auto_split));
+  }, [me.user.presets?.privacy_clean, me.user.presets?.auto_split]);
   const [gifCaption, setGifCaption] = useState("");
   const [packZip, setPackZip] = useState(false);
   const [useLogoOverlay, setUseLogoOverlay] = useState(false);
@@ -202,7 +208,7 @@ export function HomePage({
 
   async function analyzeUrl(targetUrl = url) {
     const clean = targetUrl.trim();
-    if (!clean) return;
+    if (!clean || analyzing) return;
     setAnalyzing(true);
     setPreview(null);
     setLastAnalyzeError(null);
@@ -255,6 +261,8 @@ export function HomePage({
   }
 
   async function downloadMusicHit(hit: MusicSearchHit) {
+    if (downloadingHitId) return;
+    setDownloadingHitId(hit.id);
     hapticImpact("medium");
     try {
       await api.post("/api/user/download", {
@@ -271,6 +279,8 @@ export function HomePage({
     } catch (err) {
       hapticNotify("error");
       onNotify((err as Error).message, true);
+    } finally {
+      setDownloadingHitId(null);
     }
   }
 
@@ -336,11 +346,12 @@ export function HomePage({
     hapticImpact("medium");
     try {
       const submittedUrl = url.trim();
-      const chosen = preview.entries.filter((e) => selectedEntries.has(e.id));
+      const maxBatch = packZip ? 15 : 25;
+      const chosen = preview.entries.filter((e) => selectedEntries.has(e.id)).slice(0, maxBatch);
       const res = await api.post<{ count: number; job_uids?: string[] }>("/api/user/download-batch", {
         items: chosen,
         quality: selectedQuality,
-        target_format: selectedFormat === "original" ? "mp3" : selectedFormat,
+        target_format: selectedFormat,
         pack_zip: packZip,
       });
       hapticNotify("success");
@@ -360,6 +371,18 @@ export function HomePage({
       }
       setPreview(null);
       setUrl("");
+      setSelectedEntries(new Set());
+      setPackZip(false);
+      setShowTools(false);
+      setTrimStart("");
+      setTrimEnd("");
+      setCompressMb("");
+      setBurnSubtitles(false);
+      setAudioFx("");
+      setLiveDurationSec("");
+      setGifCaption("");
+      setUseLogoOverlay(false);
+      setUseIntroOutro(false);
       onRefreshJobs();
     } catch (err) {
       hapticNotify("error");
@@ -572,6 +595,7 @@ export function HomePage({
                   value={url}
                   onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
                   onPaste={(e) => {
+                    if (analyzing) return;
                     const pasted = e.clipboardData?.getData("text")?.trim();
                     if (pasted && (/^https?:\/\//i.test(pasted) || /^@[A-Za-z0-9._]{2,30}$/.test(pasted))) {
                       window.setTimeout(() => {
@@ -586,7 +610,13 @@ export function HomePage({
                       analyzeUrl();
                     }
                   }}
-                  placeholder="Instagram · @username · YouTube · TikTok · X"
+                  placeholder={
+                    me.providers
+                      .filter((p) => p.is_enabled)
+                      .slice(0, 4)
+                      .map((p) => cleanProviderName(p.display_name))
+                      .join(" · ") || "https://..."
+                  }
                   class="flex-1 bg-transparent px-1.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
                 {url.length > 0 && (
@@ -618,21 +648,21 @@ export function HomePage({
 
               {!hint && !preview && (
                 <div dir="ltr" class="flex items-center justify-center gap-1.5 flex-wrap px-1">
-                  {[
-                    { name: "YouTube", dot: "var(--status-danger)" },
-                    { name: "Instagram", dot: "var(--brand-ig)" },
-                    { name: "Spotify", dot: "var(--brand-music)" },
-                    { name: "TikTok", dot: "var(--accent)" },
-                    { name: "X", dot: "var(--text-secondary)" },
-                  ].map((item) => (
-                    <span
-                      key={item.name}
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-muted text-[10.5px] font-semibold"
-                    >
-                      <span class="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />
-                      <span>{item.name}</span>
-                    </span>
-                  ))}
+                  {me.providers
+                    .filter((p) => p.is_enabled)
+                    .slice(0, 6)
+                    .map((item) => (
+                      <span
+                        key={item.platform_id}
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-muted text-[10.5px] font-semibold"
+                      >
+                        <span
+                          class="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ backgroundColor: item.accent_color || "var(--accent)" }}
+                        />
+                        <span>{cleanProviderName(item.display_name)}</span>
+                      </span>
+                    ))}
                 </div>
               )}
 
@@ -712,7 +742,12 @@ export function HomePage({
                   <button
                     key={k}
                     type="button"
-                    onClick={() => setSearchKind(k)}
+                    onClick={() => {
+                      if (searchKind !== k) {
+                        setSearchKind(k);
+                        setMusicHits([]);
+                      }
+                    }}
                     class={`py-1.5 px-1 rounded-full text-[11px] font-bold transition truncate ${
                       searchKind === k ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)]"
                     }`}
@@ -782,6 +817,7 @@ export function HomePage({
                       </div>
                       <button
                         type="button"
+                        disabled={downloadingHitId === hit.id}
                         onClick={() => {
                           if (hit.kind === "video") {
                             setMode("link");
@@ -792,9 +828,9 @@ export function HomePage({
                           }
                         }}
                         aria-label={t("download_start_btn")}
-                        class="shrink-0 w-8 h-8 rounded-full badge-accent flex items-center justify-center"
+                        class="shrink-0 w-8 h-8 rounded-full badge-accent flex items-center justify-center disabled:opacity-50"
                       >
-                        <Download size={14} />
+                        {downloadingHitId === hit.id ? <Loader2 size={14} class="animate-spin" /> : <Download size={14} />}
                       </button>
                     </div>
                   ))}
@@ -900,7 +936,7 @@ export function HomePage({
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div dir="ltr" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger">
+              <div dir="auto" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger">
                 <AlertTriangle size={14} class="shrink-0" />
                 <span>{lastAnalyzeError}</span>
               </div>
@@ -1087,42 +1123,46 @@ export function HomePage({
                 sizeClass="w-12 h-12"
                 iconSize={24}
               />
-              <div class="min-w-0 flex-1 text-left">
+              <div class="min-w-0 flex-1 text-start">
                 <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
                   <span dir="ltr" class="font-bold text-[var(--accent)]">{cleanProviderName(preview.display_name)}</span>
                   {preview.duration_sec && <span class="tabular-nums">• {fmtDuration(preview.duration_sec)}</span>}
                 </div>
-                <h3 dir="auto" class="font-bold text-xs sm:text-sm truncate mt-0.5 text-left">
+                <h3 dir="auto" class="font-bold text-xs sm:text-sm truncate mt-0.5 text-start">
                   {cleanMediaTitle(preview.title)}
                 </h3>
               </div>
             </div>
 
           {/* Playlist Track Selector */}
-          {preview.entries && preview.entries.length > 0 && (
+          {preview.entries && preview.entries.length > 0 && (() => {
+            const maxSelectable = packZip ? 15 : 25;
+            const selectableSlice = preview.entries.slice(0, maxSelectable);
+            const allMaxSelected = selectableSlice.length > 0 && selectableSlice.every((e) => selectedEntries.has(e.id));
+            return (
             <div class="space-y-2 inset-box rounded-2xl p-3">
               <div class="flex items-center justify-between text-xs font-bold">
                 <span class="flex items-center gap-1.5">
                   <ListMusic size={15} class="text-[var(--accent)]" />
                   <span>
-                    {t("playlist_select")} ({selectedEntries.size}/{preview.entries.length})
+                    {t("playlist_select")} ({selectedEntries.size}/{Math.min(preview.entries.length, maxSelectable)})
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={() =>
                     setSelectedEntries(
-                      selectedEntries.size === preview.entries!.length
+                      allMaxSelected
                         ? new Set()
-                        : new Set(preview.entries!.map((e) => e.id)),
+                        : new Set(selectableSlice.map((e) => e.id)),
                     )
                   }
                   class="text-[11px] text-[var(--accent)]"
                 >
-                  {selectedEntries.size === preview.entries.length ? t("deselect_all") : t("select_all")}
+                  {allMaxSelected ? t("deselect_all") : t("select_all")}
                 </button>
               </div>
-              <div class="max-h-44 overflow-y-auto space-y-1.5 pr-0.5">
+              <div class="max-h-44 overflow-y-auto space-y-1.5 pe-0.5">
                 {preview.entries.map((entry) => {
                   const checked = selectedEntries.has(entry.id);
                   return (
@@ -1150,7 +1190,8 @@ export function HomePage({
                 />
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* Quality Selection: Single Row for <=3 Options */}
           <div class="space-y-1.5">
@@ -1357,7 +1398,7 @@ export function HomePage({
 
               {st === "failed" ? (
                 <div class="notice-danger-box p-3.5 space-y-2">
-                  <div dir="ltr" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger">
+                  <div dir="auto" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger">
                     <AlertTriangle size={14} class="shrink-0" />
                     <span>{trackedJob?.error_message || "Error"}</span>
                   </div>

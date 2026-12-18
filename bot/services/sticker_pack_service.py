@@ -9,7 +9,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import FSInputFile, InputSticker
 
 from bot.common.helpers import resolve_bot_username
-from bot.config import get_settings
+from bot.services.app_settings_service import get_cached_store_settings
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +33,8 @@ async def add_sticker_to_user_pack(
     """Append a VP9 WEBM video sticker to the user's pack (or create a new set if missing)."""
     bot_uname = (await resolve_bot_username(bot)) or "mediapulse_bot"
     pack_name = build_user_pack_name(user_id, bot_uname)
-    app_name = get_settings().APP_NAME
-    pack_title = f"{user_label or 'MediaPulse'} Stickers · {app_name}"[:64]
+    app_name = get_cached_store_settings().app_name or "MediaPulse"
+    pack_title = f"{user_label or app_name} Stickers · {app_name}"[:64]
 
     sticker_input = InputSticker(
         sticker=FSInputFile(str(sticker_path)),

@@ -15,6 +15,15 @@ from bot.common.helpers import resolve_bot_username
 from bot.db.models import ChannelBridgeRule
 
 logger = logging.getLogger(__name__)
+_DELAYED_TASKS: set[asyncio.Task[object]] = set()
+
+
+def _on_delayed_bridge_done(task: asyncio.Task[object]) -> None:
+    _DELAYED_TASKS.discard(task)
+    if not task.cancelled():
+        exc = task.exception()
+        if exc is not None:
+            logger.warning("Delayed bridge copy failed: %s", exc)
 
 
 async def list_bridges(session: AsyncSession, user_telegram_id: int) -> list[ChannelBridgeRule]:
@@ -152,7 +161,7 @@ async def process_incoming_channel_post(
             target: int | str = int(rule.target_chat_id) if rule.target_chat_id.lstrip("-").isdigit() else rule.target_chat_id
             delay_sec = max(0, int(rule.delay_minutes or 0)) * 60
             if delay_sec > 0:
-                asyncio.create_task(
+                task = asyncio.create_task(
                     _send_bridge_copy(
                         bot,
                         target=target,
@@ -162,6 +171,8 @@ async def process_incoming_channel_post(
                         delay_seconds=delay_sec,
                     )
                 )
+                _DELAYED_TASKS.add(task)
+                task.add_done_callback(_on_delayed_bridge_done)
             else:
                 await _send_bridge_copy(
                     bot,

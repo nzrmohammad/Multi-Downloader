@@ -343,16 +343,23 @@ async def decide_moderation_item(
     return True
 
 
-async def flush_watcher_digests_once(session: AsyncSession, bot: Bot) -> int:
+async def flush_watcher_digests_once(
+    session: AsyncSession,
+    bot: Bot,
+    *,
+    watcher_id: int | None = None,
+    owner_telegram_id: int | None = None,
+) -> int:
     """Publish accumulated daily digest items for watchers with `digest_mode=True`."""
-    rows = (
-        await session.execute(
-            select(WatchSubscription).where(
-                WatchSubscription.is_active.is_(True),
-                WatchSubscription.digest_mode.is_(True),
-            )
-        )
-    ).scalars().all()
+    stmt = select(WatchSubscription).where(
+        WatchSubscription.is_active.is_(True),
+        WatchSubscription.digest_mode.is_(True),
+    )
+    if watcher_id is not None:
+        stmt = stmt.where(WatchSubscription.id == watcher_id)
+    if owner_telegram_id is not None:
+        stmt = stmt.where(WatchSubscription.user_telegram_id == owner_telegram_id)
+    rows = (await session.execute(stmt)).scalars().all()
     sent = 0
     for w in rows:
         filters = dict(w.filters_json or {})

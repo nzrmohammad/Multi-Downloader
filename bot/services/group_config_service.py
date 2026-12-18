@@ -47,6 +47,8 @@ async def upsert_group_config(
         )
         session.add(cfg)
     else:
+        if cfg.owner_telegram_id != owner_telegram_id:
+            raise ValueError("شما مالک تنظیمات این گروه نیستید.")
         cfg.allowed_platforms_json = cleaned_plats
         cfg.max_file_mb = max(10, min(2000, int(max_file_mb or 100)))
         cfg.vip_only = bool(vip_only)

@@ -132,6 +132,14 @@ export interface ProviderItem {
   accent_color: string;
   is_enabled: boolean;
   health_status?: "healthy" | "degraded" | "down";
+  requires_age_verification?: boolean;
+  capabilities?: {
+    supports_video?: boolean;
+    supports_audio?: boolean;
+    supports_playlist?: boolean;
+    supports_auth_options?: boolean;
+    supported_formats?: string[];
+  };
 }
 
 export interface AddonPackItem {
@@ -233,6 +241,8 @@ export interface ReferralSummary {
   commission_earned_toman: number;
   bonus_downloads_per_invite: number;
   commission_percent: number;
+  partner_tiers_enabled?: boolean;
+  partner_tiers?: { min_invites: number; percent: number; active?: boolean }[];
   partner_tier_label?: string | null;
   referral_enabled?: boolean;
   milestones?: { target: number; bonus_downloads: number; reached: boolean; claimed: boolean }[];

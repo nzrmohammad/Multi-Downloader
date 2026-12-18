@@ -86,7 +86,13 @@ class TelegramDownloader(BaseDownloader):
             target_fmt = "mp3"
 
         if target_fmt == "original" and not (req.trim_start or req.trim_end or req.compress_mb):
-            final_path, media_type = raw_path, detected_type
+            if req.privacy_clean:
+                from bot.downloaders.media_pipeline import strip_media_metadata
+
+                final_path = await strip_media_metadata(raw_path, ctx.work_dir)
+            else:
+                final_path = raw_path
+            media_type = detected_type
         else:
             final_path, media_type = await convert_media(
                 raw_path,
@@ -96,6 +102,7 @@ class TelegramDownloader(BaseDownloader):
                 trim_start=req.trim_start,
                 trim_end=req.trim_end,
                 compress_mb=req.compress_mb,
+                privacy_clean=req.privacy_clean,
             )
 
         await progress(95, "uploading")

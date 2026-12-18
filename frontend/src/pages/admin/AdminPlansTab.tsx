@@ -16,6 +16,7 @@ import {
   CreateCouponModal,
   ServiceEditorModal,
 } from "../../components/admin/AdminServiceModals";
+import { ConfirmActionModal } from "../../components/ConfirmActionModal";
 import { IosTile } from "../../components/IosTile";
 import { api } from "../../lib/api";
 import { fmtJalaliShortDate, fmtToman } from "../../lib/format";
@@ -63,20 +64,36 @@ export function AdminPlansTab({
   const [couponModalOpen, setCouponModalOpen] = useState(false);
   const [giftModalOpen, setGiftModalOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{
+    kind: "plan" | "addon" | "coupon" | "gift";
+    id: number;
+    label: string;
+  } | null>(null);
 
   const activePlansCount = plans.filter((p) => p.is_active).length;
   const inactivePlansCount = plans.length - activePlansCount;
 
+  async function runGuarded(key: string, fn: () => Promise<void>) {
+    if (busyKey) return;
+    setBusyKey(key);
+    try {
+      await fn();
+    } catch (err) {
+      onNotify((err as Error).message, true);
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   async function bulkTogglePlans(isActive: boolean) {
     hapticImpact("medium");
-    try {
+    await runGuarded("bulk", async () => {
       await api.post("/api/admin/plans/bulk-toggle", { is_active: isActive });
       hapticNotify("success");
       onNotify(isActive ? "✅ همه تعرفه‌ها فعال شدند." : "⏸ همه تعرفه‌ها غیرفعال شدند.");
       await onReload();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    }
+    });
   }
 
   async function movePlan(idx: number, delta: -1 | 1) {
@@ -85,20 +102,19 @@ export function AdminPlansTab({
     const ordered = [...plans];
     const [item] = ordered.splice(idx, 1);
     ordered.splice(target, 0, item);
-    try {
+    await runGuarded("reorder", async () => {
       await api.post("/api/admin/plans/reorder", { plan_ids: ordered.map((p) => p.id) });
       await onReload();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    }
+    });
   }
 
   async function clonePlan(p: AdminPlan) {
     hapticImpact("light");
-    try {
+    await runGuarded(`clone_${p.id}`, async () => {
       await api.post("/api/admin/plans", {
         slug: `${p.slug}_copy_${Date.now().toString(36).slice(-3)}`,
         name_fa: `${p.name_fa} (کپی)`,
+        name_en: p.name_en ? `${p.name_en} (Copy)` : undefined,
         description_fa: p.description_fa || "",
         price_toman: p.price_toman,
         daily_quota: p.daily_quota,
@@ -106,26 +122,40 @@ export function AdminPlansTab({
         max_file_mb: p.max_file_mb || 500,
         max_quality: p.max_quality,
         badge_text: p.badge_text || null,
+        max_purchases: p.max_purchases ?? null,
+        original_price_toman: p.original_price_toman ?? null,
         allow_private_ig: p.allow_private_ig,
         priority_queue: p.priority_queue,
+        is_active: p.is_active,
       });
       hapticNotify("success");
       onNotify("✅ تعرفه تکثیر شد.");
       await onReload();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    }
+    });
   }
 
-  async function deletePlan(p: AdminPlan) {
-    try {
-      await api.del(`/api/admin/plans/${p.id}`);
+  async function confirmDeleteItem() {
+    if (!confirmDelete) return;
+    const { kind, id } = confirmDelete;
+    await runGuarded(`del_${kind}_${id}`, async () => {
+      const pathMap = {
+        plan: `/api/admin/plans/${id}`,
+        addon: `/api/admin/addons/${id}`,
+        coupon: `/api/admin/coupons/${id}`,
+        gift: `/api/admin/gifts/${id}`,
+      };
+      const msgMap = {
+        plan: "🗑 تعرفه حذف شد.",
+        addon: "🗑 بسته اضافه حذف شد.",
+        coupon: "🗑 کد تخفیف حذف شد.",
+        gift: "🗑 کارت هدیه حذف شد.",
+      };
+      await api.del(pathMap[kind]);
       hapticNotify("success");
-      onNotify("🗑 تعرفه حذف شد.");
+      onNotify(msgMap[kind]);
+      setConfirmDelete(null);
       await onReload();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    }
+    });
   }
 
   async function copyCode(code: string) {
@@ -225,6 +255,7 @@ export function AdminPlansTab({
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
+                  disabled={busyKey === "bulk"}
                   onClick={() => bulkTogglePlans(true)}
                   class="px-2.5 py-1 rounded-xl badge-success font-bold"
                 >
@@ -232,6 +263,7 @@ export function AdminPlansTab({
                 </button>
                 <button
                   type="button"
+                  disabled={busyKey === "bulk"}
                   onClick={() => bulkTogglePlans(false)}
                   class="px-2.5 py-1 rounded-xl badge-warning font-bold"
                 >
@@ -273,7 +305,7 @@ export function AdminPlansTab({
                           <ChevronDown size={12} />
                         </button>
                       </div>
-                      <span dir="auto" class="font-extrabold text-xs truncate text-left">
+                      <span dir="auto" class="font-extrabold text-xs truncate text-start">
                         {p.name_fa}
                       </span>
                       <IosTile color={p.is_active ? "amber" : "indigo"} icon={Package} size={13} compact />
@@ -336,6 +368,7 @@ export function AdminPlansTab({
 
                     <button
                       type="button"
+                      disabled={busyKey === `clone_${p.id}`}
                       onClick={() => clonePlan(p)}
                       class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1"
                     >
@@ -345,10 +378,13 @@ export function AdminPlansTab({
 
                     <button
                       type="button"
-                      onClick={async () => {
-                        await api.post(`/api/admin/plans/${p.id}/toggle`);
-                        await onReload();
-                      }}
+                      disabled={busyKey === `toggle_plan_${p.id}`}
+                      onClick={() =>
+                        runGuarded(`toggle_plan_${p.id}`, async () => {
+                          await api.post(`/api/admin/plans/${p.id}/toggle`);
+                          await onReload();
+                        })
+                      }
                       class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
                         p.is_active ? "text-status-warning" : "text-status-success"
                       }`}
@@ -359,7 +395,8 @@ export function AdminPlansTab({
 
                     <button
                       type="button"
-                      onClick={() => deletePlan(p)}
+                      disabled={busyKey !== null}
+                      onClick={() => setConfirmDelete({ kind: "plan", id: p.id, label: p.name_fa })}
                       class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
                     >
                       <Trash2 size={11} />
@@ -391,7 +428,7 @@ export function AdminPlansTab({
                             غیرفعال
                           </span>
                         )}
-                        <span dir="auto" class="font-extrabold text-xs truncate text-left">
+                        <span dir="auto" class="font-extrabold text-xs truncate text-start">
                           {a.name_fa}
                         </span>
                         <IosTile color="amber" icon={Zap} size={13} compact />
@@ -424,10 +461,13 @@ export function AdminPlansTab({
                       </button>
                       <button
                         type="button"
-                        onClick={async () => {
-                          await api.post(`/api/admin/addons/${a.id}/toggle`);
-                          await onReload();
-                        }}
+                        disabled={busyKey === `toggle_addon_${a.id}`}
+                        onClick={() =>
+                          runGuarded(`toggle_addon_${a.id}`, async () => {
+                            await api.post(`/api/admin/addons/${a.id}/toggle`);
+                            await onReload();
+                          })
+                        }
                         class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
                           a.is_active ? "text-status-warning" : "text-status-success"
                         }`}
@@ -437,11 +477,8 @@ export function AdminPlansTab({
                       </button>
                       <button
                         type="button"
-                        onClick={async () => {
-                          await api.del(`/api/admin/addons/${a.id}`);
-                          onNotify("🗑 بسته اضافه حذف شد.");
-                          await onReload();
-                        }}
+                        disabled={busyKey !== null}
+                        onClick={() => setConfirmDelete({ kind: "addon", id: a.id, label: a.name_fa })}
                         class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
                       >
                         <Trash2 size={11} />
@@ -543,10 +580,13 @@ export function AdminPlansTab({
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await api.post(`/api/admin/coupons/${c.id}/toggle`);
-                        await onReload();
-                      }}
+                      disabled={busyKey === `toggle_coupon_${c.id}`}
+                      onClick={() =>
+                        runGuarded(`toggle_coupon_${c.id}`, async () => {
+                          await api.post(`/api/admin/coupons/${c.id}/toggle`);
+                          await onReload();
+                        })
+                      }
                       class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
                         c.is_active ? "text-status-warning" : "text-status-success"
                       }`}
@@ -556,11 +596,8 @@ export function AdminPlansTab({
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await api.del(`/api/admin/coupons/${c.id}`);
-                        onNotify("🗑 کد تخفیف حذف شد.");
-                        await onReload();
-                      }}
+                      disabled={busyKey !== null}
+                      onClick={() => setConfirmDelete({ kind: "coupon", id: c.id, label: c.code })}
                       class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
                     >
                       <Trash2 size={11} />
@@ -600,7 +637,7 @@ export function AdminPlansTab({
                     <div>
                       <div class="text-[9.5px] text-[var(--text-secondary)]">تاریخ انقضا</div>
                       <div dir="ltr" class="font-bold text-[11px] mt-0.5 tabular-nums">
-                        {g.expires_at ? fmtJalaliShortDate(g.expires_at) : "نامحدود"}
+                        {g.expires_at ? fmtJalaliShortDate(g.expires_at, lang) : "نامحدود"}
                       </div>
                     </div>
                     <div>
@@ -620,10 +657,13 @@ export function AdminPlansTab({
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await api.post(`/api/admin/gifts/${g.id}/toggle`);
-                        await onReload();
-                      }}
+                      disabled={busyKey === `toggle_gift_${g.id}`}
+                      onClick={() =>
+                        runGuarded(`toggle_gift_${g.id}`, async () => {
+                          await api.post(`/api/admin/gifts/${g.id}/toggle`);
+                          await onReload();
+                        })
+                      }
                       class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
                         g.is_active ? "text-status-warning" : "text-status-success"
                       }`}
@@ -633,11 +673,8 @@ export function AdminPlansTab({
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await api.del(`/api/admin/gifts/${g.id}`);
-                        onNotify("🗑 کارت هدیه حذف شد.");
-                        await onReload();
-                      }}
+                      disabled={busyKey !== null}
+                      onClick={() => setConfirmDelete({ kind: "gift", id: g.id, label: g.code })}
                       class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
                     >
                       <Trash2 size={11} />
@@ -674,6 +711,16 @@ export function AdminPlansTab({
         onClose={() => setGiftModalOpen(false)}
         onReload={onReload}
         onNotify={onNotify}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(confirmDelete)}
+        title="تایید حذف"
+        message={`آیا از حذف «${confirmDelete?.label || ""}» اطمینان دارید؟`}
+        confirmLabel="حذف"
+        busy={busyKey !== null}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={confirmDeleteItem}
       />
     </div>
   );

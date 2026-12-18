@@ -70,11 +70,13 @@ async def main() -> None:
     logger.info("Registered %d downloader plugins: %s", len(registry.all()), [p.platform_id for p in registry.all()])
 
     redis_client = None
+    storage_redis = None
     arq_pool = None
     storage = MemoryStorage()
     if settings.REDIS_URL.strip():
         redis_client = redis_from_url(settings.REDIS_URL, decode_responses=True)
-        storage = RedisStorage(redis=redis_from_url(settings.REDIS_URL))
+        storage_redis = redis_from_url(settings.REDIS_URL)
+        storage = RedisStorage(redis=storage_redis)
         arq_pool = await create_pool(RedisSettings.from_dsn(settings.REDIS_URL))
 
     cache = FastCache(redis_client)
@@ -166,6 +168,8 @@ async def main() -> None:
             await arq_pool.close()
         if redis_client is not None:
             await redis_client.aclose()
+        if storage_redis is not None:
+            await storage_redis.aclose()
         await bot.session.close()
         await engine.dispose()
 

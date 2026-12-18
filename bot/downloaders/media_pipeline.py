@@ -177,10 +177,23 @@ async def strip_media_metadata(media_path: Path, work_dir: Path) -> Path:
     return media_path
 
 
+def _escape_drawtext(text: str, max_len: int = 40) -> str:
+    """Escape FFmpeg drawtext special characters safely."""
+    clean = text.strip()[:max_len]
+    return (
+        clean.replace("\\", "\\\\")
+        .replace(":", r"\:")
+        .replace("'", "")
+        .replace("%", "\\%")
+        .replace(",", r"\,")
+        .replace(";", r"\;")
+    )
+
+
 def _safe_watermark_filter(watermark_text: str | None) -> str | None:
     if not watermark_text or not watermark_text.strip():
         return None
-    clean = watermark_text.strip()[:40].replace(":", r"\:").replace("'", "")
+    clean = _escape_drawtext(watermark_text, 40)
     return (
         f"drawtext=text='{clean}':fontsize=22:fontcolor=white@0.8:"
         "box=1:boxcolor=black@0.4:boxborderw=6:x=w-tw-16:y=h-th-16"
@@ -325,23 +338,28 @@ async def stitch_intro_outro(
     clips = [p for p in (intro_path, video_path, outro_path) if p and p.exists()]
     if len(clips) <= 1:
         return video_path
-    all_have_audio = all(await asyncio.gather(*[_probe_has_audio(c) for c in clips]))
+    has_audio_flags = await asyncio.gather(*[_probe_has_audio(c) for c in clips])
+    any_has_audio = any(has_audio_flags)
     out = work_dir / f"{video_path.stem}_stitched.mp4"
     args: list[str] = []
     fc_parts: list[str] = []
     concat_inputs: list[str] = []
-    for idx, clip in enumerate(clips):
+    for idx, (clip, has_aud) in enumerate(zip(clips, has_audio_flags, strict=True)):
         args.extend(["-i", str(clip)])
         fc_parts.append(
             f"[{idx}:v]scale=1280:720:force_original_aspect_ratio=decrease,"
             f"pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[v{idx}]"
         )
-        if all_have_audio:
-            fc_parts.append(f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo[a{idx}]")
+        if any_has_audio:
+            if has_aud:
+                fc_parts.append(f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo[a{idx}]")
+            else:
+                dur = await _probe_duration(clip) or 1.0
+                fc_parts.append(f"anullsrc=channel_layout=stereo:sample_rate=44100:duration={dur:.2f}[a{idx}]")
             concat_inputs.append(f"[v{idx}][a{idx}]")
         else:
             concat_inputs.append(f"[v{idx}]")
-    if all_have_audio:
+    if any_has_audio:
         fc_parts.append(f"{''.join(concat_inputs)}concat=n={len(clips)}:v=1:a=1[vout][aout]")
         map_args = ["-map", "[vout]", "-map", "[aout]", "-c:a", "aac", "-b:a", "128k"]
     else:
@@ -479,7 +497,7 @@ async def convert_media(
             "-i", str(working),
             "-t", "2.9",
             "-an",
-            "-vf", "scale='if(gte(iw,ih),512,-1)':'if(gte(iw,ih),-1,512)',fps=30",
+            "-vf", "scale='if(gte(iw,ih),512,-2)':'if(gte(iw,ih),-2,512)',fps=30",
             "-c:v", "libvpx-vp9", "-b:v", "350k", "-pix_fmt", "yuva420p",
             str(out),
         ])
@@ -489,7 +507,7 @@ async def convert_media(
         out = work_dir / f"{stem}.gif"
         vf = "fps=15,scale=480:-1:flags=lanczos"
         if gif_caption and gif_caption.strip():
-            clean_cap = gif_caption.strip()[:60].replace(":", r"\:").replace("'", "")
+            clean_cap = _escape_drawtext(gif_caption, 60)
             vf = (
                 f"{vf},drawtext=text='{clean_cap}':fontsize=22:fontcolor=white:"
                 "box=1:boxcolor=black@0.65:boxborderw=8:x=(w-text_w)/2:y=h-th-18"
@@ -540,29 +558,45 @@ async def convert_media(
     if fmt == "mp3":
         out = work_dir / f"{stem}.mp3"
         if working.suffix.lower() != ".mp3" or af_filter:
+            if out.resolve() == working.resolve():
+                out = work_dir / f"{stem}_conv.mp3"
             await _run_ffmpeg(["-i", str(working), "-vn", *af_args, "-c:a", "libmp3lame", "-b:a", "320k", str(out)])
         else:
             out = working
-        await asyncio.to_thread(embed_audio_metadata, out, title=title, artist=artist, cover_path=cover_path)
+        if privacy_clean:
+            out = await strip_media_metadata(out, work_dir)
+        else:
+            await asyncio.to_thread(embed_audio_metadata, out, title=title, artist=artist, cover_path=cover_path)
         return out, "audio"
 
     if fmt == "m4a":
         out = work_dir / f"{stem}.m4a"
         if working.suffix.lower() != ".m4a" or af_filter:
+            if out.resolve() == working.resolve():
+                out = work_dir / f"{stem}_conv.m4a"
             await _run_ffmpeg(["-i", str(working), "-vn", *af_args, "-c:a", "aac", "-b:a", "256k", str(out)])
         else:
             out = working
-        await asyncio.to_thread(embed_audio_metadata, out, title=title, artist=artist, cover_path=cover_path)
+        if privacy_clean:
+            out = await strip_media_metadata(out, work_dir)
+        else:
+            await asyncio.to_thread(embed_audio_metadata, out, title=title, artist=artist, cover_path=cover_path)
         return out, "audio"
 
     if fmt == "flac":
         out = work_dir / f"{stem}.flac"
+        if out.resolve() == working.resolve():
+            out = work_dir / f"{stem}_conv.flac"
         await _run_ffmpeg(["-i", str(working), "-vn", *af_args, "-c:a", "flac", str(out)])
+        if privacy_clean:
+            out = await strip_media_metadata(out, work_dir)
         return out, "audio"
 
     if fmt == "voice":
         out = work_dir / f"{stem}_voice.ogg"
         await _run_ffmpeg(["-i", str(working), "-vn", *af_args, "-c:a", "libopus", "-b:a", "64k", str(out)])
+        if privacy_clean:
+            out = await strip_media_metadata(out, work_dir)
         return out, "voice"
 
     if fmt == "video_note":
@@ -577,6 +611,8 @@ async def convert_media(
             "-movflags", "+faststart",
             str(out),
         ])
+        if privacy_clean:
+            out = await strip_media_metadata(out, work_dir)
         return out, "video_note"
 
     if fmt == "mp4":

@@ -3,9 +3,6 @@ from __future__ import annotations
 
 import html
 import re
-from pathlib import Path
-
-import httpx
 
 from bot.downloaders.base import (
     BaseDownloader,
@@ -18,6 +15,7 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.media_pipeline import convert_media
+from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
 from bot.downloaders.ytdlp_helper import download_thumbnail, extract_ytdlp_info, run_ytdlp_pipeline
 
 _OG_TITLE_RE = re.compile(
@@ -60,13 +58,11 @@ class ClubhouseDownloader(BaseDownloader):
 
     @staticmethod
     async def _scrape_room(url: str, proxy_url: str | None = None) -> tuple[str, str | None, str | None]:
-        async with httpx.AsyncClient(
-            timeout=15.0,
-            follow_redirects=True,
-            proxy=proxy_url,
-            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
-        ) as client:
-            resp = await client.get(url)
+        async with build_safe_http_client(timeout=15.0, proxy_url=proxy_url) as client:
+            resp = await client.get(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+            )
             body = resp.text
 
         tm = _OG_TITLE_RE.search(body)
@@ -147,12 +143,11 @@ class ClubhouseDownloader(BaseDownloader):
 
             ext = ".m4a" if ".m4a" in audio_url.lower() else ".mp3"
             raw_path = ctx.work_dir / f"clubhouse_raw{ext}"
-            async with httpx.AsyncClient(timeout=90.0, follow_redirects=True, proxy=ctx.proxy_url) as client:
-                r = await client.get(audio_url)
-                r.raise_for_status()
-                Path(raw_path).write_bytes(r.content)
+            max_bytes = max(50, int(req.max_file_mb or 500)) * 1024 * 1024
+            async with build_safe_http_client(timeout=90.0, proxy_url=ctx.proxy_url) as client:
+                await stream_url_to_file(client, audio_url, raw_path, max_bytes=max_bytes)
 
-            cover = await download_thumbnail(thumb, ctx.work_dir / "cover.jpg")
+            cover = await download_thumbnail(thumb, ctx.work_dir / "cover.jpg", proxy_url=ctx.proxy_url)
             final_path, media_type = await convert_media(
                 raw_path,
                 req.target_format,
@@ -161,6 +156,7 @@ class ClubhouseDownloader(BaseDownloader):
                 cover_path=cover,
                 trim_start=req.trim_start,
                 trim_end=req.trim_end,
+                privacy_clean=req.privacy_clean,
             )
             await progress(95, "uploading")
             return DownloadResult(file_path=final_path, media_type=media_type, title=title, thumbnail_path=cover)

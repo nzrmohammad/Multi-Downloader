@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-preact";
 import { BadgeCard } from "../components/BadgeCard";
+import { ConfirmActionModal } from "../components/ConfirmActionModal";
 import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
 import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
@@ -30,6 +31,7 @@ import { SheetModal } from "../components/SheetModal";
 import { StoryCardModal } from "../components/StoryCardModal";
 import { SegmentedBar } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
+import { triggerBlobDownload } from "../lib/download";
 import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
@@ -66,17 +68,24 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [sortBy, setSortBy] = useState<"recent" | "size">("recent");
   const [searchQuery, setSearchQuery] = useState("");
+  const pageSize = Math.max(5, me?.history_page_size || 20);
+  const [visibleLimit, setVisibleLimit] = useState(pageSize);
   const [sendingUid, setSendingUid] = useState<string | null>(null);
+  const [downloadingUid, setDownloadingUid] = useState<string | null>(null);
   const [playingJob, setPlayingJob] = useState<DownloadJobItem | null>(null);
   const [queueUids, setQueueUids] = useState<string[]>([]);
 
   const [collections, setCollections] = useState<LibraryCollectionItem[]>([]);
   const [activeColId, setActiveColId] = useState<number | null>(null);
   const [newColName, setNewColName] = useState("");
+  const [colBusy, setColBusy] = useState(false);
+  const [confirmDeleteCol, setConfirmDeleteCol] = useState<LibraryCollectionItem | null>(null);
 
   const [schedulingUid, setSchedulingUid] = useState<string | null>(null);
   const [targetChannel, setTargetChannel] = useState("");
-  const [delayMin, setDelayMin] = useState(30);
+  const [delayMin, setDelayMin] = useState("30");
+  const [schedBusy, setSchedBusy] = useState(false);
+  const [exportCsvBusy, setExportCsvBusy] = useState(false);
   const [scheduledPosts, setScheduledPosts] = useState<ScheduledPostItem[]>([]);
   const [loadedScheduled, setLoadedScheduled] = useState(false);
   const [errorJob, setErrorJob] = useState<DownloadJobItem | null>(null);
@@ -136,7 +145,11 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
       return;
     }
     const nextJob = jobs.find((j) => j.job_uid === nextUid && isPlayableMedia(j));
-    if (nextJob) setPlayingJob(nextJob);
+    if (nextJob) {
+      setPlayingJob(nextJob);
+    } else {
+      setQueueUids([]);
+    }
   }
 
   async function loadScheduled() {
@@ -195,13 +208,39 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
     }
   }
 
+  async function downloadJobFile(job: DownloadJobItem) {
+    if (downloadingUid) return;
+    setDownloadingUid(job.job_uid);
+    hapticImpact("light");
+    try {
+      const blob = await api.downloadBlob(`/api/user/jobs/${job.job_uid}/stream`);
+      const ext =
+        job.target_format && job.target_format !== "original"
+          ? job.target_format
+          : job.media_type === "audio" || job.media_type === "voice"
+            ? "mp3"
+            : job.media_type === "photo"
+              ? "jpg"
+              : "mp4";
+      const safeTitle = (cleanMediaTitle(job.title) || job.job_uid).replace(/[\\/:*?"<>|]/g, "_").slice(0, 60);
+      triggerBlobDownload(blob, `${safeTitle}.${ext}`);
+      hapticNotify("success");
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setDownloadingUid(null);
+    }
+  }
+
   async function submitSchedule() {
-    if (!schedulingUid || !targetChannel.trim()) return;
+    if (!schedulingUid || !targetChannel.trim() || schedBusy) return;
+    setSchedBusy(true);
     try {
       await api.post("/api/user/scheduled-posts", {
         target_chat_id: targetChannel.trim(),
         job_uid: schedulingUid,
-        delay_minutes: delayMin,
+        delay_minutes: Math.max(1, Number(delayMin) || 30),
       });
       setSchedulingUid(null);
       hapticNotify("success");
@@ -209,6 +248,45 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
       loadScheduled();
     } catch (err) {
       onNotify((err as Error).message, true);
+    } finally {
+      setSchedBusy(false);
+    }
+  }
+
+  async function createCollection() {
+    const clean = newColName.trim();
+    if (!clean || colBusy) return;
+    setColBusy(true);
+    try {
+      const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
+        name: clean,
+      });
+      setNewColName("");
+      setActiveColId(res.collection.id);
+      loadCollections();
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setColBusy(false);
+    }
+  }
+
+  async function deleteCollection(col: LibraryCollectionItem) {
+    if (colBusy) return;
+    setColBusy(true);
+    try {
+      await api.del(`/api/user/collections/${col.id}`);
+      if (activeColId === col.id) setActiveColId(null);
+      setConfirmDeleteCol(null);
+      hapticNotify("success");
+      onNotify(lang === "en" ? "Collection deleted." : "کالکشن حذف شد.");
+      loadCollections();
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setColBusy(false);
     }
   }
 
@@ -277,21 +355,21 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                disabled={exportCsvBusy}
                 onClick={async () => {
+                  if (exportCsvBusy) return;
+                  setExportCsvBusy(true);
                   try {
                     const blob = await api.downloadBlob("/api/user/reports/export.csv");
-                    const u = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = u;
-                    a.download = "mediapulse_history.csv";
-                    a.click();
-                    URL.revokeObjectURL(u);
+                    triggerBlobDownload(blob, "mediapulse_history.csv");
                   } catch (err) {
                     hapticNotify("error");
                     onNotify((err as Error).message, true);
+                  } finally {
+                    setExportCsvBusy(false);
                   }
                 }}
-                class="badge-info py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                class="badge-info py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
               >
                 <Download size={13} />
                 <span>{t("report_csv_btn")}</span>
@@ -303,14 +381,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                   if (me) {
                     setStoryOpen(true);
                   } else {
-                    api.downloadBlob("/api/user/reports/card").then((blob) => {
-                      const u = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = u;
-                      a.download = "mediapulse_wrapped.png";
-                      a.click();
-                      URL.revokeObjectURL(u);
-                    });
+                    api
+                      .downloadBlob("/api/user/reports/card")
+                      .then((blob) => triggerBlobDownload(blob, "mediapulse_wrapped.png"))
+                      .catch((err) => {
+                        hapticNotify("error");
+                        onNotify((err as Error).message, true);
+                      });
                   }
                 }}
                 class="badge-accent py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
@@ -356,7 +433,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
             <>
               {/* 4 KPI Summary Cards (2x2 clean grid) */}
               {(() => {
-                const sizedJobs = jobs.filter((j) => (j.file_size_bytes || 0) > 0);
+                const cutoffMs = Date.now() - Number(reportDays) * 86_400_000;
+                const periodJobs = jobs.filter((j) => {
+                  const ts = new Date(j.created_at).getTime();
+                  return Number.isNaN(ts) || ts >= cutoffMs;
+                });
+                const sizedJobs = periodJobs.filter((j) => (j.file_size_bytes || 0) > 0);
                 const avgBytes = sizedJobs.length
                   ? Math.round(sizedJobs.reduce((acc, j) => acc + (j.file_size_bytes || 0), 0) / sizedJobs.length)
                   : 0;
@@ -500,18 +582,23 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
 
               {/* Media Format Ratio Stacked Bar */}
               {(() => {
-                const videoCount = jobs.filter(
+                const cutoffMs = Date.now() - Number(reportDays) * 86_400_000;
+                const periodJobs = jobs.filter((j) => {
+                  const ts = new Date(j.created_at).getTime();
+                  return Number.isNaN(ts) || ts >= cutoffMs;
+                });
+                const videoCount = periodJobs.filter(
                   (j) => ["video", "video_note"].includes(j.media_type || "") || ["mp4", "original"].includes(j.target_format),
                 ).length;
-                const audioCount = jobs.filter(
+                const audioCount = periodJobs.filter(
                   (j) => ["audio", "voice"].includes(j.media_type || "") || AUDIO_FORMATS.has(j.target_format),
                 ).length;
-                const imageCount = Math.max(0, jobs.length - videoCount - audioCount);
+                const imageCount = Math.max(0, periodJobs.length - videoCount - audioCount);
                 const total = Math.max(1, videoCount + audioCount + imageCount);
                 const vPct = Math.round((videoCount / total) * 100);
                 const aPct = Math.round((audioCount / total) * 100);
                 const iPct = Math.max(0, 100 - vPct - aPct);
-                if (jobs.length === 0) return null;
+                if (periodJobs.length === 0) return null;
                 return (
                   <div class="glass-card rounded-3xl p-4 space-y-2.5">
                     <div class="text-xs font-bold text-[var(--text-primary)]">{t("lib_ratio_title")}</div>
@@ -530,10 +617,16 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
               })()}
 
               {/* Top Output Formats & Peak Download Hour */}
-              {jobs.length > 0 && (() => {
+              {(() => {
+                const cutoffMs = Date.now() - Number(reportDays) * 86_400_000;
+                const periodJobs = jobs.filter((j) => {
+                  const ts = new Date(j.created_at).getTime();
+                  return Number.isNaN(ts) || ts >= cutoffMs;
+                });
+                if (periodJobs.length === 0) return null;
                 const fmtMap = new Map<string, number>();
                 const hourBuckets = new Array<number>(24).fill(0);
-                for (const j of jobs) {
+                for (const j of periodJobs) {
                   const f = j.target_format || "original";
                   fmtMap.set(f, (fmtMap.get(f) || 0) + 1);
                   const dt = new Date(j.created_at);
@@ -562,7 +655,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                     </div>
                     <div class="flex flex-wrap gap-1.5">
                       {topFormats.map(([fmtKey, count]) => {
-                        const pct = Math.round((count / jobs.length) * 100);
+                        const pct = Math.round((count / periodJobs.length) * 100);
                         return (
                           <span
                             key={fmtKey}
@@ -638,7 +731,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
         <div class="glass-card rounded-3xl p-4 space-y-2.5 border border-[var(--accent)] anim-pop">
           <div class="flex items-center justify-between text-xs font-bold">
             <span>{t("schedule_title")}</span>
-            <button type="button" onClick={() => setSchedulingUid(null)} class="p-1 rounded-lg badge-muted">
+            <button type="button" onClick={() => setSchedulingUid(null)} aria-label={t("analyze_err_close_btn")} class="p-1 rounded-lg badge-muted">
               <X size={13} />
             </button>
           </div>
@@ -655,12 +748,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
               type="number"
               min={1}
               value={delayMin}
-              onInput={(e) => setDelayMin(Number((e.target as HTMLInputElement).value))}
+              onInput={(e) => setDelayMin((e.target as HTMLInputElement).value)}
               class="input-base w-20 text-center"
             />
           </div>
-          <button type="button" onClick={submitSchedule} class="btn-primary py-2">
-            {t("schedule_submit")}
+          <button type="button" disabled={schedBusy || !targetChannel.trim()} onClick={submitSchedule} class="btn-primary py-2 disabled:opacity-50">
+            {schedBusy ? t("loading") : t("schedule_submit")}
           </button>
         </div>
       )}
@@ -672,7 +765,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
               <CalendarClock size={14} />
               <span>{t("scheduled_list_title")}</span>
             </div>
-            <button type="button" onClick={loadScheduled} class="p-1.5 rounded-lg badge-muted">
+            <button type="button" onClick={loadScheduled} aria-label="Refresh scheduled" class="p-1.5 rounded-lg badge-muted">
               <RefreshCw size={12} />
             </button>
           </div>
@@ -688,7 +781,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                   </div>
                 </div>
                 {sp.status === "pending" && (
-                  <button type="button" onClick={() => cancelSchedule(sp.id)} class="p-1.5 rounded-lg badge-danger">
+                  <button type="button" onClick={() => cancelSchedule(sp.id)} aria-label="Cancel schedule" class="p-1.5 rounded-lg badge-danger">
                     <Trash2 size={12} />
                   </button>
                 )}
@@ -722,17 +815,30 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
+                disabled={colBusy}
                 onClick={async () => {
+                  if (colBusy) return;
+                  setColBusy(true);
                   try {
                     const res = await api.post<{ is_public: boolean; share_slug: string | null }>(
                       `/api/user/collections/${activeCol.id}/publish`,
                       { is_public: !activeCol.is_public },
                     );
-                    onNotify(res.is_public ? `🌐 منتشر شد (#${res.share_slug})` : "🔒 خصوصی شد");
+                    onNotify(
+                      res.is_public
+                        ? lang === "en"
+                          ? `🌐 Published (#${res.share_slug})`
+                          : `🌐 منتشر شد (#${res.share_slug})`
+                        : lang === "en"
+                          ? "🔒 Set to private"
+                          : "🔒 خصوصی شد",
+                    );
                     loadCollections();
                   } catch (err) {
                     hapticNotify("error");
                     onNotify((err as Error).message, true);
+                  } finally {
+                    setColBusy(false);
                   }
                 }}
                 class={`px-2.5 py-1 rounded-xl text-[11px] ${activeCol.is_public ? "badge-accent" : "badge-muted"}`}
@@ -757,6 +863,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                   {t("collection_play_all")} ({activeCol.job_uids.length})
                 </button>
               )}
+              <button
+                type="button"
+                disabled={colBusy}
+                onClick={() => setConfirmDeleteCol(activeCol)}
+                aria-label={lang === "en" ? "Delete collection" : "حذف کالکشن"}
+                class="w-7 h-7 rounded-xl badge-danger flex items-center justify-center shrink-0"
+              >
+                <Trash2 size={12} />
+              </button>
             </div>
           )}
         </div>
@@ -765,19 +880,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
             type="text"
             value={newColName}
             onInput={(e) => setNewColName((e.target as HTMLInputElement).value)}
-            onKeyDown={async (e) => {
+            onKeyDown={(e) => {
               if (e.key === "Enter" && newColName.trim()) {
-                try {
-                  const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
-                    name: newColName.trim(),
-                  });
-                  setNewColName("");
-                  setActiveColId(res.collection.id);
-                  loadCollections();
-                } catch (err) {
-                  hapticNotify("error");
-                  onNotify((err as Error).message, true);
-                }
+                createCollection();
               }
             }}
             placeholder={t("collection_new_ph")}
@@ -785,20 +890,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
           />
           <button
             type="button"
-            disabled={!newColName.trim()}
-            onClick={async () => {
-              try {
-                const res = await api.post<{ collection: LibraryCollectionItem }>("/api/user/collections", {
-                  name: newColName.trim(),
-                });
-                setNewColName("");
-                setActiveColId(res.collection.id);
-                loadCollections();
-              } catch (err) {
-                hapticNotify("error");
-                onNotify((err as Error).message, true);
-              }
-            }}
+            disabled={colBusy || !newColName.trim()}
+            onClick={createCollection}
             class="btn-teal-action rounded-2xl px-4 py-2 font-bold text-xs shrink-0 disabled:opacity-50"
           >
             {t("collection_create_btn")}
@@ -962,7 +1055,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
         </div>
       ) : (
         <div class={`space-y-2.5 ${playingJob ? "pb-24" : ""}`}>
-          {visible.map((job) => {
+          {visible.slice(0, visibleLimit).map((job) => {
             const isPlayingThis = playingJob?.job_uid === job.job_uid;
             const playable = isPlayableMedia(job);
             const cleanTitle = cleanMediaTitle(job.title);
@@ -1003,7 +1096,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                       hapticImpact("light");
                       setErrorJob(job);
                     }}
-                    dir="ltr"
+                    dir="auto"
                     class="shop-ribbon-bottom-left shop-ribbon-danger z-10 shadow-sm transition active:scale-[0.97]"
                   >
                     <AlertTriangle size={10} class="shrink-0" />
@@ -1026,6 +1119,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                         type="button"
                         onClick={() => {
                           hapticImpact("light");
+                          setQueueUids([]);
                           setPlayingJob(isPlayingThis ? null : job);
                         }}
                         aria-label={t("player_play")}
@@ -1043,7 +1137,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                     </div>
 
                     <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap tabular-nums">
-                      <span dir="rtl">{fmtJalaliDate(job.created_at, lang)}</span>
+                      <span dir={lang === "en" ? "ltr" : "rtl"}>{fmtJalaliDate(job.created_at, lang)}</span>
                       {job.file_size_bytes > 0 && (
                         <>
                           <span>·</span>
@@ -1053,7 +1147,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                       {job.target_format && job.target_format !== "original" && (
                         <>
                           <span>·</span>
-                          <span dir="rtl">{FORMAT_LABELS[job.target_format] || job.target_format}</span>
+                          <span dir={lang === "en" ? "ltr" : "rtl"}>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
                         </>
                       )}
                     </div>
@@ -1073,6 +1167,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                           type="button"
                           onClick={() => {
                             hapticImpact("light");
+                            setQueueUids([]);
                             setPlayingJob(isPlayingThis ? null : job);
                           }}
                           title={t("player_play")}
@@ -1087,7 +1182,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                       {job.has_file_id && (activeCol || collections[0]) && (
                         <button
                           type="button"
+                          disabled={colBusy}
                           onClick={async () => {
+                            if (colBusy) return;
+                            setColBusy(true);
                             try {
                               const targetCol = activeCol || collections[0];
                               await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
@@ -1097,9 +1195,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                             } catch (err) {
                               hapticNotify("error");
                               onNotify((err as Error).message, true);
+                            } finally {
+                              setColBusy(false);
                             }
                           }}
                           title={t("lib_quick_col_add")}
+                          aria-label={t("lib_quick_col_add")}
                           class="w-8 h-8 rounded-full badge-accent flex items-center justify-center"
                         >
                           <FolderPlus size={14} />
@@ -1107,13 +1208,21 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                       )}
                       {job.has_file_id && (
                         <>
-                          <a href={buildStreamUrl(job.job_uid)} download class="w-8 h-8 rounded-full badge-success flex items-center justify-center">
+                          <button
+                            type="button"
+                            disabled={downloadingUid === job.job_uid}
+                            onClick={() => downloadJobFile(job)}
+                            title={t("download_start_btn")}
+                            aria-label={t("download_start_btn")}
+                            class="w-8 h-8 rounded-full badge-success flex items-center justify-center disabled:opacity-50"
+                          >
                             <Download size={14} />
-                          </a>
+                          </button>
                           <button
                             type="button"
                             onClick={() => setSchedulingUid(job.job_uid)}
                             title={t("schedule_btn")}
+                            aria-label={t("schedule_btn")}
                             class="w-8 h-8 rounded-full badge-warning flex items-center justify-center"
                           >
                             <CalendarClock size={14} />
@@ -1122,6 +1231,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                             type="button"
                             onClick={() => exportCloud(job.job_uid)}
                             title={t("export_btn")}
+                            aria-label={t("export_btn")}
                             class="w-8 h-8 rounded-full badge-info flex items-center justify-center"
                           >
                             <CloudUpload size={14} />
@@ -1146,6 +1256,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
               </div>
             );
           })}
+          {visible.length > visibleLimit && (
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((v) => v + pageSize)}
+              class="btn-secondary w-full py-2.5 rounded-2xl text-xs font-bold"
+            >
+              {lang === "en" ? `Show more (${visible.length - visibleLimit})` : `نمایش بیشتر (${visible.length - visibleLimit})`}
+            </button>
+          )}
         </div>
       )}
         </>
@@ -1180,7 +1299,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                 <AlertTriangle size={13} />
                 <span>{t("analyze_err_detail_label")}</span>
               </div>
-              <div dir="ltr" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger leading-relaxed break-words">
+              <div dir="auto" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger leading-relaxed break-words">
                 <AlertTriangle size={14} class="shrink-0" />
                 <span>{errorJob.error_message || "Error"}</span>
               </div>
@@ -1224,6 +1343,25 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
           </div>
         )}
       </SheetModal>
+
+      <ConfirmActionModal
+        open={Boolean(confirmDeleteCol)}
+        title={lang === "en" ? "Delete Collection" : "حذف کالکشن"}
+        message={
+          lang === "en"
+            ? `Delete collection "${confirmDeleteCol?.name || ""}"?`
+            : `آیا از حذف کالکشن «${confirmDeleteCol?.name || ""}» مطمئن هستید؟`
+        }
+        confirmLabel={lang === "en" ? "Delete" : "بله، حذف شود"}
+        cancelLabel={t("invoice_cancel")}
+        busy={colBusy}
+        onCancel={() => {
+          if (!colBusy) setConfirmDeleteCol(null);
+        }}
+        onConfirm={() => {
+          if (confirmDeleteCol) return deleteCollection(confirmDeleteCol);
+        }}
+      />
     </div>
   );
 }

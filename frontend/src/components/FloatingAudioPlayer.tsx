@@ -1,5 +1,6 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { SkipForward, Volume2, X } from "lucide-preact";
+import { cleanMediaTitle } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import type { DownloadJobItem } from "../types";
 
@@ -13,6 +14,12 @@ interface Props {
 }
 
 export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onClose }: Props) {
+  const [mediaErr, setMediaErr] = useState(false);
+
+  useEffect(() => {
+    setMediaErr(false);
+  }, [job?.job_uid]);
+
   useEffect(() => {
     const root = document.documentElement;
     if (job) {
@@ -44,7 +51,9 @@ export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onC
           )}
           <div class="min-w-0">
             <div class="text-[10.5px] text-[var(--accent)] font-bold">{t("player_playing")}</div>
-            <div dir="auto" class="text-xs font-bold truncate">{job.title}</div>
+            <div dir="auto" class="text-xs font-bold truncate">
+              {cleanMediaTitle(job.title)}
+            </div>
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -61,6 +70,7 @@ export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onC
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("player_close")}
             title={t("player_close")}
             class="w-8 h-8 rounded-xl badge-muted flex items-center justify-center shrink-0"
           >
@@ -69,13 +79,18 @@ export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onC
         </div>
       </div>
 
-      {job.media_type === "video" ? (
+      {mediaErr ? (
+        <div class="badge-danger px-3 py-2 rounded-2xl text-[11px] font-bold text-center">
+          {lang === "en" ? "Unable to stream this file right now." : "پخش مستقیم این فایل ممکن نیست."}
+        </div>
+      ) : job.media_type === "video" ? (
         <video
           key={job.job_uid}
           controls
           autoplay
           playsInline
           onEnded={onNext}
+          onError={() => setMediaErr(true)}
           class="w-full max-h-48 rounded-2xl bg-[var(--bg-inset)]"
           src={streamUrl}
         />
@@ -85,6 +100,7 @@ export function FloatingAudioPlayer({ job, lang, streamUrl, hasNext, onNext, onC
           controls
           autoplay
           onEnded={onNext}
+          onError={() => setMediaErr(true)}
           class="w-full h-9"
           src={streamUrl}
         />
