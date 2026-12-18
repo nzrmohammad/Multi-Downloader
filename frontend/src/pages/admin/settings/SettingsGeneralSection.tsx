@@ -37,6 +37,7 @@ import type {
   AdminRoleId,
   AdminStoreSettings,
   ProviderItem,
+  SponsorItem,
   SystemAccessPolicy,
 } from "../../../types";
 
@@ -48,6 +49,7 @@ interface Props {
   accessPolicy: SystemAccessPolicy;
   onPatchAccessPolicy: (patch: Partial<SystemAccessPolicy>) => void;
   providers: ProviderItem[];
+  sponsors: SponsorItem[];
   auditLogs: AdminAuditLogItem[];
   openBox: GeneralBoxId | null;
   onToggleBox: (id: GeneralBoxId) => void;
@@ -111,6 +113,7 @@ export function SettingsGeneralSection({
   accessPolicy,
   onPatchAccessPolicy,
   providers,
+  sponsors,
   auditLogs,
   openBox,
   onToggleBox,
@@ -118,6 +121,9 @@ export function SettingsGeneralSection({
   onReload,
   onNotify,
 }: Props) {
+  const [sponsorTitle, setSponsorTitle] = useState("");
+  const [sponsorChat, setSponsorChat] = useState("");
+  const [sponsorLink, setSponsorLink] = useState("");
   const [accessModalOpen, setAccessModalOpen] = useState(false);
   const [tzModalOpen, setTzModalOpen] = useState(false);
   const [bannerModalOpen, setBannerModalOpen] = useState(false);
@@ -395,6 +401,80 @@ export function SettingsGeneralSection({
                   placeholder="@MyChannel"
                   class="input-base font-mono text-start"
                 />
+              </div>
+
+              {/* Multi-Sponsor Force-Join Channels */}
+              <div class="inset-box p-2.5 rounded-2xl space-y-2 mt-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[11px]">کانال‌های اسپانسر عضویت اجباری</span>
+                  <span class="badge-success px-2 py-0.5 rounded-full text-[9.5px] font-bold">
+                    {sponsors.length} کانال
+                  </span>
+                </div>
+                {sponsors.map((sp) => (
+                  <div key={sp.id} class="glass-card p-2 rounded-xl flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0 truncate">
+                      <span class="font-bold">{sp.title}</span> ·{" "}
+                      <code dir="ltr" class="text-[var(--text-secondary)]">{sp.chat_id}</code>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.del(`/api/admin/sponsors/${sp.id}`);
+                        onNotify("کانال اسپانسر حذف شد.");
+                        await onReload();
+                      }}
+                      class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+                <div class="grid grid-cols-3 gap-1.5">
+                  <input
+                    type="text"
+                    value={sponsorTitle}
+                    onInput={(e) => setSponsorTitle((e.target as HTMLInputElement).value)}
+                    placeholder="عنوان"
+                    class="input-base py-1.5 text-[11px]"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={sponsorChat}
+                    onInput={(e) => setSponsorChat((e.target as HTMLInputElement).value)}
+                    placeholder="@channel"
+                    class="input-base py-1.5 text-[11px]"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={sponsorLink}
+                    onInput={(e) => setSponsorLink((e.target as HTMLInputElement).value)}
+                    placeholder="https://t.me/..."
+                    class="input-base py-1.5 text-[11px]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!sponsorChat.trim()) return;
+                    await api.post("/api/admin/sponsors", {
+                      title: sponsorTitle.trim() || sponsorChat.trim(),
+                      chat_id: sponsorChat.trim(),
+                      invite_link: sponsorLink.trim(),
+                    });
+                    setSponsorTitle("");
+                    setSponsorChat("");
+                    setSponsorLink("");
+                    onNotify("✅ کانال اسپانسر اضافه شد.");
+                    await onReload();
+                  }}
+                  class="btn-secondary w-full py-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1"
+                >
+                  <Plus size={13} />
+                  <span>افزودن کانال اسپانسر</span>
+                </button>
               </div>
             </div>
           </div>

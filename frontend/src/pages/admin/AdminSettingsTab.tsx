@@ -6,7 +6,9 @@ import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type {
   AdminAuditLogItem,
   AdminStoreSettings,
+  HappyHourConfig,
   ProviderItem,
+  SponsorItem,
   SystemAccessPolicy,
 } from "../../types";
 import { SettingsAppsSection, type AppsBoxId } from "./settings/SettingsAppsSection";
@@ -25,18 +27,24 @@ const SUBTABS: { id: SettingsSubtab; label: string; icon: typeof Settings }[] = 
 
 interface Props {
   providers: ProviderItem[];
+  sponsors: SponsorItem[];
   auditLogs: AdminAuditLogItem[];
   accessPolicy: SystemAccessPolicy;
   setAccessPolicy: (p: SystemAccessPolicy) => void;
+  happyHour: HappyHourConfig;
+  setHappyHour: (h: HappyHourConfig) => void;
   onReload: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
 export function AdminSettingsTab({
   providers,
+  sponsors,
   auditLogs,
   accessPolicy,
   setAccessPolicy,
+  happyHour,
+  setHappyHour,
   onReload,
   onNotify,
 }: Props) {
@@ -185,6 +193,7 @@ export function AdminSettingsTab({
           accessPolicy={draftPolicy}
           onPatchAccessPolicy={patchPolicy}
           providers={providers}
+          sponsors={sponsors}
           auditLogs={auditLogs}
           openBox={q ? openGeneralBox : openGeneralBox}
           onToggleBox={(id) => setOpenGeneralBox((prev) => (prev === id ? null : id))}
@@ -209,6 +218,10 @@ export function AdminSettingsTab({
         <SettingsSalesSection
           settings={storeSettings}
           onPatch={patchSettings}
+          happyHour={happyHour}
+          setHappyHour={setHappyHour}
+          onReload={onReload}
+          onNotify={onNotify}
           openBox={openSalesBox}
           onToggleBox={(id) => setOpenSalesBox((prev) => (prev === id ? null : id))}
           matchesSearch={matchesSearch}

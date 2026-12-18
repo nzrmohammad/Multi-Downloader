@@ -2,11 +2,17 @@ export interface AdminPlan {
   id: number;
   slug: string;
   name_fa: string;
+  name_en?: string;
+  description_fa?: string;
   price_toman: number;
   duration_days: number;
   daily_quota: number;
   max_quality: string;
+  max_file_mb?: number;
+  allow_private_ig?: boolean;
+  priority_queue?: boolean;
   is_active: boolean;
+  sort_order?: number;
   max_purchases?: number | null;
   purchases_count?: number;
   badge_text?: string | null;
@@ -14,13 +20,27 @@ export interface AdminPlan {
   sale_ends_at?: string | null;
 }
 
+export interface AdminAddonPack {
+  id: number;
+  slug: string;
+  name_fa: string;
+  name_en?: string;
+  downloads_count: number;
+  price_toman: number;
+  is_active: boolean;
+  sort_order?: number;
+}
+
 export interface AdminCoupon {
   id: number;
   code: string;
   discount_percent: number;
+  discount_amount?: number;
   max_uses: number;
   used_count: number;
   is_active: boolean;
+  expires_at?: string | null;
+  created_at?: string | null;
 }
 
 export interface AdminUser {

@@ -16,14 +16,19 @@ from sqlalchemy import select
 from bot.common.helpers import resolve_bot_username
 from bot.config import get_settings
 from bot.db.models import (
+    AddonPack,
     AdminLog,
     Coupon,
     DownloadJob,
+    GiftCode,
+    GiftRedemption,
+    Order,
     SubscriptionPlan,
     SupportTicket,
     TGUserbotSession,
     TopupRequest,
     User,
+    UserSubscription,
     utcnow,
 )
 from bot.db.repositories.download_repo import DownloadRepository
@@ -101,19 +106,30 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_delete("/api/admin/tg-userbots/{bot_id}", handle_delete_tg_userbot)
     app.router.add_post("/api/admin/topups/{topup_id}/decide", handle_decide_topup)
 
-    # Plans, Coupons, Users, Tickets & Broadcast CRUD
+    # Plans, Addons, Coupons, Users, Tickets & Broadcast CRUD
     app.router.add_get("/api/admin/plans", handle_list_plans)
     app.router.add_post("/api/admin/plans", handle_create_plan)
+    app.router.add_post("/api/admin/plans/bulk-toggle", handle_bulk_toggle_plans)
+    app.router.add_post("/api/admin/plans/reorder", handle_reorder_plans)
     app.router.add_post("/api/admin/plans/{plan_id}/toggle", handle_toggle_plan)
     app.router.add_post("/api/admin/plans/{plan_id}/update", handle_update_plan)
+    app.router.add_delete("/api/admin/plans/{plan_id}", handle_delete_plan)
+    app.router.add_get("/api/admin/addons", handle_list_addons)
+    app.router.add_post("/api/admin/addons", handle_create_addon)
+    app.router.add_post("/api/admin/addons/{addon_id}/toggle", handle_toggle_addon)
+    app.router.add_post("/api/admin/addons/{addon_id}/update", handle_update_addon)
+    app.router.add_delete("/api/admin/addons/{addon_id}", handle_delete_addon)
     app.router.add_get("/api/admin/birthday-config", handle_get_birthday_config)
     app.router.add_post("/api/admin/birthday-config", handle_set_birthday_config)
     app.router.add_get("/api/admin/coupons", handle_list_coupons)
     app.router.add_post("/api/admin/coupons", handle_create_coupon)
     app.router.add_post("/api/admin/coupons/{coupon_id}/toggle", handle_toggle_coupon)
+    app.router.add_delete("/api/admin/coupons/{coupon_id}", handle_delete_coupon)
     app.router.add_get("/api/admin/gifts", handle_list_gifts)
     app.router.add_post("/api/admin/gifts", handle_create_gift)
+    app.router.add_post("/api/admin/gifts/batch", handle_create_gift_batch)
     app.router.add_post("/api/admin/gifts/{gift_id}/toggle", handle_toggle_gift)
+    app.router.add_delete("/api/admin/gifts/{gift_id}", handle_delete_gift)
     app.router.add_get("/api/admin/sponsors", handle_list_sponsors)
     app.router.add_post("/api/admin/sponsors", handle_add_sponsor)
     app.router.add_delete("/api/admin/sponsors/{sponsor_id}", handle_delete_sponsor)
@@ -449,13 +465,17 @@ async def handle_list_plans(request: web.Request) -> web.Response:
                     "id": p.id,
                     "slug": p.slug,
                     "name_fa": p.name_fa,
+                    "name_en": p.name_en,
+                    "description_fa": p.description_fa,
                     "price_toman": p.price_toman,
                     "duration_days": p.duration_days,
                     "daily_quota": p.daily_quota,
                     "max_quality": p.max_quality,
                     "max_file_mb": p.max_file_mb,
                     "allow_private_ig": p.allow_private_ig,
+                    "priority_queue": p.priority_queue,
                     "is_active": p.is_active,
+                    "sort_order": p.sort_order,
                     "max_purchases": p.max_purchases,
                     "purchases_count": p.purchases_count,
                     "badge_text": p.badge_text,
@@ -541,8 +561,29 @@ async def handle_update_plan(request: web.Request) -> web.Response:
         plan = await SubscriptionRepository(session).get_plan(plan_id)
         if plan is None:
             return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        if "name_fa" in body and str(body["name_fa"]).strip():
+            plan.name_fa = str(body["name_fa"]).strip()[:96]
+            plan.name_en = str(body.get("name_en") or plan.name_fa).strip()[:96]
+        if "slug" in body and str(body["slug"]).strip():
+            plan.slug = str(body["slug"]).strip().lower()[:48]
+        if "description_fa" in body:
+            plan.description_fa = str(body.get("description_fa") or "").strip()
         if "price_toman" in body:
             plan.price_toman = max(0, int(body["price_toman"]))
+        if "duration_days" in body:
+            plan.duration_days = max(1, int(body["duration_days"] or 30))
+        if "daily_quota" in body:
+            plan.daily_quota = max(0, int(body["daily_quota"] or 0))
+        if "max_file_mb" in body:
+            plan.max_file_mb = max(10, int(body["max_file_mb"] or 500))
+        if "max_quality" in body and str(body["max_quality"]).strip():
+            plan.max_quality = str(body["max_quality"]).strip()[:16]
+        if "allow_private_ig" in body:
+            plan.allow_private_ig = bool(body["allow_private_ig"])
+        if "priority_queue" in body:
+            plan.priority_queue = bool(body["priority_queue"])
+        if "is_active" in body:
+            plan.is_active = bool(body["is_active"])
         if "original_price_toman" in body:
             raw_orig = body["original_price_toman"]
             plan.original_price_toman = max(0, int(raw_orig)) if raw_orig not in (None, "", 0, "0") else None
@@ -556,6 +597,171 @@ async def handle_update_plan(request: web.Request) -> web.Response:
         if "sale_hours" in body:
             raw_h = body["sale_hours"]
             plan.sale_ends_at = utcnow() + timedelta(hours=max(1, int(raw_h))) if raw_h not in (None, "", 0, "0") else None
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True})
+
+
+async def handle_bulk_toggle_plans(request: web.Request) -> web.Response:
+    from sqlalchemy import update
+
+    require_admin(request)
+    body = await request.json()
+    is_active = bool((body or {}).get("is_active", True))
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await session.execute(update(SubscriptionPlan).values(is_active=is_active))
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True, "is_active": is_active})
+
+
+async def handle_reorder_plans(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    plan_ids = [int(x) for x in (body or {}).get("plan_ids") or []]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        plans = await SubscriptionRepository(session).list_plans(active_only=False)
+        by_id = {p.id: p for p in plans}
+        for idx, pid in enumerate(plan_ids):
+            if pid in by_id:
+                by_id[pid].sort_order = idx
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True})
+
+
+async def handle_delete_plan(request: web.Request) -> web.Response:
+    from sqlalchemy import delete
+
+    require_admin(request)
+    plan_id = int(request.match_info["plan_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        has_refs = (
+            await session.execute(select(Order.id).where(Order.plan_id == plan_id).limit(1))
+        ).scalar_one_or_none() or (
+            await session.execute(select(UserSubscription.id).where(UserSubscription.plan_id == plan_id).limit(1))
+        ).scalar_one_or_none()
+        if has_refs:
+            return web.json_response(
+                {"ok": False, "error": "این پلن دارای سابقه سفارش/اشتراک است؛ به‌جای حذف می‌توانید آن را غیرفعال کنید."},
+                status=400,
+            )
+        await session.execute(delete(SubscriptionPlan).where(SubscriptionPlan.id == plan_id))
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True})
+
+
+async def handle_list_addons(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = (await session.execute(select(AddonPack).order_by(AddonPack.sort_order, AddonPack.id))).scalars().all()
+    return web.json_response(
+        {
+            "ok": True,
+            "addons": [
+                {
+                    "id": a.id,
+                    "slug": a.slug,
+                    "name_fa": a.name_fa,
+                    "name_en": a.name_en,
+                    "downloads_count": a.downloads_count,
+                    "price_toman": a.price_toman,
+                    "is_active": a.is_active,
+                    "sort_order": a.sort_order,
+                }
+                for a in rows
+            ],
+        }
+    )
+
+
+async def handle_create_addon(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    slug = str(body.get("slug") or "").strip().lower()[:48]
+    name_fa = str(body.get("name_fa") or "").strip()[:96]
+    if not (slug and name_fa):
+        return web.json_response({"ok": False, "error": "slug و نام بسته الزامی است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = AddonPack(
+            slug=slug,
+            name_fa=name_fa,
+            name_en=str(body.get("name_en") or name_fa).strip()[:96],
+            downloads_count=max(1, int(body.get("downloads_count") or 20)),
+            price_toman=max(0, int(body.get("price_toman") or 0)),
+            is_active=bool(body.get("is_active", True)),
+        )
+        session.add(row)
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True, "id": row.id})
+
+
+async def handle_toggle_addon(request: web.Request) -> web.Response:
+    require_admin(request)
+    addon_id = int(request.match_info["addon_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = (await session.execute(select(AddonPack).where(AddonPack.id == addon_id))).scalar_one_or_none()
+        if row is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        row.is_active = not row.is_active
+        await session.commit()
+        active = row.is_active
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True, "is_active": active})
+
+
+async def handle_update_addon(request: web.Request) -> web.Response:
+    require_admin(request)
+    addon_id = int(request.match_info["addon_id"])
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        row = (await session.execute(select(AddonPack).where(AddonPack.id == addon_id))).scalar_one_or_none()
+        if row is None:
+            return web.json_response({"ok": False, "error": "یافت نشد."}, status=404)
+        if "name_fa" in body and str(body["name_fa"]).strip():
+            row.name_fa = str(body["name_fa"]).strip()[:96]
+        if "downloads_count" in body:
+            row.downloads_count = max(1, int(body["downloads_count"]))
+        if "price_toman" in body:
+            row.price_toman = max(0, int(body["price_toman"]))
+        if "is_active" in body:
+            row.is_active = bool(body["is_active"])
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True})
+
+
+async def handle_delete_addon(request: web.Request) -> web.Response:
+    from sqlalchemy import delete
+
+    require_admin(request)
+    addon_id = int(request.match_info["addon_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await session.execute(delete(AddonPack).where(AddonPack.id == addon_id))
         await session.commit()
     cache = request.app.get("cache")
     if cache is not None:
@@ -610,6 +816,8 @@ async def handle_list_coupons(request: web.Request) -> web.Response:
                     "max_uses": c.max_uses,
                     "used_count": c.used_count,
                     "is_active": c.is_active,
+                    "expires_at": c.expires_at.isoformat() if c.expires_at else None,
+                    "created_at": c.created_at.isoformat(),
                 }
                 for c in rows
             ],
@@ -623,6 +831,8 @@ async def handle_create_coupon(request: web.Request) -> web.Response:
     code = str(body.get("code") or "").strip().upper()
     if not code:
         return web.json_response({"ok": False, "error": "کد تخفیف الزامی است."}, status=400)
+    expires_days = max(0, int(body.get("expires_days") or 0))
+    expires_at = utcnow() + timedelta(days=expires_days) if expires_days > 0 else None
     sf = request.app["session_factory"]
     async with sf() as session:
         coupon = Coupon(
@@ -630,6 +840,7 @@ async def handle_create_coupon(request: web.Request) -> web.Response:
             discount_percent=max(0, min(100, int(body.get("discount_percent") or 0))),
             discount_amount=max(0, int(body.get("discount_amount") or 0)),
             max_uses=max(1, int(body.get("max_uses") or 100)),
+            expires_at=expires_at,
         )
         session.add(coupon)
         await session.commit()
@@ -648,6 +859,18 @@ async def handle_toggle_coupon(request: web.Request) -> web.Response:
         await session.commit()
         active = row.is_active
     return web.json_response({"ok": True, "is_active": active})
+
+
+async def handle_delete_coupon(request: web.Request) -> web.Response:
+    from sqlalchemy import delete
+
+    require_admin(request)
+    coupon_id = int(request.match_info["coupon_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await session.execute(delete(Coupon).where(Coupon.id == coupon_id))
+        await session.commit()
+    return web.json_response({"ok": True})
 
 
 async def handle_list_users(request: web.Request) -> web.Response:
@@ -1021,6 +1244,8 @@ async def handle_list_gifts(request: web.Request) -> web.Response:
                     "max_uses": g.max_uses,
                     "used_count": g.used_count,
                     "is_active": g.is_active,
+                    "expires_at": g.expires_at.isoformat() if g.expires_at else None,
+                    "created_at": g.created_at.isoformat(),
                 }
                 for g in rows
             ],
@@ -1047,9 +1272,39 @@ async def handle_create_gift(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "id": row.id})
 
 
-async def handle_toggle_gift(request: web.Request) -> web.Response:
-    from bot.db.models import GiftCode
+async def handle_create_gift_batch(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    prefix = str(body.get("prefix") or "GIFT-").strip().upper()[:16]
+    count = max(1, min(50, int(body.get("count") or 5)))
+    bonus_downloads = max(0, int(body.get("bonus_downloads") or 0))
+    bonus_days = max(0, int(body.get("bonus_days") or 0))
+    max_uses = max(1, int(body.get("max_uses") or 1))
+    expires_days = max(0, int(body.get("expires_days") or 0))
+    expires_at = utcnow() + timedelta(days=expires_days) if expires_days > 0 else None
 
+    if bonus_downloads <= 0 and bonus_days <= 0:
+        return web.json_response({"ok": False, "error": "حداقل تعداد دانلود یا روز هدیه را مشخص کنید."}, status=400)
+
+    created_codes: list[str] = []
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        for _ in range(count):
+            code = f"{prefix}{secrets.token_hex(3).upper()}"
+            row = GiftCode(
+                code=code,
+                bonus_downloads=bonus_downloads,
+                bonus_days=bonus_days,
+                max_uses=max_uses,
+                expires_at=expires_at,
+            )
+            session.add(row)
+            created_codes.append(code)
+        await session.commit()
+    return web.json_response({"ok": True, "codes": created_codes})
+
+
+async def handle_toggle_gift(request: web.Request) -> web.Response:
     require_admin(request)
     gift_id = int(request.match_info["gift_id"])
     sf = request.app["session_factory"]
@@ -1061,6 +1316,19 @@ async def handle_toggle_gift(request: web.Request) -> web.Response:
         await session.commit()
         active = row.is_active
     return web.json_response({"ok": True, "is_active": active})
+
+
+async def handle_delete_gift(request: web.Request) -> web.Response:
+    from sqlalchemy import delete
+
+    require_admin(request)
+    gift_id = int(request.match_info["gift_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await session.execute(delete(GiftRedemption).where(GiftRedemption.gift_code_id == gift_id))
+        await session.execute(delete(GiftCode).where(GiftCode.id == gift_id))
+        await session.commit()
+    return web.json_response({"ok": True})
 
 
 async def handle_list_sponsors(request: web.Request) -> web.Response:

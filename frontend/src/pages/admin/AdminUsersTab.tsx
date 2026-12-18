@@ -8,18 +8,13 @@ import {
   ChevronRight,
   Clock,
   Handshake,
-  Megaphone,
-  Plus,
   Send,
-  ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   UserPlus,
   Wallet,
   Zap,
 } from "lucide-preact";
-import { AccordionGroup } from "../../components/AccordionGroup";
 import {
   UserBanConfirmModal,
   UserBulkModal,
@@ -35,14 +30,12 @@ import { IosTile } from "../../components/IosTile";
 import { SearchPillInput } from "../../components/SearchPillInput";
 import { api } from "../../lib/api";
 import { fmtBytes, fmtJalaliShortDate, fmtToman } from "../../lib/format";
-import { createT, type Lang } from "../../lib/i18n";
+import type { Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
-import type { SponsorItem } from "../../types";
 import type { AdminPlan, AdminUser } from "./adminTypes";
 
 interface Props {
   lang: Lang;
-  sponsors: SponsorItem[];
   users: AdminUser[];
   plans: AdminPlan[];
   userSearch: string;
@@ -53,13 +46,10 @@ interface Props {
 
 type StatusFilter = "all" | "active" | "expiring" | "free" | "banned";
 type SortMode = "default" | "most_used" | "nearest_expiry" | "highest_balance";
-type ExtraGroup = "broadcast" | "sponsors" | null;
 
 const PAGE_SIZE = 10;
 
 export function AdminUsersTab({
-  lang,
-  sponsors,
   users,
   plans,
   userSearch,
@@ -67,7 +57,6 @@ export function AdminUsersTab({
   onReload,
   onNotify,
 }: Props) {
-  const t = createT(lang);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [sortMode, setSortMode] = useState<SortMode>("default");
   const [planFilter, setPlanFilter] = useState<string>("all");
@@ -86,13 +75,6 @@ export function AdminUsersTab({
   const [msgUser, setMsgUser] = useState<AdminUser | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
-
-  // Operational tools
-  const [extraGroup, setExtraGroup] = useState<ExtraGroup>(null);
-  const [broadcastText, setBroadcastText] = useState("");
-  const [sponsorTitle, setSponsorTitle] = useState("");
-  const [sponsorChat, setSponsorChat] = useState("");
-  const [sponsorLink, setSponsorLink] = useState("");
 
   const q = userSearch.trim().toLowerCase();
 
@@ -553,129 +535,6 @@ export function AdminUsersTab({
           </button>
         </div>
       )}
-
-      {/* 8. Compact Operational Accordions (Winback Broadcast & Sponsors) */}
-      <div class="space-y-2 pt-1">
-        <AccordionGroup
-          title={t("admin_broadcast_title")}
-          subtitle="ارسال همگانی و کمپین بازگشت کاربران منقضی"
-          color="amber"
-          icon={Megaphone}
-          open={extraGroup === "broadcast"}
-          onToggle={() => setExtraGroup((prev) => (prev === "broadcast" ? null : "broadcast"))}
-        >
-          <div class="space-y-2">
-            <textarea
-              rows={3}
-              value={broadcastText}
-              onInput={(e) => setBroadcastText((e.target as HTMLTextAreaElement).value)}
-              placeholder={t("admin_broadcast_ph")}
-              class="input-base rounded-2xl"
-            />
-            <button
-              type="button"
-              onClick={async () => {
-                if (!broadcastText.trim()) return;
-                const res = await api.post<{ sent: number; failed: number }>("/api/admin/broadcast", {
-                  text: broadcastText.trim(),
-                });
-                setBroadcastText("");
-                onNotify(`📣 ارسال همگانی تمام شد: ${res.sent} موفق، ${res.failed} ناموفق`);
-              }}
-              class="btn-primary rounded-2xl py-2.5 text-xs"
-            >
-              {t("admin_broadcast_btn")}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                const res = await api.post<{ sent: number }>("/api/admin/retention/run");
-                onNotify(`💌 کمپین بازگشت کاربر اجرا شد (${res.sent} تخفیف ارسال شد).`);
-              }}
-              class="w-full py-2 rounded-2xl badge-warning font-bold text-xs flex items-center justify-center gap-1.5"
-            >
-              <Sparkles size={14} />
-              <span>ارسال کد تخفیف Winback به منقضی‌شده‌ها</span>
-            </button>
-          </div>
-        </AccordionGroup>
-
-        <AccordionGroup
-          title={t("admin_sponsors_title")}
-          subtitle="کانال‌های عضویت اجباری و اسپانسر"
-          badge={`${sponsors.length}`}
-          badgeTone="success"
-          color="green"
-          icon={ShieldCheck}
-          open={extraGroup === "sponsors"}
-          onToggle={() => setExtraGroup((prev) => (prev === "sponsors" ? null : "sponsors"))}
-        >
-          <div class="space-y-2">
-            {sponsors.map((sp) => (
-              <div key={sp.id} class="inset-box p-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
-                <div class="min-w-0 truncate">
-                  <span class="font-bold">{sp.title}</span> ·{" "}
-                  <code dir="ltr" class="text-[var(--text-secondary)]">{sp.chat_id}</code>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await api.del(`/api/admin/sponsors/${sp.id}`);
-                    onReload();
-                  }}
-                  class="w-8 h-8 rounded-full badge-danger flex items-center justify-center shrink-0"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-            <div class="grid grid-cols-3 gap-1.5 pt-1">
-              <input
-                type="text"
-                value={sponsorTitle}
-                onInput={(e) => setSponsorTitle((e.target as HTMLInputElement).value)}
-                placeholder="عنوان"
-                class="input-base py-2 text-xs"
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={sponsorChat}
-                onInput={(e) => setSponsorChat((e.target as HTMLInputElement).value)}
-                placeholder="@channel"
-                class="input-base py-2 text-xs"
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={sponsorLink}
-                onInput={(e) => setSponsorLink((e.target as HTMLInputElement).value)}
-                placeholder="https://t.me/..."
-                class="input-base py-2 text-xs"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                if (!sponsorChat.trim()) return;
-                await api.post("/api/admin/sponsors", {
-                  title: sponsorTitle.trim() || sponsorChat.trim(),
-                  chat_id: sponsorChat.trim(),
-                  invite_link: sponsorLink.trim(),
-                });
-                setSponsorTitle("");
-                setSponsorChat("");
-                setSponsorLink("");
-                onReload();
-              }}
-              class="btn-secondary w-full py-2 rounded-2xl text-xs flex items-center justify-center gap-1"
-            >
-              <Plus size={14} />
-              <span>افزودن کانال اسپانسر</span>
-            </button>
-          </div>
-        </AccordionGroup>
-      </div>
 
       {/* All Remnabot-Style User Modals */}
       <UserDossierModal

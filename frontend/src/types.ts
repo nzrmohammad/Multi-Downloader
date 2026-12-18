@@ -253,6 +253,8 @@ export interface GiftCodeItem {
   max_uses: number;
   used_count: number;
   is_active: boolean;
+  expires_at?: string | null;
+  created_at?: string | null;
 }
 
 export interface ReferralLeaderboardItem {

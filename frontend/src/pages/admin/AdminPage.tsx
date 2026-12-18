@@ -27,7 +27,7 @@ import { AdminPlansTab } from "./AdminPlansTab";
 import { AdminPoolsTab } from "./AdminPoolsTab";
 import { AdminSettingsTab } from "./AdminSettingsTab";
 import { AdminUsersTab } from "./AdminUsersTab";
-import type { AdminCoupon, AdminPlan, AdminUser } from "./adminTypes";
+import type { AdminAddonPack, AdminCoupon, AdminPlan, AdminUser } from "./adminTypes";
 
 interface Props {
   lang: Lang;
@@ -46,6 +46,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
   const [queueActiveCount, setQueueActiveCount] = useState(0);
   const [proxyHistory, setProxyHistory] = useState<ProxyLatencySample[]>([]);
   const [plans, setPlans] = useState<AdminPlan[]>([]);
+  const [addons, setAddons] = useState<AdminAddonPack[]>([]);
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
   const [gifts, setGifts] = useState<GiftCodeItem[]>([]);
   const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
@@ -74,9 +75,10 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
   async function loadAll() {
     setLoading(true);
     try {
-      const [ov, pl, cp, us, tk, an, dbRes, gf, sp, pr, tl, hh, al, dr, qRes, apRes] = await Promise.all([
+      const [ov, pl, ad, cp, us, tk, an, dbRes, gf, sp, pr, tl, hh, al, dr, qRes, apRes] = await Promise.all([
         api.get<AdminOverview>("/api/admin/overview"),
         api.get<{ ok: boolean; plans: AdminPlan[] }>("/api/admin/plans"),
+        api.get<{ ok: boolean; addons: AdminAddonPack[] }>("/api/admin/addons"),
         api.get<{ ok: boolean; coupons: AdminCoupon[] }>("/api/admin/coupons"),
         api.get<{ ok: boolean; users: AdminUser[] }>(`/api/admin/users?q=${encodeURIComponent(userSearch)}`),
         api.get<{ ok: boolean; tickets: SupportTicketItem[] }>("/api/admin/tickets"),
@@ -99,6 +101,7 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
       setData(ov);
       onPendingCountChange?.(ov.pending_topups.length);
       setPlans(pl.plans);
+      setAddons(ad.addons || []);
       setCoupons(cp.coupons);
       setUsers(us.users);
       setTickets(tk.tickets);
@@ -192,14 +195,9 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
         <AdminPlansTab
           lang={lang}
           plans={plans}
+          addons={addons}
           coupons={coupons}
           gifts={gifts}
-          accessPolicy={accessPolicy}
-          setAccessPolicy={setAccessPolicy}
-          happyHour={happyHour}
-          setHappyHour={setHappyHour}
-          adminInvites={adminInvites}
-          waitlist={waitlist}
           onReload={loadAll}
           onNotify={onNotify}
         />
@@ -208,7 +206,6 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
       {subTab === "users" && (
         <AdminUsersTab
           lang={lang}
-          sponsors={sponsors}
           users={users}
           plans={plans}
           userSearch={userSearch}
@@ -234,9 +231,12 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
       {subTab === "settings" && (
         <AdminSettingsTab
           providers={data.providers}
+          sponsors={sponsors}
           auditLogs={auditLogs}
           accessPolicy={accessPolicy}
           setAccessPolicy={setAccessPolicy}
+          happyHour={happyHour}
+          setHappyHour={setHappyHour}
           onReload={loadAll}
           onNotify={onNotify}
         />

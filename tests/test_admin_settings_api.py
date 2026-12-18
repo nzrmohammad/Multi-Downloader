@@ -496,3 +496,153 @@ async def test_admin_user_management_dossier_quota_bulk_and_delete(db_session_fa
         assert r_gone.status == 404
 
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_admin_services_plans_addons_batch_gifts_and_coupons(db_session_factory, monkeypatch):
+    from bot.db.models import SubscriptionPlan
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
+
+    async with TestClient(TestServer(app)) as client:
+        # 1) Create two plans, update, reorder, bulk toggle, and delete one
+        r_p1 = await client.post(
+            "/api/admin/plans",
+            headers=admin_headers,
+            json={
+                "slug": "svc_alpha",
+                "name_fa": "سرویس آلفا",
+                "description_fa": "توضیح کوتاه",
+                "price_toman": 80_000,
+                "duration_days": 30,
+                "daily_quota": 25,
+                "max_file_mb": 1000,
+                "max_quality": "1080p",
+                "priority_queue": False,
+            },
+        )
+        assert r_p1.status == 200
+        p1_id = (await r_p1.json())["id"]
+
+        r_p2 = await client.post(
+            "/api/admin/plans",
+            headers=admin_headers,
+            json={
+                "slug": "svc_beta",
+                "name_fa": "سرویس بتا",
+                "price_toman": 150_000,
+                "duration_days": 60,
+                "daily_quota": 60,
+                "max_file_mb": 2000,
+                "max_quality": "4k",
+                "priority_queue": True,
+            },
+        )
+        assert r_p2.status == 200
+        p2_id = (await r_p2.json())["id"]
+
+        r_upd = await client.post(
+            f"/api/admin/plans/{p1_id}/update",
+            headers=admin_headers,
+            json={"name_fa": "آلفا پلاس", "priority_queue": True, "daily_quota": 40, "description_fa": "ارتقا یافت"},
+        )
+        assert r_upd.status == 200
+
+        r_reord = await client.post(
+            "/api/admin/plans/reorder",
+            headers=admin_headers,
+            json={"plan_ids": [p2_id, p1_id]},
+        )
+        assert r_reord.status == 200
+
+        r_list_p = await client.get("/api/admin/plans", headers=admin_headers)
+        plans = (await r_list_p.json())["plans"]
+        assert [p["id"] for p in plans[:2]] == [p2_id, p1_id]
+        p1_row = next(p for p in plans if p["id"] == p1_id)
+        assert p1_row["name_fa"] == "آلفا پلاس"
+        assert p1_row["priority_queue"] is True
+        assert p1_row["daily_quota"] == 40
+
+        r_bulk_off = await client.post("/api/admin/plans/bulk-toggle", headers=admin_headers, json={"is_active": False})
+        assert r_bulk_off.status == 200
+        plans_off = (await (await client.get("/api/admin/plans", headers=admin_headers)).json())["plans"]
+        assert all(not p["is_active"] for p in plans_off)
+
+        r_del_p = await client.delete(f"/api/admin/plans/{p2_id}", headers=admin_headers)
+        assert r_del_p.status == 200
+        async with db_session_factory() as session:
+            assert await session.get(SubscriptionPlan, p2_id) is None
+
+        # 2) AddonPack CRUD
+        r_ac = await client.post(
+            "/api/admin/addons",
+            headers=admin_headers,
+            json={"slug": "extra_50", "name_fa": "بسته ۵۰ دانلود", "downloads_count": 50, "price_toman": 45_000},
+        )
+        assert r_ac.status == 200
+        addon_id = (await r_ac.json())["id"]
+
+        r_au = await client.post(
+            f"/api/admin/addons/{addon_id}/update",
+            headers=admin_headers,
+            json={"downloads_count": 75, "price_toman": 55_000},
+        )
+        assert r_au.status == 200
+
+        r_at = await client.post(f"/api/admin/addons/{addon_id}/toggle", headers=admin_headers)
+        assert r_at.status == 200
+        assert (await r_at.json())["is_active"] is False
+
+        addons = (await (await client.get("/api/admin/addons", headers=admin_headers)).json())["addons"]
+        assert addons[0]["downloads_count"] == 75
+        assert addons[0]["is_active"] is False
+
+        r_ad = await client.delete(f"/api/admin/addons/{addon_id}", headers=admin_headers)
+        assert r_ad.status == 200
+        assert (await (await client.get("/api/admin/addons", headers=admin_headers)).json())["addons"] == []
+
+        # 3) Coupon with expires_days & delete
+        r_cc = await client.post(
+            "/api/admin/coupons",
+            headers=admin_headers,
+            json={"code": "REMNA30", "discount_percent": 30, "max_uses": 10, "expires_days": 14},
+        )
+        assert r_cc.status == 200
+        cid = (await r_cc.json())["id"]
+        coupons = (await (await client.get("/api/admin/coupons", headers=admin_headers)).json())["coupons"]
+        assert coupons[0]["code"] == "REMNA30"
+        assert coupons[0]["expires_at"] is not None
+
+        r_cd = await client.delete(f"/api/admin/coupons/{cid}", headers=admin_headers)
+        assert r_cd.status == 200
+
+        # 4) Batch gift generation + delete
+        r_gb = await client.post(
+            "/api/admin/gifts/batch",
+            headers=admin_headers,
+            json={"prefix": "VIP-", "count": 3, "bonus_downloads": 20, "bonus_days": 5, "max_uses": 2, "expires_days": 30},
+        )
+        assert r_gb.status == 200
+        codes = (await r_gb.json())["codes"]
+        assert len(codes) == 3
+        assert all(c.startswith("VIP-") for c in codes)
+
+        gifts = (await (await client.get("/api/admin/gifts", headers=admin_headers)).json())["gifts"]
+        assert len(gifts) == 3
+        r_gt = await client.post(f"/api/admin/gifts/{gifts[0]['id']}/toggle", headers=admin_headers)
+        assert r_gt.status == 200
+        assert (await r_gt.json())["is_active"] is False
+
+        r_gd = await client.delete(f"/api/admin/gifts/{gifts[0]['id']}", headers=admin_headers)
+        assert r_gd.status == 200
+        gifts_after = (await (await client.get("/api/admin/gifts", headers=admin_headers)).json())["gifts"]
+        assert len(gifts_after) == 2
+
+    get_settings.cache_clear()
+

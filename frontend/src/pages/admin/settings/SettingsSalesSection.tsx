@@ -1,20 +1,26 @@
 import { useState } from "preact/hooks";
-import { Cake, Clock, Crown, Gift, RotateCcw, Users, Zap } from "lucide-preact";
+import { Cake, Clock, Crown, Gift, Moon, RotateCcw, Users, Zap } from "lucide-preact";
 import { AccordionGroup } from "../../../components/AccordionGroup";
 import { IosToggleRow } from "../../../components/settings/SettingControls";
-import { hapticImpact } from "../../../lib/telegram";
+import { api } from "../../../lib/api";
+import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type {
   AdminBirthdayConfig,
   AdminStoreSettings,
+  HappyHourConfig,
   LoyaltyTierConfig,
   PartnerTierConfig,
 } from "../../../types";
 
-export type SalesBoxId = "referral" | "birthday" | "loyalty" | "flash_sale" | "wallet_bonus";
+export type SalesBoxId = "referral" | "birthday" | "loyalty" | "flash_sale" | "wallet_bonus" | "happy_hour";
 
 interface Props {
   settings: AdminStoreSettings;
   onPatch: (patch: Partial<AdminStoreSettings>) => void;
+  happyHour: HappyHourConfig;
+  setHappyHour: (h: HappyHourConfig) => void;
+  onReload: () => Promise<void>;
+  onNotify: (msg: string, isError?: boolean) => void;
   openBox: SalesBoxId | null;
   onToggleBox: (id: SalesBoxId) => void;
   matchesSearch: (keywords: string) => boolean;
@@ -60,7 +66,17 @@ function formatExpiryLabel(iso: string): string {
   return mins > 0 ? `${hrs} ساعت و ${mins} دقیقه باقی‌مانده` : `${hrs} ساعت باقی‌مانده`;
 }
 
-export function SettingsSalesSection({ settings, onPatch, openBox, onToggleBox, matchesSearch }: Props) {
+export function SettingsSalesSection({
+  settings,
+  onPatch,
+  happyHour,
+  setHappyHour,
+  onReload,
+  onNotify,
+  openBox,
+  onToggleBox,
+  matchesSearch,
+}: Props) {
   const [birthdayTagHint, setBirthdayTagHint] = useState("");
 
   const bday: AdminBirthdayConfig = settings.birthday || {
@@ -597,6 +613,80 @@ export function SettingsSalesSection({ settings, onPatch, openBox, onToggleBox, 
                 ))}
               </div>
             </div>
+          </div>
+        </AccordionGroup>
+      )}
+
+      {/* 6. Nightly Free Download Happy Hour */}
+      {matchesSearch("ساعت آزاد شبانه نیم بها happy hour دانلود رایگان") && (
+        <AccordionGroup
+          title="ساعت آزاد دانلود شبانه (Happy Hour)"
+          subtitle="فعال‌سازی دانلود رایگان یا سهمیه دو برابر در ساعات کم‌ترافیک شبانه"
+          badge={happyHour.enabled ? `${happyHour.start_hour}:00–${happyHour.end_hour}:00` : "خاموش"}
+          badgeTone={happyHour.enabled ? "success" : "muted"}
+          color="indigo"
+          icon={Moon}
+          open={openBox === "happy_hour"}
+          onToggle={() => onToggleBox("happy_hour")}
+        >
+          <div class="space-y-2.5 text-xs">
+            <IosToggleRow
+              title="فعال‌سازی ساعت آزاد شبانه"
+              subtitle="کاربران در این بازه بدون کسر سهمیه دانلود می‌کنند"
+              checked={happyHour.enabled}
+              onToggle={() => setHappyHour({ ...happyHour, enabled: !happyHour.enabled })}
+            />
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">شروع (ساعت)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={23}
+                  dir="ltr"
+                  value={happyHour.start_hour}
+                  onInput={(e) => setHappyHour({ ...happyHour, start_hour: Number((e.target as HTMLInputElement).value) || 0 })}
+                  class="input-base py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">پایان (ساعت)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={23}
+                  dir="ltr"
+                  value={happyHour.end_hour}
+                  onInput={(e) => setHappyHour({ ...happyHour, end_hour: Number((e.target as HTMLInputElement).value) || 0 })}
+                  class="input-base py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حالت</label>
+                <select
+                  value={happyHour.mode}
+                  onChange={(e) =>
+                    setHappyHour({ ...happyHour, mode: (e.target as HTMLSelectElement).value as "free" | "half" })
+                  }
+                  class="input-base py-1.5"
+                >
+                  <option value="free">دانلود آزاد</option>
+                  <option value="half">سهمیه ۲ برابر</option>
+                </select>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await api.post("/api/admin/happy-hour", happyHour);
+                hapticNotify("success");
+                onNotify("🌙 تنظیمات ساعت آزاد ذخیره شد.");
+                await onReload();
+              }}
+              class="btn-secondary w-full py-2 rounded-xl text-xs"
+            >
+              ذخیره تنظیمات Happy Hour
+            </button>
           </div>
         </AccordionGroup>
       )}
