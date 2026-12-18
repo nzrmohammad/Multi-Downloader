@@ -219,6 +219,20 @@ export function ReportsAnalyticsTab({ hub, userReport, me, weeklyQuests = [], la
           </div>
         </div>
 
+        {analytics.cache_savings && (
+          <div class="inset-box rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span class="inline-flex items-center gap-1.5 font-bold text-status-success min-w-0">
+              <Zap size={13} class="shrink-0" />
+              <span class="truncate">
+                {lang === "en" ? "Instant Cache Savings" : "صرفه‌جویی از کش آنی"}
+              </span>
+            </span>
+            <span dir="ltr" class="font-extrabold tabular-nums text-status-success shrink-0">
+              {analytics.cache_savings.cached_count}× ({fmtBytes(analytics.cache_savings.saved_bytes)})
+            </span>
+          </div>
+        )}
+
         {weeklyQuests.length > 0 && (
           <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
             <div class="flex items-center justify-between text-[11px] font-bold">

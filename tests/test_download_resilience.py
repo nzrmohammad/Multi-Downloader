@@ -443,3 +443,110 @@ async def test_reports_hub_returns_platform_logos_jalali_month_and_masked_leader
         assert lb["entries"][0]["masked_name"] == "R***a"
         assert lb["entries"][1]["is_me"] is True
         assert len(hub["analytics"]["time_of_day"]["today"]) == 4
+
+
+@pytest.mark.asyncio
+async def test_auto_tags_size_accuracy_weekly_digest_and_silence_filter(db_session_factory):
+    from bot.db.models import DownloadJob, User
+    from bot.downloaders.media_pipeline import build_audio_fx_filter
+    from bot.services.download_orchestrator import _build_auto_tags
+    from bot.services.reports_service import (
+        build_weekly_user_digest_html,
+        compute_size_accuracy_by_platform,
+    )
+
+    assert build_audio_fx_filter("silence_trim") is not None
+    tags = _build_auto_tags("spotify", "audio", "ringtone", 30, from_cache=True)
+    assert {"#spotify", "#music", "#short", "#cached"}.issubset(set(tags))
+
+    async with db_session_factory() as session:
+        session.add(User(telegram_id=9101, full_name="Sara"))
+        session.add(
+            DownloadJob(
+                job_uid="acc-job-1",
+                user_telegram_id=9101,
+                platform="twitter",
+                source_url="https://x.com/u/status/99",
+                title="Sample",
+                status="done",
+                file_size_bytes=2 * 1024 * 1024,
+                options_json={"predicted_size_mb": 2.2, "from_cache": True},
+            )
+        )
+        await session.commit()
+
+        acc = await compute_size_accuracy_by_platform(session)
+        assert acc and acc[0]["platform"] == "twitter"
+        assert acc[0]["avg_error_pct"] == 10.0
+
+        digest = await build_weekly_user_digest_html(session, 9101)
+        assert "MediaPulse" in digest
+        assert "TWITTER" in digest
+
+
+@pytest.mark.asyncio
+async def test_happy_hour_defer_micro_packs_pool_alerts_and_inline(db_session_factory):
+    from datetime import UTC, datetime
+
+    from bot.db.models import IGSession
+    from bot.handlers.inline import _result_id
+    from bot.services.addons_and_reseller import list_addon_packs
+    from bot.services.provider_health import check_pool_expiry_alerts
+    from bot.services.quota_service import next_happy_hour_start_utc
+
+    ref = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+    nxt = next_happy_hour_start_utc({"enabled": True, "start_hour": 2}, now=ref, tz_name="UTC")
+    assert nxt.hour == 2 and nxt > ref
+    assert _result_id("mc", "123:abc").startswith("mc_")
+
+    async with db_session_factory() as session:
+        packs = await list_addon_packs(session)
+        slugs = {p.slug for p in packs}
+        assert {"pack-20", "pack-100", "micro-audio-50", "micro-4k-15"}.issubset(slugs)
+
+        session.add(
+            IGSession(
+                label="ig-expiring",
+                username="test_ig",
+                encrypted_cookies="enc",
+                status="active",
+                failure_count=3,
+            )
+        )
+        await session.commit()
+
+        alerts = await check_pool_expiry_alerts(session, bot=None)
+        assert any("ig-expiring" in w for w in alerts["ig_warnings"])
+
+
+@pytest.mark.asyncio
+async def test_quiet_hours_and_provider_timeline_24h(db_session_factory):
+    from datetime import UTC, datetime
+
+    from bot.db.models import DownloadJob, User
+    from bot.services.quota_service import is_in_quiet_hours
+    from bot.services.reports_service import compute_provider_timeline_24h
+
+    dt_night = datetime(2026, 6, 1, 2, 0, tzinfo=UTC)
+    dt_day = datetime(2026, 6, 1, 14, 0, tzinfo=UTC)
+    presets = {"quiet_hours": {"enabled": True, "start_hour": 0, "end_hour": 8}}
+    assert is_in_quiet_hours(presets, now=dt_night, tz_name="UTC") is True
+    assert is_in_quiet_hours(presets, now=dt_day, tz_name="UTC") is False
+
+    async with db_session_factory() as session:
+        session.add(User(telegram_id=9202, full_name="Reza"))
+        session.add(
+            DownloadJob(
+                job_uid="tl-job-1",
+                user_telegram_id=9202,
+                platform="youtube",
+                source_url="https://youtu.be/abc",
+                title="Test",
+                status="done",
+            )
+        )
+        await session.commit()
+        tl = await compute_provider_timeline_24h(session)
+        assert tl and tl[0]["platform"] == "youtube"
+        assert len(tl[0]["slots"]) == 24
+        assert "ok" in tl[0]["slots"]

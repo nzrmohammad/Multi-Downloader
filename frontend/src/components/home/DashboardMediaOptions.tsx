@@ -155,6 +155,7 @@ export function DashboardMediaOptions(props: Props) {
                   ["nightcore", t("fx_nightcore")],
                   ["slowed_reverb", t("fx_slowed")],
                   ["bass_boost", t("fx_bass")],
+                  ["silence_trim", props.lang === "en" ? "Silence Cut" : "حذف سکوت"],
                 ] as const
               ).map(([fx, label]) => (
                 <button

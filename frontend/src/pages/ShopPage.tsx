@@ -306,32 +306,45 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
       {tab === "plans" && (
         <div class="space-y-3">
           {flashActive && flash && (
-            <div class="notice-warning-box px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <Flame size={16} class="text-status-warning shrink-0" />
-                <div class="min-w-0">
-                  <div class="font-extrabold text-xs text-status-warning truncate">
-                    {flash.title || (lang === "fa" ? "فروش شگفت‌انگیز محدود" : "Limited Flash Sale")}
-                  </div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)]">
-                    {flash.min_price_toman > 0
-                      ? lang === "fa"
-                        ? `${flash.discount_pct}% تخفیف خودکار برای پلن‌های بالای ${fmtToman(flash.min_price_toman, lang)}`
-                        : `${flash.discount_pct}% off plans over ${fmtToman(flash.min_price_toman, lang)}`
-                      : lang === "fa"
-                        ? `${flash.discount_pct}% تخفیف خودکار روی همه بسته‌ها`
-                        : `${flash.discount_pct}% automatic discount on all plans`}
-                    {flashHoursLeft !== null && (
-                      <span class="mx-1.5 text-status-warning font-bold tabular-nums">
-                        · {flashHoursLeft >= 48 ? t("shop_days_left", { days: Math.ceil(flashHoursLeft / 24) }) : t("shop_time_left", { hours: flashHoursLeft })}
-                      </span>
-                    )}
+            <div class="notice-warning-box px-3.5 py-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <Flame size={16} class="text-status-warning shrink-0" />
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-xs text-status-warning truncate">
+                      {flash.title || (lang === "fa" ? "فروش شگفت‌انگیز محدود" : "Limited Flash Sale")}
+                    </div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)]">
+                      {flash.min_price_toman > 0
+                        ? lang === "fa"
+                          ? `${flash.discount_pct}% تخفیف خودکار برای پلن‌های بالای ${fmtToman(flash.min_price_toman, lang)}`
+                          : `${flash.discount_pct}% off plans over ${fmtToman(flash.min_price_toman, lang)}`
+                        : lang === "fa"
+                          ? `${flash.discount_pct}% تخفیف خودکار روی همه بسته‌ها`
+                          : `${flash.discount_pct}% automatic discount on all plans`}
+                      {flashHoursLeft !== null && (
+                        <span class="mx-1.5 text-status-warning font-bold tabular-nums">
+                          - {flashHoursLeft >= 48 ? t("shop_days_left", { days: Math.ceil(flashHoursLeft / 24) }) : t("shop_time_left", { hours: flashHoursLeft })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <span class="badge-warning px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 tabular-nums">
+                  -{flash.discount_pct}%
+                </span>
               </div>
-              <span class="badge-warning px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 tabular-nums">
-                -{flash.discount_pct}%
-              </span>
+              {flashHoursLeft !== null && (
+                <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                  <div
+                    class="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${Math.max(6, Math.min(100, Math.round((flashHoursLeft / 48) * 100)))}%`,
+                      backgroundColor: "var(--status-warning)",
+                    }}
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -415,7 +428,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
               <div
                 key={p.id}
                 class={`relative overflow-hidden rounded-3xl transition-all ${
-                  isFeatured ? "remna-plan-featured" : "remna-plan-card"
+                  isFeatured ? "remna-plan-featured plan-featured-glow" : "remna-plan-card"
                 }`}
               >
                 {ribbon && (

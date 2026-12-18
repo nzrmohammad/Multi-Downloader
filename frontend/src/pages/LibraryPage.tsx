@@ -17,11 +17,13 @@ import {
   X,
 } from "lucide-preact";
 import { ConfirmActionModal } from "../components/ConfirmActionModal";
+import { EmptyStateIllustration } from "../components/EmptyStateIllustration";
 import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
 import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SearchPillInput } from "../components/SearchPillInput";
 import { SheetModal } from "../components/SheetModal";
+import { SkeletonCard } from "../components/SkeletonCard";
 import { ArchiveJobCard, type ArchiveViewMode } from "../components/library/ArchiveJobCard";
 import { LibraryReportsSection } from "../components/library/LibraryReportsSection";
 import { PlaylistCollectionsView } from "../components/library/PlaylistCollectionsView";
@@ -84,7 +86,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [monthOffset, setMonthOffset] = useState(0);
   const [dateFilter, setDateFilter] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
-  const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
+  const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image" | "failed">("all");
+  const [retryingFailed, setRetryingFailed] = useState(false);
   const [sortBy, setSortBy] = useState<"recent" | "size">("recent");
   const [searchQuery, setSearchQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -159,6 +162,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         if (`${y}-${m}-${d}` !== dateFilter) return false;
       }
       if (filter !== "all" && j.platform !== filter) return false;
+      if (mediaFilter === "failed" && j.status !== "failed") return false;
       if (mediaFilter === "audio" && !["audio", "voice"].includes(j.media_type || "") && !AUDIO_FORMATS.has(j.target_format)) {
         return false;
       }
@@ -191,6 +195,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
     } else {
       setQueueUids([]);
     }
+  }
+
+  function playPrevInQueue() {
+    if (!playingJob || queueUids.length === 0) return;
+    const idx = queueUids.indexOf(playingJob.job_uid);
+    const prevUid = idx > 0 ? queueUids[idx - 1] : null;
+    if (!prevUid) return;
+    const prevJob = jobs.find((j) => j.job_uid === prevUid && isPlayableMedia(j));
+    if (prevJob) setPlayingJob(prevJob);
   }
 
   async function loadScheduled() {
@@ -391,7 +404,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       </div>
 
       {section === "reports" && (
-        <LibraryReportsSection
+        !reportsHub ? (
+          <SkeletonCard count={3} />
+        ) : (
+          <LibraryReportsSection
           me={me}
           providers={providers}
           userReport={userReport}
@@ -420,6 +436,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           }}
           onNotify={onNotify}
         />
+        )
       )}
 
       {/* Scheduled Channel Publisher Box */}
@@ -492,7 +509,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         lang={lang}
         streamUrl={playingJob ? buildStreamUrl(playingJob.job_uid) : ""}
         hasNext={queueUids.length > 1}
+        hasPrev={Boolean(playingJob && queueUids.indexOf(playingJob.job_uid) > 0)}
         onNext={playNextInQueue}
+        onPrev={playPrevInQueue}
         onClose={() => {
           setPlayingJob(null);
           setQueueUids([]);
@@ -643,6 +662,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                       ["video", t("lib_type_video")],
                       ["audio", t("lib_type_audio")],
                       ["image", t("lib_type_image")],
+                      ["failed", lang === "en" ? "Failed" : "ناموفق‌ها"],
                     ] as const
                   ).map(([mId, mLabel]) => (
                     <button
@@ -659,6 +679,35 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                 </div>
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                   <div class="flex items-center gap-1.5">
+                    {jobs.some((j) => j.status === "failed") && (
+                      <button
+                        type="button"
+                        disabled={retryingFailed}
+                        onClick={async () => {
+                          setRetryingFailed(true);
+                          hapticImpact("medium");
+                          try {
+                            const res = await api.post<{ count: number }>("/api/user/jobs/retry-failed");
+                            hapticNotify("success");
+                            onNotify(
+                              lang === "en"
+                                ? `Queued ${res.count} failed item(s) for retry.`
+                                : `${res.count} دانلود ناموفق دوباره در صف قرار گرفت.`,
+                            );
+                            onRefresh();
+                          } catch (err) {
+                            hapticNotify("error");
+                            onNotify((err as Error).message, true);
+                          } finally {
+                            setRetryingFailed(false);
+                          }
+                        }}
+                        class="badge-danger px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <RefreshCw size={10} class={retryingFailed ? "animate-spin" : ""} />
+                        <span>{lang === "en" ? "Retry failed" : "تلاش مجدد ناموفق‌ها"}</span>
+                      </button>
+                    )}
                     {visible.some((j) => isPlayableMedia(j)) && (
                       <button
                         type="button"
@@ -772,6 +821,41 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           )}
 
       {(() => {
+        const tagCounts = new Map<string, number>();
+        for (const j of jobs) {
+          for (const tg of j.tags || []) {
+            if (tg.startsWith("#")) tagCounts.set(tg, (tagCounts.get(tg) || 0) + 1);
+          }
+        }
+        const topTags = Array.from(tagCounts.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8);
+        if (topTags.length === 0) return null;
+        return (
+          <div dir="ltr" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {topTags.map(([tg, cnt]) => {
+              const active = searchQuery.trim().toLowerCase() === tg.toLowerCase();
+              return (
+                <button
+                  key={tg}
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setSearchQuery(active ? "" : tg);
+                  }}
+                  class={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-bold transition tabular-nums ${
+                    active ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {tg} ({cnt})
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
+
+      {(() => {
         const platformCounts = new Map<string, number>();
         for (const j of jobs) {
           platformCounts.set(j.platform, (platformCounts.get(j.platform) || 0) + 1);
@@ -821,15 +905,21 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       })()}
 
       {visible.length === 0 ? (
-        <div class="glass-card rounded-3xl p-4">
-          <div class="empty-state-dashed py-7 px-4 text-center space-y-2.5">
+        <div class="space-y-2.5">
+          <EmptyStateIllustration
+            title={filter !== "all" || mediaFilter !== "all" || searchQuery || dateFilter ? t("lib_empty_filtered") : t("library_empty")}
+            subtitle={
+              filter !== "all" || mediaFilter !== "all" || searchQuery || dateFilter
+                ? lang === "en"
+                  ? "Try clearing active filters or tags."
+                  : "فیلتر یا تگ‌های فعال را پاک کنید تا همه موارد نمایش داده شوند."
+                : lang === "en"
+                  ? "Paste a link on Dashboard to build your archive."
+                  : "برای ساخت آرشیو، یک لینک در داشبورد بررسی و دانلود کنید."
+            }
+          />
+          {(filter !== "all" || mediaFilter !== "all" || searchQuery || dateFilter) && (
             <div class="flex justify-center">
-              <IosTile color="blue" icon={FolderHeart} size={22} />
-            </div>
-            <div class="font-extrabold text-sm">
-              {filter !== "all" || mediaFilter !== "all" || searchQuery || dateFilter ? t("lib_empty_filtered") : t("library_empty")}
-            </div>
-            {(filter !== "all" || mediaFilter !== "all" || searchQuery || dateFilter) && (
               <button
                 type="button"
                 onClick={() => {
@@ -842,8 +932,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
               >
                 {t("lib_clear_filters")}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       ) : (
         <div class={`${viewMode === "grid" ? "grid grid-cols-2 gap-2.5" : viewMode === "list" ? "space-y-2" : "space-y-2.5"} ${playingJob ? "pb-24" : ""}`}>
@@ -904,6 +994,22 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   }}
                   onSchedule={() => setSchedulingUid(job.job_uid)}
                   onExportCloud={() => exportCloud(job.job_uid)}
+                  onReconvert={async (targetFormat) => {
+                    hapticImpact("light");
+                    try {
+                      await api.post(`/api/user/jobs/${job.job_uid}/reconvert`, { target_format: targetFormat });
+                      hapticNotify("success");
+                      onNotify(
+                        lang === "en"
+                          ? `Conversion to ${targetFormat.toUpperCase()} queued!`
+                          : `تبدیل به ${FORMAT_LABELS[targetFormat] || targetFormat} در صف قرار گرفت!`,
+                      );
+                      onRefresh();
+                    } catch (err) {
+                      hapticNotify("error");
+                      onNotify((err as Error).message, true);
+                    }
+                  }}
                   onOpenError={() => setErrorJob(job)}
                 />
               );

@@ -204,51 +204,63 @@ export function openTelegramInvoice(url: string, onStatus?: (status: string) => 
 }
 
 export async function readTelegramClipboardText(): Promise<string> {
-  // Fire browser Clipboard API synchronously inside the click gesture before any await
-  const browserPromise: Promise<string> = (() => {
-    try {
-      if (navigator.clipboard?.readText) {
-        return navigator.clipboard.readText().then((t) => (t || "").trim()).catch(() => "");
-      }
-    } catch {
-      // ignore synchronous denial
-    }
-    return Promise.resolve("");
-  })();
-
   const wa = getWebApp();
-  const tgPromise: Promise<string> = (() => {
-    if (typeof wa?.readTextFromClipboard !== "function") {
-      return Promise.resolve("");
-    }
-    return new Promise<string>((resolve) => {
-      let settled = false;
-      const timer = window.setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          resolve("");
-        }
-      }, 900);
-      try {
-        wa.readTextFromClipboard?.((txt: string) => {
+  const tasks: Promise<string>[] = [];
+
+  if (typeof wa?.readTextFromClipboard === "function") {
+    tasks.push(
+      new Promise<string>((resolve) => {
+        let settled = false;
+        const done = (val: string) => {
           if (!settled) {
             settled = true;
             window.clearTimeout(timer);
-            resolve((txt || "").trim());
+            resolve(val.trim());
           }
-        });
-      } catch {
-        if (!settled) {
-          settled = true;
-          window.clearTimeout(timer);
+        };
+        const timer = window.setTimeout(() => done(""), 1200);
+        try {
+          wa.readTextFromClipboard?.((txt: string) => done(typeof txt === "string" ? txt : ""));
+        } catch {
+          done("");
+        }
+      }),
+    );
+  }
+
+  try {
+    if (navigator.clipboard?.readText) {
+      tasks.push(
+        Promise.race([
+          navigator.clipboard
+            .readText()
+            .then((t) => (t || "").trim())
+            .catch(() => ""),
+          new Promise<string>((resolve) => window.setTimeout(() => resolve(""), 1200)),
+        ]),
+      );
+    }
+  } catch {
+    // ignore synchronous denial inside restricted WebViews
+  }
+
+  if (tasks.length === 0) return "";
+  // Return the first non-empty clipboard value immediately without letting a hanging API block the other
+  return new Promise<string>((resolve) => {
+    let remaining = tasks.length;
+    let resolved = false;
+    for (const p of tasks) {
+      p.then((val) => {
+        remaining -= 1;
+        if (resolved) return;
+        if (val) {
+          resolved = true;
+          resolve(val);
+        } else if (remaining === 0) {
+          resolved = true;
           resolve("");
         }
-      }
-    });
-  })();
-
-  const browserText = await browserPromise;
-  if (browserText) return browserText;
-  const tgText = await tgPromise;
-  return tgText;
+      });
+    }
+  });
 }

@@ -81,3 +81,45 @@ async def run_winback_offers_once(session: AsyncSession, bot: Bot | None = None)
 
     await session.flush()
     return sent_count
+
+
+async def run_wallet_auto_renew_once(session: AsyncSession, bot: Bot | None = None) -> int:
+    """Auto-renew active subscriptions expiring within 24h when user enabled wallet auto-renew."""
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from bot.db.models import User, UserSubscription, utcnow
+    from bot.services.purchase_service import purchase_subscription
+
+    now = utcnow()
+    horizon = now + timedelta(hours=24)
+    subs = (
+        await session.execute(
+            select(UserSubscription).where(
+                UserSubscription.status == "active",
+                UserSubscription.expires_at.is_not(None),
+                UserSubscription.expires_at > now,
+                UserSubscription.expires_at <= horizon,
+            )
+        )
+    ).scalars().all()
+    renewed = 0
+    for sub in subs:
+        user = (
+            await session.execute(select(User).where(User.telegram_id == sub.user_telegram_id))
+        ).scalar_one_or_none()
+        if user is None or not (user.presets_json or {}).get("auto_renew_wallet"):
+            continue
+        res = await purchase_subscription(session, user.telegram_id, sub.plan_id)
+        if res.get("ok"):
+            renewed += 1
+            if bot is not None:
+                try:
+                    await bot.send_message(
+                        user.telegram_id,
+                        "✅ اشتراک شما به‌صورت خودکار از موجودی کیف پول تمدید شد.",
+                    )
+                except Exception:
+                    pass
+    return renewed

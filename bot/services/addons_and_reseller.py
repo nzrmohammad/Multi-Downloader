@@ -16,31 +16,52 @@ def hash_api_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.strip().encode("utf-8")).hexdigest()
 
 
+_DEFAULT_ADDON_PACKS = (
+    {
+        "slug": "pack-20",
+        "name_fa": "بسته ۲۰ دانلود اضافه",
+        "name_en": "20 Extra Downloads",
+        "downloads_count": 20,
+        "price_toman": 39_000,
+        "sort_order": 1,
+    },
+    {
+        "slug": "pack-100",
+        "name_fa": "بسته ۱۰۰ دانلود اضافه",
+        "name_en": "100 Extra Downloads",
+        "downloads_count": 100,
+        "price_toman": 149_000,
+        "sort_order": 2,
+    },
+    {
+        "slug": "micro-audio-50",
+        "name_fa": "میکروپک صوتی بدون انقضا (۵۰ دانلود)",
+        "name_en": "Audio Micro-Pack (50, No Expiry)",
+        "downloads_count": 50,
+        "price_toman": 49_000,
+        "sort_order": 3,
+    },
+    {
+        "slug": "micro-4k-15",
+        "name_fa": "میکروپک کیفیت ۴K بدون انقضا (۱۵ دانلود)",
+        "name_en": "4K Micro-Pack (15, No Expiry)",
+        "downloads_count": 15,
+        "price_toman": 59_000,
+        "sort_order": 4,
+    },
+)
+
+
 async def ensure_default_addon_packs(session: AsyncSession) -> None:
-    res = await session.execute(select(AddonPack.id).limit(1))
-    if res.scalar_one_or_none() is not None:
-        return
-    session.add_all(
-        [
-            AddonPack(
-                slug="pack-20",
-                name_fa="بسته ۲۰ دانلود اضافه",
-                name_en="20 Extra Downloads",
-                downloads_count=20,
-                price_toman=39_000,
-                sort_order=1,
-            ),
-            AddonPack(
-                slug="pack-100",
-                name_fa="بسته ۱۰۰ دانلود اضافه",
-                name_en="100 Extra Downloads",
-                downloads_count=100,
-                price_toman=149_000,
-                sort_order=2,
-            ),
-        ]
-    )
-    await session.flush()
+    existing_slugs = set((await session.execute(select(AddonPack.slug))).scalars().all())
+    added = False
+    for spec in _DEFAULT_ADDON_PACKS:
+        if spec["slug"] in existing_slugs:
+            continue
+        session.add(AddonPack(**spec))
+        added = True
+    if added:
+        await session.flush()
 
 
 async def list_addon_packs(session: AsyncSession) -> list[AddonPack]:

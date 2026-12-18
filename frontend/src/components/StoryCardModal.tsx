@@ -9,7 +9,7 @@ import { createT, type Lang } from "../lib/i18n";
 import { getTelegramUserPhoto, hapticImpact, hapticNotify, openTelegramUrl } from "../lib/telegram";
 import type { MePayload, UserReportPayload } from "../types";
 
-type PosterTheme = "classic" | "indigo" | "gold";
+type PosterTheme = "classic" | "indigo" | "gold" | "sunset";
 
 interface Props {
   open: boolean;
@@ -94,7 +94,9 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
       ? "story-theme-indigo"
       : posterTheme === "gold"
         ? "story-theme-gold"
-        : "story-poster-card";
+        : posterTheme === "sunset"
+          ? "story-theme-sunset"
+          : "story-poster-card";
 
   const periodDays = report?.days || 14;
   const shownBytes =
@@ -121,6 +123,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
             { id: "classic", label: t("story_theme_classic") },
             { id: "indigo", label: t("story_theme_indigo") },
             { id: "gold", label: t("story_theme_gold") },
+            { id: "sunset", label: lang === "en" ? "Sunset" : "غروب" },
           ]}
         />
         {report && (

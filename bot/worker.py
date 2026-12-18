@@ -67,10 +67,113 @@ async def cleanup_stale_temp_dirs(ctx: dict) -> None:
     await asyncio.to_thread(_prune)
 
 
+async def dispatch_deferred_happy_hour_jobs(ctx: dict) -> None:
+    """Release downloads deferred until Happy Hour once the window opens or defer_until arrives."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from bot.db.models import DownloadJob
+    from bot.services.quota_service import get_happy_hour_config, is_happy_hour_active
+
+    sf = ctx["session_factory"]
+    now = datetime.now(UTC)
+    due_uids: list[str] = []
+    async with sf() as session:
+        hh_cfg = await get_happy_hour_config(session)
+        hh_open = is_happy_hour_active(hh_cfg, now=now)
+        rows = (
+            await session.execute(
+                select(DownloadJob)
+                .where(DownloadJob.status == "deferred")
+                .order_by(DownloadJob.created_at.asc())
+                .limit(20)
+            )
+        ).scalars().all()
+        for job in rows:
+            opts = job.options_json or {}
+            defer_until_raw = opts.get("defer_until")
+            due = hh_open
+            if not due and isinstance(defer_until_raw, str):
+                try:
+                    due = datetime.fromisoformat(defer_until_raw) <= now
+                except ValueError:
+                    due = False
+            if due:
+                job.status = "queued"
+                due_uids.append(job.job_uid)
+        if due_uids:
+            await session.commit()
+
+    for uid in due_uids:
+        await execute_download_job(
+            job_uid=uid,
+            session_factory=sf,
+            bot=ctx["bot"],
+            cache=ctx["cache"],
+        )
+
+
+async def send_weekly_digests(ctx: dict) -> None:
+    """Send Weekly Wrapped HTML digest to recently active users."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import distinct, select
+
+    from bot.db.models import DownloadJob, User
+    from bot.services.quota_service import is_in_quiet_hours
+    from bot.services.reports_service import build_weekly_user_digest_html
+
+    sf = ctx["session_factory"]
+    bot = ctx["bot"]
+    since = datetime.now(UTC) - timedelta(days=7)
+    async with sf() as session:
+        user_ids = (
+            await session.execute(
+                select(distinct(DownloadJob.user_telegram_id))
+                .where(DownloadJob.status == "done", DownloadJob.created_at >= since)
+                .limit(500)
+            )
+        ).scalars().all()
+        for uid in user_ids:
+            try:
+                user = (
+                    await session.execute(select(User).where(User.telegram_id == int(uid)))
+                ).scalar_one_or_none()
+                if user is not None and is_in_quiet_hours(user.presets_json):
+                    continue
+                digest_html = await build_weekly_user_digest_html(session, int(uid))
+                await bot.send_message(int(uid), digest_html, parse_mode="HTML")
+            except Exception:
+                continue
+
+
+async def run_pool_expiry_alerts(ctx: dict) -> None:
+    """Proactively check Instagram cookies and proxy nodes for impending failures."""
+    from bot.services.provider_health import check_pool_expiry_alerts
+
+    async with ctx["session_factory"]() as session:
+        await check_pool_expiry_alerts(session, bot=ctx["bot"])
+
+
+async def run_wallet_auto_renew(ctx: dict) -> None:
+    """Auto-renew subscriptions expiring within 24h for opted-in users."""
+    from bot.services.retention_service import run_wallet_auto_renew_once
+
+    async with ctx["session_factory"]() as session:
+        count = await run_wallet_auto_renew_once(session, bot=ctx["bot"])
+        if count > 0:
+            await session.commit()
+
+
 class WorkerSettings:
     functions = [process_download_job]
     cron_jobs = [
         cron(cleanup_stale_temp_dirs, minute={0, 30}),
+        cron(dispatch_deferred_happy_hour_jobs, minute={0, 15, 30, 45}),
+        cron(run_pool_expiry_alerts, hour={0, 6, 12, 18}, minute=5),
+        cron(run_wallet_auto_renew, hour={3, 15}, minute=10),
+        cron(send_weekly_digests, weekday=4, hour=18, minute=0),
     ]
     on_startup = startup
     on_shutdown = shutdown

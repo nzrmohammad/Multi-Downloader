@@ -114,6 +114,7 @@ class DownloadResult:
     extra_files: list[Path] = field(default_factory=list)
     extra_media_types: list[str] = field(default_factory=list)
     performer: str | None = None
+    original_size_bytes: int | None = None
 
 
 class BaseDownloader(ABC):

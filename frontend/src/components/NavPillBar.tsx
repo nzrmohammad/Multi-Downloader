@@ -18,9 +18,21 @@ interface Props<T extends string> {
 
 export function NavPillBar<T extends string>({ items, active, onSelect, iconSize = 18 }: Props<T>) {
   const gridClass = items.length >= 6 ? "nav-grid-6" : "nav-grid-5";
+  const activeIdx = Math.max(0, items.findIndex((i) => i.id === active));
+  const widthPct = 100 / Math.max(1, items.length);
   return (
     <nav class="app-bottom-nav fixed bottom-3 inset-x-3 z-40 max-w-lg mx-auto ios-glass-pill px-2 py-1.5">
-      <div class={gridClass}>
+      <div class={`relative ${gridClass}`}>
+        <span
+          aria-hidden="true"
+          class="ios-segment-active pointer-events-none absolute inset-y-0 rounded-full transition-transform duration-300"
+          style={{
+            width: `${widthPct}%`,
+            insetInlineStart: 0,
+            transform: `translateX(calc(${activeIdx * 100}% * var(--nav-dir, -1)))`,
+            transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        />
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = active === item.id;
@@ -32,9 +44,9 @@ export function NavPillBar<T extends string>({ items, active, onSelect, iconSize
                 hapticImpact("light");
                 onSelect(item.id);
               }}
-              class={`app-bottom-nav-btn relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
+              class={`app-bottom-nav-btn relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
                 isActive
-                  ? "ios-segment-active text-[var(--accent)] font-bold scale-[1.02]"
+                  ? "text-[var(--accent)] font-bold scale-[1.03]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >

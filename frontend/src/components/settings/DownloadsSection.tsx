@@ -10,20 +10,28 @@ import type { MePayload } from "../../types";
 import { IosToggleRow } from "./SettingControls";
 
 const PROVIDER_META_MAP: Record<string, { formats: string[]; icon: typeof PlaySquare; color: IosTileColor }> = {
-  youtube: { formats: ["original", "mp4", "mp3"], icon: PlaySquare, color: "pink" },
-  instagram: { formats: ["original", "mp4", "mp3"], icon: Instagram, color: "violet" },
-  tiktok: { formats: ["original", "mp4", "mp3"], icon: Video, color: "cyan" },
-  twitter: { formats: ["original", "mp4", "mp3"], icon: Radio, color: "indigo" },
-  soundcloud: { formats: ["mp3", "m4a", "original"], icon: Headphones, color: "amber" },
-  spotify: { formats: ["mp3", "flac", "original"], icon: Music2, color: "green" },
+  youtube: { formats: ["mp4", "mp3", "m4a"], icon: PlaySquare, color: "pink" },
+  instagram: { formats: ["mp4", "mp3", "gif"], icon: Instagram, color: "violet" },
+  tiktok: { formats: ["mp4", "mp3", "gif"], icon: Video, color: "cyan" },
+  twitter: { formats: ["mp4", "mp3", "gif"], icon: Radio, color: "indigo" },
+  soundcloud: { formats: ["mp3", "m4a", "flac"], icon: Headphones, color: "amber" },
+  spotify: { formats: ["mp3", "flac", "m4a"], icon: Music2, color: "green" },
   clubhouse: { formats: ["mp3", "m4a", "voice"], icon: Mic, color: "amber" },
 };
 
-function sanitizeFormats(formats: string[] | undefined): string[] {
-  if (!formats || formats.length === 0) return ["original", "mp4", "mp3"];
-  const picked = formats.filter((f) => ["original", "mp4", "mp3", "m4a", "flac", "voice"].includes(f));
-  const merged = picked.length > 0 ? Array.from(new Set(picked)) : ["original"];
-  return merged.slice(0, 3);
+const AUDIO_PLATFORMS = new Set(["spotify", "apple_music", "soundcloud", "ytmusic", "podcasts", "radiojavan", "clubhouse"]);
+
+function sanitizeFormats(formats: string[] | undefined, platformId?: string): string[] {
+  const concrete = (formats || []).filter((f) => ["mp4", "mp3", "m4a", "flac", "voice", "gif", "pdf", "zip"].includes(f));
+  if (concrete.length > 0) return Array.from(new Set(concrete)).slice(0, 3);
+  return AUDIO_PLATFORMS.has(platformId || "") ? ["mp3", "m4a", "flac"] : ["mp4", "mp3"];
+}
+
+function formatPillLabel(fmt: string, lang: Lang): string {
+  const low = fmt.toLowerCase();
+  if (low === "original") return lang === "en" ? "Auto" : "خودکار";
+  if (low === "voice") return lang === "en" ? "Voice" : "ویس";
+  return fmt.toUpperCase();
 }
 
 interface Props {
@@ -64,7 +72,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
       return {
         id: p.platform_id,
         label: cleanProviderName(p.display_name),
-        formats: meta?.formats || sanitizeFormats(p.capabilities?.supported_formats),
+        formats: meta?.formats || sanitizeFormats(p.capabilities?.supported_formats, p.platform_id),
         icon: meta?.icon || Globe,
         color: meta?.color || ("indigo" as IosTileColor),
       };
@@ -145,7 +153,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                             : "badge-muted"
                         }`}
                       >
-                        {fmt === "original" ? "ORIG" : fmt}
+                        {formatPillLabel(fmt, lang)}
                       </button>
                     );
                   })}

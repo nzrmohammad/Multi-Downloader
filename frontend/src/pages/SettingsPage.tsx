@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Check, CheckCircle2, Crown, Download, Maximize2, Search, Shield, Sliders, Sparkles, User, X, Zap } from "lucide-preact";
+import { AnimatedNumber } from "../components/AnimatedNumber";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
 import { AccountSection } from "../components/settings/AccountSection";
@@ -274,6 +275,28 @@ export function SettingsPage(props: Props) {
             <span>{me.user.phone_verified ? t("account_verified_badge") : me.entitlements.plan_name}</span>
           </span>
         </div>
+
+        {/* Minimal 3-Column Profile KPI Strip */}
+        <div class="grid grid-cols-3 gap-2 pt-2">
+          <div class="inset-box rounded-2xl py-2 px-1.5 text-center">
+            <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? "Plan" : "اشتراک"}</div>
+            <div class="text-xs font-extrabold text-[var(--accent)] truncate mt-0.5">
+              {me.entitlements.plan_name}
+            </div>
+          </div>
+          <div class="inset-box rounded-2xl py-2 px-1.5 text-center">
+            <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? "Loyalty" : "امتیاز"}</div>
+            <div dir="ltr" class="text-xs font-extrabold text-status-warning tabular-nums mt-0.5">
+              <AnimatedNumber value={me.loyalty?.points || 0} />
+            </div>
+          </div>
+          <div class="inset-box rounded-2xl py-2 px-1.5 text-center">
+            <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? "Invites" : "دعوت‌ها"}</div>
+            <div dir="ltr" class="text-xs font-extrabold text-status-success tabular-nums mt-0.5">
+              <AnimatedNumber value={referral?.invited_count ?? me.referral?.invited_count ?? 0} />
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Collapsible Quick Settings Jump Search */}
@@ -344,6 +367,32 @@ export function SettingsPage(props: Props) {
             <span class="truncate max-w-full">{label}</span>
           </button>
         ))}
+      </div>
+
+      {/* Live Current-Configuration Summary Strip */}
+      <div class="flex items-center justify-center gap-1.5 flex-wrap px-1 text-[10.5px]">
+        <span class="inset-box px-2.5 py-1 rounded-full font-semibold text-[var(--text-secondary)]">
+          {props.theme === "dark" ? (lang === "en" ? "Dark" : "تاریک") : (lang === "en" ? "Light" : "روشن")}
+          {" - "}
+          {lang === "en"
+            ? (ACCENT_SWATCHES.find((s) => s.hex === props.accent) || ACCENT_SWATCHES[0]).label_en
+            : (ACCENT_SWATCHES.find((s) => s.hex === props.accent) || ACCENT_SWATCHES[0]).label_fa}
+        </span>
+        {me.user.presets?.data_saver && (
+          <span class="badge-info px-2.5 py-1 rounded-full font-bold">
+            {lang === "en" ? "Data Saver" : "ذخیره حجم"}
+          </span>
+        )}
+        {me.user.presets?.auto_renew_wallet && (
+          <span class="badge-success px-2.5 py-1 rounded-full font-bold">
+            {lang === "en" ? "Auto-Renew" : "تمدید خودکار"}
+          </span>
+        )}
+        {me.user.presets?.quiet_hours?.enabled && (
+          <span dir="ltr" class="badge-muted px-2.5 py-1 rounded-full font-bold tabular-nums">
+            🔕 {String(me.user.presets.quiet_hours.start_hour).padStart(2, "0")}-{String(me.user.presets.quiet_hours.end_hour).padStart(2, "0")}
+          </span>
+        )}
       </div>
 
       {section === "account" && (

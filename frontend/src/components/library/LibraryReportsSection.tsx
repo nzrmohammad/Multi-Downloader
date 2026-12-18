@@ -52,7 +52,7 @@ interface Props {
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-interface LogoBarItem {
+export interface LogoBarItem {
   key: string;
   label: string;
   fullLabel: string;
@@ -64,7 +64,7 @@ interface LogoBarItem {
   topPlatform: string | null;
 }
 
-function PlatformLogoBarChart({
+export function PlatformLogoBarChart({
   bars,
   providers,
   lang,
@@ -81,7 +81,7 @@ function PlatformLogoBarChart({
   barWidthClass?: string;
   selectedKey: string | null;
   onSelect: (key: string | null) => void;
-  onViewDayInArchive: (isoDate: string) => void;
+  onViewDayInArchive?: (isoDate: string) => void;
 }) {
   const useBytes = bars.some((b) => b.bytes > 0);
   const maxVal = Math.max(1, ...bars.map((b) => (useBytes ? b.bytes : b.count)));
@@ -196,7 +196,7 @@ function PlatformLogoBarChart({
               </div>
             </div>
           </div>
-          {selectedBar.isoDate && selectedBar.count > 0 && (
+          {selectedBar.isoDate && selectedBar.count > 0 && onViewDayInArchive && (
             <button
               type="button"
               onClick={() => {

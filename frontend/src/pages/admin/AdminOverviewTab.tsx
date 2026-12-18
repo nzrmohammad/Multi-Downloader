@@ -30,10 +30,12 @@ import {
   DashboardChartCard,
   DonutShareChart,
   DualTrendChart,
+  PlatformLogoBarChart,
   VerticalBarChart,
 } from "../../components/admin/DashboardCharts";
 import { BroadcastModal } from "../../components/admin/BroadcastModal";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
+import { PlatformBrandTile } from "../../components/PlatformThumb";
 import { api } from "../../lib/api";
 import { deliverAdminCsv } from "../../lib/download";
 import { fmtBytes, fmtToman } from "../../lib/format";
@@ -120,6 +122,7 @@ export function AdminOverviewTab({
   const [dashTab, setDashTab] = useState<DashSubtab>("sales");
   const [peakDay, setPeakDay] = useState<"today" | "yesterday">("today");
   const [consumerWin, setConsumerWin] = useState<ConsumerWindow>("daily");
+  const [selectedPlatBar, setSelectedPlatBar] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
 
@@ -250,7 +253,7 @@ export function AdminOverviewTab({
             <span class="text-[10px] text-[var(--text-secondary)]">RAM</span>
           </div>
           <div class="text-[10px] text-[var(--text-secondary)] tabular-nums truncate">
-            دیسک: {telemetry?.disk_free_gb ?? analytics?.disk_free_gb ?? 0} GB · کش:{" "}
+            دیسک: {telemetry?.disk_free_gb ?? analytics?.disk_free_gb ?? 0} GB - کش:{" "}
             {fmtBytes(kpis?.cache_saved_bytes ?? detailedReport?.cache_savings.saved_bytes_estimate ?? 0)}
           </div>
         </div>
@@ -596,12 +599,138 @@ export function AdminOverviewTab({
               />
             </div>
           </DashboardChartCard>
+
+          {(detailedReport?.platform_breakdown?.length || 0) > 0 && (
+            <DashboardChartCard
+              title="حجم و دانلود به تفکیک سرویس"
+              icon={Globe}
+              color="cyan"
+              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">نمودار لوگودار</span>}
+            >
+              <PlatformLogoBarChart
+                bars={(detailedReport?.platform_breakdown || []).slice(0, 8).map((pl) => {
+                  const prov = data.providers.find((p) => p.platform_id === pl.platform);
+                  return {
+                    key: pl.platform,
+                    label: pl.platform.slice(0, 4).toUpperCase(),
+                    fullLabel: prov?.display_name || pl.platform.toUpperCase(),
+                    count: pl.total,
+                    completed: pl.done,
+                    failed: pl.failed,
+                    bytes: pl.total_bytes,
+                    topPlatform: pl.platform,
+                  };
+                })}
+                providers={data.providers}
+                lang={lang}
+                barWidthClass="w-5"
+                selectedKey={selectedPlatBar}
+                onSelect={setSelectedPlatBar}
+              />
+            </DashboardChartCard>
+          )}
+
+          {(detailedReport?.size_accuracy?.length || 0) > 0 && (
+            <DashboardChartCard
+              title="دقت تخمین حجم پیش از دانلود"
+              icon={Activity}
+              color="cyan"
+              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">کالیبراسیون سرویس‌ها</span>}
+            >
+              <div class="space-y-2">
+                {(detailedReport?.size_accuracy || []).map((row) => {
+                  const prov = data.providers.find((p) => p.platform_id === row.platform);
+                  const badgeCls =
+                    row.avg_error_pct <= 15
+                      ? "badge-success"
+                      : row.avg_error_pct <= 35
+                        ? "badge-warning"
+                        : "badge-danger";
+                  return (
+                    <div
+                      key={row.platform}
+                      dir="ltr"
+                      class="inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div class="flex items-center gap-2 min-w-0">
+                        <PlatformBrandTile
+                          platform={row.platform}
+                          accentColor={prov?.accent_color || "var(--accent)"}
+                          sizeClass="w-7 h-7"
+                          radiusClass="rounded-xl"
+                          iconSize={14}
+                        />
+                        <div class="min-w-0 text-left">
+                          <div class="text-xs font-bold truncate">{prov?.display_name || row.platform.toUpperCase()}</div>
+                          <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">{row.samples} sample(s)</div>
+                        </div>
+                      </div>
+                      <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${badgeCls}`}>
+                        ±{row.avg_error_pct}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </DashboardChartCard>
+          )}
         </div>
       )}
 
       {/* TAB 4: Live Server Telemetry, Workers & Queue Jobs */}
       {dashTab === "server" && (
         <div class="space-y-3">
+          {(detailedReport?.provider_timeline_24h?.length || 0) > 0 && (
+            <DashboardChartCard
+              title="وضعیت ۲۴ ساعته سرویس‌ها"
+              icon={Activity}
+              color="green"
+              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">۲۴ ساعت اخیر</span>}
+            >
+              <div class="space-y-2.5">
+                {(detailedReport?.provider_timeline_24h || []).map((row) => {
+                  const prov = data.providers.find((p) => p.platform_id === row.platform);
+                  return (
+                    <div key={row.platform} dir="ltr" class="inset-box rounded-2xl px-3 py-2 space-y-1.5">
+                      <div class="flex items-center justify-between text-[11px] font-bold">
+                        <span class="flex items-center gap-1.5 min-w-0">
+                          <PlatformBrandTile
+                            platform={row.platform}
+                            accentColor={prov?.accent_color || "var(--accent)"}
+                            sizeClass="w-5 h-5"
+                            radiusClass="rounded-md"
+                            iconSize={11}
+                          />
+                          <span class="truncate">{prov?.display_name || row.platform.toUpperCase()}</span>
+                        </span>
+                        <span class="text-[10px] text-[var(--text-secondary)] font-normal">24h → now</span>
+                      </div>
+                      <div class="grid grid-cols-24 gap-0.5 h-3" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
+                        {row.slots.map((st, idx) => (
+                          <span
+                            key={idx}
+                            title={`${idx + 1}h: ${st}`}
+                            class="rounded-[2px] h-full block"
+                            style={{
+                              backgroundColor:
+                                st === "ok"
+                                  ? "var(--status-success)"
+                                  : st === "warn"
+                                    ? "var(--status-warning)"
+                                    : st === "down"
+                                      ? "var(--status-danger)"
+                                      : "var(--gauge-track)",
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </DashboardChartCard>
+          )}
+
           {telemetry && (
             <DashboardChartCard
               title={t("admin_telemetry_title", { cores: telemetry.cpu_cores })}

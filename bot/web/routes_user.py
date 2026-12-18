@@ -112,9 +112,13 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/tools/ocr", handle_tool_ocr)
     app.router.add_post("/api/user/tools/removebg", handle_tool_removebg)
     app.router.add_get("/api/user/jobs", handle_list_jobs)
+    app.router.add_post("/api/user/jobs/retry-failed", handle_retry_failed_jobs)
     app.router.add_get("/api/user/jobs/{job_uid}", handle_get_job)
     app.router.add_get("/api/user/jobs/{job_uid}/stream", handle_stream_job)
     app.router.add_post("/api/user/jobs/{job_uid}/resend", handle_resend_job)
+    app.router.add_post("/api/user/jobs/{job_uid}/reconvert", handle_reconvert_job)
+    app.router.add_post("/api/user/jobs/{job_uid}/feedback", handle_job_feedback)
+    app.router.add_post("/api/user/jobs/{job_uid}/prioritize", handle_prioritize_job)
     app.router.add_post("/api/user/jobs/{job_uid}/cancel", handle_cancel_job)
     app.router.add_post("/api/user/jobs/{job_uid}/export", handle_export_job)
     app.router.add_post("/api/user/jobs/{job_uid}/cloud-sync", handle_cloud_sync_job)
@@ -143,6 +147,7 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/studio/cover", handle_studio_cover)
     app.router.add_post("/api/user/studio/article-podcast", handle_studio_article_podcast)
     app.router.add_post("/api/user/studio/reel", handle_studio_reel)
+    app.router.add_post("/api/user/ai/summarize", handle_ai_summarize)
     app.router.add_get("/api/user/watchers", handle_list_watchers)
     app.router.add_post("/api/user/watchers", handle_create_watcher)
     app.router.add_post("/api/user/watchers/{watcher_id}/config", handle_update_watcher_config)
@@ -622,6 +627,35 @@ async def handle_download(request: web.Request) -> web.Response:
         )
         if gate_err:
             return web.json_response({"ok": False, "error": gate_err}, status=gate_status)
+        if bool(body.get("defer_happy_hour")):
+            from bot.db.models import DownloadJob
+            from bot.services.quota_service import get_happy_hour_config, next_happy_hour_start_utc
+
+            hh_cfg = await get_happy_hour_config(session)
+            run_at = next_happy_hour_start_utc(hh_cfg)
+            options_json["defer_happy_hour"] = True
+            options_json["defer_until"] = run_at.isoformat()
+            deferred_uid = uuid.uuid4().hex[:12]
+            session.add(
+                DownloadJob(
+                    job_uid=deferred_uid,
+                    user_telegram_id=tg_id,
+                    platform=provider.platform_id,
+                    source_url=url,
+                    media_id=media_id,
+                    title=(title or "")[:250] or None,
+                    thumbnail_url=thumbnail_url,
+                    quality=quality,
+                    target_format=target_format,
+                    status="deferred",
+                    progress=0,
+                    options_json=options_json,
+                )
+            )
+            await session.commit()
+            return web.json_response(
+                {"ok": True, "deferred": True, "job_uid": deferred_uid, "run_at": run_at.isoformat()}
+            )
         if not ent.can_download:
             return web.json_response({"ok": False, "error": "سهمیه روزانه شما تکمیل شده است."}, status=403)
         if not ent.is_quality_allowed(quality):
@@ -669,6 +703,40 @@ async def handle_download(request: web.Request) -> web.Response:
         await session.commit()
 
     return web.json_response({"ok": True, "job_uid": job_uid})
+
+
+async def handle_ai_summarize(request: web.Request) -> web.Response:
+    """Summarize analyzed media metadata/description into 5 concise Persian bullets via configured LLM."""
+    from bot.services.transcription import summarize_transcript
+
+    require_user(request)
+    body = await request.json()
+    title = str(body.get("title") or "").strip()
+    author = str(body.get("author") or "").strip()
+    platform = str(body.get("platform") or "").strip()
+    url = str(body.get("url") or "").strip()
+    duration_sec = body.get("duration_sec")
+    lang = "en" if str(body.get("lang") or "fa") == "en" else "fa"
+    if not title and not url:
+        return web.json_response({"ok": False, "error": "اطلاعاتی برای خلاصه‌سازی ارسال نشده است."}, status=400)
+    context_text = "\n".join(
+        part
+        for part in [
+            f"Title: {title}" if title else "",
+            f"Creator/Channel: {author}" if author else "",
+            f"Platform: {platform}" if platform else "",
+            f"Duration (sec): {duration_sec}" if duration_sec else "",
+            f"URL: {url}" if url else "",
+        ]
+        if part
+    )
+    try:
+        summary = await summarize_transcript(context_text, lang=lang)
+    except RuntimeError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    except Exception:
+        return web.json_response({"ok": False, "error": "خطا در ارتباط با سرویس خلاصه‌ساز هوش مصنوعی."}, status=502)
+    return web.json_response({"ok": True, "summary": summary})
 
 
 async def handle_download_batch(request: web.Request) -> web.Response:
@@ -884,6 +952,7 @@ async def handle_delete_scheduled_post(request: web.Request) -> web.Response:
 
 
 def _serialize_user_job(j: Any, positions: dict[str, int], caller_is_admin: bool) -> dict[str, Any]:
+    opts = j.options_json or {}
     return {
         "job_uid": j.job_uid,
         "platform": j.platform,
@@ -896,14 +965,92 @@ def _serialize_user_job(j: Any, positions: dict[str, int], caller_is_admin: bool
         "status": j.status,
         "progress": j.progress,
         "queue_position": positions.get(j.job_uid),
-        "is_priority": bool((j.options_json or {}).get("priority", False)),
-        "tags": list((j.options_json or {}).get("tags") or []),
+        "is_priority": bool(opts.get("priority", False)),
+        "from_cache": bool(opts.get("from_cache", False)),
+        "duration_sec": opts.get("duration_sec"),
+        "original_size_bytes": opts.get("original_size_bytes"),
+        "tags": list(opts.get("tags") or []),
         "file_size_bytes": j.file_size_bytes,
         "has_file_id": bool(j.telegram_file_id),
         "error_message": sanitize_error_for_user(j.error_message) if j.error_message else None,
         "admin_error": j.error_message if (caller_is_admin and j.error_message) else None,
         "created_at": j.created_at.isoformat(),
     }
+
+
+async def handle_retry_failed_jobs(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    bot = request.app.get("bot")
+    sf = request.app["session_factory"]
+    retried_uids: list[str] = []
+    async with sf() as session:
+        repo = DownloadRepository(session)
+        ent = await resolve_entitlements(session, tg_id)
+        jobs = await repo.list_user_jobs(tg_id, limit=30)
+        failed_jobs = [j for j in jobs if j.status == "failed" and j.source_url][:10]
+        if not failed_jobs:
+            return web.json_response({"ok": False, "error": "آیتم ناموفقی برای تلاش مجدد وجود ندارد."}, status=404)
+        for j in failed_jobs:
+            try:
+                uid = await enqueue_download(
+                    bot=bot,
+                    session=session,
+                    user_id=tg_id,
+                    platform=j.platform,
+                    url=j.source_url,
+                    quality=j.quality,
+                    target_format=j.target_format,
+                    media_id=j.media_id,
+                    title=j.title,
+                    thumbnail_url=j.thumbnail_url,
+                    strip_caption=False,
+                    options_json={"source": "retry_failed"},
+                    priority=ent.priority_queue,
+                    arq_pool=request.app.get("arq_pool"),
+                )
+                retried_uids.append(uid)
+            except Exception:
+                continue
+        await session.commit()
+    return web.json_response({"ok": True, "count": len(retried_uids), "job_uids": retried_uids})
+
+
+async def handle_reconvert_job(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    body = await request.json()
+    target_format = str(body.get("target_format") or "mp3").lower().strip()
+    allowed_formats = {"mp3", "m4a", "gif", "video_note", "ringtone", "vertical_9_16", "voice"}
+    if target_format not in allowed_formats:
+        return web.json_response({"ok": False, "error": "فرمت تبدیل مجاز نیست."}, status=400)
+    bot = request.app.get("bot")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        repo = DownloadRepository(session)
+        ent = await resolve_entitlements(session, tg_id)
+        src = await repo.get_by_uid(job_uid)
+        if src is None or src.user_telegram_id != tg_id:
+            return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+        new_uid = await enqueue_download(
+            bot=bot,
+            session=session,
+            user_id=tg_id,
+            platform=src.platform,
+            url=src.source_url,
+            quality="audio" if target_format in ("mp3", "m4a", "ringtone", "voice") else src.quality,
+            target_format=target_format,
+            media_id=src.media_id,
+            title=src.title,
+            thumbnail_url=src.thumbnail_url,
+            strip_caption=False,
+            options_json={"source": "reconvert", "parent_uid": src.job_uid},
+            priority=ent.priority_queue,
+            arq_pool=request.app.get("arq_pool"),
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "job_uid": new_uid})
 
 
 async def handle_list_jobs(request: web.Request) -> web.Response:
@@ -941,6 +1088,54 @@ async def handle_get_job(request: web.Request) -> web.Response:
         positions = await repo.get_queue_positions()
     caller_is_admin = _is_caller_admin(tg_id, store)
     return web.json_response({"ok": True, "job": _serialize_user_job(job, positions, caller_is_admin)})
+
+
+async def handle_job_feedback(request: web.Request) -> web.Response:
+    """Persist quick thumbs up/down feedback on a completed job and alert admins on downvotes."""
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    body = await request.json()
+    rating = str(body.get("rating") or "").strip().lower()
+    if rating not in ("up", "down"):
+        return web.json_response({"ok": False, "error": "امتیاز نامعتبر است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id:
+            return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+        opts = dict(job.options_json or {})
+        opts["feedback"] = rating
+        job.options_json = opts
+        await session.commit()
+        if rating == "down":
+            bot = request.app.get("bot")
+            await notify_admin_topic(
+                bot,
+                "ADMIN_TOPIC_ALERTS",
+                f"👎 <b>بازخورد منفی دانلود</b>\nسرویس: <b>{html.escape(job.platform)}</b> - کاربر: <code>{tg_id}</code>",
+                session=session,
+            )
+    return web.json_response({"ok": True, "rating": rating})
+
+
+async def handle_prioritize_job(request: web.Request) -> web.Response:
+    """Mark a queued job as priority so it rises in the user's queue view."""
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id:
+            return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+        if job.status not in ("queued", "pending", "deferred"):
+            return web.json_response({"ok": False, "error": "فقط آیتم‌های در صف قابل اولویت‌بندی هستند."}, status=400)
+        opts = dict(job.options_json or {})
+        opts["priority_boost"] = True
+        job.options_json = opts
+        await session.commit()
+    return web.json_response({"ok": True})
 
 
 async def handle_cancel_job(request: web.Request) -> web.Response:

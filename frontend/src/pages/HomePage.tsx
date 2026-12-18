@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   CheckSquare,
   ClipboardPaste,
+  Clock,
   Copy,
   Download,
+  Eye,
   Film,
   Flame,
   Gift,
@@ -18,6 +20,7 @@ import {
   Loader2,
   Lock,
   Music2,
+  QrCode,
   RefreshCw,
   Search,
   Send,
@@ -173,6 +176,11 @@ export function HomePage({
   const [preview, setPreview] = useState<AnalyzedMedia | null>(null);
   const [selectedQuality, setSelectedQuality] = useState("best");
   const [selectedFormat, setSelectedFormat] = useState("original");
+  const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryText, setSummaryText] = useState("");
+  const [summaryError, setSummaryError] = useState("");
 
   const [showTools, setShowTools] = useState(false);
   const [trimStart, setTrimStart] = useState("");
@@ -225,6 +233,18 @@ export function HomePage({
     batch_count?: number;
   } | null>(null);
   const [trackedJobFallback, setTrackedJobFallback] = useState<DownloadJobItem | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState<"up" | "down" | null>(null);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("mp_recent_music_searches");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string").slice(0, 6) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [slowNetHint, setSlowNetHint] = useState(false);
+  const qrInputRef = useRef<HTMLInputElement | null>(null);
 
   const trackedJobFromList = trackingJob ? jobs.find((j) => j.job_uid === trackingJob.job_uid) : undefined;
   const trackedJob =
@@ -235,6 +255,7 @@ export function HomePage({
   useEffect(() => {
     if (!trackingJob) {
       setTrackedJobFallback(null);
+      setFeedbackSent(null);
       return;
     }
     if (trackedTerminal) return;
@@ -302,15 +323,21 @@ export function HomePage({
     setConfirmErrorReport(false);
     setErrorReported(false);
     setSelectedEntries(new Set());
+    setPreviewExpanded(false);
+    setSummaryText("");
+    setSummaryError("");
     try {
       const res = await api.post<AnalyzedMedia>("/api/user/analyze", { url: clean });
       setPreview(res);
       const displayQualities = getDisplayQualities(res);
       const displayFormats = getDisplayFormats(res);
       const dataSaver = Boolean(me.user.presets?.data_saver);
+      const navConn = (navigator as unknown as { connection?: { effectiveType?: string; saveData?: boolean } }).connection;
+      const isSlowConn = Boolean(navConn?.saveData || ["slow-2g", "2g", "3g"].includes(navConn?.effectiveType || ""));
+      setSlowNetHint(isSlowConn);
       const allowedQualities = displayQualities.filter((q) => q.allowed);
-      const saverQ = dataSaver
-        ? allowedQualities.find((q) => q.id === "720p" || q.id === "480p")
+      const saverQ = dataSaver || isSlowConn
+        ? allowedQualities.find((q) => q.id === "480p" || q.id === "720p")
         : undefined;
       const firstAllowed = saverQ?.id || allowedQualities[0]?.id || res.qualities.find((q) => q.allowed)?.id || "best";
       setSelectedQuality(firstAllowed);
@@ -338,19 +365,64 @@ export function HomePage({
     }
   }
 
-  async function runMusicSearch() {
-    if (musicQuery.trim().length < 2) return;
+  async function runMusicSearch(overrideQuery?: string) {
+    const q = (overrideQuery ?? musicQuery).trim();
+    if (q.length < 2) return;
+    if (overrideQuery !== undefined) setMusicQuery(q);
     setSearchingMusic(true);
     hapticImpact("light");
     try {
+      const nextHist = [q, ...recentSearches.filter((item) => item.toLowerCase() !== q.toLowerCase())].slice(0, 6);
+      setRecentSearches(nextHist);
+      try {
+        localStorage.setItem("mp_recent_music_searches", JSON.stringify(nextHist));
+      } catch {
+        // ignore storage quota error
+      }
       const res = await api.get<{ ok: boolean; hits: MusicSearchHit[] }>(
-        `/api/user/music-search?q=${encodeURIComponent(musicQuery.trim())}&kind=${searchKind}`,
+        `/api/user/music-search?q=${encodeURIComponent(q)}&kind=${searchKind}`,
       );
       setMusicHits(res.hits);
     } catch (err) {
       onNotify((err as Error).message, true);
     } finally {
       setSearchingMusic(false);
+    }
+  }
+
+  async function handleQrImagePick(ev: Event) {
+    const input = ev.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    const BarcodeDetectorCtor = (
+      window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => { detect: (src: ImageBitmap) => Promise<{ rawValue?: string }[]> };
+      }
+    ).BarcodeDetector;
+    if (!BarcodeDetectorCtor) {
+      onNotify(
+        lang === "en"
+          ? "QR image scanning is not supported in this WebView."
+          : "اسکن تصویر QR در این مرورگر تلگرام پشتیبانی نمی‌شود.",
+        true,
+      );
+      return;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
+      const codes = await detector.detect(bitmap);
+      const val = (codes[0]?.rawValue || "").trim();
+      if (val && /^https?:\/\//i.test(val)) {
+        hapticNotify("success");
+        setUrl(val);
+        await analyzeUrl(val);
+      } else {
+        onNotify(lang === "en" ? "No link QR found in image." : "کد QR حاوی لینک در این تصویر یافت نشد.", true);
+      }
+    } catch {
+      onNotify(lang === "en" ? "Could not read QR image." : "خطا در خواندن تصویر QR.", true);
     }
   }
 
@@ -378,14 +450,38 @@ export function HomePage({
     }
   }
 
-  async function startDownload() {
+  async function requestAiSummary() {
+    if (!preview || summaryLoading) return;
+    setSummaryLoading(true);
+    setSummaryError("");
+    hapticImpact("light");
+    try {
+      const res = await api.post<{ ok: boolean; summary: string }>("/api/user/ai/summarize", {
+        title: preview.title,
+        author: preview.author,
+        platform: preview.platform,
+        url: url.trim(),
+        duration_sec: preview.duration_sec,
+        lang,
+      });
+      setSummaryText(res.summary || "");
+      hapticNotify("success");
+    } catch (err) {
+      setSummaryError((err as Error).message);
+      hapticNotify("error");
+    } finally {
+      setSummaryLoading(false);
+    }
+  }
+
+  async function startDownload(deferHappyHour = false) {
     if (!preview) return;
     setSubmitting(true);
     hapticImpact("medium");
     try {
       const submittedUrl = url.trim();
       const pred = estimateSelectedSize(preview, selectedQuality, selectedFormat);
-      const dlRes = await api.post<{ ok: boolean; job_uid: string }>("/api/user/download", {
+      const dlRes = await api.post<{ ok: boolean; job_uid: string; deferred?: boolean; run_at?: string }>("/api/user/download", {
         url: submittedUrl,
         quality: selectedQuality,
         target_format: selectedFormat,
@@ -393,6 +489,7 @@ export function HomePage({
         title: preview.title,
         thumbnail_url: preview.thumbnail_url,
         predicted_size_mb: pred.mb,
+        defer_happy_hour: deferHappyHour,
         trim_start: trimStart.trim() ? Number(trimStart) : null,
         trim_end: trimEnd.trim() ? Number(trimEnd) : null,
         compress_mb: compressMb.trim() ? Number(compressMb) : null,
@@ -407,15 +504,23 @@ export function HomePage({
         use_intro_outro: useIntroOutro,
       });
       hapticNotify("success");
-      setTrackingJob({
-        job_uid: dlRes.job_uid,
-        platform: preview.platform,
-        display_name: cleanProviderName(preview.display_name),
-        accent_color: preview.accent_color || "var(--accent)",
-        title: preview.title,
-        thumbnail_url: preview.thumbnail_url,
-        source_url: submittedUrl,
-      });
+      if (dlRes.deferred) {
+        onNotify(
+          lang === "en"
+            ? "Queued for the next free Happy Hour window!"
+            : "دانلود برای شروع بازه رایگان (Happy Hour) رزرو شد!",
+        );
+      } else {
+        setTrackingJob({
+          job_uid: dlRes.job_uid,
+          platform: preview.platform,
+          display_name: cleanProviderName(preview.display_name),
+          accent_color: preview.accent_color || "var(--accent)",
+          title: preview.title,
+          thumbnail_url: preview.thumbnail_url,
+          source_url: submittedUrl,
+        });
+      }
       setPreview(null);
       setUrl("");
       setTrimStart("");
@@ -682,13 +787,47 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              <div dir="ltr" class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5">
+              {clipboardUrl && clipboardUrl !== url.trim() && !preview && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const detected = clipboardUrl;
+                    setClipboardUrl(null);
+                    setUrl(detected);
+                    analyzeUrl(detected);
+                  }}
+                  dir="ltr"
+                  class="w-full inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold anim-pop transition active:scale-[0.98]"
+                >
+                  <span class="flex items-center gap-1.5 min-w-0">
+                    <Sparkles size={13} class="text-[var(--accent)] shrink-0" />
+                    <span class="truncate text-[var(--text-primary)]">{clipboardUrl}</span>
+                  </span>
+                  <span class="badge-accent px-2 py-0.5 rounded-full text-[10px] shrink-0">
+                    {lang === "en" ? "Analyze" : "بررسی لینک"}
+                  </span>
+                </button>
+              )}
+              <div
+                dir="ltr"
+                class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5 transition"
+                style={hint ? { boxShadow: `0 0 0 1px ${hint.color}55, 0 8px 24px ${hint.color}18` } : undefined}
+              >
                 <Link2 size={15} class="text-[var(--text-secondary)] ms-2 shrink-0" />
                 <input
                   ref={urlInputRef}
                   type="text"
                   dir="ltr"
                   value={url}
+                  onFocus={() => {
+                    if (url.trim() || analyzing) return;
+                    readTelegramClipboardText().then((txt) => {
+                      const clean = (txt || "").trim();
+                      if (clean && /^https?:\/\//i.test(clean) && detectPlatformHint(clean)) {
+                        setClipboardUrl(clean);
+                      }
+                    }).catch(() => {});
+                  }}
                   onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
                   onPaste={(e) => {
                     if (analyzing) return;
@@ -707,11 +846,9 @@ export function HomePage({
                     }
                   }}
                   placeholder={
-                    me.providers
-                      .filter((p) => p.is_enabled)
-                      .slice(0, 4)
-                      .map((p) => cleanProviderName(p.display_name))
-                      .join(" · ") || "https://..."
+                    lang === "en"
+                      ? "Paste link (https://...) or @username"
+                      : "لینک (https://...) یا آیدی @username را بچسبانید"
                   }
                   class="flex-1 bg-transparent px-1.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
@@ -731,6 +868,22 @@ export function HomePage({
                     <X size={13} />
                   </button>
                 )}
+                <input
+                  ref={qrInputRef}
+                  type="file"
+                  accept="image/*"
+                  class="hidden"
+                  onChange={handleQrImagePick}
+                />
+                <button
+                  type="button"
+                  onClick={() => qrInputRef.current?.click()}
+                  title={lang === "en" ? "Scan QR image" : "اسکن لینک از تصویر QR"}
+                  aria-label={lang === "en" ? "Scan QR image" : "اسکن لینک از تصویر QR"}
+                  class="w-8 h-8 rounded-xl inset-box flex items-center justify-center hover:opacity-85 transition shrink-0 text-[var(--text-secondary)]"
+                >
+                  <QrCode size={14} />
+                </button>
                 <button
                   type="button"
                   onClick={handlePaste}
@@ -743,21 +896,29 @@ export function HomePage({
               </div>
 
               {!hint && !preview && (
-                <div dir="ltr" class="flex items-center justify-center gap-1.5 flex-wrap px-1">
-                  {me.providers
-                    .filter((p) => p.is_enabled)
-                    .slice(0, 6)
+                <div dir="ltr" class="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar py-0.5 px-1">
+                  {["youtube", "instagram", "tiktok", "twitter", "spotify", "soundcloud"]
+                    .map((pid) => me.providers.find((p) => p.platform_id === pid && p.is_enabled))
+                    .filter((item): item is NonNullable<typeof item> => Boolean(item))
                     .map((item) => (
-                      <span
+                      <button
                         key={item.platform_id}
-                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-muted text-[10.5px] font-semibold"
+                        type="button"
+                        title={cleanProviderName(item.display_name)}
+                        onClick={() => {
+                          hapticImpact("light");
+                          urlInputRef.current?.focus();
+                        }}
+                        class="w-7 h-7 rounded-xl inset-box flex items-center justify-center shrink-0 transition active:scale-90 hover:opacity-90"
                       >
-                        <span
-                          class="w-1.5 h-1.5 rounded-full shrink-0"
-                          style={{ backgroundColor: item.accent_color || "var(--accent)" }}
+                        <PlatformBrandTile
+                          platform={item.platform_id}
+                          accentColor={item.accent_color || "var(--accent)"}
+                          sizeClass="w-5 h-5"
+                          radiusClass="rounded-lg"
+                          iconSize={11}
                         />
-                        <span>{cleanProviderName(item.display_name)}</span>
-                      </span>
+                      </button>
                     ))}
                 </div>
               )}
@@ -883,7 +1044,7 @@ export function HomePage({
                 <button
                   type="button"
                   disabled={searchingMusic}
-                  onClick={runMusicSearch}
+                  onClick={() => runMusicSearch()}
                   title={t("search_btn")}
                   aria-label={t("search_btn")}
                   class="w-8 h-8 rounded-xl bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center shrink-0 transition active:scale-[0.96] disabled:opacity-50"
@@ -891,6 +1052,36 @@ export function HomePage({
                   {searchingMusic ? <Loader2 size={15} class="animate-spin" /> : <Search size={15} />}
                 </button>
               </div>
+
+              {recentSearches.length > 0 && musicHits.length === 0 && (
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  {recentSearches.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => runMusicSearch(term)}
+                      class="shrink-0 px-2.5 py-1 rounded-full inset-box text-[10.5px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    aria-label={lang === "en" ? "Clear history" : "پاک‌سازی"}
+                    onClick={() => {
+                      setRecentSearches([]);
+                      try {
+                        localStorage.removeItem("mp_recent_music_searches");
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    class="shrink-0 w-6 h-6 rounded-full badge-muted flex items-center justify-center"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              )}
 
               {musicHits.length > 0 && (
                 <div dir="ltr" class="space-y-2 pt-1">
@@ -946,9 +1137,9 @@ export function HomePage({
                   </div>
                   <div
                     dir="ltr"
-                    class={`grid gap-2 ${trending.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
+                    class="flex gap-2.5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1"
                   >
-                    {trending.slice(0, 6).map((tr) => {
+                    {trending.slice(0, 8).map((tr) => {
                       const trProv = me.providers.find((p) => p.platform_id === tr.platform);
                       const trColor = trProv?.accent_color || "var(--accent)";
                       return (
@@ -960,7 +1151,7 @@ export function HomePage({
                             setUrl(tr.source_url);
                             analyzeUrl(tr.source_url);
                           }}
-                          class="inset-box rounded-2xl p-2.5 flex items-center gap-2.5 text-left transition active:scale-[0.98] min-w-0"
+                          class="snap-start shrink-0 w-[180px] inset-box rounded-2xl p-2.5 flex items-center gap-2.5 text-left transition active:scale-[0.98] min-w-0"
                         >
                           <PlatformBrandTile
                             platform={tr.platform}
@@ -975,7 +1166,7 @@ export function HomePage({
                             </div>
                             <div class="text-[10px] text-[var(--text-secondary)] uppercase tabular-nums flex items-center gap-1 mt-0.5">
                               <span class="truncate">{trProv ? cleanProviderName(trProv.display_name) : tr.platform}</span>
-                              <span>·</span>
+                              <span>-</span>
                               <span class="text-[var(--accent)] font-bold">{tr.count}×</span>
                             </div>
                           </div>
@@ -1202,8 +1393,48 @@ export function HomePage({
           const exceedsPlanCap = maxFileMb > 0 && selectedSize.mb !== null && selectedSize.mb > maxFileMb;
           const previewProv = me.providers.find((p) => p.platform_id === preview.platform);
           const previewDegraded = Boolean(previewProv && previewProv.health_status && previewProv.health_status !== "healthy");
+          const normUrl = (u: string) => u.trim().replace(/\/+$/, "").split("#")[0];
+          const existingDuplicate = jobs.find(
+            (j) => j.has_file_id && j.source_url && normUrl(j.source_url) === normUrl(url),
+          );
           return (
           <div class="space-y-3.5">
+            {existingDuplicate && (
+              <div class="notice-success-box px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold text-status-success">
+                <span class="truncate">
+                  {lang === "en"
+                    ? "Already in your archive — send free?"
+                    : "این فایل قبلاً در آرشیو شما موجود است!"}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await api.post(`/api/user/jobs/${existingDuplicate.job_uid}/resend`);
+                      hapticNotify("success");
+                      onNotify(t("resend_ok"));
+                      setPreview(null);
+                    } catch (err) {
+                      hapticNotify("error");
+                      onNotify((err as Error).message, true);
+                    }
+                  }}
+                  class="shrink-0 px-2.5 py-1 rounded-full badge-success text-[10px] font-extrabold"
+                >
+                  {lang === "en" ? "Send Free" : "ارسال آنی"}
+                </button>
+              </div>
+            )}
+            {slowNetHint && (
+              <div class="inset-box px-3 py-1.5 rounded-2xl text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                <Zap size={12} class="text-status-warning shrink-0" />
+                <span>
+                  {lang === "en"
+                    ? "Slow connection detected — lighter quality pre-selected."
+                    : "اتصال ضعیف تشخیص داده شد - کیفیت سبک‌تر پیش‌انتخاب شد."}
+                </span>
+              </div>
+            )}
             {previewDegraded && (
               <div class="notice-warning-box px-3 py-2 flex items-center gap-2 text-[11px] font-bold text-status-warning">
                 <AlertTriangle size={13} class="shrink-0" />
@@ -1222,7 +1453,17 @@ export function HomePage({
                   aria-hidden="true"
                 />
               )}
-              <div class="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (preview.thumbnail_url) {
+                    hapticImpact("light");
+                    setPreviewExpanded((v) => !v);
+                  }
+                }}
+                aria-label={lang === "en" ? "Toggle preview" : "پیش‌نمایش کاور"}
+                class="relative shrink-0 rounded-2xl focus:outline-none"
+              >
                 <PlatformThumb
                   platform={preview.platform}
                   thumbnailUrl={preview.thumbnail_url}
@@ -1231,7 +1472,15 @@ export function HomePage({
                   sizeClass="w-12 h-12"
                   iconSize={24}
                 />
-              </div>
+                {preview.thumbnail_url && (
+                  <span
+                    class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center shadow-sm"
+                    aria-hidden="true"
+                  >
+                    <Eye size={9} />
+                  </span>
+                )}
+              </button>
               <div class="relative min-w-0 flex-1 text-left">
                 <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
                   <span
@@ -1262,6 +1511,38 @@ export function HomePage({
                   {cleanMediaTitle(preview.title)}
                 </h3>
               </div>
+            </div>
+
+            {previewExpanded && preview.thumbnail_url && (
+              <div class="inset-box rounded-2xl overflow-hidden anim-pop">
+                <img
+                  src={preview.thumbnail_url}
+                  alt={cleanMediaTitle(preview.title)}
+                  class="w-full max-h-56 object-contain bg-[var(--bg-surface)]"
+                />
+              </div>
+            )}
+
+            <div class="space-y-1.5">
+              <button
+                type="button"
+                disabled={summaryLoading}
+                onClick={requestAiSummary}
+                class="w-full py-2 px-3 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {summaryLoading ? <Loader2 size={13} class="animate-spin text-[var(--accent)]" /> : <Sparkles size={13} class="text-[var(--accent)]" />}
+                <span>{lang === "en" ? "AI 5-Line Summary" : "خلاصه هوشمند ۵ خطی"}</span>
+              </button>
+              {summaryError && (
+                <div class="notice-warning-box px-3 py-2 text-[11px] text-status-warning leading-relaxed">
+                  {summaryError}
+                </div>
+              )}
+              {summaryText && (
+                <div class="inset-box rounded-2xl p-3 text-[11.5px] leading-relaxed whitespace-pre-line text-[var(--text-primary)]">
+                  {summaryText}
+                </div>
+              )}
             </div>
 
           {/* Playlist Track Selector */}
@@ -1478,15 +1759,28 @@ export function HomePage({
               <span>{t("download_batch_btn", { count: selectedEntries.size })}</span>
             </button>
           ) : (
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={startDownload}
-              class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
-            >
-              {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
-              <span>{t("download_start_btn")}</span>
-            </button>
+            <div class="space-y-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => startDownload(false)}
+                class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+              >
+                {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
+                <span>{t("download_start_btn")}</span>
+              </button>
+              {!me.entitlements.happy_hour_active && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => startDownload(true)}
+                  class="w-full py-2.5 rounded-2xl inset-box text-xs font-bold flex items-center justify-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-[0.98] disabled:opacity-50"
+                >
+                  <Clock size={14} class="text-[var(--accent)]" />
+                  <span>{lang === "en" ? "Defer to Free Happy Hour" : "موکول به ساعت رایگان (Happy Hour)"}</span>
+                </button>
+              )}
+            </div>
           )}
           </div>
           );
@@ -1691,14 +1985,75 @@ export function HomePage({
                     </button>
                     <button
                       type="button"
+                      onClick={async () => {
+                        const retryUrl = trackingJob.source_url;
+                        const titleSnap = trackingJob.title;
+                        const thumbSnap = trackingJob.thumbnail_url;
+                        setTrackingJob(null);
+                        try {
+                          await api.post("/api/user/download", {
+                            url: retryUrl,
+                            quality: "audio",
+                            target_format: "mp3",
+                            title: titleSnap,
+                            thumbnail_url: thumbSnap,
+                          });
+                          hapticNotify("success");
+                          onNotify(lang === "en" ? "Retrying as MP3 audio..." : "تلاش مجدد به‌صورت فقط صدا (MP3)...");
+                          onRefreshJobs();
+                        } catch (err) {
+                          hapticNotify("error");
+                          onNotify((err as Error).message, true);
+                        }
+                      }}
+                      class="badge-music py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5"
+                    >
+                      <Music2 size={13} />
+                      <span>{lang === "en" ? "Try MP3 only" : "تلاش با MP3"}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setTrackingJob(null)}
-                      class="btn-secondary rounded-2xl text-xs"
+                      class="col-span-2 btn-secondary rounded-2xl text-xs"
                     >
                       {t("analyze_err_close_btn")}
                     </button>
                   </>
                 ) : (
                   <>
+                    <div class="col-span-2 flex items-center justify-between gap-2 inset-box rounded-2xl px-3 py-2 text-[11px]">
+                      <span class="text-[var(--text-secondary)] font-semibold">
+                        {lang === "en" ? "How was this download?" : "کیفیت و سرعت دانلود چطور بود؟"}
+                      </span>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        {(["up", "down"] as const).map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            disabled={feedbackSent !== null}
+                            onClick={async () => {
+                              setFeedbackSent(r);
+                              hapticImpact("light");
+                              try {
+                                await api.post(`/api/user/jobs/${trackingJob.job_uid}/feedback`, { rating: r });
+                                hapticNotify("success");
+                              } catch {
+                                setFeedbackSent(null);
+                              }
+                            }}
+                            class={`px-2.5 py-1 rounded-full text-xs font-bold transition disabled:opacity-70 ${
+                              feedbackSent === r
+                                ? r === "up"
+                                  ? "badge-success"
+                                  : "badge-danger"
+                                : "badge-muted"
+                            }`}
+                          >
+                            {r === "up" ? "👍" : "👎"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     {trackingJob.source_url && trackedJob?.media_type !== "audio" && (
                       <button
                         type="button"
@@ -1769,6 +2124,11 @@ export function HomePage({
         activeColor={activeColor}
         onCancelJob={cancelQueuedJob}
         onOpenArchive={onOpenArchive}
+        onRedownloadUrl={(srcUrl) => {
+          setMode("link");
+          setUrl(srcUrl);
+          analyzeUrl(srcUrl);
+        }}
         onNotify={onNotify}
       />
     </div>

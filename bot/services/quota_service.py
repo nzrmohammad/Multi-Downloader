@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -82,6 +82,35 @@ def is_happy_hour_active(cfg: dict[str, Any], *, now: datetime | None = None, tz
     if start_h < end_h:
         return start_h <= h < end_h
     return h >= start_h or h < end_h
+
+
+def is_in_quiet_hours(
+    presets: dict[str, Any] | None, *, now: datetime | None = None, tz_name: str | None = None
+) -> bool:
+    """Return True when the local hour falls inside a user's configured Quiet Hours window."""
+    if not isinstance(presets, dict):
+        return False
+    qh = presets.get("quiet_hours")
+    if not isinstance(qh, dict) or not qh.get("enabled"):
+        return False
+    return is_happy_hour_active(
+        {"enabled": True, "start_hour": qh.get("start_hour", 0), "end_hour": qh.get("end_hour", 8)},
+        now=now,
+        tz_name=tz_name,
+    )
+
+
+def next_happy_hour_start_utc(
+    cfg: dict[str, Any], *, now: datetime | None = None, tz_name: str | None = None
+) -> datetime:
+    """Return the next UTC timestamp when the configured Happy Hour window begins."""
+    tz = ZoneInfo(tz_name or get_settings().TIMEZONE or "Asia/Tehran")
+    ref = now.astimezone(tz) if now is not None else datetime.now(tz)
+    start_h = int(cfg.get("start_hour", 2)) % 24
+    candidate = ref.replace(hour=start_h, minute=0, second=0, microsecond=0)
+    if candidate <= ref:
+        candidate += timedelta(days=1)
+    return candidate.astimezone(UTC)
 
 
 @dataclass(slots=True)

@@ -253,6 +253,7 @@ _AUDIO_FX_FILTERS = {
     "nightcore": "asetrate=44100*1.22,aresample=44100",
     "slowed_reverb": "asetrate=44100*0.86,aresample=44100,aecho=0.8:0.88:55:0.35",
     "bass_boost": "bass=g=8:f=110:w=0.6",
+    "silence_trim": "silenceremove=stop_periods=-1:stop_duration=0.7:stop_threshold=-40dB",
 }
 
 
@@ -633,5 +634,48 @@ async def convert_media(
             audio_bitrate_compressed="128k",
         )
         return final_mp4, "video"
+
+    if fmt == "ringtone":
+        # 30-second MP3 ringtone with subtle fade-out
+        out = work_dir / f"{stem}_ringtone.mp3"
+        rt_filter = f"{af_filter},afade=t=out:st=28:d=2" if af_filter else "afade=t=out:st=28:d=2"
+        await _run_ffmpeg([
+            "-i", str(working),
+            "-vn",
+            "-t", "30",
+            "-af", rt_filter,
+            "-c:a", "libmp3lame",
+            "-b:a", "192k",
+            str(out),
+        ])
+        if privacy_clean:
+            out = await strip_media_metadata(out, work_dir)
+        else:
+            await asyncio.to_thread(embed_audio_metadata, out, title=f"{title} (Ringtone)", artist=artist, cover_path=cover_path)
+        return out, "audio"
+
+    if fmt == "vertical_9_16":
+        # Auto-frame horizontal video into 9:16 Reels/Shorts with blurred backdrop
+        out = work_dir / f"{stem}_reels_9x16.mp4"
+        fg_extra = f",{video_vf}" if video_vf else ""
+        fc = (
+            "[0:v]split=2[bg][fg];"
+            "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[bgb];"
+            f"[fg]scale=1080:-2{fg_extra}[fgs];"
+            "[bgb][fgs]overlay=(W-w)/2:(H-h)/2,setsar=1"
+        )
+        cmd = [
+            "-i", str(working),
+            "-filter_complex", fc,
+            "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+            *af_args,
+            "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart",
+            str(out),
+        ]
+        await _run_ffmpeg(cmd)
+        if privacy_clean:
+            out = await strip_media_metadata(out, work_dir)
+        return out, "video"
 
     return working, "document"

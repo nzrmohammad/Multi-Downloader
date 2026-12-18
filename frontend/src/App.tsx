@@ -145,6 +145,9 @@ export function App() {
   }
 
   const toastTimerRef = useRef<number | null>(null);
+  const pullStartYRef = useRef<number | null>(null);
+  const [pullDist, setPullDist] = useState(0);
+  const [refreshingPull, setRefreshingPull] = useState(false);
   const lang: Lang = me ? (me.user.language === "en" ? "en" : "fa") : loginLang;
   const t = createT(lang);
 
@@ -635,7 +638,50 @@ export function App() {
           </div>
         )}
 
-      <main key={tab} class="anim-fade-up">
+      <main
+        key={tab}
+        class="anim-fade-up"
+        onTouchStart={(e) => {
+          if (window.scrollY <= 2 && (tab === "home" || tab === "library") && !refreshingPull) {
+            pullStartYRef.current = e.touches[0].clientY;
+          }
+        }}
+        onTouchMove={(e) => {
+          if (pullStartYRef.current === null) return;
+          const dy = e.touches[0].clientY - pullStartYRef.current;
+          if (dy > 0 && window.scrollY <= 2) {
+            setPullDist(Math.min(72, Math.round(dy * 0.45)));
+          } else {
+            setPullDist(0);
+          }
+        }}
+        onTouchEnd={async () => {
+          const dist = pullDist;
+          pullStartYRef.current = null;
+          setPullDist(0);
+          if (dist >= 46 && !refreshingPull) {
+            setRefreshingPull(true);
+            hapticImpact("light");
+            await Promise.allSettled([loadMe(), loadJobs()]);
+            setRefreshingPull(false);
+          }
+        }}
+      >
+        {(pullDist > 12 || refreshingPull) && (
+          <div class="flex justify-center pb-2">
+            <span class="ios-glass-pill px-3 py-1 text-[10.5px] font-bold text-[var(--accent)] inline-flex items-center gap-1.5">
+              <RefreshCw size={12} class={refreshingPull ? "animate-spin" : ""} />
+              <span>
+                {refreshingPull
+                  ? (lang === "en" ? "Refreshing..." : "در حال بروزرسانی...")
+                  : pullDist >= 46
+                    ? (lang === "en" ? "Release to refresh" : "رها کنید")
+                    : (lang === "en" ? "Pull to refresh" : "بکشید برای بروزرسانی")}
+              </span>
+            </span>
+          </div>
+        )}
+        <div key={tab} class="tab-panel-enter space-y-3.5">
         {tab === "home" && (
           <HomePage
             me={me}
@@ -776,6 +822,7 @@ export function App() {
             />
           </Suspense>
         )}
+        </div>
       </main>
 
       <div class="app-bottom-fade" aria-hidden="true" />

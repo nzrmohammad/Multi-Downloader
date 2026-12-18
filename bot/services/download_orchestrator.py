@@ -47,6 +47,41 @@ from bot.services.quota_service import refund_job_extra_quota_if_needed, resolve
 from bot.services.sticker_pack_service import add_sticker_to_user_pack
 
 logger = logging.getLogger(__name__)
+
+
+def _build_auto_tags(
+    platform: str,
+    media_type: str | None,
+    target_format: str | None,
+    duration_sec: int | None,
+    *,
+    from_cache: bool = False,
+) -> list[str]:
+    """Generate clean automatic tags for Archive search and filtering."""
+    tags: list[str] = []
+    if platform:
+        tags.append(f"#{platform.lower()}")
+    mt = (media_type or "").lower()
+    fmt = (target_format or "").lower()
+    if mt in ("audio", "voice") or fmt in ("mp3", "m4a", "flac", "voice", "ringtone"):
+        tags.append("#music")
+    if platform == "podcasts":
+        tags.append("#podcast")
+    if fmt == "gif" or mt == "animation":
+        tags.append("#gif")
+    if fmt in ("webm_sticker", "sticker", "sticker_pack") or mt == "sticker":
+        tags.append("#sticker")
+    if fmt == "vertical_9_16":
+        tags.append("#reels")
+    if mt == "document":
+        tags.append("#doc")
+    if duration_sec and duration_sec <= 60:
+        tags.append("#short")
+    elif duration_sec and duration_sec >= 600:
+        tags.append("#long")
+    if from_cache:
+        tags.append("#cached")
+    return tags
 _BACKGROUND_TASKS: set[asyncio.Task[None]] = set()
 
 
@@ -563,6 +598,8 @@ async def execute_download_job(
                     job.target_format,
                 )
                 if cached is not None:
+                    cache_tags = _build_auto_tags(job.platform, cached.media_type, job.target_format, None, from_cache=True)
+                    job.options_json = {**opts, "from_cache": True, "tags": cache_tags}
                     await _deliver_reused_media(
                         bot=bot,
                         session=session,
@@ -878,6 +915,19 @@ async def execute_download_job(
                     title=result.title,
                 )
 
+            opts["from_cache"] = False
+            if result.duration_sec:
+                opts["duration_sec"] = int(result.duration_sec)
+            if result.original_size_bytes and result.original_size_bytes > size_bytes:
+                opts["original_size_bytes"] = int(result.original_size_bytes)
+            opts["tags"] = _build_auto_tags(
+                job.platform,
+                result.media_type,
+                job.target_format,
+                result.duration_sec,
+                from_cache=False,
+            )
+            job.options_json = opts
             await dl_repo.mark_status(
                 job,
                 "done",

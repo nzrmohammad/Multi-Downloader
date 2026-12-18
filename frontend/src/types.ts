@@ -23,6 +23,8 @@ export interface UserInfo {
     outro_clip_path?: string;
     export_webhook_url?: string;
     cloud_sync_url?: string;
+    auto_renew_wallet?: boolean;
+    quiet_hours?: { enabled: boolean; start_hour: number; end_hour: number };
   };
   ui_preferences: {
     theme?: "dark" | "light";
@@ -572,6 +574,9 @@ export interface DownloadJobItem {
   admin_error?: string | null;
   queue_position?: number | null;
   is_priority?: boolean;
+  from_cache?: boolean;
+  duration_sec?: number | null;
+  original_size_bytes?: number | null;
   tags?: string[];
   created_at: string;
 }
@@ -826,6 +831,11 @@ export interface UserReportsHubPayload {
       extra_quota_balance: number;
       expires_at: string | null;
     };
+    cache_savings?: {
+      cached_count: number;
+      saved_bytes: number;
+      hit_rate_pct: number;
+    };
     leaderboard: {
       daily: ReportsHubLeaderboardBucket;
       yesterday: ReportsHubLeaderboardBucket;
@@ -858,6 +868,8 @@ export interface AdminDetailedReport extends AdminAnalytics {
     crypto_toman: number;
   };
   top_users: { telegram_id: number; downloads: number; bytes: number }[];
+  size_accuracy?: { platform: string; samples: number; avg_error_pct: number }[];
+  provider_timeline_24h?: { platform: string; slots: ("ok" | "warn" | "down" | "idle")[] }[];
 }
 
 export interface AdminOverview {

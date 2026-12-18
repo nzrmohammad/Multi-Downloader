@@ -106,6 +106,32 @@ async def report_user_outage(
     )
 
 
+async def check_pool_expiry_alerts(session: AsyncSession, bot: Bot | None = None) -> dict[str, list[str]]:
+    """Detect failing/expiring Instagram cookies and unhealthy proxies and proactively alert admins."""
+    from bot.services.proxy_service import list_proxies
+
+    repo = SessionPoolRepository(session)
+    ig_warnings: list[str] = []
+    for ig in await repo.list_ig_sessions():
+        if ig.status != "active" or int(ig.failure_count or 0) >= 2:
+            ig_warnings.append(f"{ig.label} ({ig.status}, fail={ig.failure_count})")
+
+    proxy_warnings: list[str] = []
+    for px in await list_proxies(session):
+        if px.get("is_active") and not px.get("healthy", True):
+            proxy_warnings.append(str(px.get("label") or px.get("id") or "proxy"))
+
+    if (ig_warnings or proxy_warnings) and bot is not None:
+        lines = ["⚠️ <b>هشدار پیشگیرانه کوکی / پروکسی</b>"]
+        if ig_warnings:
+            lines.append("🍪 سشن‌های اینستاگرام: " + ", ".join(escape(w) for w in ig_warnings[:10]))
+        if proxy_warnings:
+            lines.append("🌐 پروکسی‌های ناپایدار: " + ", ".join(escape(w) for w in proxy_warnings[:10]))
+        await notify_admin_topic(bot, "ADMIN_TOPIC_ALERTS", "\n".join(lines), session=session)
+
+    return {"ig_warnings": ig_warnings, "proxy_warnings": proxy_warnings}
+
+
 async def reset_provider_health(session: AsyncSession, platform_id: str) -> bool:
     cfg = await SessionPoolRepository(session).get_provider(platform_id)
     if cfg is None:

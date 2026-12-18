@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { Copy, CreditCard, Crown, Eye, EyeOff, RotateCw, Wallet as WalletIcon, Zap } from "lucide-preact";
+import { Check, Copy, CreditCard, Crown, Eye, EyeOff, RotateCw, Wallet as WalletIcon, Zap } from "lucide-preact";
 import { fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
@@ -23,6 +23,7 @@ export function WalletCard3d({
   onTogglePrivacy,
   onNotify,
 }: Props) {
+  const [copiedId, setCopiedId] = useState(false);
   const t = createT(lang);
   const [flipped, setFlipped] = useState(false);
 
@@ -143,12 +144,16 @@ export function WalletCard3d({
                 e.stopPropagation();
                 await navigator.clipboard.writeText(String(me.user.telegram_id)).catch(() => {});
                 hapticImpact("light");
+                setCopiedId(true);
+                window.setTimeout(() => setCopiedId(false), 1800);
                 onNotify(t("copied_toast"));
               }}
               dir="ltr"
-              class="px-2.5 py-0.5 rounded-full bg-[var(--overlay-chip)] font-mono font-bold inline-flex items-center gap-1"
+              class={`px-2.5 py-0.5 rounded-full font-mono font-bold inline-flex items-center gap-1 transition ${
+                copiedId ? "badge-success" : "bg-[var(--overlay-chip)]"
+              }`}
             >
-              <Copy size={10} />
+              {copiedId ? <Check size={10} /> : <Copy size={10} />}
               <span>#{me.user.telegram_id}</span>
             </button>
           </div>

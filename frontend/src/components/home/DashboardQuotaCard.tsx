@@ -4,6 +4,7 @@ import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
 import type { QuotaModeId, QuotaStyleId } from "../../lib/themePresets";
 import type { MePayload } from "../../types";
+import { AnimatedNumber } from "../AnimatedNumber";
 import { IosTile } from "../IosTile";
 
 interface Props {
@@ -72,7 +73,17 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
 
   if (quotaStyle === "compact") {
     return (
-      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
+      <div class="relative overflow-hidden glass-card rounded-3xl p-3.5 space-y-2.5">
+        <div
+          class="quota-top-strip"
+          style={{
+            background: criticalQuota
+              ? "linear-gradient(90deg, var(--status-danger), var(--status-warning))"
+              : usedPct >= 85
+                ? "linear-gradient(90deg, var(--status-warning), var(--accent))"
+                : "linear-gradient(90deg, var(--accent-solid), var(--accent))",
+          }}
+        />
         <div class="flex items-center justify-between gap-2 text-xs font-bold">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="cyan" icon={Zap} size={14} />
@@ -88,7 +99,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
                 {quotaMode === "used" ? t("quota_used_today") : t("quota_ring_remaining")}:
               </span>
               <span dir="ltr" class="text-[var(--text-primary)] tabular-nums">
-                {remaining === null ? t("unlimited") : `${displayPct}%`}
+                {remaining === null ? t("unlimited") : <AnimatedNumber value={displayPct} format={(n) => `${n}%`} />}
               </span>
               {(me.entitlements.extra_quota_balance || 0) > 0 && (
                 <span
@@ -141,7 +152,17 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
   const ringOffset = ringCircumference * (1 - displayPct / 100);
 
   return (
-    <div class="glass-card rounded-3xl p-4 space-y-3.5">
+    <div class="relative overflow-hidden glass-card rounded-3xl p-4 space-y-3.5">
+      <div
+        class="quota-top-strip"
+        style={{
+          background: criticalQuota
+            ? "linear-gradient(90deg, var(--status-danger), var(--status-warning))"
+            : usedPct >= 85
+              ? "linear-gradient(90deg, var(--status-warning), var(--accent))"
+              : "linear-gradient(90deg, var(--accent-solid), var(--accent))",
+        }}
+      />
       <div class="flex items-center justify-between gap-2 text-xs font-bold">
         <div class="flex items-center gap-2 min-w-0">
           <IosTile color="cyan" icon={Zap} size={14} />

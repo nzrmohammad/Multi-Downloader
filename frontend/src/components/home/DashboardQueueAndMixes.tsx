@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
-import { History, Send, X } from "lucide-preact";
+import { ArrowUp, History, RefreshCw, Send, X } from "lucide-preact";
 import { api } from "../../lib/api";
-import { cleanMediaTitle, cleanProviderName, fmtBytes } from "../../lib/format";
+import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtJalaliDate } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { CommunityMixItem, DownloadJobItem, ProviderItem } from "../../types";
@@ -27,6 +27,7 @@ interface Props {
   activeColor: string;
   onCancelJob: (jobUid: string) => void;
   onOpenArchive?: () => void;
+  onRedownloadUrl?: (url: string) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -42,6 +43,7 @@ export function DashboardQueueAndMixes({
   activeColor,
   onCancelJob,
   onOpenArchive,
+  onRedownloadUrl,
   onNotify,
 }: Props) {
   const t = createT(lang);
@@ -60,6 +62,18 @@ export function DashboardQueueAndMixes({
     pdf: "PDF",
     zip: "ZIP",
   };
+
+  async function boostJobPriority(jobUid: string) {
+    hapticImpact("light");
+    try {
+      await api.post(`/api/user/jobs/${jobUid}/prioritize`);
+      hapticNotify("success");
+      onNotify(lang === "en" ? "Moved to higher queue priority" : "اولویت این دانلود در صف افزایش یافت");
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    }
+  }
 
   async function quickResend(jobUid: string) {
     setSendingUid(jobUid);
@@ -148,6 +162,17 @@ export function DashboardQueueAndMixes({
                       </span>
                     )}
                     <span class="text-[var(--accent)] font-bold tabular-nums">{job.progress}%</span>
+                    {activeJobs.length > 1 && (job.status === "queued" || job.status === "pending") && (
+                      <button
+                        type="button"
+                        onClick={() => boostJobPriority(job.job_uid)}
+                        title={lang === "en" ? "Prioritize" : "اولویت بالا"}
+                        aria-label={lang === "en" ? "Prioritize" : "اولویت بالا"}
+                        class="p-1 rounded-lg badge-accent"
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={cancellingUid === job.job_uid}
@@ -237,7 +262,7 @@ export function DashboardQueueAndMixes({
                     <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-bold truncate text-left">
                       {cleanTitle}
                     </div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap mt-0.5 tabular-nums">
                       <span title={platformLabel} aria-label={platformLabel} class="inline-flex shrink-0">
                         <PlatformBrandTile
                           platform={job.platform}
@@ -248,13 +273,27 @@ export function DashboardQueueAndMixes({
                         />
                       </span>
                       {job.file_size_bytes > 0 && (
-                        <span dir="ltr" class="tabular-nums font-medium">{fmtBytes(job.file_size_bytes)}</span>
+                        <>
+                          <span>-</span>
+                          <span dir="ltr" class="tabular-nums font-medium">{fmtBytes(job.file_size_bytes)}</span>
+                        </>
+                      )}
+                      {job.created_at && (
+                        <>
+                          <span>-</span>
+                          <span dir="ltr" class="tabular-nums">{fmtJalaliDate(job.created_at, lang)}</span>
+                        </>
                       )}
                       {fmtChip && (
                         <>
                           <span>-</span>
                           <span class="font-bold text-[var(--accent)]">{fmtChip}</span>
                         </>
+                      )}
+                      {!job.has_file_id && job.platform === "adult" && (
+                        <span class="px-1.5 py-0.5 rounded-full badge-warning text-[10px] font-bold">
+                          {lang === "en" ? "Auto-removed" : "حذف خودکار"}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -271,6 +310,20 @@ export function DashboardQueueAndMixes({
                       class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 transition active:scale-[0.95]"
                     >
                       <Send size={13} />
+                    </button>
+                  ) : job.source_url && onRedownloadUrl ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        hapticImpact("light");
+                        onRedownloadUrl(job.source_url);
+                      }}
+                      title={lang === "en" ? "Re-download" : "دانلود مجدد"}
+                      aria-label={lang === "en" ? "Re-download" : "دانلود مجدد"}
+                      class="w-8 h-8 rounded-full badge-warning flex items-center justify-center shrink-0 transition active:scale-[0.95]"
+                    >
+                      <RefreshCw size={13} />
                     </button>
                   ) : (
                     <span class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 opacity-45">

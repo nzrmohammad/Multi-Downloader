@@ -2,6 +2,8 @@ import type { ComponentChildren } from "preact";
 import type { LucideIcon } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../IosTile";
 
+export { PlatformLogoBarChart, type LogoBarItem } from "../library/LibraryReportsSection";
+
 export const DASHBOARD_PALETTE = [
   "var(--accent)",
   "var(--tile-violet)",

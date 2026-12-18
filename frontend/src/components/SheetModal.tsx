@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { X, type LucideIcon } from "lucide-preact";
 import { acquireBodyScrollLock, bindTelegramBackButton } from "../lib/telegram";
@@ -57,7 +58,7 @@ export function SheetModal({
 
   if (!open) return null;
 
-  return (
+  const modal = (
     <div
       role="dialog"
       aria-modal="true"
@@ -130,4 +131,6 @@ export function SheetModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }

@@ -437,9 +437,13 @@ async def compute_detailed_admin_report(session: AsyncSession, *, days: int = 14
         for uid, u in sorted(user_map.items(), key=lambda kv: kv[1]["downloads"], reverse=True)[:10]
     ]
 
+    size_accuracy = await compute_size_accuracy_by_platform(session)
+    provider_timeline_24h = await compute_provider_timeline_24h(session)
     return {
         **base,
         "platform_breakdown": platform_breakdown,
+        "size_accuracy": size_accuracy,
+        "provider_timeline_24h": provider_timeline_24h,
         "cache_savings": {
             "cached_entries": len(cache_rows),
             "total_cache_hits": total_cache_hits,
@@ -1003,7 +1007,7 @@ async def compute_user_reports_hub(
     user_row = (await session.execute(select(User).where(User.telegram_id == telegram_id))).scalar_one_or_none()
     ent = await resolve_entitlements(session, telegram_id)
 
-    # Personal jobs
+    # Personal jobs (include options_json for user cache-savings stats)
     my_jobs_raw = (
         await session.execute(
             select(
@@ -1011,14 +1015,20 @@ async def compute_user_reports_hub(
                 DownloadJob.status,
                 DownloadJob.file_size_bytes,
                 DownloadJob.created_at,
+                DownloadJob.options_json,
             ).where(DownloadJob.user_telegram_id == telegram_id)
         )
     ).all()
 
-    my_rows: list[tuple[str, str, int, datetime]] = [
-        (p or "other", st or "done", int(sz or 0), _to_local(ca, tz))
-        for p, st, sz, ca in my_jobs_raw
-    ]
+    cached_count = 0
+    cached_saved_bytes = 0
+    my_rows: list[tuple[str, str, int, datetime]] = []
+    for p, st, sz, ca, opts in my_jobs_raw:
+        sz_int = int(sz or 0)
+        if st == "done" and isinstance(opts, dict) and opts.get("from_cache"):
+            cached_count += 1
+            cached_saved_bytes += sz_int
+        my_rows.append((p or "other", st or "done", sz_int, _to_local(ca, tz)))
 
     today_rows = [r for r in my_rows if r[3].date() == today_date]
     yesterday_rows = [r for r in my_rows if r[3].date() == yesterday_date]
@@ -1207,6 +1217,11 @@ async def compute_user_reports_hub(
                 "extra_quota_balance": ent.extra_quota_balance,
                 "expires_at": ent.expires_at.isoformat() if ent.expires_at else None,
             },
+            "cache_savings": {
+                "cached_count": cached_count,
+                "saved_bytes": cached_saved_bytes,
+                "hit_rate_pct": round((cached_count / all_summ["completed"]) * 100, 1) if all_summ["completed"] else 0.0,
+            },
             "leaderboard": {
                 "daily": _build_leaderboard_bucket(lb_daily, masked_names, telegram_id),
                 "yesterday": _build_leaderboard_bucket(lb_yest, masked_names, telegram_id),
@@ -1216,3 +1231,103 @@ async def compute_user_reports_hub(
             },
         },
     }
+
+
+async def compute_size_accuracy_by_platform(session: AsyncSession, *, limit: int = 500) -> list[dict]:
+    """Compare options_json.predicted_size_mb vs actual file_size_bytes per platform for calibration."""
+    rows = (
+        await session.execute(
+            select(DownloadJob.platform, DownloadJob.file_size_bytes, DownloadJob.options_json)
+            .where(DownloadJob.status == "done", DownloadJob.file_size_bytes > 0)
+            .order_by(DownloadJob.created_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    buckets: dict[str, list[float]] = {}
+    for plat, actual_bytes, opts in rows:
+        if not isinstance(opts, dict):
+            continue
+        pred = opts.get("predicted_size_mb")
+        if pred is None:
+            continue
+        try:
+            pred_mb = float(pred)
+        except (TypeError, ValueError):
+            continue
+        if pred_mb <= 0:
+            continue
+        actual_mb = float(actual_bytes) / (1024 * 1024)
+        if actual_mb <= 0:
+            continue
+        err_pct = abs(pred_mb - actual_mb) / actual_mb * 100.0
+        buckets.setdefault(plat or "other", []).append(min(500.0, err_pct))
+    return [
+        {
+            "platform": p,
+            "samples": len(errs),
+            "avg_error_pct": round(sum(errs) / len(errs), 1),
+        }
+        for p, errs in sorted(buckets.items(), key=lambda kv: len(kv[1]), reverse=True)
+    ]
+
+
+async def compute_provider_timeline_24h(session: AsyncSession) -> list[dict]:
+    """Return 24 hourly status buckets ('ok'|'warn'|'down'|'idle') per active platform from real job outcomes."""
+    now_utc = utcnow()
+    since = now_utc - timedelta(hours=24)
+    rows = (
+        await session.execute(
+            select(DownloadJob.platform, DownloadJob.status, DownloadJob.created_at)
+            .where(DownloadJob.created_at >= since, DownloadJob.status.in_(("done", "failed")))
+        )
+    ).all()
+    stats: dict[str, dict[int, list[int]]] = {}
+    for plat, st, created_at in rows:
+        if created_at is None:
+            continue
+        dt = created_at if created_at.tzinfo else created_at.replace(tzinfo=timezone.utc)
+        age_h = int((now_utc - dt).total_seconds() // 3600)
+        slot = 23 - max(0, min(23, age_h))
+        bucket = stats.setdefault(plat or "other", {}).setdefault(slot, [0, 0])
+        if st == "done":
+            bucket[0] += 1
+        else:
+            bucket[1] += 1
+    out: list[dict] = []
+    for plat, slot_map in sorted(stats.items(), key=lambda kv: sum(d + f for d, f in kv[1].values()), reverse=True)[:8]:
+        slots: list[str] = []
+        for idx in range(24):
+            done_c, fail_c = slot_map.get(idx, (0, 0))
+            tot = done_c + fail_c
+            if tot == 0:
+                slots.append("idle")
+            elif fail_c == 0 or (fail_c / tot) < 0.2:
+                slots.append("ok")
+            elif (fail_c / tot) < 0.6:
+                slots.append("warn")
+            else:
+                slots.append("down")
+        out.append({"platform": plat, "slots": slots})
+    return out
+
+
+async def build_weekly_user_digest_html(session: AsyncSession, telegram_id: int) -> str:
+    """Render a compact Telegram HTML Weekly Wrapped Digest summarizing a user's last 7 days."""
+    hub = await compute_user_reports_hub(session, telegram_id, month_offset=0)
+    wk = hub["weekly"]
+    lb = hub["analytics"]["leaderboard"]["7d"]
+    top_plat = wk["platforms"][0]["platform"].upper() if wk["platforms"] else "—"
+    rank_line = (
+        f"🏆 رتبه هفتگی شما: <b>#{lb['rank']}</b> از {lb['total_participants']}\n"
+        if lb["rank"] is not None
+        else ""
+    )
+    return (
+        "📊 <b>خلاصه هفتگی MediaPulse شما</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"⬇️ دانلودهای موفق: <b>{wk['completed']}</b>\n"
+        f"📦 حجم کل: <b>{fmt_bytes(wk['bytes'])}</b>\n"
+        f"🔥 سرویس محبوب: <b>{top_plat}</b>\n"
+        f"{rank_line}"
+        f"⚡ تحویل آنی از کش: <b>{hub['analytics']['cache_savings']['cached_count']}</b> مورد"
+    )

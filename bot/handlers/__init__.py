@@ -6,6 +6,7 @@ from bot.handlers import (
     ai_tools,
     channel_bridge,
     downloader,
+    inline,
     payment_stars,
     plans,
     referral,
@@ -23,5 +24,6 @@ def register_routers(dp: Dispatcher) -> None:
     dp.include_router(ai_tools.router)
     dp.include_router(channel_bridge.router)
     dp.include_router(admin.router)
+    dp.include_router(inline.router)
     # Keep URL regex catch-all router last
     dp.include_router(downloader.router)

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
-  Activity,
   Award,
   BookOpen,
   CheckCircle2,
@@ -24,7 +23,6 @@ import {
 import { AccordionGroup } from "../AccordionGroup";
 import { BadgeCard } from "../BadgeCard";
 import { IosTile } from "../IosTile";
-import { ProviderHealthModal } from "../ProviderHealthModal";
 import { SheetModal } from "../SheetModal";
 import { StoryCardModal } from "../StoryCardModal";
 import { api } from "../../lib/api";
@@ -32,7 +30,7 @@ import { daysSinceIso, fmtJalaliShortDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
 import type { MePayload, ReferralLeaderboardItem, ReferralSummary, UserReportPayload } from "../../types";
-import { InfoValueRow } from "./SettingControls";
+import { InfoValueRow, IosToggleRow } from "./SettingControls";
 
 interface Props {
   me: MePayload;
@@ -56,12 +54,11 @@ export function AccountSection({
   referral,
   leaderboard,
   onReloadMe,
-  onOpenShop,
+  onOpenShop: _onOpenShop,
   onNotify,
 }: Props) {
   const t = createT(lang);
   const [storyOpen, setStoryOpen] = useState(false);
-  const [healthOpen, setHealthOpen] = useState(false);
   const [guidesOpen, setGuidesOpen] = useState(false);
   const [proxiesOpen, setProxiesOpen] = useState(false);
   const [copiedProxyId, setCopiedProxyId] = useState<string | null>(null);
@@ -515,9 +512,9 @@ export function AccountSection({
             </span>
           </div>
 
-          {/* Copyable Referral URL */}
-          <div class="inset-box px-3 py-2 flex items-center justify-between gap-2 rounded-2xl">
-            <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)]">
+          {/* Copyable Referral URL (URL left-to-right, Copy icon on right) */}
+          <div dir="ltr" class="inset-box px-3 py-2 flex items-center justify-between gap-2 rounded-2xl">
+            <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)] text-left flex-1 min-w-0">
               {referral.invite_link}
             </code>
             <button
@@ -594,8 +591,8 @@ export function AccountSection({
                 <div class="w-48 h-48 rounded-2xl skeleton-pulse" />
               )}
             </div>
-            <div class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2">
-              <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)]">
+            <div dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2">
+              <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)] text-left flex-1 min-w-0">
                 {referral.invite_link}
               </code>
               <button
@@ -661,28 +658,7 @@ export function AccountSection({
         </AccordionGroup>
       )}
 
-      {/* 5. Downloader & Proxy Live Health Status */}
-      <button
-        type="button"
-        onClick={() => {
-          hapticImpact("light");
-          setHealthOpen(true);
-        }}
-        class="w-full glass-card rounded-3xl px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
-      >
-        <div class="flex items-center gap-3 min-w-0">
-          <IosTile color="cyan" icon={Activity} size={17} />
-          <div class="min-w-0">
-            <div class="font-bold text-[14px] leading-snug truncate">{t("provider_status_title")}</div>
-            <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">{t("provider_status_sub")}</div>
-          </div>
-        </div>
-        <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
-          {me.providers.filter((p) => p.is_enabled && (!p.health_status || p.health_status === "healthy")).length} ✓
-        </span>
-      </button>
-
-      {/* 6. Visual Tutorials & Tutorial Channel */}
+      {/* 5. Visual Tutorials & Tutorial Channel */}
       {(activeTutorials.length > 0 || Boolean(me.tutorial_channel_url)) && (
         <button
           type="button"
@@ -721,7 +697,102 @@ export function AccountSection({
         </button>
       )}
 
-      {/* 7. Telegram MTProto Proxies */}
+      {/* 7. Smart Account Preferences: Auto-Renew & Quiet Hours */}
+      <div class="glass-card rounded-3xl px-3.5 py-1.5 divide-y divide-[var(--border-subtle)]">
+        <IosToggleRow
+          flat
+          title={lang === "en" ? "Wallet Auto-Renew" : "تمدید خودکار از کیف پول"}
+          subtitle={
+            lang === "en"
+              ? "Auto-renew active plan 24h before expiry if balance allows"
+              : "تمدید خودکار اشتراک ۲۴ ساعت قبل از انقضا در صورت کافی بودن موجودی"
+          }
+          checked={Boolean(me.user.presets?.auto_renew_wallet)}
+          onToggle={async () => {
+            const nextVal = !me.user.presets?.auto_renew_wallet;
+            try {
+              await api.post("/api/user/settings", { presets: { auto_renew_wallet: nextVal } });
+              hapticNotify("success");
+              onReloadMe();
+            } catch (err) {
+              hapticNotify("error");
+              onNotify((err as Error).message, true);
+            }
+          }}
+          icon={Zap}
+          color="green"
+        />
+        <div class="py-1">
+          <IosToggleRow
+            flat
+            title={lang === "en" ? "Quiet Hours" : "ساعت سکوت اعلان‌ها"}
+            subtitle={
+              me.user.presets?.quiet_hours?.enabled
+                ? lang === "en"
+                  ? `Muted ${me.user.presets.quiet_hours.start_hour}:00–${me.user.presets.quiet_hours.end_hour}:00`
+                  : `بی‌صدا از ${me.user.presets.quiet_hours.start_hour}:۰۰ تا ${me.user.presets.quiet_hours.end_hour}:۰۰`
+                : lang === "en"
+                  ? "Silence digest & bot alerts overnight"
+                  : "عدم ارسال خلاصه هفتگی و اعلان‌های غیراضطراری در شب"
+            }
+            checked={Boolean(me.user.presets?.quiet_hours?.enabled)}
+            onToggle={async () => {
+              const curr = me.user.presets?.quiet_hours || { enabled: false, start_hour: 0, end_hour: 8 };
+              try {
+                await api.post("/api/user/settings", {
+                  presets: { quiet_hours: { ...curr, enabled: !curr.enabled } },
+                });
+                hapticNotify("success");
+                onReloadMe();
+              } catch (err) {
+                hapticNotify("error");
+                onNotify((err as Error).message, true);
+              }
+            }}
+            icon={Clock}
+            color="indigo"
+          />
+          {me.user.presets?.quiet_hours?.enabled && (
+            <div dir="ltr" class="flex items-center justify-center gap-2 pb-2 pt-1 text-[11px]">
+              <select
+                value={me.user.presets.quiet_hours.start_hour}
+                onChange={async (e) => {
+                  const h = Number((e.currentTarget as HTMLSelectElement).value);
+                  const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
+                  await api.post("/api/user/settings", {
+                    presets: { quiet_hours: { ...curr, start_hour: h } },
+                  });
+                  onReloadMe();
+                }}
+                class="input-base py-1 px-2 text-xs tabular-nums"
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
+                ))}
+              </select>
+              <span class="text-[var(--text-secondary)]">→</span>
+              <select
+                value={me.user.presets.quiet_hours.end_hour}
+                onChange={async (e) => {
+                  const h = Number((e.currentTarget as HTMLSelectElement).value);
+                  const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
+                  await api.post("/api/user/settings", {
+                    presets: { quiet_hours: { ...curr, end_hour: h } },
+                  });
+                  onReloadMe();
+                }}
+                class="input-base py-1 px-2 text-xs tabular-nums"
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 8. Telegram MTProto Proxies */}
       {activeProxies.length > 0 && (
         <button
           type="button"
@@ -855,17 +926,6 @@ export function AccountSection({
         report={userReport}
         lang={lang}
         onClose={() => setStoryOpen(false)}
-        onNotify={onNotify}
-      />
-
-      <ProviderHealthModal
-        open={healthOpen}
-        providers={me.providers}
-        me={me}
-        lang={lang}
-        onClose={() => setHealthOpen(false)}
-        onRefresh={onReloadMe}
-        onOpenShop={onOpenShop}
         onNotify={onNotify}
       />
     </div>

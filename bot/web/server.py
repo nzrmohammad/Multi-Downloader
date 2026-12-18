@@ -52,6 +52,71 @@ async def handle_health(_: web.Request) -> web.Response:
     return web.json_response({"ok": True, "service": get_settings().APP_NAME})
 
 
+async def handle_public_status_api(request: web.Request) -> web.Response:
+    """Public read-only 24h service health status (zero auth, zero PII)."""
+    from bot.db.repositories.session_repo import SessionPoolRepository
+    from bot.services.reports_service import compute_provider_timeline_24h
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        providers = await SessionPoolRepository(session).list_providers()
+        timeline = await compute_provider_timeline_24h(session)
+    t_map = {row["platform"]: row["slots"] for row in timeline}
+    items = [
+        {
+            "platform": p.platform_id,
+            "name": p.display_name,
+            "status": p.health_status or "healthy",
+            "slots": t_map.get(p.platform_id, ["idle"] * 24),
+        }
+        for p in providers
+        if p.is_enabled
+    ]
+    return web.json_response({"ok": True, "service": get_settings().APP_NAME, "providers": items})
+
+
+async def handle_public_status_page(request: web.Request) -> web.Response:
+    """Lightweight public HTML Status Page reusing compute_provider_timeline_24h."""
+    from html import escape
+
+    from bot.db.repositories.session_repo import SessionPoolRepository
+    from bot.services.reports_service import compute_provider_timeline_24h
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        providers = [p for p in await SessionPoolRepository(session).list_providers() if p.is_enabled]
+        timeline = await compute_provider_timeline_24h(session)
+    t_map = {row["platform"]: row["slots"] for row in timeline}
+    slot_colors = {"ok": "#34d399", "warn": "#fbbf24", "down": "#fb7185", "idle": "#334155"}
+    status_fa = {"healthy": "سالم", "degraded": "ناپایدار", "down": "اختلال"}
+    rows_html = []
+    for p in providers:
+        st = p.health_status or "healthy"
+        bars = "".join(
+            f'<span style="flex:1;height:14px;border-radius:3px;background:{slot_colors.get(s, "#334155")}"></span>'
+            for s in t_map.get(p.platform_id, ["idle"] * 24)
+        )
+        rows_html.append(
+            f'<div style="background:#162034;border:1px solid #334155;border-radius:16px;padding:12px 14px;margin-bottom:10px">'
+            f'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px">'
+            f'<strong>{escape(p.display_name)}</strong>'
+            f'<span style="color:{slot_colors.get("ok" if st == "healthy" else "down" if st == "down" else "warn")};font-weight:700">'
+            f'{status_fa.get(st, st)}</span></div>'
+            f'<div style="display:flex;gap:3px;direction:ltr">{bars}</div></div>'
+        )
+    page = (
+        f'<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>{escape(get_settings().APP_NAME)} — وضعیت سرویس‌ها</title></head>'
+        f'<body style="margin:0;background:#0c1220;color:#e2e8f0;font-family:system-ui,sans-serif;padding:24px 16px">'
+        f'<div style="max-width:560px;margin:0 auto">'
+        f'<h1 style="font-size:20px;margin:0 0 6px">{escape(get_settings().APP_NAME)} — وضعیت ۲۴ ساعته سرویس‌ها</h1>'
+        f'<p style="color:#94a3b8;font-size:12px;margin:0 0 18px">سبز: سالم • زرد: ناپایدار • قرمز: اختلال • خاکستری: بدون درخواست</p>'
+        f'{"".join(rows_html)}</div></body></html>'
+    )
+    return web.Response(text=page, content_type="text/html")
+
+
 async def handle_metrics(request: web.Request) -> web.Response:
     """Prometheus text metrics endpoint protected by StoreSettings.metrics_token when configured."""
     import hmac
@@ -166,6 +231,8 @@ def create_web_app(session_factory, bot, cache=None) -> web.Application:
     app["uploads_dir"] = uploads_dir
 
     app.router.add_get("/health", handle_health)
+    app.router.add_get("/api/public/status", handle_public_status_api)
+    app.router.add_get("/status", handle_public_status_page)
     app.router.add_get("/metrics", handle_metrics)
     app.router.add_get("/manifest.webmanifest", handle_pwa_manifest)
     app.router.add_get("/sw.js", handle_pwa_sw)
@@ -186,5 +253,5 @@ def create_web_app(session_factory, bot, cache=None) -> web.Application:
     app.router.add_get("/admin", handle_spa_admin)
     app.router.add_get("/admin/{tail:.*}", handle_spa_admin)
     app.router.add_get("/", handle_spa_index)
-    app.router.add_get("/{tail:(?!api/|webhook/|health|metrics|media/).*}", handle_spa_index)
+    app.router.add_get("/{tail:(?!api/|webhook/|health|metrics|status|media/).*}", handle_spa_index)
     return app

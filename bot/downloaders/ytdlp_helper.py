@@ -703,6 +703,7 @@ async def run_ytdlp_pipeline(
             raw_media_path=raw_path,
         )
 
+    raw_size_bytes = raw_path.stat().st_size if raw_path.exists() else None
     final_path, media_type = await convert_media(
         raw_path,
         req.target_format,
@@ -722,6 +723,12 @@ async def run_ytdlp_pipeline(
         privacy_clean=req.privacy_clean,
         gif_caption=req.gif_caption,
     )
+    final_size_bytes = final_path.stat().st_size if final_path.exists() else None
+    original_size_bytes = (
+        raw_size_bytes
+        if raw_size_bytes and final_size_bytes and raw_size_bytes > final_size_bytes
+        else None
+    )
     await progress(95, "uploading")
     return DownloadResult(
         file_path=final_path,
@@ -730,4 +737,5 @@ async def run_ytdlp_pipeline(
         duration_sec=int(info.get("duration") or 0) or None,
         thumbnail_path=cover,
         performer=artist or None,
+        original_size_bytes=original_size_bytes,
     )

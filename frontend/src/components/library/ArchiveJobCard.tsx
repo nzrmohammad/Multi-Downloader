@@ -11,7 +11,7 @@ import {
   Send,
 } from "lucide-preact";
 import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
-import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtJalaliDate } from "../../lib/format";
+import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtDuration, fmtJalaliDate } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
 import type { DownloadJobItem, ProviderItem } from "../../types";
@@ -76,6 +76,7 @@ interface Props {
   onQuickAddCol: () => void;
   onSchedule: () => void;
   onExportCloud: () => void;
+  onReconvert?: (targetFormat: "mp3" | "ringtone" | "vertical_9_16" | "gif") => void;
   onOpenError: () => void;
 }
 
@@ -100,6 +101,7 @@ export function ArchiveJobCard({
   onQuickAddCol,
   onSchedule,
   onExportCloud,
+  onReconvert,
   onOpenError,
 }: Props) {
   const t = createT(lang);
@@ -112,6 +114,10 @@ export function ArchiveJobCard({
   const typeLabel = resolveMediaTypeLabel(job, lang, formatLabels);
   const isFailed = job.status === "failed";
   const hasMoreActions = job.has_file_id;
+  const savedPct =
+    job.original_size_bytes && job.file_size_bytes > 0 && job.original_size_bytes > job.file_size_bytes
+      ? Math.round(((job.original_size_bytes - job.file_size_bytes) / job.original_size_bytes) * 100)
+      : 0;
 
   if (viewMode === "grid") {
     return (
@@ -197,7 +203,7 @@ export function ArchiveJobCard({
           {/* Bottom-left compact type chip */}
           <span
             dir="auto"
-            class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-lg text-[9px] font-bold text-[var(--text-on-accent)] max-w-[65%] truncate"
+            class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-lg text-[10px] font-bold text-[var(--text-on-accent)] max-w-[65%] truncate"
             style={{ backgroundColor: "rgba(15, 23, 42, 0.65)" }}
           >
             {typeLabel}
@@ -246,7 +252,7 @@ export function ArchiveJobCard({
         <span class="archive-accent-spine" style={{ backgroundColor: platformColor }} aria-hidden="true" />
         {selectMode && job.has_file_id && (
           <span
-            class={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-[9px] font-extrabold ${
+            class={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-[10px] font-extrabold ${
               isSelected ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
             }`}
           >
@@ -412,15 +418,34 @@ export function ArchiveJobCard({
             <bdi>{cleanTitle}</bdi>
           </div>
           <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap tabular-nums">
-            <span dir={lang === "en" ? "ltr" : "rtl"}>{fmtJalaliDate(job.created_at, lang)}</span>
+            <span dir="ltr" class="tabular-nums">{fmtJalaliDate(job.created_at, lang)}</span>
             {job.file_size_bytes > 0 && (
               <>
                 <span>-</span>
-                <span>{fmtBytes(job.file_size_bytes)}</span>
+                {savedPct >= 5 && job.original_size_bytes ? (
+                  <span dir="ltr" class="inline-flex items-center gap-1 tabular-nums">
+                    <span class="line-through opacity-70">{fmtBytes(job.original_size_bytes)}</span>
+                    <span>→</span>
+                    <span>{fmtBytes(job.file_size_bytes)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full badge-success text-[10px] font-bold">-{savedPct}%</span>
+                  </span>
+                ) : (
+                  <span>{fmtBytes(job.file_size_bytes)}</span>
+                )}
               </>
             )}
             <span>-</span>
             <span dir={lang === "en" ? "ltr" : "rtl"}>{typeLabel}</span>
+            {job.from_cache && (
+              <span class="px-1.5 py-0.5 rounded-full badge-success text-[10px] font-bold">
+                {lang === "en" ? "Cached" : "آنی"}
+              </span>
+            )}
+            {job.duration_sec && job.duration_sec > 0 && (
+              <span dir="ltr" class="px-1.5 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
+                {fmtDuration(job.duration_sec)}
+              </span>
+            )}
           </div>
           {job.status === "cancelled" && (
             <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
@@ -492,43 +517,69 @@ export function ArchiveJobCard({
           </div>
 
           {menuOpen && job.has_file_id && (
-            <div class="grid grid-cols-3 gap-1.5 anim-pop">
-              {canQuickAddCol && (
+            <div class="space-y-1.5 anim-pop">
+              <div class="grid grid-cols-3 gap-1.5">
+                {canQuickAddCol && (
+                  <button
+                    type="button"
+                    disabled={colBusy}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onQuickAddCol();
+                    }}
+                    class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-[var(--accent)]"
+                  >
+                    <FolderPlus size={12} />
+                    <span class="truncate">{lang === "en" ? "Playlist" : "پلی‌لیست"}</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={colBusy}
                   onClick={() => {
                     setMenuOpen(false);
-                    onQuickAddCol();
+                    onSchedule();
                   }}
-                  class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-[var(--accent)]"
+                  class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-status-warning"
                 >
-                  <FolderPlus size={12} />
-                  <span class="truncate">{lang === "en" ? "Playlist" : "پلی‌لیست"}</span>
+                  <CalendarClock size={12} />
+                  <span class="truncate">{lang === "en" ? "Schedule" : "زمان‌بندی"}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onExportCloud();
+                  }}
+                  class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-status-info"
+                >
+                  <CloudUpload size={12} />
+                  <span class="truncate">{lang === "en" ? "Cloud" : "ابری"}</span>
+                </button>
+              </div>
+              {onReconvert && (
+                <div class="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      ["mp3", "MP3"],
+                      ["gif", "GIF"],
+                      ["ringtone", lang === "en" ? "30s" : "رینگتون"],
+                      ["vertical_9_16", "۹:۱۶"],
+                    ] as const
+                  ).map(([fmtId, fmtLbl]) => (
+                    <button
+                      key={fmtId}
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onReconvert(fmtId);
+                      }}
+                      class="badge-muted rounded-lg py-1 text-[9.5px] font-bold text-center truncate"
+                    >
+                      {fmtLbl}
+                    </button>
+                  ))}
+                </div>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onSchedule();
-                }}
-                class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-status-warning"
-              >
-                <CalendarClock size={12} />
-                <span class="truncate">{lang === "en" ? "Schedule" : "زمان‌بندی"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onExportCloud();
-                }}
-                class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-status-info"
-              >
-                <CloudUpload size={12} />
-                <span class="truncate">{lang === "en" ? "Cloud" : "ابری"}</span>
-              </button>
             </div>
           )}
         </div>
