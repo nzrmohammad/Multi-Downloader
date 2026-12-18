@@ -1,16 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
-import { AlertTriangle, CheckCircle2, Moon, ShieldCheck, Sun } from "lucide-preact";
+import { AlertTriangle, CheckCircle2, ClipboardList, Moon, ShieldCheck, Sun } from "lucide-preact";
 import { AdminBottomNav, type AdminSubTab } from "./components/AdminBottomNav";
 import { IosTile } from "./components/IosTile";
 import { LanguageFlag } from "./components/LanguageFlag";
 import { ScrollTopButton } from "./components/ScrollTopButton";
+import { SheetModal } from "./components/SheetModal";
 import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
+import { fmtJalaliShortDate } from "./lib/format";
 import { createT, type Lang } from "./lib/i18n";
 import { getTelegramTheme, hapticImpact, initTelegramApp, setWebSessionToken } from "./lib/telegram";
 import { applyDocumentTheme } from "./lib/themePresets";
 import { AdminPage } from "./pages/admin/AdminPage";
-import type { MePayload } from "./types";
+import type { AdminAuditLogItem, MePayload } from "./types";
 
 const BOOT_KEY = "mp_ui_boot";
 
@@ -24,6 +26,23 @@ export function AdminApp() {
   const [webSigningIn, setWebSigningIn] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">(getTelegramTheme());
   const [loginLang, setLoginLang] = useState<Lang>("fa");
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  async function openAuditLogsModal() {
+    hapticImpact("light");
+    setAuditModalOpen(true);
+    setAuditLoading(true);
+    try {
+      const res = await api.get<{ ok: boolean; logs: AdminAuditLogItem[] }>("/api/admin/audit-logs");
+      setAuditLogs(res.logs || []);
+    } catch {
+      setAuditLogs([]);
+    } finally {
+      setAuditLoading(false);
+    }
+  }
 
   const lang: Lang = me ? (me.user.language === "en" ? "en" : "fa") : loginLang;
   const t = createT(lang);
@@ -122,10 +141,13 @@ export function AdminApp() {
 
   return (
     <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-3 pb-24">
-      <header dir="ltr" class="app-header app-header-sticky flex items-center justify-between mb-3.5 px-0.5 gap-2">
+      <header
+        dir={lang === "en" ? "ltr" : "rtl"}
+        class="app-header app-header-sticky flex items-center justify-between mb-3.5 px-0.5 gap-2"
+      >
         <div class="app-header-profile ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0">
           <IosTile color="amber" icon={ShieldCheck} size={14} />
-          <div dir="auto" class="flex items-center gap-1.5 min-w-0">
+          <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
             <span class="px-1.5 py-0.5 rounded-md badge-warning text-[9.5px] font-bold truncate max-w-[85px] shrink-0">
               {me.app_name}
@@ -134,6 +156,17 @@ export function AdminApp() {
         </div>
 
         <div class="app-header-actions ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">
+          {me?.is_admin && (
+            <button
+              type="button"
+              onClick={openAuditLogsModal}
+              title="لاگ ممیزی عملیات ادمین"
+              aria-label="لاگ ممیزی عملیات ادمین"
+              class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
+            >
+              <ClipboardList size={15} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -197,6 +230,37 @@ export function AdminApp() {
             }}
           />
           <ScrollTopButton />
+          <SheetModal
+            open={auditModalOpen}
+            onClose={() => setAuditModalOpen(false)}
+            title="لاگ ممیزی عملیات ادمین"
+            icon={ClipboardList}
+            iconColor="pink"
+          >
+            <div class="space-y-1.5 max-h-80 overflow-y-auto no-scrollbar text-xs">
+              {auditLoading ? (
+                <div class="py-6 text-center text-[var(--text-secondary)]">در حال بارگذاری...</div>
+              ) : auditLogs.length === 0 ? (
+                <div class="inset-box p-4 text-center text-[var(--text-secondary)]">هنوز لاگی ثبت نشده است.</div>
+              ) : (
+                auditLogs.slice(0, 30).map((log) => (
+                  <div key={log.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0">
+                      <div class="font-bold truncate">
+                        {log.action} {log.target ? `· ${log.target}` : ""}
+                      </div>
+                      <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-start tabular-nums">
+                        {fmtJalaliShortDate(log.created_at)}
+                      </div>
+                    </div>
+                    <span dir="ltr" class="text-[10px] text-[var(--text-secondary)] shrink-0 tabular-nums">
+                      #{log.admin_telegram_id}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </SheetModal>
         </>
       )}
     </div>

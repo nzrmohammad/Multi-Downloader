@@ -177,7 +177,6 @@ export function AdminPage({ lang, subTab, onPendingCountChange, onNotify }: Prop
           analytics={analytics}
           dashboard={dashboard}
           detailedReport={detailedReport}
-          auditLogs={auditLogs}
           queueJobs={queueJobs}
           queueActiveCount={queueActiveCount}
           onReload={loadAll}

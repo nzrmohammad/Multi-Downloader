@@ -1,10 +1,11 @@
 import { useState } from "preact/hooks";
-import { Activity, Bot, Camera, Globe, Plus, RefreshCw, RotateCcw, Shield, Trash2, Zap } from "lucide-preact";
+import { Activity, Bot, Camera, FlaskConical, Globe, Plus, Power, RefreshCw, RotateCcw, Shield, Trash2, Zap } from "lucide-preact";
 import { AccordionGroup } from "../../components/AccordionGroup";
+import { PlatformBrandTile } from "../../components/PlatformThumb";
 import { IosToggleRow } from "../../components/settings/SettingControls";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
-import { hapticNotify } from "../../lib/telegram";
+import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { AdminOverview, ProxyItem, ProxyLatencySample } from "../../types";
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-type PoolsGroup = "proxies" | "ig" | "tg";
+type PoolsGroup = "proxies" | "ig" | "tg" | "providers";
 
 export function AdminPoolsTab({
   lang,
@@ -50,6 +51,18 @@ export function AdminPoolsTab({
   const [ubSession, setUbSession] = useState("");
 
   const healthyProxies = proxies.filter((px) => px.healthy).length;
+  const healthyProviders = data.providers.filter((p) => !p.health_status || p.health_status === "healthy").length;
+
+  async function toggleProvider(platformId: string) {
+    hapticImpact("light");
+    try {
+      await api.post(`/api/admin/providers/${platformId}/toggle`);
+      hapticNotify("success");
+      await onReload();
+    } catch (err) {
+      onNotify((err as Error).message, true);
+    }
+  }
 
   async function addIGSession() {
     if (!igLabel.trim() || !igUser.trim() || !igCookie.trim()) return;
@@ -437,6 +450,91 @@ export function AdminPoolsTab({
               <Plus size={15} />
               <span>افزودن Userbot تلگرام</span>
             </button>
+          </div>
+        </div>
+      </AccordionGroup>
+
+      {/* 4. Download Providers & Canary Health */}
+      <AccordionGroup
+        title="کنترل سرویس‌های دانلود و تست سلامت"
+        subtitle="روشن/خاموش کردن پلتفرم‌ها و اجرای تست Canary"
+        badge={`${healthyProviders}/${data.providers.length}`}
+        badgeTone={healthyProviders === data.providers.length ? "success" : "warning"}
+        color="violet"
+        icon={Power}
+        open={openGroup === "providers"}
+        onToggle={() => toggleGroup("providers")}
+      >
+        <div class="space-y-2">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const res = await api.post<{ results: Record<string, { ok: boolean }> }>("/api/admin/health/canary");
+                const entries = Object.values(res.results || {});
+                const healthy = entries.filter((x) => x.ok).length;
+                onNotify(`🧪 تست سلامت Canary تکمیل شد: ${healthy}/${entries.length} سالم`);
+                onReload();
+              } catch (err) {
+                onNotify((err as Error).message, true);
+              }
+            }}
+            class="w-full py-2 px-3 rounded-2xl badge-accent text-xs font-bold flex items-center justify-center gap-1.5"
+          >
+            <FlaskConical size={14} />
+            <span>اجرای دستی تست سلامت Canary</span>
+          </button>
+
+          <div class="space-y-1.5">
+            {data.providers.map((p) => (
+              <div key={p.platform_id} class="inset-box rounded-2xl flex items-center justify-between px-3 py-2 gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <PlatformBrandTile
+                    platform={p.platform_id}
+                    accentColor={p.accent_color}
+                    sizeClass="w-6 h-6"
+                    radiusClass="rounded-lg"
+                    iconSize={13}
+                  />
+                  <span class="text-xs font-bold truncate">{p.display_name}</span>
+                  {p.health_status && p.health_status !== "healthy" && (
+                    <span
+                      class={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        p.health_status === "down" ? "badge-danger" : "badge-warning"
+                      }`}
+                    >
+                      {p.health_status}
+                    </span>
+                  )}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  {p.health_status && p.health_status !== "healthy" && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.post(`/api/admin/providers/${p.platform_id}/reset-health`);
+                        onNotify("وضعیت سلامت سرویس ریست شد.");
+                        onReload();
+                      }}
+                      title="ریست سلامت سرویس"
+                      class="w-7 h-7 rounded-full badge-accent flex items-center justify-center"
+                    >
+                      <RotateCcw size={12} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => toggleProvider(p.platform_id)}
+                    class={`px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ${
+                      p.is_enabled ? "badge-success" : "badge-danger"
+                    }`}
+                  >
+                    <Power size={11} />
+                    <span>{p.is_enabled ? "فعال" : "غیرفعال"}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </AccordionGroup>

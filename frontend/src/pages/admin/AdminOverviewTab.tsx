@@ -10,12 +10,9 @@ import {
   CreditCard,
   Crown,
   FileSpreadsheet,
-  FlaskConical,
   Globe,
-  HardDrive,
   Megaphone,
   Package,
-  Power,
   RefreshCw,
   RotateCcw,
   Send,
@@ -28,8 +25,6 @@ import {
   X,
   Zap,
 } from "lucide-preact";
-import { AccordionGroup } from "../../components/AccordionGroup";
-import { BackupRestorePanel } from "../../components/admin/BackupRestorePanel";
 import {
   AreaTrendChart,
   ChartEmptyState,
@@ -39,7 +34,6 @@ import {
   VerticalBarChart,
 } from "../../components/admin/DashboardCharts";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
-import { PlatformBrandTile } from "../../components/PlatformThumb";
 import { SheetModal } from "../../components/SheetModal";
 import { api } from "../../lib/api";
 import { fmtBytes, fmtToman } from "../../lib/format";
@@ -47,7 +41,6 @@ import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type {
   AdminAnalytics,
-  AdminAuditLogItem,
   AdminDashboardAnalytics,
   AdminDetailedReport,
   AdminOverview,
@@ -62,21 +55,20 @@ interface Props {
   analytics: AdminAnalytics | null;
   dashboard: AdminDashboardAnalytics | null;
   detailedReport: AdminDetailedReport | null;
-  auditLogs: AdminAuditLogItem[];
   queueJobs: AdminQueueJobItem[];
   queueActiveCount: number;
   onReload: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-type DashSubtab = "sales" | "retention" | "traffic";
+type DashSubtab = "sales" | "retention" | "traffic" | "server";
 type ConsumerWindow = "daily" | "night" | "days_7" | "days_30";
-type OverviewGroup = "telemetry" | "queue" | "providers" | "backup" | "audit";
 
 const DASH_TABS: { id: DashSubtab; label: string; icon: typeof Coins; color: IosTileColor }[] = [
   { id: "sales", label: "فروش و مالی", icon: Coins, color: "green" },
   { id: "retention", label: "رفتار و نگهداشت", icon: Users, color: "blue" },
   { id: "traffic", label: "ترافیک و دانلود", icon: Globe, color: "violet" },
+  { id: "server", label: "سرور و صف", icon: Cpu, color: "cyan" },
 ];
 
 const CONSUMER_WINDOWS: { id: ConsumerWindow; label: string }[] = [
@@ -107,7 +99,6 @@ export function AdminOverviewTab({
   analytics,
   dashboard,
   detailedReport,
-  auditLogs,
   queueJobs,
   queueActiveCount,
   onReload,
@@ -117,13 +108,10 @@ export function AdminOverviewTab({
   const [dashTab, setDashTab] = useState<DashSubtab>("sales");
   const [peakDay, setPeakDay] = useState<"today" | "yesterday">("today");
   const [consumerWin, setConsumerWin] = useState<ConsumerWindow>("daily");
-  const [openGroup, setOpenGroup] = useState<OverviewGroup | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [broadcastText, setBroadcastText] = useState("");
   const [broadcastBusy, setBroadcastBusy] = useState(false);
-
-  const toggleGroup = (g: OverviewGroup) => setOpenGroup((prev) => (prev === g ? null : g));
 
   const ramPct =
     telemetry && telemetry.ram_total_mb > 0
@@ -137,19 +125,9 @@ export function AdminOverviewTab({
   const traffic7Total = (dashboard?.traffic_7d || []).reduce((s, x) => s + x.bytes, 0);
 
   const peakSeries = peakDay === "today" ? dashboard?.peak_hours.today || [] : dashboard?.peak_hours.yesterday || [];
-  const peakLabel = peakDay === "today" ? dashboard?.peak_hours.peak_today || "--:--" : dashboard?.peak_hours.peak_yesterday || "--:--";
+  const peakLabel =
+    peakDay === "today" ? dashboard?.peak_hours.peak_today || "--:--" : dashboard?.peak_hours.peak_yesterday || "--:--";
   const consumers = dashboard?.top_consumers[consumerWin] || [];
-
-  async function toggleProvider(platformId: string) {
-    hapticImpact("light");
-    try {
-      await api.post(`/api/admin/providers/${platformId}/toggle`);
-      hapticNotify("success");
-      await onReload();
-    } catch (err) {
-      onNotify((err as Error).message, true);
-    }
-  }
 
   async function syncAllData() {
     setSyncing(true);
@@ -187,13 +165,13 @@ export function AdminOverviewTab({
 
   return (
     <div class="space-y-3">
-      {/* 3x2 Remna Executive KPI Bento Grid */}
+      {/* 3x2 Executive KPI Bento Grid (All 6 Icons Positioned on Start/Right Side) */}
       <div class="grid grid-cols-2 gap-2.5">
         {/* 1. Users */}
         <div class="glass-card rounded-3xl p-3 space-y-1">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">کل کاربران ربات</span>
+          <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="blue" icon={Users} size={13} compact />
+            <span class="text-[11px] text-[var(--text-secondary)] truncate">کل کاربران ربات</span>
           </div>
           <div class="font-extrabold text-base tabular-nums">{kpis?.total_users ?? data.total_users}</div>
           <div class="text-[10px] text-[var(--text-secondary)] tabular-nums truncate">
@@ -203,9 +181,9 @@ export function AdminOverviewTab({
 
         {/* 2. Live Queue & Services */}
         <div class="glass-card rounded-3xl p-3 space-y-1">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">صف و سرویس‌ها</span>
+          <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="cyan" icon={Activity} size={13} compact />
+            <span class="text-[11px] text-[var(--text-secondary)] truncate">صف و سرویس‌ها</span>
           </div>
           <div class="flex items-baseline gap-1.5">
             <span class="font-extrabold text-base text-[var(--accent)] tabular-nums">{queueActiveCount}</span>
@@ -213,16 +191,14 @@ export function AdminOverviewTab({
               {healthyCount}/{data.providers.length} سالم
             </span>
           </div>
-          <div class="text-[10px] text-[var(--text-secondary)] truncate">
-            صف پردازش زنده روی ورکر
-          </div>
+          <div class="text-[10px] text-[var(--text-secondary)] truncate">صف پردازش زنده روی ورکر</div>
         </div>
 
         {/* 3. Total Download Traffic */}
         <div class="glass-card rounded-3xl p-3 space-y-1">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">حجم کل دانلودها</span>
+          <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="violet" icon={Globe} size={13} compact />
+            <span class="text-[11px] text-[var(--text-secondary)] truncate">حجم کل دانلودها</span>
           </div>
           <div dir="ltr" class="font-extrabold text-base text-[var(--accent)] tabular-nums text-end">
             {fmtBytes(kpis?.total_traffic_bytes ?? analytics?.period_traffic_bytes ?? 0)}
@@ -234,9 +210,9 @@ export function AdminOverviewTab({
 
         {/* 4. Today & 30d Plan Sales */}
         <div class="glass-card rounded-3xl p-3 space-y-1">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">فروش امروز</span>
+          <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="amber" icon={Coins} size={13} compact />
+            <span class="text-[11px] text-[var(--text-secondary)] truncate">فروش امروز</span>
           </div>
           <div class="flex items-baseline gap-1">
             <span class="font-extrabold text-base text-status-success tabular-nums">
@@ -251,9 +227,9 @@ export function AdminOverviewTab({
 
         {/* 5. Topups & Pending */}
         <div class="glass-card rounded-3xl p-3 space-y-1">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">شارژ ۳۰ روز اخیر</span>
+          <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="indigo" icon={Wallet} size={13} compact />
+            <span class="text-[11px] text-[var(--text-secondary)] truncate">شارژ ۳۰ روز اخیر</span>
           </div>
           <div class="flex items-baseline gap-1">
             <span class="font-extrabold text-base tabular-nums">
@@ -270,9 +246,9 @@ export function AdminOverviewTab({
 
         {/* 6. Server RAM & Cache Savings */}
         <div class="glass-card rounded-3xl p-3 space-y-1">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">سرور و رم سیستم</span>
+          <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="green" icon={Cpu} size={13} compact />
+            <span class="text-[11px] text-[var(--text-secondary)] truncate">سرور و رم سیستم</span>
           </div>
           <div dir="ltr" class="flex items-baseline justify-end gap-1.5">
             <span class={`font-extrabold text-base tabular-nums ${ramPct >= 85 ? "text-status-danger" : ""}`}>
@@ -287,8 +263,8 @@ export function AdminOverviewTab({
         </div>
       </div>
 
-      {/* 3-Tab Analytics Switcher */}
-      <div class="ios-segment-track">
+      {/* 4-Tab Switcher (Sales | Retention | Traffic | Server & Queue) */}
+      <div class="ios-segment-track overflow-x-auto no-scrollbar">
         {DASH_TABS.map((tab) => {
           const Icon = tab.icon;
           const active = dashTab === tab.id;
@@ -300,12 +276,12 @@ export function AdminOverviewTab({
                 hapticImpact("light");
                 setDashTab(tab.id);
               }}
-              class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
+              class={`ios-segment-btn flex items-center justify-center gap-1 px-2 whitespace-nowrap ${
                 active ? "ios-segment-active" : ""
               }`}
             >
               <Icon size={12} />
-              <span class="truncate">{tab.label}</span>
+              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -318,7 +294,11 @@ export function AdminOverviewTab({
             title="روند فروش و درآمد ۷ روز اخیر"
             icon={Coins}
             color="green"
-            rightSlot={<span class="text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">{fmtToman(sales7Total)} تومان</span>}
+            rightSlot={
+              <span class="text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">
+                {fmtToman(sales7Total)} تومان
+              </span>
+            }
           >
             <AreaTrendChart
               gradId="sales7Grad"
@@ -335,7 +315,11 @@ export function AdminOverviewTab({
             title="روند فروش ۱ ماه گذشته"
             icon={BarChart3}
             color="blue"
-            rightSlot={<span class="text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">{fmtToman(sales30Total)} تومان</span>}
+            rightSlot={
+              <span class="text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">
+                {fmtToman(sales30Total)} تومان
+              </span>
+            }
           >
             <AreaTrendChart
               gradId="sales30Grad"
@@ -622,101 +606,140 @@ export function AdminOverviewTab({
         </div>
       )}
 
-      {/* Quick Operational Controls (Compact Accordions) */}
-      <div class="space-y-2.5 pt-1">
-        {telemetry && (
-          <AccordionGroup
-            title={t("admin_telemetry_title", { cores: telemetry.cpu_cores })}
-            subtitle={`RAM ${ramPct}% · دیسک آزاد ${telemetry.disk_free_gb} GB`}
-            badge={telemetry.redis_connected ? "Redis متصل" : "حالت محلی"}
-            badgeTone={telemetry.redis_connected ? "success" : "warning"}
-            color="cyan"
-            icon={Cpu}
-            open={openGroup === "telemetry"}
-            onToggle={() => toggleGroup("telemetry")}
-          >
-            <div class="space-y-2.5">
-              <div class="inset-box p-2.5 rounded-2xl space-y-1.5">
-                <div class="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                  <span class="text-[var(--text-secondary)]">{t("admin_ram_label")}</span>
-                  <span dir="ltr">{telemetry.ram_used_mb}/{telemetry.ram_total_mb} MB ({ramPct}%)</span>
+      {/* TAB 4: Live Server Telemetry, Workers & Queue Jobs */}
+      {dashTab === "server" && (
+        <div class="space-y-3">
+          {telemetry && (
+            <DashboardChartCard
+              title={t("admin_telemetry_title", { cores: telemetry.cpu_cores })}
+              icon={Cpu}
+              color="cyan"
+              rightSlot={
+                <span
+                  class={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    telemetry.redis_connected ? "badge-success" : "badge-warning"
+                  }`}
+                >
+                  {telemetry.redis_connected ? "Redis متصل" : "حالت محلی"}
+                </span>
+              }
+            >
+              <div class="space-y-2.5">
+                <div class="inset-box p-3 rounded-2xl space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px] font-bold tabular-nums">
+                    <span class="text-[var(--text-secondary)]">{t("admin_ram_label")}</span>
+                    <span dir="ltr">
+                      {telemetry.ram_used_mb}/{telemetry.ram_total_mb} MB ({ramPct}%)
+                    </span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                    <div
+                      class={`h-full rounded-full transition-all duration-300 ${
+                        ramPct >= 85 ? "bg-status-danger" : ramPct >= 65 ? "bg-status-warning" : "bg-[var(--accent)]"
+                      }`}
+                      style={{ width: `${ramPct}%` }}
+                    />
+                  </div>
                 </div>
-                <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
-                  <div
-                    class={`h-full rounded-full transition-all duration-300 ${
-                      ramPct >= 85 ? "bg-status-danger" : ramPct >= 65 ? "bg-status-warning" : "bg-[var(--accent)]"
-                    }`}
-                    style={{ width: `${ramPct}%` }}
-                  />
-                </div>
-              </div>
 
-              <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-3 gap-2 text-[11px] text-center">
+                  <div class="inset-box p-2.5 rounded-2xl">
+                    <div class="text-[var(--text-secondary)]">هسته‌ها</div>
+                    <div class="font-extrabold text-xs tabular-nums mt-0.5">{telemetry.cpu_cores} Core</div>
+                  </div>
+                  <div class="inset-box p-2.5 rounded-2xl">
+                    <div class="text-[var(--text-secondary)]">{t("admin_disk_label")}</div>
+                    <div dir="ltr" class="font-extrabold text-xs tabular-nums mt-0.5">
+                      {telemetry.disk_free_gb} GB
+                    </div>
+                  </div>
+                  <div class="inset-box p-2.5 rounded-2xl">
+                    <div class="text-[var(--text-secondary)]">{t("admin_redis_label")}</div>
+                    <div
+                      class={`font-extrabold text-xs mt-0.5 ${
+                        telemetry.redis_connected ? "text-status-success" : "text-status-warning"
+                      }`}
+                    >
+                      {telemetry.redis_connected ? "متصل" : "محلی"}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      hapticImpact("medium");
+                      const res = await api.post<{ freed_mb: number; deleted_entries: number }>(
+                        "/api/admin/ops/cleanup-temp",
+                      );
+                      hapticNotify("success");
+                      onNotify(`🧹 ${res.freed_mb} MB پاک‌سازی شد.`);
+                      onReload();
+                    }}
+                    class="py-2 px-3 rounded-2xl badge-danger text-[11px] font-bold flex items-center justify-center gap-1.5 tabular-nums"
+                  >
+                    <Trash2 size={13} />
+                    <span>پاک‌سازی Temp ({telemetry.temp_dir_mb} MB)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const blob = await api.downloadBlob("/api/admin/reports/export.csv");
+                      const u = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = u;
+                      a.download = "mediapulse_admin_report.csv";
+                      a.click();
+                      URL.revokeObjectURL(u);
+                    }}
+                    class="py-2 px-3 rounded-2xl badge-info text-[11px] font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <FileSpreadsheet size={13} />
+                    <span>خروجی CSV گزارش</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={async () => {
-                    hapticImpact("medium");
-                    const res = await api.post<{ freed_mb: number; deleted_entries: number }>("/api/admin/ops/cleanup-temp");
-                    hapticNotify("success");
-                    onNotify(`🧹 ${res.freed_mb} MB پاک‌سازی شد.`);
-                    onReload();
+                    await api.post("/api/admin/reports/send-nightly");
+                    onNotify("📊 گزارش شبانه به تاپیک ادمین ارسال شد!");
                   }}
-                  class="py-2 px-3 rounded-2xl badge-danger text-[11px] font-bold flex items-center justify-center gap-1.5 tabular-nums"
+                  class="w-full py-2 px-3 rounded-2xl badge-accent text-[11px] font-bold flex items-center justify-center gap-1.5"
                 >
-                  <Trash2 size={13} />
-                  <span>پاک‌سازی Temp ({telemetry.temp_dir_mb} MB)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const blob = await api.downloadBlob("/api/admin/reports/export.csv");
-                    const u = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = u;
-                    a.download = "mediapulse_admin_report.csv";
-                    a.click();
-                    URL.revokeObjectURL(u);
-                  }}
-                  class="py-2 px-3 rounded-2xl badge-info text-[11px] font-bold flex items-center justify-center gap-1.5"
-                >
-                  <FileSpreadsheet size={13} />
-                  <span>خروجی CSV گزارش</span>
+                  <Send size={13} />
+                  <span>ارسال دستی گزارش شبانه به تاپیک</span>
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await api.post("/api/admin/reports/send-nightly");
-                  onNotify("📊 گزارش شبانه به تاپیک ادمین ارسال شد!");
-                }}
-                class="w-full py-2 px-3 rounded-2xl badge-accent text-[11px] font-bold flex items-center justify-center gap-1.5"
+            </DashboardChartCard>
+          )}
+
+          <DashboardChartCard
+            title="صف زنده Worker و جاب‌ها"
+            icon={Cog}
+            color="amber"
+            rightSlot={
+              <span
+                class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                  queueActiveCount > 0 ? "badge-warning" : "badge-muted"
+                }`}
               >
-                <Send size={13} />
-                <span>ارسال دستی گزارش شبانه به تاپیک</span>
-              </button>
-            </div>
-          </AccordionGroup>
-        )}
-
-        <AccordionGroup
-          title="صف زنده Worker و جاب‌ها"
-          subtitle="کنترل، لغو و تلاش مجدد دانلودهای صف"
-          badge={`${queueActiveCount} فعال`}
-          badgeTone={queueActiveCount > 0 ? "warning" : "muted"}
-          color="amber"
-          icon={Cog}
-          open={openGroup === "queue"}
-          onToggle={() => toggleGroup("queue")}
-        >
-          <div class="space-y-2">
+                {queueActiveCount} فعال
+              </span>
+            }
+          >
             {queueJobs.length === 0 ? (
-              <div class="inset-box p-3 rounded-2xl text-center text-xs text-[var(--text-secondary)]">
-                صف پردازش در حال حاضر خالی است.
+              <div class="inset-box p-4 rounded-2xl text-center text-xs text-[var(--text-secondary)]">
+                صف پردازش ورکر در حال حاضر خالی است.
               </div>
             ) : (
-              <div class="space-y-1.5 max-h-60 overflow-y-auto no-scrollbar">
-                {queueJobs.slice(0, 12).map((qj) => (
-                  <div key={qj.job_uid} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px]">
+              <div class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar">
+                {queueJobs.slice(0, 20).map((qj) => (
+                  <div
+                    key={qj.job_uid}
+                    class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px]"
+                  >
                     <div class="min-w-0 flex-1">
                       <div class="font-bold truncate">
                         {qj.title} <span class="text-[var(--text-secondary)]">({qj.platform})</span>
@@ -759,120 +782,9 @@ export function AdminOverviewTab({
                 ))}
               </div>
             )}
-          </div>
-        </AccordionGroup>
-
-        <AccordionGroup
-          title="کنترل سرویس‌های دانلود و تست سلامت"
-          subtitle="روشن/خاموش کردن پلتفرم‌ها و ریست خطا"
-          badge={`${healthyCount}/${data.providers.length}`}
-          badgeTone={healthyCount === data.providers.length ? "success" : "warning"}
-          color="violet"
-          icon={Power}
-          open={openGroup === "providers"}
-          onToggle={() => toggleGroup("providers")}
-        >
-          <div class="space-y-2">
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  const res = await api.post<{ results: Record<string, { ok: boolean }> }>("/api/admin/health/canary");
-                  const entries = Object.values(res.results || {});
-                  const healthy = entries.filter((x) => x.ok).length;
-                  onNotify(`🧪 تست سلامت Canary تکمیل شد: ${healthy}/${entries.length} سالم`);
-                  onReload();
-                } catch (err) {
-                  onNotify((err as Error).message, true);
-                }
-              }}
-              class="w-full py-2 px-3 rounded-2xl badge-accent text-xs font-bold flex items-center justify-center gap-1.5"
-            >
-              <FlaskConical size={14} />
-              <span>اجرای دستی تست سلامت Canary</span>
-            </button>
-
-            <div class="space-y-1.5">
-              {data.providers.map((p) => (
-                <div key={p.platform_id} class="inset-box rounded-2xl flex items-center justify-between px-3 py-2 gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <PlatformBrandTile platform={p.platform_id} accentColor={p.accent_color} sizeClass="w-6 h-6" radiusClass="rounded-lg" iconSize={13} />
-                    <span class="text-xs font-bold truncate">{p.display_name}</span>
-                    {p.health_status && p.health_status !== "healthy" && (
-                      <span class={`text-[10px] px-2 py-0.5 rounded-full font-bold ${p.health_status === "down" ? "badge-danger" : "badge-warning"}`}>
-                        {p.health_status}
-                      </span>
-                    )}
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    {p.health_status && p.health_status !== "healthy" && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.post(`/api/admin/providers/${p.platform_id}/reset-health`);
-                          onNotify("وضعیت سلامت سرویس ریست شد.");
-                          onReload();
-                        }}
-                        title="ریست سلامت سرویس"
-                        class="w-7 h-7 rounded-full badge-accent flex items-center justify-center"
-                      >
-                        <RotateCcw size={12} />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => toggleProvider(p.platform_id)}
-                      class={`px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ${
-                        p.is_enabled ? "badge-success" : "badge-danger"
-                      }`}
-                    >
-                      <Power size={11} />
-                      <span>{p.is_enabled ? "فعال" : "غیرفعال"}</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </AccordionGroup>
-
-        <AccordionGroup
-          title="بکاپ رمزنگاری‌شده و بازیابی"
-          subtitle="پشتیبان کامل دیتابیس، پلن‌ها و کاربران (.zip)"
-          color="indigo"
-          icon={HardDrive}
-          open={openGroup === "backup"}
-          onToggle={() => toggleGroup("backup")}
-        >
-          <BackupRestorePanel onReload={onReload} onNotify={onNotify} />
-        </AccordionGroup>
-
-        {auditLogs.length > 0 && (
-          <AccordionGroup
-            title="لاگ ممیزی عملیات ادمین"
-            subtitle="گزارش اقدامات مدیریتی ثبت‌شده"
-            badge={`${auditLogs.length}`}
-            badgeTone="muted"
-            color="pink"
-            icon={ShieldCheck}
-            open={openGroup === "audit"}
-            onToggle={() => toggleGroup("audit")}
-          >
-            <div class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">
-              {auditLogs.slice(0, 15).map((log) => (
-                <div key={log.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px]">
-                  <span class="font-bold truncate">
-                    {log.action} {log.target ? `· ${log.target}` : ""}
-                  </span>
-                  <span dir="ltr" class="text-[10px] text-[var(--text-secondary)] shrink-0 tabular-nums">
-                    #{log.admin_telegram_id}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </AccordionGroup>
-        )}
-      </div>
+          </DashboardChartCard>
+        </div>
+      )}
 
       {/* Bottom 2-Column Executive Quick Action Bar */}
       <div class="grid grid-cols-2 gap-2.5 pt-1">
