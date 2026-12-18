@@ -666,6 +666,7 @@ export function App() {
               providers={me.providers}
               lang={lang}
               badgeSide={badgeSide}
+              wheelStatus={wheelStatus}
               onRefresh={loadJobs}
               onNotify={notify}
             />

@@ -14,7 +14,7 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.ytdlp_helper import (
-    estimate_quality_sizes,
+    estimate_quality_sizes_with_meta,
     extract_ytdlp_info,
     run_ytdlp_pipeline,
 )
@@ -37,7 +37,7 @@ class SoundCloudDownloader(BaseDownloader):
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
-        sizes = estimate_quality_sizes(info)
+        sizes, exact_flags = estimate_quality_sizes_with_meta(info)
         media_id = str(info.get("id") or abs(hash(url)))
         return MediaMetadata(
             platform=self.platform_id,
@@ -48,9 +48,9 @@ class SoundCloudDownloader(BaseDownloader):
             thumbnail_url=info.get("thumbnail"),
             duration_sec=int(info.get("duration") or 0) or None,
             qualities=[
-                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3", filesize_mb=sizes.get("audio")),
-                QualityOption(id="m4a", label="M4A AAC", ext="m4a", filesize_mb=sizes.get("m4a")),
-                QualityOption(id="flac", label="FLAC", ext="flac", filesize_mb=sizes.get("flac")),
+                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3", filesize_mb=sizes.get("audio"), is_exact_size=exact_flags["audio"]),
+                QualityOption(id="m4a", label="M4A AAC", ext="m4a", filesize_mb=sizes.get("m4a"), is_exact_size=exact_flags["m4a"]),
+                QualityOption(id="flac", label="FLAC", ext="flac", filesize_mb=sizes.get("flac"), is_exact_size=exact_flags["flac"]),
             ],
         )
 

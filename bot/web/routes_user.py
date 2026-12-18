@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import html
 import io
 import re
@@ -451,7 +452,10 @@ async def handle_analyze(request: web.Request) -> web.Response:
         return web.json_response({"ok": False, "error": "این پلتفرم پشتیبانی نمی‌شود."}, status=400)
 
     settings = get_settings()
+    cache = request.app.get("cache")
+    cache_key = f"analyze:v2:{provider.platform_id}:{hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()[:20]}"
     sf = request.app["session_factory"]
+    cached_meta: dict | None = None
     async with sf() as session:
         user = await UserRepository(session).get_or_create(tg_id)
         store = await get_store_settings(session)
@@ -459,68 +463,88 @@ async def handle_analyze(request: web.Request) -> web.Response:
         if prov_err is not None:
             return web.json_response({"ok": False, "error": prov_err[1]}, status=prov_err[0])
         ent = await resolve_entitlements(session, tg_id)
-        work_dir = settings.temp_dir_path / f"probe_{uuid.uuid4().hex[:8]}"
-        work_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            ctx = DownloadContext(
-                work_dir=work_dir,
-                tg_api_id=settings.TG_API_ID,
-                tg_api_hash=settings.TG_API_HASH,
-            )
-            meta, _ = await run_with_resilience(
-                session=session,
-                platform_id=provider.platform_id,
-                work_dir=work_dir,
-                user_id=tg_id,
-                allow_private_ig=ent.allow_private_ig,
-                ctx=ctx,
-                operation=lambda active_ctx: provider.extract(url, active_ctx),
-            )
-            await session.commit()
-        except Exception as exc:
-            await session.commit()
-            payload: dict = {"ok": False, "error": format_download_error(exc)}
-            if _is_caller_admin(tg_id, store):
-                payload["admin_error"] = str(exc)[:350]
-            return web.json_response(payload, status=400)
-        finally:
-            shutil.rmtree(work_dir, ignore_errors=True)
+        if cache is not None and not provider.requires_age_verification:
+            try:
+                cached_meta = await cache.get_json(cache_key)
+            except Exception:
+                cached_meta = None
+        if cached_meta is None:
+            work_dir = settings.temp_dir_path / f"probe_{uuid.uuid4().hex[:8]}"
+            work_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                ctx = DownloadContext(
+                    work_dir=work_dir,
+                    tg_api_id=settings.TG_API_ID,
+                    tg_api_hash=settings.TG_API_HASH,
+                )
+                meta, _ = await run_with_resilience(
+                    session=session,
+                    platform_id=provider.platform_id,
+                    work_dir=work_dir,
+                    user_id=tg_id,
+                    allow_private_ig=ent.allow_private_ig,
+                    ctx=ctx,
+                    operation=lambda active_ctx: provider.extract(url, active_ctx),
+                )
+                await session.commit()
+            except Exception as exc:
+                await session.commit()
+                payload: dict = {"ok": False, "error": format_download_error(exc)}
+                if _is_caller_admin(tg_id, store):
+                    payload["admin_error"] = str(exc)[:350]
+                return web.json_response(payload, status=400)
+            finally:
+                shutil.rmtree(work_dir, ignore_errors=True)
+            cached_meta = {
+                "platform": meta.platform,
+                "display_name": provider.display_name,
+                "accent_color": provider.accent_color,
+                "media_id": meta.media_id,
+                "title": meta.title,
+                "author": meta.author,
+                "thumbnail_url": meta.thumbnail_url,
+                "duration_sec": meta.duration_sec,
+                "is_playlist": meta.is_playlist,
+                "requires_auth": meta.requires_auth,
+                "entries": [
+                    {
+                        "id": e.id,
+                        "title": e.title,
+                        "url": e.url,
+                        "duration_sec": e.duration_sec,
+                        "thumbnail_url": e.thumbnail_url,
+                    }
+                    for e in meta.entries
+                ],
+                "qualities": [
+                    {
+                        "id": q.id,
+                        "label": q.label,
+                        "ext": q.ext,
+                        "filesize_mb": q.filesize_mb,
+                        "is_exact_size": q.is_exact_size,
+                    }
+                    for q in meta.qualities
+                ],
+                "formats": list(provider.capabilities.supported_formats),
+            }
+            if cache is not None and not provider.requires_age_verification and not meta.requires_auth:
+                try:
+                    await cache.set_json(cache_key, cached_meta, ttl_seconds=600)
+                except Exception:
+                    pass
 
     return web.json_response(
         {
             "ok": True,
-            "platform": meta.platform,
-            "display_name": provider.display_name,
-            "accent_color": provider.accent_color,
-            "media_id": meta.media_id,
-            "title": meta.title,
-            "author": meta.author,
-            "thumbnail_url": meta.thumbnail_url,
-            "duration_sec": meta.duration_sec,
-            "is_playlist": meta.is_playlist,
-            "requires_auth": meta.requires_auth,
-            "entries": [
-                {
-                    "id": e.id,
-                    "title": e.title,
-                    "url": e.url,
-                    "duration_sec": e.duration_sec,
-                    "thumbnail_url": e.thumbnail_url,
-                }
-                for e in meta.entries
-            ],
+            **cached_meta,
             "qualities": [
                 {
-                    "id": q.id,
-                    "label": q.label,
-                    "ext": q.ext,
-                    "filesize_mb": q.filesize_mb,
-                    "is_exact_size": q.is_exact_size,
-                    "allowed": ent.is_quality_allowed(q.id),
+                    **q,
+                    "allowed": ent.is_quality_allowed(q["id"]),
                 }
-                for q in meta.qualities
+                for q in cached_meta["qualities"]
             ],
-            "formats": list(provider.capabilities.supported_formats),
         }
     )
 
@@ -536,6 +560,11 @@ async def handle_download(request: web.Request) -> web.Response:
     title = body.get("title")
     thumbnail_url = body.get("thumbnail_url")
     options_json: dict = {"source": "miniapp"}
+    if body.get("predicted_size_mb") is not None:
+        try:
+            options_json["predicted_size_mb"] = round(float(body["predicted_size_mb"]), 2)
+        except (TypeError, ValueError):
+            pass
     if body.get("trim_start") is not None:
         options_json["trim_start"] = max(0, int(body["trim_start"]))
     if body.get("trim_end") is not None:
@@ -2134,11 +2163,23 @@ async def handle_user_report_csv(request: web.Request) -> web.Response:
 
     tg_user = require_user(request)
     raw_days = (request.query.get("days") or "").strip()
+    raw_offset = (request.query.get("month_offset") or "").strip()
+    month_offset: int | None = None
+    if raw_offset:
+        try:
+            month_offset = int(raw_offset)
+        except ValueError:
+            month_offset = None
     days = max(1, min(365, int(raw_days))) if raw_days.isdigit() else None
     sf = request.app["session_factory"]
     async with sf() as session:
-        csv_bytes = await build_user_jobs_csv(session, int(tg_user["id"]), days=days)
-    suffix = f"_{days}d" if days else ""
+        csv_bytes = await build_user_jobs_csv(
+            session,
+            int(tg_user["id"]),
+            days=days,
+            month_offset=month_offset,
+        )
+    suffix = f"_m{month_offset}" if month_offset is not None else (f"_{days}d" if days else "")
     return web.Response(
         body=csv_bytes,
         content_type="text/csv",

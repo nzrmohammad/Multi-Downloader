@@ -17,7 +17,7 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import estimate_audio_format_sizes, run_ytdlp_pipeline
 
 _SPOTIFY_RE = re.compile(
     r"(?:https?://)?open\.spotify\.com/(?:intl-[a-z]+/)?(track|album|playlist)/([A-Za-z0-9]+)",
@@ -66,6 +66,24 @@ async def _fetch_spotify_playlist_entries(url: str, limit: int = 25, proxy_url: 
         return []
 
 
+async def _fetch_spotify_duration_sec(title: str, proxy_url: str | None = None) -> int | None:
+    """Resolve approximate track duration via public iTunes Search API when Spotify oEmbed omits it."""
+    if not title or title == "Spotify Track":
+        return None
+    try:
+        async with _make_spotify_client(proxy_url) as client:
+            resp = await client.get(
+                "https://itunes.apple.com/search",
+                params={"term": title, "media": "music", "limit": 1},
+            )
+            results = (resp.json() or {}).get("results") or []
+            if results and results[0].get("trackTimeMillis"):
+                return int(results[0]["trackTimeMillis"] / 1000) or None
+    except Exception:
+        return None
+    return None
+
+
 class SpotifyDownloader(BaseDownloader):
     platform_id = "spotify"
     display_name = "Spotify"
@@ -87,18 +105,21 @@ class SpotifyDownloader(BaseDownloader):
         title = str(meta.get("title") or "Spotify Track")
         thumb = meta.get("thumbnail_url")
         entries = await _fetch_spotify_playlist_entries(url, proxy_url=ctx.proxy_url) if kind in ("album", "playlist") else []
+        duration_sec = None if entries else await _fetch_spotify_duration_sec(title, proxy_url=ctx.proxy_url)
+        audio_sizes = estimate_audio_format_sizes(duration_sec)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=media_id,
             title=title,
             source_url=url,
             thumbnail_url=thumb,
+            duration_sec=duration_sec,
             is_playlist=kind in ("album", "playlist"),
             entries=entries,
             qualities=[
-                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3"),
-                QualityOption(id="m4a", label="M4A AAC 256kbps + کاور", ext="m4a"),
-                QualityOption(id="flac", label="FLAC Lossless", ext="flac"),
+                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3", filesize_mb=audio_sizes["mp3"]),
+                QualityOption(id="m4a", label="M4A AAC 256kbps + کاور", ext="m4a", filesize_mb=audio_sizes["m4a"]),
+                QualityOption(id="flac", label="FLAC Lossless", ext="flac", filesize_mb=audio_sizes["flac"]),
             ],
         )
 

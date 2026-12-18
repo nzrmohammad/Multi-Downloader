@@ -48,6 +48,19 @@ export function DashboardQueueAndMixes({
   const [sendingUid, setSendingUid] = useState<string | null>(null);
   const [upvotingMixId, setUpvotingMixId] = useState<number | null>(null);
 
+  const SHORT_FORMAT_MAP: Record<string, string> = {
+    mp4: "MP4",
+    mp3: "MP3",
+    m4a: "M4A",
+    flac: "FLAC",
+    voice: lang === "en" ? "Voice" : "ویس",
+    video_note: lang === "en" ? "Note" : "دایره",
+    webm_sticker: lang === "en" ? "Sticker" : "استیکر",
+    gif: "GIF",
+    pdf: "PDF",
+    zip: "ZIP",
+  };
+
   async function quickResend(jobUid: string) {
     setSendingUid(jobUid);
     hapticImpact("light");
@@ -194,8 +207,24 @@ export function DashboardQueueAndMixes({
               const matchedProv = providers.find((p) => p.platform_id === job.platform);
               const platformColor = matchedProv?.accent_color;
               const platformLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
+              const fmtChip =
+                job.target_format && job.target_format !== "original"
+                  ? SHORT_FORMAT_MAP[job.target_format] || job.target_format.toUpperCase()
+                  : null;
               return (
-                <div key={job.job_uid} dir="ltr" class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
+                <div
+                  key={job.job_uid}
+                  dir="ltr"
+                  onClick={() => {
+                    if (onOpenArchive) {
+                      hapticImpact("light");
+                      onOpenArchive();
+                    }
+                  }}
+                  class={`py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs ${
+                    onOpenArchive ? "cursor-pointer active:opacity-80 transition" : ""
+                  }`}
+                >
                   <PlatformThumb
                     platform={job.platform}
                     thumbnailUrl={job.thumbnail_url}
@@ -221,13 +250,22 @@ export function DashboardQueueAndMixes({
                       {job.file_size_bytes > 0 && (
                         <span dir="ltr" class="tabular-nums font-medium">{fmtBytes(job.file_size_bytes)}</span>
                       )}
+                      {fmtChip && (
+                        <>
+                          <span>-</span>
+                          <span class="font-bold text-[var(--accent)]">{fmtChip}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                   {job.has_file_id ? (
                     <button
                       type="button"
                       disabled={sendingUid === job.job_uid}
-                      onClick={() => quickResend(job.job_uid)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        quickResend(job.job_uid);
+                      }}
                       title={t("resend_btn")}
                       aria-label={t("resend_btn")}
                       class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 transition active:scale-[0.95]"

@@ -24,6 +24,7 @@ import type {
   ReportsHubTimeOfDayItem,
   UserReportPayload,
   UserReportsHubPayload,
+  WheelQuestItem,
 } from "../../types";
 
 type PeakRange = "today" | "yesterday" | "combined";
@@ -33,6 +34,7 @@ interface Props {
   hub: UserReportsHubPayload;
   userReport: UserReportPayload | null;
   me: MePayload | null;
+  weeklyQuests?: WheelQuestItem[];
   lang: Lang;
 }
 
@@ -141,7 +143,7 @@ function PeakAreaChart({ bucket, lang }: { bucket: ReportsHubPeakBucket; lang: L
   );
 }
 
-export function ReportsAnalyticsTab({ hub, userReport, me, lang }: Props) {
+export function ReportsAnalyticsTab({ hub, userReport, me, weeklyQuests = [], lang }: Props) {
   const [peakRange, setPeakRange] = useState<PeakRange>("yesterday");
   const [leaderPeriod, setLeaderPeriod] = useState<LeaderPeriod>("7d");
 
@@ -216,6 +218,47 @@ export function ReportsAnalyticsTab({ hub, userReport, me, lang }: Props) {
             </span>
           </div>
         </div>
+
+        {weeklyQuests.length > 0 && (
+          <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span class="flex items-center gap-1.5">
+                <Sparkles size={12} class="text-[var(--accent)]" />
+                <span>{lang === "en" ? "Weekly Quests" : "مأموریت‌های هفتگی"}</span>
+              </span>
+              <span dir="ltr" class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums">
+                {weeklyQuests.filter((q) => q.done).length} / {weeklyQuests.length}
+              </span>
+            </div>
+            {weeklyQuests.map((q) => {
+              const pct = q.target > 0 ? Math.min(100, Math.round((q.progress / q.target) * 100)) : 0;
+              return (
+                <div key={q.id} class="inset-box rounded-2xl p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span class="font-bold truncate">{lang === "en" ? q.title_en : q.title_fa}</span>
+                    <span
+                      dir="ltr"
+                      class={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums shrink-0 ${
+                        q.done ? "badge-success" : "badge-muted"
+                      }`}
+                    >
+                      {q.progress}/{q.target}
+                    </span>
+                  </div>
+                  <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                    <div
+                      class="h-full rounded-full transition-all"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: q.done ? "var(--status-success)" : "var(--status-warning)",
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Smart Usage Forecast Card (Remna Hub Image 4 style) */}

@@ -83,6 +83,11 @@ function getDisplayQualities(preview: AnalyzedMedia) {
   return hasAudioOutput && nonAudio.length > 0 ? nonAudio : preview.qualities;
 }
 
+function getDisplayFormats(preview: AnalyzedMedia): string[] {
+  const concrete = preview.formats.filter((f) => f !== "original");
+  return concrete.length > 0 ? concrete : preview.formats;
+}
+
 function estimateSelectedSize(
   preview: AnalyzedMedia,
   qualityId: string,
@@ -301,12 +306,21 @@ export function HomePage({
       const res = await api.post<AnalyzedMedia>("/api/user/analyze", { url: clean });
       setPreview(res);
       const displayQualities = getDisplayQualities(res);
-      const firstAllowed = displayQualities.find((q) => q.allowed)?.id || res.qualities.find((q) => q.allowed)?.id || "best";
+      const displayFormats = getDisplayFormats(res);
+      const dataSaver = Boolean(me.user.presets?.data_saver);
+      const allowedQualities = displayQualities.filter((q) => q.allowed);
+      const saverQ = dataSaver
+        ? allowedQualities.find((q) => q.id === "720p" || q.id === "480p")
+        : undefined;
+      const firstAllowed = saverQ?.id || allowedQualities[0]?.id || res.qualities.find((q) => q.allowed)?.id || "best";
       setSelectedQuality(firstAllowed);
       const platformDefault = me.user.presets?.platform_defaults?.[res.platform];
-      const chosenFormat = platformDefault && res.formats.includes(platformDefault)
-        ? platformDefault
-        : (res.formats[0] || "original");
+      const normalizedDefault = platformDefault === "original" ? undefined : platformDefault;
+      const chosenFormat = normalizedDefault && displayFormats.includes(normalizedDefault)
+        ? normalizedDefault
+        : dataSaver && displayFormats.includes("mp3") && !displayFormats.includes("mp4")
+          ? "mp3"
+          : (displayFormats[0] || res.formats[0] || "original");
       setSelectedFormat(chosenFormat);
       if (res.entries && res.entries.length > 0) {
         setSelectedEntries(new Set(res.entries.slice(0, 10).map((e) => e.id)));
@@ -370,6 +384,7 @@ export function HomePage({
     hapticImpact("medium");
     try {
       const submittedUrl = url.trim();
+      const pred = estimateSelectedSize(preview, selectedQuality, selectedFormat);
       const dlRes = await api.post<{ ok: boolean; job_uid: string }>("/api/user/download", {
         url: submittedUrl,
         quality: selectedQuality,
@@ -377,6 +392,7 @@ export function HomePage({
         media_id: preview.media_id,
         title: preview.title,
         thumbnail_url: preview.thumbnail_url,
+        predicted_size_mb: pred.mb,
         trim_start: trimStart.trim() ? Number(trimStart) : null,
         trim_end: trimEnd.trim() ? Number(trimEnd) : null,
         compress_mb: compressMb.trim() ? Number(compressMb) : null,
@@ -1156,20 +1172,6 @@ export function HomePage({
         )}
       </SheetModal>
 
-      {/* Shimmer Skeleton Loader while analyzing */}
-      {analyzing && (
-        <div class="glass-card rounded-3xl p-4 space-y-3 anim-pop">
-          <div class="flex gap-3 items-center">
-            <div class="w-16 h-16 rounded-2xl anim-shimmer shrink-0" />
-            <div class="flex-1 space-y-2">
-              <div class="h-3 w-24 rounded-full anim-shimmer" />
-              <div class="h-4 w-3/4 rounded-full anim-shimmer" />
-            </div>
-          </div>
-          <div class="h-9 w-full rounded-2xl anim-shimmer" />
-        </div>
-      )}
-
       {/* Analyzed Media Preview Sheet Modal */}
       <SheetModal
         open={Boolean(preview)}
@@ -1194,9 +1196,24 @@ export function HomePage({
       >
         {preview && (() => {
           const displayQualities = getDisplayQualities(preview);
+          const displayFormats = getDisplayFormats(preview);
           const selectedSize = estimateSelectedSize(preview, selectedQuality, selectedFormat);
+          const maxFileMb = me.entitlements.max_file_mb || 0;
+          const exceedsPlanCap = maxFileMb > 0 && selectedSize.mb !== null && selectedSize.mb > maxFileMb;
+          const previewProv = me.providers.find((p) => p.platform_id === preview.platform);
+          const previewDegraded = Boolean(previewProv && previewProv.health_status && previewProv.health_status !== "healthy");
           return (
           <div class="space-y-3.5">
+            {previewDegraded && (
+              <div class="notice-warning-box px-3 py-2 flex items-center gap-2 text-[11px] font-bold text-status-warning">
+                <AlertTriangle size={13} class="shrink-0" />
+                <span>
+                  {lang === "en"
+                    ? `${cleanProviderName(preview.display_name)} is experiencing temporary instability.`
+                    : `سرویس ${cleanProviderName(preview.display_name)} در حال حاضر ممکن است با اختلال موقت مواجه باشد.`}
+                </span>
+              </div>
+            )}
             <div dir="ltr" class="inset-box p-3 rounded-2xl flex gap-3 items-start">
               <PlatformThumb
                 platform={preview.platform}
@@ -1226,7 +1243,7 @@ export function HomePage({
                   )}
                   {selectedSize.mb !== null && (
                     <span dir="ltr" class="tabular-nums font-semibold text-[var(--text-primary)]">
-                      {preview.duration_sec ? "· " : ""}
+                      {preview.duration_sec ? "- " : ""}
                       {selectedSize.exact ? "" : "~"}
                       {fmtSizeMb(selectedSize.mb)}
                     </span>
@@ -1324,20 +1341,51 @@ export function HomePage({
                     {(q.filesize_mb || !q.allowed) && (
                       <span dir="ltr" class="text-[10.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
                         {!q.allowed && <Lock size={10} />}
-                        {q.filesize_mb ? fmtSizeMb(q.filesize_mb, true) : !q.allowed ? "VIP" : ""}
+                        {q.filesize_mb
+                          ? `${q.is_exact_size ? "" : "~"}${fmtSizeMb(q.filesize_mb, true)}`
+                          : !q.allowed ? "VIP" : ""}
+                        {q.allowed && maxFileMb > 0 && q.filesize_mb && q.filesize_mb > maxFileMb && (
+                          <AlertTriangle size={9} class="text-status-warning ms-0.5" />
+                        )}
                       </span>
                     )}
                   </button>
                 );
               })}
             </div>
+            {exceedsPlanCap && (
+              <div class="notice-warning-box px-3 py-2 flex items-center justify-between gap-2 text-[10.5px]">
+                <span class="font-bold text-status-warning leading-snug">
+                  {lang === "en"
+                    ? `Estimated size exceeds your ${maxFileMb} MB limit.`
+                    : `حجم این کیفیت از سقف ${maxFileMb} MB پلن شما بیشتر است.`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetMb = Math.max(1, Math.floor(maxFileMb - 2));
+                    setCompressMb(String(targetMb));
+                    setShowTools(true);
+                    hapticImpact("light");
+                    onNotify(
+                      lang === "en"
+                        ? `Auto-compress set to ${targetMb} MB`
+                        : `فشرده‌سازی خودکار روی ${targetMb} MB تنظیم شد.`,
+                    );
+                  }}
+                  class="px-2.5 py-1 rounded-full badge-warning font-extrabold shrink-0 whitespace-nowrap"
+                >
+                  {lang === "en" ? `Compress < ${maxFileMb}MB` : `فشرده‌سازی زیر ${maxFileMb}MB`}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Format Conversion: Crisp 4-Column Grid */}
           <div class="space-y-1.5">
             <div class="text-xs font-semibold text-[var(--text-secondary)]">{t("select_format")}</div>
             <div class="grid grid-cols-4 gap-1.5">
-              {preview.formats.map((f) => {
+              {displayFormats.map((f) => {
                 const active = selectedFormat === f;
                 return (
                   <button

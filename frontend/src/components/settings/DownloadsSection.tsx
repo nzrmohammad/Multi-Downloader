@@ -70,7 +70,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
       };
     });
 
-  const presetKeys = ["auto_best", "strip_caption", "privacy_clean"] as const;
+  const presetKeys = ["auto_best", "strip_caption", "privacy_clean", "data_saver"] as const;
   const presetsOnCount = presetKeys.filter((k) => Boolean(me.user.presets?.[k])).length;
 
   async function savePlatformDefault(platformId: string, format: string) {
@@ -187,6 +187,13 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
           onToggle={() => togglePreset("privacy_clean")}
           icon={Sparkles}
           color="violet"
+        />
+        <IosToggleRow
+          title={lang === "en" ? "Data Saver Mode (720p / MP3)" : "حالت صرفه‌جویی دیتا (720p / MP3)"}
+          checked={Boolean(me.user.presets?.data_saver)}
+          onToggle={() => togglePreset("data_saver")}
+          icon={Zap}
+          color="cyan"
         />
       </AccordionGroup>
 

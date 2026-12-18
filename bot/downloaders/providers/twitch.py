@@ -14,7 +14,7 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.ytdlp_helper import (
-    estimate_quality_sizes,
+    estimate_quality_sizes_with_meta,
     extract_ytdlp_info,
     run_ytdlp_pipeline,
 )
@@ -37,7 +37,7 @@ class TwitchDownloader(BaseDownloader):
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
-        sizes = estimate_quality_sizes(info)
+        sizes, exact_flags = estimate_quality_sizes_with_meta(info)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=str(info.get("id") or abs(hash(url))),
@@ -47,9 +47,9 @@ class TwitchDownloader(BaseDownloader):
             thumbnail_url=info.get("thumbnail"),
             duration_sec=int(info.get("duration") or 0) or None,
             qualities=[
-                QualityOption(id="1080p", label="1080p60 Source", ext="mp4", filesize_mb=sizes.get("1080p")),
-                QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p")),
-                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
+                QualityOption(id="1080p", label="1080p60 Source", ext="mp4", filesize_mb=sizes.get("1080p"), is_exact_size=exact_flags["1080p"]),
+                QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p"), is_exact_size=exact_flags["720p"]),
+                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio"), is_exact_size=exact_flags["audio"]),
             ],
         )
 

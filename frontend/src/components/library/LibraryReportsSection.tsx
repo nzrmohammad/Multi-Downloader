@@ -31,6 +31,7 @@ import type {
   ReportsHubPlatformRow,
   UserReportPayload,
   UserReportsHubPayload,
+  WheelQuestItem,
 } from "../../types";
 
 type HubTab = "today" | "yesterday" | "weekly" | "monthly" | "analytics";
@@ -42,10 +43,12 @@ interface Props {
   reportsHub: UserReportsHubPayload | null;
   reportDays: "1" | "7" | "14" | "30";
   monthOffset: number;
+  weeklyQuests?: WheelQuestItem[];
   lang: Lang;
   onChangeDays: (days: "1" | "7" | "14" | "30") => void;
   onChangeMonthOffset: (offset: number) => void;
   onViewDayInArchive: (isoDate: string) => void;
+  onFilterPlatformInArchive?: (platformId: string) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -66,6 +69,7 @@ function PlatformLogoBarChart({
   providers,
   lang,
   angledLabels = false,
+  barWidthClass = "w-4",
   selectedKey,
   onSelect,
   onViewDayInArchive,
@@ -74,6 +78,7 @@ function PlatformLogoBarChart({
   providers: ProviderItem[];
   lang: Lang;
   angledLabels?: boolean;
+  barWidthClass?: string;
   selectedKey: string | null;
   onSelect: (key: string | null) => void;
   onViewDayInArchive: (isoDate: string) => void;
@@ -105,10 +110,10 @@ function PlatformLogoBarChart({
             <div class="border-t border-[var(--border-subtle)]" />
           </div>
 
-          <div class="relative flex items-end gap-1 h-44 pt-6">
+          <div class="relative flex items-end gap-1.5 h-44 pt-6">
             {bars.map((bar) => {
               const metric = useBytes ? bar.bytes : bar.count;
-              const hPct = metric > 0 ? Math.max(16, Math.round((metric / maxVal) * 100)) : 4;
+              const hPct = metric > 0 ? Math.max(12, Math.round((metric / maxVal) * 100)) : 0;
               const isSelected = selectedKey === bar.key;
               return (
                 <button
@@ -120,7 +125,7 @@ function PlatformLogoBarChart({
                   }}
                   class="flex-1 min-w-0 flex flex-col items-center justify-end h-full focus:outline-none"
                 >
-                  <div class="flex-1 w-full flex flex-col items-center justify-end gap-1">
+                  <div class="flex-1 w-full flex flex-col items-center justify-end gap-1.5">
                     {metric > 0 && bar.topPlatform && (
                       <span
                         title={provName(bar.topPlatform)}
@@ -136,7 +141,7 @@ function PlatformLogoBarChart({
                       </span>
                     )}
                     <div
-                      class={`w-full max-w-[26px] rounded-t-xl rounded-b-md transition-all ${
+                      class={`${barWidthClass} rounded-full transition-all ${
                         metric === 0 && !isSelected
                           ? "opacity-25 bg-[var(--text-secondary)]"
                           : isSelected
@@ -144,7 +149,8 @@ function PlatformLogoBarChart({
                             : ""
                       }`}
                       style={{
-                        height: `${hPct}%`,
+                        height: metric === 0 ? "4px" : `${hPct}%`,
+                        minHeight: metric === 0 ? "4px" : "10px",
                         background:
                           metric === 0
                             ? undefined
@@ -214,11 +220,13 @@ function PlatformBreakdownGrid({
   providers,
   title,
   lang,
+  onSelectPlatform,
 }: {
   rows: ReportsHubPlatformRow[];
   providers: ProviderItem[];
   title: string;
   lang: Lang;
+  onSelectPlatform?: (platformId: string) => void;
 }) {
   if (rows.length === 0) {
     return (
@@ -239,9 +247,18 @@ function PlatformBreakdownGrid({
           const found = providers.find((p) => p.platform_id === pl.platform);
           const label = found ? cleanProviderName(found.display_name) : pl.platform.toUpperCase();
           return (
-            <div
+            <button
               key={pl.platform}
-              class="inset-box rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2 text-[10.5px] min-w-0"
+              type="button"
+              onClick={() => {
+                if (onSelectPlatform) {
+                  hapticImpact("light");
+                  onSelectPlatform(pl.platform);
+                }
+              }}
+              class={`inset-box rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2 text-[10.5px] min-w-0 text-left ${
+                onSelectPlatform ? "transition active:scale-[0.97]" : ""
+              }`}
             >
               <span class="flex items-center gap-1.5 min-w-0">
                 <PlatformBrandTile
@@ -256,7 +273,7 @@ function PlatformBreakdownGrid({
               <span class="font-extrabold text-[var(--accent)] tabular-nums shrink-0">
                 {pl.bytes > 0 ? fmtBytes(pl.bytes) : `${pl.count}×`}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -297,9 +314,11 @@ export function LibraryReportsSection({
   reportsHub,
   reportDays,
   monthOffset,
+  weeklyQuests = [],
   lang,
   onChangeMonthOffset,
   onViewDayInArchive,
+  onFilterPlatformInArchive,
   onNotify,
 }: Props) {
   const t = createT(lang);
@@ -313,9 +332,14 @@ export function LibraryReportsSection({
     setExportCsvBusy(true);
     hapticImpact("light");
     try {
-      const daysParam = hubTab === "today" || hubTab === "yesterday" ? "1" : hubTab === "weekly" ? "7" : reportDays;
-      const blob = await api.downloadBlob(`/api/user/reports/export.csv?days=${daysParam}`);
-      triggerBlobDownload(blob, `mediapulse_history_${daysParam}d.csv`);
+      const qs =
+        hubTab === "monthly"
+          ? `month_offset=${monthOffset}`
+          : `days=${hubTab === "today" || hubTab === "yesterday" ? "1" : hubTab === "weekly" ? "7" : reportDays}`;
+      const filename =
+        hubTab === "monthly" ? `mediapulse_month_${monthOffset}.csv` : `mediapulse_history_${hubTab}.csv`;
+      const blob = await api.downloadBlob(`/api/user/reports/export.csv?${qs}`);
+      triggerBlobDownload(blob, filename);
       hapticNotify("success");
     } catch (err) {
       hapticNotify("error");
@@ -423,7 +447,7 @@ export function LibraryReportsSection({
         const bars: LogoBarItem[] = dayData.slots_2h.map((s) => ({
           key: `${hubTab}-${s.label}`,
           label: s.label,
-          fullLabel: `${dayData.date_label} · ${s.label}`,
+          fullLabel: `${dayData.date_label} - ${s.label}`,
           isoDate: dayData.iso_date,
           count: s.count,
           completed: s.completed,
@@ -495,6 +519,7 @@ export function LibraryReportsSection({
                 providers={providers}
                 lang={lang}
                 angledLabels
+                barWidthClass="w-3"
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 onViewDayInArchive={onViewDayInArchive}
@@ -506,6 +531,7 @@ export function LibraryReportsSection({
               providers={providers}
               title={lang === "en" ? "Platform breakdown:" : "تفکیک مصرف سرویس‌ها:"}
               lang={lang}
+              onSelectPlatform={onFilterPlatformInArchive}
             />
           </div>
         );
@@ -571,6 +597,7 @@ export function LibraryReportsSection({
                 bars={bars}
                 providers={providers}
                 lang={lang}
+                barWidthClass="w-4"
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 onViewDayInArchive={onViewDayInArchive}
@@ -582,6 +609,7 @@ export function LibraryReportsSection({
               providers={providers}
               title={lang === "en" ? "Platforms in last 7 days:" : "تفکیک مصرف سرویس‌ها در 7 روز گذشته:"}
               lang={lang}
+              onSelectPlatform={onFilterPlatformInArchive}
             />
           </div>
         );
@@ -672,6 +700,7 @@ export function LibraryReportsSection({
                 bars={bars}
                 providers={providers}
                 lang={lang}
+                barWidthClass="w-6"
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 onViewDayInArchive={onViewDayInArchive}
@@ -683,11 +712,18 @@ export function LibraryReportsSection({
               providers={providers}
               title={lang === "en" ? "Platform breakdown:" : "تفکیک مصرف سرویس‌ها:"}
               lang={lang}
+              onSelectPlatform={onFilterPlatformInArchive}
             />
           </div>
         );
       })() : (
-        <ReportsAnalyticsTab hub={reportsHub} userReport={userReport} me={me} lang={lang} />
+        <ReportsAnalyticsTab
+          hub={reportsHub}
+          userReport={userReport}
+          me={me}
+          weeklyQuests={weeklyQuests}
+          lang={lang}
+        />
       )}
     </div>
   );

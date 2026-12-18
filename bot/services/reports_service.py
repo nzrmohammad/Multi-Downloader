@@ -323,12 +323,30 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
     return summary
 
 
-async def build_user_jobs_csv(session: AsyncSession, telegram_id: int, *, days: int | None = None) -> bytes:
+async def build_user_jobs_csv(
+    session: AsyncSession,
+    telegram_id: int,
+    *,
+    days: int | None = None,
+    month_offset: int | None = None,
+) -> bytes:
     """Export user's download history as UTF-8 BOM CSV for spreadsheet apps."""
+    settings = get_settings()
+    tz = ZoneInfo(settings.TIMEZONE or "Asia/Tehran")
     stmt = select(DownloadJob).where(DownloadJob.user_telegram_id == telegram_id)
-    if days is not None and days > 0:
-        settings = get_settings()
-        tz = ZoneInfo(settings.TIMEZONE or "Asia/Tehran")
+    if month_offset is not None:
+        import jdatetime
+
+        safe_offset = max(-12, min(0, int(month_offset)))
+        j_now = jdatetime.date.fromgregorian(date=datetime.now(tz).date())
+        sel_jy, sel_jm = _shift_jalali_month(j_now.year, j_now.month, safe_offset)
+        next_jy, next_jm = _shift_jalali_month(sel_jy, sel_jm, 1)
+        start_g = jdatetime.date(sel_jy, sel_jm, 1).togregorian()
+        end_g = jdatetime.date(next_jy, next_jm, 1).togregorian()
+        start_utc = datetime(start_g.year, start_g.month, start_g.day, tzinfo=tz).astimezone(timezone.utc)
+        end_utc = datetime(end_g.year, end_g.month, end_g.day, tzinfo=tz).astimezone(timezone.utc)
+        stmt = stmt.where(DownloadJob.created_at >= start_utc, DownloadJob.created_at < end_utc)
+    elif days is not None and days > 0:
         start_local = (datetime.now(tz) - timedelta(days=days - 1)).replace(
             hour=0, minute=0, second=0, microsecond=0
         )

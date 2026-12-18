@@ -16,7 +16,7 @@ from bot.downloaders.base import (
 )
 from bot.downloaders.ytdlp_helper import (
     download_carousel_ytdlp,
-    estimate_quality_sizes,
+    estimate_quality_sizes_with_meta,
     extract_ytdlp_info,
     run_ytdlp_pipeline,
 )
@@ -55,6 +55,7 @@ class InstagramDownloader(BaseDownloader):
         requires_auth = bool(_IG_STORY_OR_HIGHLIGHT_RE.search(url))
         is_carousel = False
         sizes: dict[str, float | None] = {}
+        exact_flags: dict[str, bool] = {}
         try:
             info = await extract_ytdlp_info(
                 url,
@@ -70,7 +71,7 @@ class InstagramDownloader(BaseDownloader):
             duration = int(first.get("duration") or 0) or None
             author = info.get("uploader") or first.get("uploader") or ""
             media_id = str(info.get("id") or self._extract_id(url))
-            sizes = estimate_quality_sizes(first)
+            sizes, exact_flags = estimate_quality_sizes_with_meta(first)
         except Exception as exc:
             if is_ip_block_error(str(exc)) or is_auth_or_session_error(str(exc)):
                 raise
@@ -82,9 +83,9 @@ class InstagramDownloader(BaseDownloader):
             media_id = self._extract_id(url)
 
         qualities = [
-            QualityOption(id="best", label="بهترین کیفیت اصلی", ext="mp4", filesize_mb=sizes.get("best")),
-            QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p")),
-            QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
+            QualityOption(id="best", label="بهترین کیفیت اصلی", ext="mp4", filesize_mb=sizes.get("best"), is_exact_size=bool(exact_flags.get("best"))),
+            QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p"), is_exact_size=bool(exact_flags.get("720p"))),
+            QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio"), is_exact_size=bool(exact_flags.get("audio"))),
         ]
         return MediaMetadata(
             platform=self.platform_id,

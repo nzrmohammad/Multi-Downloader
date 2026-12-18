@@ -16,6 +16,7 @@ export interface UserInfo {
     watermark_text?: string;
     caption_template?: string;
     strip_source_links?: boolean;
+    data_saver?: boolean;
     platform_defaults?: Record<string, string>;
     overlay_logo_path?: string;
     intro_clip_path?: string;

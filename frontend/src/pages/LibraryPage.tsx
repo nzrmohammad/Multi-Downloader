@@ -37,6 +37,7 @@ import type {
   ScheduledPostItem,
   UserReportPayload,
   UserReportsHubPayload,
+  WheelStatusPayload,
 } from "../types";
 
 interface Props {
@@ -45,13 +46,41 @@ interface Props {
   providers: ProviderItem[];
   lang: Lang;
   badgeSide?: BadgeSideId;
+  wheelStatus?: WheelStatusPayload | null;
   onRefresh: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
 const AUDIO_FORMATS = new Set(["mp3", "m4a", "flac", "voice"]);
 
-export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "auto", onRefresh, onNotify }: Props) {
+function resolveMediaTypeLabel(job: DownloadJobItem, lang: Lang): string {
+  if (job.target_format && job.target_format !== "original") {
+    return FORMAT_LABELS[job.target_format] || job.target_format;
+  }
+  const mt = (job.media_type || "").toLowerCase();
+  if (lang === "en") {
+    if (mt === "video") return "Video";
+    if (mt === "audio") return "Audio";
+    if (mt === "voice") return "Voice";
+    if (mt === "video_note") return "Video Note";
+    if (mt === "photo") return "Photo";
+    if (mt === "animation") return "GIF";
+    if (mt === "sticker") return "Sticker";
+    if (mt === "document") return "Document";
+    return "Original";
+  }
+  if (mt === "video") return "ویدیو";
+  if (mt === "audio") return "فایل صوتی";
+  if (mt === "voice") return "ویس";
+  if (mt === "video_note") return "ویدیو دایره‌ای";
+  if (mt === "photo") return "تصویر";
+  if (mt === "animation") return "گیف متحرک";
+  if (mt === "sticker") return "استیکر";
+  if (mt === "document") return "سند";
+  return "فایل اصلی";
+}
+
+export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "auto", wheelStatus = null, onRefresh, onNotify }: Props) {
   const t = createT(lang);
   const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
@@ -69,6 +98,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
   const [downloadingUid, setDownloadingUid] = useState<string | null>(null);
   const [playingJob, setPlayingJob] = useState<DownloadJobItem | null>(null);
   const [queueUids, setQueueUids] = useState<string[]>([]);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedUids, setSelectedUids] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const [collections, setCollections] = useState<LibraryCollectionItem[]>([]);
   const [activeColId, setActiveColId] = useState<number | null>(null);
@@ -368,6 +400,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
           reportsHub={reportsHub}
           reportDays={reportDays}
           monthOffset={monthOffset}
+          weeklyQuests={wheelStatus?.weekly_quests || []}
           lang={lang}
           onChangeDays={(d) => {
             setReportDays(d);
@@ -379,6 +412,11 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
           }}
           onViewDayInArchive={(isoDate) => {
             setDateFilter(isoDate);
+            setSection("archive");
+            setVisibleLimit(pageSize);
+          }}
+          onFilterPlatformInArchive={(platformId) => {
+            setFilter(platformId);
             setSection("archive");
             setVisibleLimit(pageSize);
           }}
@@ -616,8 +654,41 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                 </button>
               ))}
             </div>
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
-              <span class="text-[11px] font-bold text-[var(--text-secondary)]">{t("lib_sort_label")}</span>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] flex-wrap">
+              <div class="flex items-center gap-1.5">
+                {visible.some((j) => isPlayableMedia(j)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const playable = visible.filter((j) => isPlayableMedia(j));
+                      if (playable.length) {
+                        hapticImpact("light");
+                        setQueueUids(playable.map((j) => j.job_uid));
+                        setPlayingJob(playable[0]);
+                      }
+                    }}
+                    class="badge-music px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Play size={10} />
+                    <span>{lang === "en" ? "Play all" : "پخش همه"}</span>
+                  </button>
+                )}
+                {visible.some((j) => j.has_file_id) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      setSelectMode((v) => !v);
+                      setSelectedUids(new Set());
+                    }}
+                    class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${
+                      selectMode ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+                    }`}
+                  >
+                    {selectMode ? (lang === "en" ? "Done" : "بستن") : (lang === "en" ? "Select" : "انتخاب چندتایی")}
+                  </button>
+                )}
+              </div>
               <div class="flex items-center gap-1 shrink-0 inset-box p-0.5 rounded-full">
                 {(
                   [
@@ -638,6 +709,42 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                 ))}
               </div>
             </div>
+            {selectMode && selectedUids.size > 0 && (
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
+                <span class="font-bold text-[var(--accent)] tabular-nums">
+                  {selectedUids.size} {lang === "en" ? "selected" : "انتخاب‌شده"}
+                </span>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    setBulkBusy(true);
+                    let okCount = 0;
+                    for (const uid of Array.from(selectedUids)) {
+                      try {
+                        await api.post(`/api/user/jobs/${uid}/resend`);
+                        okCount++;
+                      } catch {
+                        // continue remaining
+                      }
+                    }
+                    setBulkBusy(false);
+                    setSelectMode(false);
+                    setSelectedUids(new Set());
+                    hapticNotify(okCount > 0 ? "success" : "error");
+                    onNotify(
+                      lang === "en"
+                        ? `Resent ${okCount} item(s).`
+                        : `${okCount} فایل با موفقیت مجدد ارسال شد.`,
+                    );
+                  }}
+                  class="badge-accent px-3 py-1.5 rounded-full font-bold inline-flex items-center gap-1 disabled:opacity-50"
+                >
+                  <Send size={11} />
+                  <span>{lang === "en" ? "Resend selected" : "ارسال گروهی"}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {dateFilter && (
@@ -783,8 +890,34 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                   </button>
                 )}
 
-                {/* Card Body: 56px Thumbnail on Left, Title lifted up + Date/Size directly beneath */}
-                <div dir="ltr" class="flex items-start gap-3">
+                {/* Card Body: 56px Thumbnail on Left, Title lifted up + Date/Size/Type directly beneath */}
+                <div
+                  dir="ltr"
+                  onClick={() => {
+                    if (selectMode && job.has_file_id) {
+                      setSelectedUids((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(job.job_uid)) next.delete(job.job_uid);
+                        else next.add(job.job_uid);
+                        return next;
+                      });
+                    }
+                  }}
+                  class={`flex items-start gap-3 ${
+                    selectMode && job.has_file_id ? "cursor-pointer" : ""
+                  } ${selectMode && selectedUids.has(job.job_uid) ? "opacity-95" : ""}`}
+                >
+                  {selectMode && job.has_file_id && (
+                    <span
+                      class={`mt-4 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-extrabold ${
+                        selectedUids.has(job.job_uid)
+                          ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]"
+                          : "inset-box text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {selectedUids.has(job.job_uid) ? "✓" : ""}
+                    </span>
+                  )}
                   <div class={`relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 ${isLeftRibbon ? "mt-5" : "-mt-0.5"}`}>
                     <PlatformThumb
                       platform={job.platform}
@@ -819,16 +952,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
                       <span dir={lang === "en" ? "ltr" : "rtl"}>{fmtJalaliDate(job.created_at, lang)}</span>
                       {job.file_size_bytes > 0 && (
                         <>
-                          <span>·</span>
+                          <span>-</span>
                           <span>{fmtBytes(job.file_size_bytes)}</span>
                         </>
                       )}
-                      {job.target_format && job.target_format !== "original" && (
-                        <>
-                          <span>·</span>
-                          <span dir={lang === "en" ? "ltr" : "rtl"}>{FORMAT_LABELS[job.target_format] || job.target_format}</span>
-                        </>
-                      )}
+                      <span>-</span>
+                      <span dir={lang === "en" ? "ltr" : "rtl"}>{resolveMediaTypeLabel(job, lang)}</span>
                     </div>
 
                     {job.status === "cancelled" && (
