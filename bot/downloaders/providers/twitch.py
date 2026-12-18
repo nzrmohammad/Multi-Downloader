@@ -13,7 +13,11 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import extract_ytdlp_info, run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import (
+    estimate_quality_sizes,
+    extract_ytdlp_info,
+    run_ytdlp_pipeline,
+)
 
 
 class TwitchDownloader(BaseDownloader):
@@ -33,6 +37,7 @@ class TwitchDownloader(BaseDownloader):
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
+        sizes = estimate_quality_sizes(info)
         return MediaMetadata(
             platform=self.platform_id,
             media_id=str(info.get("id") or abs(hash(url))),
@@ -42,9 +47,9 @@ class TwitchDownloader(BaseDownloader):
             thumbnail_url=info.get("thumbnail"),
             duration_sec=int(info.get("duration") or 0) or None,
             qualities=[
-                QualityOption(id="1080p", label="1080p60 Source", ext="mp4"),
-                QualityOption(id="720p", label="720p HD", ext="mp4"),
-                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3"),
+                QualityOption(id="1080p", label="1080p60 Source", ext="mp4", filesize_mb=sizes.get("1080p")),
+                QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p")),
+                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
             ],
         )
 

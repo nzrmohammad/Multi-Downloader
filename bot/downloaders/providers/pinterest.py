@@ -18,6 +18,7 @@ from bot.downloaders.base import (
 from bot.downloaders.media_pipeline import convert_media
 from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
 from bot.downloaders.ytdlp_helper import (
+    estimate_quality_sizes,
     extract_ytdlp_info,
     fetch_og_metadata,
     run_ytdlp_pipeline,
@@ -48,10 +49,14 @@ class PinterestDownloader(BaseDownloader):
         media_id = m.group(1) if m else str(abs(hash(url)))
         title = "Pinterest Pin"
         thumb = None
+        duration = None
+        sizes: dict[str, float | None] = {}
         try:
             info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
             title = str(info.get("title") or title)[:140]
             thumb = info.get("thumbnail")
+            duration = int(info.get("duration") or 0) or None
+            sizes = estimate_quality_sizes(info)
         except Exception:
             try:
                 og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=ctx.proxy_url)
@@ -68,9 +73,10 @@ class PinterestDownloader(BaseDownloader):
             title=title,
             source_url=url,
             thumbnail_url=thumb,
+            duration_sec=duration,
             qualities=[
-                QualityOption(id="best", label="کیفیت اصلی (ویدیو / تصویر HD)", ext="mp4"),
-                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3"),
+                QualityOption(id="best", label="کیفیت اصلی (ویدیو / تصویر HD)", ext="mp4", filesize_mb=sizes.get("best")),
+                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
             ],
         )
 

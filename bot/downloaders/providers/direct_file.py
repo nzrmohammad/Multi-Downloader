@@ -180,15 +180,9 @@ class DirectFileDownloader(BaseDownloader):
             raise ValueError("آدرس مجاز نیست (دسترسی به شبکه داخلی مسدود است).")
 
         fname = _filename_from_url(url)
-        size_mb: float | None = None
-        try:
-            async with build_safe_http_client(timeout=10.0, proxy_url=ctx.proxy_url) as client:
-                head = await client.head(url)
-                cl = head.headers.get("content-length")
-                if cl and cl.isdigit():
-                    size_mb = round(int(cl) / (1024 * 1024), 2)
-        except Exception:
-            pass
+        from bot.downloaders.ytdlp_helper import probe_url_size_mb
+
+        size_mb = await probe_url_size_mb(url, proxy_url=ctx.proxy_url, timeout=10.0)
 
         ext = Path(fname).suffix.lstrip(".").lower() or "bin"
         return MediaMetadata(

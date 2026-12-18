@@ -7,7 +7,6 @@ import { LanguageFlag } from "./components/LanguageFlag";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
 import { ProviderHealthModal } from "./components/ProviderHealthModal";
-import { ScrollTopButton } from "./components/ScrollTopButton";
 import { SupportModal } from "./components/SupportModal";
 import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
@@ -836,7 +835,6 @@ export function App() {
         onClose={() => setSupportModalOpen(false)}
         onNotify={notify}
       />
-      <ScrollTopButton />
     </div>
   );
 }

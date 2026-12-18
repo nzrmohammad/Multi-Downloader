@@ -1,12 +1,12 @@
 import { useState } from "preact/hooks";
 import { History, Send, X } from "lucide-preact";
 import { api } from "../../lib/api";
-import { cleanMediaTitle, fmtBytes } from "../../lib/format";
+import { cleanMediaTitle, cleanProviderName, fmtBytes } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
-import type { CommunityMixItem, DownloadJobItem } from "../../types";
+import type { CommunityMixItem, DownloadJobItem, ProviderItem } from "../../types";
 import { IosTile } from "../IosTile";
-import { PlatformThumb } from "../PlatformThumb";
+import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
 
 const STATUS_KEYS = {
   queued: "status_queued",
@@ -21,6 +21,7 @@ interface Props {
   onUpdateMixes: (fn: (prev: CommunityMixItem[]) => CommunityMixItem[]) => void;
   activeJobs: DownloadJobItem[];
   recentJobs: DownloadJobItem[];
+  providers?: ProviderItem[];
   priorityQueue: boolean;
   cancellingUid: string | null;
   activeColor: string;
@@ -35,6 +36,7 @@ export function DashboardQueueAndMixes({
   onUpdateMixes,
   activeJobs,
   recentJobs,
+  providers = [],
   priorityQueue,
   cancellingUid,
   activeColor,
@@ -144,9 +146,17 @@ export function DashboardQueueAndMixes({
                     </button>
                   </div>
                 </div>
-                <div class="flex items-center justify-between text-[10.5px] text-[var(--text-secondary)]">
-                  <span>{job.platform}</span>
-                  <span>{statusText}</span>
+                <div dir="ltr" class="flex items-center justify-between text-[10.5px] text-[var(--text-secondary)]">
+                  <span class="inline-flex items-center gap-1.5" title={job.platform}>
+                    <PlatformBrandTile
+                      platform={job.platform}
+                      accentColor={providers.find((p) => p.platform_id === job.platform)?.accent_color}
+                      sizeClass="w-4 h-4"
+                      radiusClass="rounded-[5px]"
+                      iconSize={10}
+                    />
+                  </span>
+                  <span dir="auto">{statusText}</span>
                 </div>
                 <div class="h-1.5 w-full bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-full overflow-hidden">
                   <div
@@ -181,8 +191,38 @@ export function DashboardQueueAndMixes({
           <div class="divide-y divide-[var(--border-subtle)]">
             {recentJobs.slice(0, 3).map((job) => {
               const cleanTitle = cleanMediaTitle(job.title);
+              const matchedProv = providers.find((p) => p.platform_id === job.platform);
+              const platformColor = matchedProv?.accent_color;
+              const platformLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
               return (
-                <div key={job.job_uid} class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
+                <div key={job.job_uid} dir="ltr" class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
+                  <PlatformThumb
+                    platform={job.platform}
+                    thumbnailUrl={job.thumbnail_url}
+                    title={cleanTitle}
+                    accentColor={platformColor}
+                    sizeClass="w-10 h-10"
+                    iconSize={18}
+                  />
+                  <div class="min-w-0 flex-1 text-left">
+                    <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-bold truncate text-left">
+                      {cleanTitle}
+                    </div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+                      <span title={platformLabel} aria-label={platformLabel} class="inline-flex shrink-0">
+                        <PlatformBrandTile
+                          platform={job.platform}
+                          accentColor={platformColor}
+                          sizeClass="w-4 h-4"
+                          radiusClass="rounded-[5px]"
+                          iconSize={10}
+                        />
+                      </span>
+                      {job.file_size_bytes > 0 && (
+                        <span dir="ltr" class="tabular-nums font-medium">{fmtBytes(job.file_size_bytes)}</span>
+                      )}
+                    </div>
+                  </div>
                   {job.has_file_id ? (
                     <button
                       type="button"
@@ -199,25 +239,6 @@ export function DashboardQueueAndMixes({
                       <Send size={13} />
                     </span>
                   )}
-                  <div class="min-w-0 flex-1">
-                    <div dir="auto" class="font-bold truncate text-start">{cleanTitle}</div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
-                      <span class="uppercase font-bold text-[var(--accent)]">{job.platform}</span>
-                      {job.file_size_bytes > 0 && (
-                        <>
-                          <span>·</span>
-                          <span dir="ltr" class="tabular-nums">{fmtBytes(job.file_size_bytes)}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <PlatformThumb
-                    platform={job.platform}
-                    thumbnailUrl={job.thumbnail_url}
-                    title={cleanTitle}
-                    sizeClass="w-10 h-10"
-                    iconSize={18}
-                  />
                 </div>
               );
             })}

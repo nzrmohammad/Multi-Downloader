@@ -29,6 +29,7 @@ from bot.downloaders.providers.direct_file import (
 from bot.downloaders.ytdlp_helper import (
     cleanup_partial_files,
     download_thumbnail,
+    estimate_quality_sizes,
     extract_ytdlp_info,
     run_ytdlp_pipeline,
 )
@@ -229,12 +230,14 @@ class AdultMediaDownloader(BaseDownloader):
         thumb: str | None = None
         duration: int | None = None
         media_id = fallback_id
+        sizes: dict[str, float | None] = {}
         try:
             info = await extract_ytdlp_info(url, cookies_file=ctx.cookies_file, proxy_url=ctx.proxy_url)
             media_id = str(info.get("id") or media_id)
             title = str(info.get("title") or title)[:140]
             thumb = info.get("thumbnail")
             duration = int(info.get("duration") or 0) or None
+            sizes = estimate_quality_sizes(info)
         except Exception:
             try:
                 og_title, og_thumb, _ = await _extract_adult_html_data(url, proxy_url=ctx.proxy_url)
@@ -253,9 +256,9 @@ class AdultMediaDownloader(BaseDownloader):
             duration_sec=duration,
             requires_auth=True,
             qualities=[
-                QualityOption(id="1080p", label="1080p HD", ext="mp4"),
-                QualityOption(id="720p", label="720p HD", ext="mp4"),
-                QualityOption(id="480p", label="480p", ext="mp4"),
+                QualityOption(id="1080p", label="1080p HD", ext="mp4", filesize_mb=sizes.get("1080p")),
+                QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p")),
+                QualityOption(id="480p", label="480p", ext="mp4", filesize_mb=sizes.get("480p")),
             ],
         )
 

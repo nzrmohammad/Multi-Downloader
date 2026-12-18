@@ -13,7 +13,11 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import extract_ytdlp_info, run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import (
+    estimate_quality_sizes,
+    extract_ytdlp_info,
+    run_ytdlp_pipeline,
+)
 
 _APARAT_ID_RE = re.compile(r"aparat\.com/v/([A-Za-z0-9]+)", re.IGNORECASE)
 
@@ -35,6 +39,7 @@ class AparatDownloader(BaseDownloader):
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
+        sizes = estimate_quality_sizes(info)
         m = _APARAT_ID_RE.search(url)
         media_id = str(info.get("id") or (m.group(1) if m else abs(hash(url))))
         return MediaMetadata(
@@ -46,10 +51,10 @@ class AparatDownloader(BaseDownloader):
             thumbnail_url=info.get("thumbnail"),
             duration_sec=int(info.get("duration") or 0) or None,
             qualities=[
-                QualityOption(id="1080p", label="1080p Full HD", ext="mp4"),
-                QualityOption(id="720p", label="720p HD", ext="mp4"),
-                QualityOption(id="480p", label="480p", ext="mp4"),
-                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3"),
+                QualityOption(id="1080p", label="1080p Full HD", ext="mp4", filesize_mb=sizes.get("1080p")),
+                QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p")),
+                QualityOption(id="480p", label="480p", ext="mp4", filesize_mb=sizes.get("480p")),
+                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
             ],
         )
 

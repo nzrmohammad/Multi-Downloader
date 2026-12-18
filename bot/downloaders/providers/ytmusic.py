@@ -14,7 +14,11 @@ from bot.downloaders.base import (
     ProviderCapabilities,
     QualityOption,
 )
-from bot.downloaders.ytdlp_helper import extract_ytdlp_info, run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import (
+    estimate_quality_sizes,
+    extract_ytdlp_info,
+    run_ytdlp_pipeline,
+)
 
 _YTM_ID_RE = re.compile(r"(?:v=|list=)([A-Za-z0-9_-]+)", re.IGNORECASE)
 
@@ -37,6 +41,7 @@ class YouTubeMusicDownloader(BaseDownloader):
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         is_pl = "playlist?" in url.lower()
         info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url, allow_playlist=is_pl)
+        sizes = estimate_quality_sizes(info)
         m = _YTM_ID_RE.search(url)
         media_id = str(info.get("id") or (m.group(1) if m else abs(hash(url))))
         entries: list[PlaylistEntry] = []
@@ -64,9 +69,9 @@ class YouTubeMusicDownloader(BaseDownloader):
             is_playlist=len(entries) > 1,
             entries=entries,
             qualities=[
-                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3"),
-                QualityOption(id="m4a", label="M4A AAC 256kbps", ext="m4a"),
-                QualityOption(id="flac", label="FLAC Lossless", ext="flac"),
+                QualityOption(id="mp3", label="MP3 320kbps + کاور", ext="mp3", filesize_mb=sizes.get("audio")),
+                QualityOption(id="m4a", label="M4A AAC 256kbps", ext="m4a", filesize_mb=sizes.get("m4a")),
+                QualityOption(id="flac", label="FLAC Lossless", ext="flac", filesize_mb=sizes.get("flac")),
             ],
         )
 

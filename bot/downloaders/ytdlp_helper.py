@@ -169,44 +169,137 @@ async def extract_ytdlp_info(
     return await asyncio.to_thread(_run)
 
 
+def _bytes_to_mb(num_bytes: float) -> float:
+    mb = max(0.0, float(num_bytes) / (1024 * 1024))
+    return round(mb, 2) if mb < 1.0 else round(mb, 1)
+
+
+async def probe_url_size_mb(
+    url: str | None,
+    *,
+    proxy_url: str | None = None,
+    timeout: float = 8.0,
+) -> float | None:
+    """Safely probe a direct media URL for exact Content-Length / Content-Range size in MB."""
+    if not url or not url.startswith(("http://", "https://")):
+        return None
+    from bot.downloaders.providers.direct_file import build_safe_http_client
+
+    try:
+        async with build_safe_http_client(timeout=timeout, proxy_url=proxy_url) as client:
+            head = await client.head(url)
+            cl = head.headers.get("content-length")
+            if cl and cl.isdigit() and int(cl) > 0:
+                return _bytes_to_mb(int(cl))
+            # Fallback for CDNs that omit Content-Length on HEAD
+            async with client.stream("GET", url, headers={"Range": "bytes=0-0"}) as resp:
+                cr = resp.headers.get("content-range") or ""
+                m = re.search(r"/(\d+)\s*$", cr)
+                if m and int(m.group(1)) > 0:
+                    return _bytes_to_mb(int(m.group(1)))
+                rcl = resp.headers.get("content-length")
+                if resp.status_code == 200 and rcl and rcl.isdigit() and int(rcl) > 0:
+                    return _bytes_to_mb(int(rcl))
+    except Exception:
+        return None
+    return None
+
+
+def _estimate_format_bytes(fmt: dict[str, Any], dur: float) -> float | None:
+    """Return best-available byte size for a single yt-dlp format entry."""
+    raw_bytes = fmt.get("filesize") or fmt.get("filesize_approx")
+    if raw_bytes and float(raw_bytes) > 0:
+        return float(raw_bytes)
+    if dur > 0:
+        tbr = fmt.get("tbr")
+        if tbr and float(tbr) > 0:
+            return (dur * float(tbr) * 1000.0) / 8.0
+        vbr = float(fmt.get("vbr") or 0)
+        abr = float(fmt.get("abr") or 0)
+        if vbr + abr > 0:
+            return (dur * (vbr + abr) * 1000.0) / 8.0
+    return None
+
+
 def estimate_quality_sizes(info: dict[str, Any]) -> dict[str, float | None]:
-    """Estimate MB sizes for common quality presets from yt-dlp format entries or duration fallback."""
-    buckets: dict[int, float] = {}
-    audio_mb: float | None = None
+    """Estimate MB sizes for quality presets from yt-dlp exact sizes, bitrates, or duration fallback."""
+    dur = float(info.get("duration") or 0)
+    muxed_buckets: dict[int, float] = {}
+    video_only_buckets: dict[int, float] = {}
+    audio_bytes: float | None = None
+
     for fmt in info.get("formats") or []:
         if not isinstance(fmt, dict):
             continue
-        raw_bytes = fmt.get("filesize") or fmt.get("filesize_approx")
-        if not raw_bytes:
+        est_bytes = _estimate_format_bytes(fmt, dur)
+        if not est_bytes:
             continue
-        mb = round(float(raw_bytes) / (1024 * 1024), 1)
         height = fmt.get("height")
         vcodec = fmt.get("vcodec") or "none"
         acodec = fmt.get("acodec") or "none"
         if vcodec == "none" and acodec != "none":
-            audio_mb = max(audio_mb or 0.0, mb)
+            audio_bytes = max(audio_bytes or 0.0, est_bytes)
         elif height:
             h = int(height)
-            buckets[h] = max(buckets.get(h, 0.0), mb)
+            if acodec != "none":
+                # Progressive/muxed format already includes audio
+                muxed_buckets[h] = max(muxed_buckets.get(h, 0.0), est_bytes)
+            else:
+                video_only_buckets[h] = max(video_only_buckets.get(h, 0.0), est_bytes)
 
-    dur = float(info.get("duration") or 0)
-    if audio_mb is None and dur > 0:
-        audio_mb = round((dur * 192.0) / 8192.0, 1)
+    top_bytes = info.get("filesize") or info.get("filesize_approx")
+    if top_bytes and float(top_bytes) > 0 and not muxed_buckets and not video_only_buckets:
+        top_mb = _bytes_to_mb(float(top_bytes))
+        return {
+            "4k": top_mb,
+            "1080p": top_mb,
+            "720p": top_mb,
+            "480p": top_mb,
+            "360p": top_mb,
+            "best": top_mb,
+            "audio": _bytes_to_mb((dur * 192.0) / 8.0 * 1000.0) if dur > 0 else top_mb,
+            "m4a": _bytes_to_mb((dur * 160.0) / 8.0 * 1000.0) if dur > 0 else top_mb,
+            "flac": _bytes_to_mb((dur * 850.0) / 8.0 * 1000.0) if dur > 0 else None,
+        }
+
+    eff_audio_bytes = audio_bytes if audio_bytes is not None else ((dur * 128_000.0) / 8.0 if dur > 0 else 0.0)
+    audio_mb = _bytes_to_mb(audio_bytes) if audio_bytes is not None else (_bytes_to_mb((dur * 192_000.0) / 8.0) if dur > 0 else None)
+
+    all_heights = set(muxed_buckets) | set(video_only_buckets)
+
+    def _combined_bytes(h: int) -> float:
+        candidates: list[float] = []
+        if h in muxed_buckets:
+            candidates.append(muxed_buckets[h])
+        if h in video_only_buckets:
+            candidates.append(video_only_buckets[h] + eff_audio_bytes)
+        return max(candidates)
 
     def _pick(target_h: int, fallback_kbps: float) -> float | None:
-        matched = [sz for h, sz in buckets.items() if abs(h - target_h) <= 160]
-        if matched:
-            return round(max(matched) + (audio_mb or 0.0), 1)
+        near = [h for h in all_heights if abs(h - target_h) <= 160]
+        if near:
+            best_h = min(near, key=lambda h: abs(h - target_h))
+            return _bytes_to_mb(_combined_bytes(best_h))
+        # Avoid inflating low-res videos with fake high-bitrate fallbacks
+        lower = [h for h in all_heights if h <= target_h]
+        if lower:
+            best_h = max(lower)
+            return _bytes_to_mb(_combined_bytes(best_h))
         if dur > 0:
-            return round((dur * fallback_kbps) / 8192.0, 1)
+            return _bytes_to_mb((dur * fallback_kbps * 1000.0) / 8.0)
         return None
 
+    best_mb = _bytes_to_mb(_combined_bytes(max(all_heights))) if all_heights else _pick(1080, 4200.0)
     return {
         "4k": _pick(2160, 12000.0),
         "1080p": _pick(1080, 4200.0),
         "720p": _pick(720, 2100.0),
+        "480p": _pick(480, 1100.0),
         "360p": _pick(360, 750.0),
+        "best": best_mb,
         "audio": audio_mb,
+        "m4a": _bytes_to_mb(audio_bytes) if audio_bytes is not None else (_bytes_to_mb((dur * 160_000.0) / 8.0) if dur > 0 else None),
+        "flac": _bytes_to_mb((dur * 850_000.0) / 8.0) if dur > 0 else None,
     }
 
 

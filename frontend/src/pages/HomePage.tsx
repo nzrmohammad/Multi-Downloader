@@ -37,7 +37,7 @@ import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SheetModal } from "../components/SheetModal";
 import { IosToggleRow } from "../components/settings/SettingControls";
 import { api, ApiRequestError } from "../lib/api";
-import { cleanMediaTitle, cleanProviderName, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, FORMAT_LABELS } from "../lib/format";
+import { cleanMediaTitle, cleanProviderName, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, fmtSizeMb, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify, readTelegramClipboardText } from "../lib/telegram";
 import type { QuotaModeId, QuotaStyleId } from "../lib/themePresets";
@@ -1188,7 +1188,7 @@ export function HomePage({
           const selectedSizeMb = estimateSelectedSizeMb(preview, selectedQuality, selectedFormat);
           return (
           <div class="space-y-3.5">
-            <div class="inset-box p-3 rounded-2xl flex gap-3 items-start">
+            <div dir="ltr" class="inset-box p-3 rounded-2xl flex gap-3 items-start">
               <PlatformThumb
                 platform={preview.platform}
                 thumbnailUrl={preview.thumbnail_url}
@@ -1197,19 +1197,31 @@ export function HomePage({
                 sizeClass="w-12 h-12"
                 iconSize={24}
               />
-              <div class="min-w-0 flex-1 text-start">
+              <div class="min-w-0 flex-1 text-left">
                 <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
-                  <span dir="ltr" class="font-bold text-[var(--accent)]">{cleanProviderName(preview.display_name)}</span>
+                  <span
+                    title={cleanProviderName(preview.display_name)}
+                    aria-label={cleanProviderName(preview.display_name)}
+                    class="inline-flex shrink-0"
+                  >
+                    <PlatformBrandTile
+                      platform={preview.platform}
+                      accentColor={preview.accent_color || "var(--accent)"}
+                      sizeClass="w-4 h-4"
+                      radiusClass="rounded-[5px]"
+                      iconSize={10}
+                    />
+                  </span>
                   {preview.duration_sec && (
-                    <span dir="ltr" class="tabular-nums">· {fmtDuration(preview.duration_sec)}</span>
+                    <span dir="ltr" class="tabular-nums">{fmtDuration(preview.duration_sec)}</span>
                   )}
                   {selectedSizeMb !== null && (
                     <span dir="ltr" class="tabular-nums font-semibold text-[var(--text-primary)]">
-                      · ~{selectedSizeMb} MB
+                      {preview.duration_sec ? "· " : ""}~{fmtSizeMb(selectedSizeMb)}
                     </span>
                   )}
                 </div>
-                <h3 dir="auto" class="font-bold text-xs sm:text-[13px] leading-relaxed line-clamp-3 break-words mt-1 text-start">
+                <h3 dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-bold text-xs sm:text-[13px] leading-relaxed line-clamp-3 break-words mt-1 text-left">
                   {cleanMediaTitle(preview.title)}
                 </h3>
               </div>
@@ -1301,7 +1313,7 @@ export function HomePage({
                     {(q.filesize_mb || !q.allowed) && (
                       <span dir="ltr" class="text-[10.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
                         {!q.allowed && <Lock size={10} />}
-                        {q.filesize_mb ? `${q.filesize_mb}MB` : !q.allowed ? "VIP" : ""}
+                        {q.filesize_mb ? fmtSizeMb(q.filesize_mb, true) : !q.allowed ? "VIP" : ""}
                       </span>
                     )}
                   </button>
@@ -1459,7 +1471,7 @@ export function HomePage({
 
           return (
             <div class="space-y-3.5">
-              <div class="inset-box p-3 rounded-2xl flex items-start gap-3">
+              <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-start gap-3">
                 <PlatformThumb
                   platform={trackingJob.platform}
                   thumbnailUrl={trackingJob.thumbnail_url}
@@ -1468,12 +1480,26 @@ export function HomePage({
                   sizeClass="w-12 h-12"
                   iconSize={22}
                 />
-                <div class="min-w-0 flex-1 text-start">
-                  <div class="text-[11px] font-bold text-[var(--accent)] truncate text-start">
-                    <bdi dir="ltr">{trackingJob.display_name}</bdi>
-                    {trackingJob.batch_count && trackingJob.batch_count > 1 ? ` · ${trackingJob.batch_count} items` : ""}
+                <div class="min-w-0 flex-1 text-left">
+                  <div class="text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
+                    <span
+                      title={trackingJob.display_name}
+                      aria-label={trackingJob.display_name}
+                      class="inline-flex shrink-0"
+                    >
+                      <PlatformBrandTile
+                        platform={trackingJob.platform}
+                        accentColor={trackingJob.accent_color}
+                        sizeClass="w-4 h-4"
+                        radiusClass="rounded-[5px]"
+                        iconSize={10}
+                      />
+                    </span>
+                    {trackingJob.batch_count && trackingJob.batch_count > 1 && (
+                      <span dir="ltr" class="tabular-nums text-[var(--accent)]">{trackingJob.batch_count} items</span>
+                    )}
                   </div>
-                  <div dir="auto" class="font-bold text-xs leading-relaxed line-clamp-3 break-words mt-0.5 text-[var(--text-primary)] text-start">
+                  <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-bold text-xs leading-relaxed line-clamp-3 break-words mt-1 text-[var(--text-primary)] text-left">
                     {cleanMediaTitle(trackingJob.title)}
                   </div>
                 </div>
@@ -1613,6 +1639,7 @@ export function HomePage({
         onUpdateMixes={setCommunityMixes}
         activeJobs={activeJobs}
         recentJobs={recentDoneJobs}
+        providers={me.providers}
         priorityQueue={me.entitlements.priority_queue}
         cancellingUid={cancellingUid}
         activeColor={activeColor}

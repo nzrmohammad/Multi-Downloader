@@ -14,6 +14,7 @@ from bot.downloaders.base import (
     QualityOption,
 )
 from bot.downloaders.ytdlp_helper import (
+    estimate_quality_sizes,
     extract_ytdlp_info,
     fetch_og_metadata,
     run_ytdlp_pipeline,
@@ -41,6 +42,7 @@ class FacebookDownloader(BaseDownloader):
         author = ""
         duration = None
         media_id = str(abs(hash(url)))
+        sizes: dict[str, float | None] = {}
         try:
             info = await extract_ytdlp_info(url, proxy_url=ctx.proxy_url)
             media_id = str(info.get("id") or media_id)
@@ -48,6 +50,7 @@ class FacebookDownloader(BaseDownloader):
             author = str(info.get("uploader") or "")
             thumb = info.get("thumbnail")
             duration = int(info.get("duration") or 0) or None
+            sizes = estimate_quality_sizes(info)
         except Exception:
             try:
                 og_title, og_thumb, _ = await fetch_og_metadata(url, proxy_url=ctx.proxy_url)
@@ -65,8 +68,8 @@ class FacebookDownloader(BaseDownloader):
             thumbnail_url=thumb,
             duration_sec=duration,
             qualities=[
-                QualityOption(id="best", label="بهترین کیفیت HD", ext="mp4"),
-                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3"),
+                QualityOption(id="best", label="بهترین کیفیت HD", ext="mp4", filesize_mb=sizes.get("best")),
+                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
             ],
         )
 

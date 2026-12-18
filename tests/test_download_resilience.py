@@ -344,3 +344,35 @@ async def test_resolve_bot_username_retries_and_build_bot_proxy(monkeypatch):
         assert getattr(bot.session, "_proxy", None) == "http://gluetun:8888"
     finally:
         await bot.session.close()
+
+
+def test_estimate_quality_sizes_accuracy():
+    from bot.downloaders.ytdlp_helper import estimate_quality_sizes
+
+    # Muxed 480p progressive stream should NOT double-count audio or inflate 1080p
+    muxed_info = {
+        "duration": 3,
+        "formats": [
+            {"height": 480, "vcodec": "h264", "acodec": "aac", "filesize": 128_000},
+            {"vcodec": "none", "acodec": "aac", "filesize": 64_000},
+        ],
+    }
+    sizes = estimate_quality_sizes(muxed_info)
+    assert sizes["480p"] == 0.12
+    assert sizes["1080p"] == 0.12
+    assert sizes["best"] == 0.12
+    assert sizes["audio"] == 0.06
+
+    # Bitrate (tbr) fallback when filesize/filesize_approx missing
+    bitrate_info = {
+        "duration": 10,
+        "formats": [
+            {"height": 720, "vcodec": "h264", "acodec": "aac", "tbr": 800},
+            {"height": 1080, "vcodec": "h264", "acodec": "none", "vbr": 2000},
+            {"vcodec": "none", "acodec": "aac", "abr": 128},
+        ],
+    }
+    br_sizes = estimate_quality_sizes(bitrate_info)
+    assert br_sizes["720p"] == 0.95
+    assert br_sizes["1080p"] == 2.5
+    assert br_sizes["audio"] == 0.15

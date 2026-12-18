@@ -3,7 +3,6 @@ import { AlertTriangle, CheckCircle2, ClipboardList, Moon, ShieldCheck, Sun } fr
 import { AdminBottomNav, allowedAdminTabs, type AdminSubTab } from "./components/AdminBottomNav";
 import { IosTile } from "./components/IosTile";
 import { LanguageFlag } from "./components/LanguageFlag";
-import { ScrollTopButton } from "./components/ScrollTopButton";
 import { SheetModal } from "./components/SheetModal";
 import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
@@ -243,7 +242,6 @@ export function AdminApp() {
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
-          <ScrollTopButton />
           {(!effectiveAdminRole || effectiveAdminRole === "superadmin") && (
             <SheetModal
               open={auditModalOpen}

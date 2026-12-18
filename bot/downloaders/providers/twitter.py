@@ -22,6 +22,7 @@ from bot.downloaders.ytdlp_helper import (
     download_thumbnail,
     estimate_quality_sizes,
     extract_ytdlp_info,
+    probe_url_size_mb,
     run_ytdlp_pipeline,
 )
 from bot.services.app_settings_service import get_cached_store_settings
@@ -138,7 +139,13 @@ class TwitterDownloader(BaseDownloader):
             title = str(tweet.get("text") or f"X Media ({author or media_id})")[:140]
             thumb = (videos[0].get("thumbnail_url") if videos else None) or (photos[0].get("url") if photos else None)
             duration = int(videos[0].get("duration") or 0) or None if videos else None
-            if duration:
+            direct_url = (videos[0].get("url") if videos else None) or (photos[0].get("url") if photos else None)
+            exact_mb = await probe_url_size_mb(direct_url, proxy_url=ctx.proxy_url)
+            if exact_mb is not None:
+                sizes = {"1080p": exact_mb, "720p": round(exact_mb * 0.65, 2), "480p": round(exact_mb * 0.4, 2)}
+                if duration:
+                    sizes["audio"] = estimate_quality_sizes({"duration": duration}).get("audio")
+            elif duration:
                 sizes = estimate_quality_sizes({"duration": duration})
 
         return MediaMetadata(
@@ -150,9 +157,9 @@ class TwitterDownloader(BaseDownloader):
             thumbnail_url=thumb,
             duration_sec=duration,
             qualities=[
-                QualityOption(id="best", label="1080p", ext="mp4", filesize_mb=sizes.get("1080p")),
+                QualityOption(id="best", label="1080p", ext="mp4", filesize_mb=sizes.get("best") or sizes.get("1080p")),
                 QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p")),
-                QualityOption(id="480p", label="480p سبک", ext="mp4", filesize_mb=sizes.get("360p")),
+                QualityOption(id="480p", label="480p سبک", ext="mp4", filesize_mb=sizes.get("480p")),
                 QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
             ],
         )

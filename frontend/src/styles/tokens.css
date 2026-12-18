@@ -1455,19 +1455,6 @@ html.light .skin-swatch-sunset {
   color: #fffbeb;
 }
 
-.scroll-fab-pos {
-  bottom: 5.5rem;
-  transition: bottom 0.2s ease;
-}
-
-html.has-mini-player .scroll-fab-pos {
-  bottom: 12.25rem;
-}
-
-html.has-video-player .scroll-fab-pos {
-  bottom: 20rem;
-}
-
 .checkerboard-bg {
   background-color: var(--bg-inset);
   background-image:

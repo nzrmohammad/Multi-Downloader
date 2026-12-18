@@ -73,6 +73,19 @@ export function fmtBytes(bytes: number): string {
   return `${i >= 2 ? val.toFixed(1) : Math.round(val)} ${units[i]}`;
 }
 
+export function fmtSizeMb(mb: number | null | undefined, compact = false): string {
+  if (!mb || mb <= 0) return "";
+  const sep = compact ? "" : " ";
+  if (mb < 1) {
+    const kb = Math.max(1, Math.round(mb * 1024));
+    return `${kb}${sep}KB`;
+  }
+  if (mb >= 1024) {
+    return `${(mb / 1024).toFixed(2)}${sep}GB`;
+  }
+  return `${mb >= 10 ? mb.toFixed(0) : Number(mb.toFixed(1))}${sep}MB`;
+}
+
 export function fmtMbLimit(mb: number): string {
   if (!mb || mb <= 0) return "—";
   if (mb >= 1000) {
