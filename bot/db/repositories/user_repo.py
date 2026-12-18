@@ -1,7 +1,7 @@
 """User repository."""
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import User, Wallet
@@ -90,6 +90,7 @@ class UserRepository:
                 (User.username.ilike(q))
                 | (User.full_name.ilike(q))
                 | (User.phone_number.ilike(q))
+                | (cast(User.telegram_id, String).ilike(q))
             )
         res = await self.session.execute(stmt)
         return list(res.scalars().all())

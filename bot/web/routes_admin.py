@@ -80,6 +80,14 @@ from bot.services.reports_service import (
 )
 from bot.services.retention_service import run_winback_offers_once
 from bot.services.telemetry_service import cleanup_temp_dir_now, collect_server_telemetry
+from bot.services.user_admin_service import (
+    delete_admin_user,
+    execute_bulk_user_action,
+    extend_user_quota_or_plan,
+    get_admin_user_detail,
+    list_admin_users_enriched,
+    update_admin_user_profile,
+)
 from bot.web.auth import require_admin, require_admin_access
 
 
@@ -131,6 +139,12 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/happy-hour", handle_set_happy_hour)
     app.router.add_get("/api/admin/audit-logs", handle_list_audit_logs)
     app.router.add_get("/api/admin/users", handle_list_users)
+    app.router.add_post("/api/admin/users", handle_create_user)
+    app.router.add_post("/api/admin/users/bulk", handle_bulk_users)
+    app.router.add_get("/api/admin/users/{tg_id}", handle_get_user_detail)
+    app.router.add_post("/api/admin/users/{tg_id}/update", handle_update_user_profile)
+    app.router.add_post("/api/admin/users/{tg_id}/quota", handle_extend_user_quota)
+    app.router.add_delete("/api/admin/users/{tg_id}", handle_delete_user)
     app.router.add_post("/api/admin/users/{tg_id}/ban", handle_toggle_ban)
     app.router.add_post("/api/admin/users/{tg_id}/wallet", handle_adjust_user_wallet)
     app.router.add_post("/api/admin/users/{tg_id}/grant-plan", handle_grant_user_plan)
@@ -639,27 +653,160 @@ async def handle_toggle_coupon(request: web.Request) -> web.Response:
 async def handle_list_users(request: web.Request) -> web.Response:
     require_admin(request)
     q = str(request.query.get("q") or "").strip()
+    limit = min(500, max(10, int(request.query.get("limit") or 200)))
     sf = request.app["session_factory"]
     async with sf() as session:
-        users = await UserRepository(session).list_users(limit=40, search=q)
-        wallet_repo = WalletRepository(session)
-        sub_repo = SubscriptionRepository(session)
-        items = []
-        for u in users:
-            w = await wallet_repo.get_wallet(u.telegram_id)
-            active_sub = await sub_repo.get_active_subscription(u.telegram_id)
-            items.append(
-                {
-                    "telegram_id": u.telegram_id,
-                    "username": u.username,
-                    "full_name": u.full_name,
-                    "phone_number": u.phone_number,
-                    "is_banned": u.is_banned,
-                    "balance": w.balance,
-                    "plan_name": active_sub[1].name_fa if active_sub else "رایگان",
-                }
-            )
+        items = await list_admin_users_enriched(session, search=q, limit=limit)
     return web.json_response({"ok": True, "users": items})
+
+
+async def handle_create_user(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request)
+    body = await request.json()
+    try:
+        tg_id = int(body.get("telegram_id") or 0)
+    except (TypeError, ValueError):
+        return web.json_response({"ok": False, "error": "شناسه عددی تلگرام معتبر نیست."}, status=400)
+    if tg_id <= 0:
+        return web.json_response({"ok": False, "error": "شناسه عددی تلگرام باید مثبت باشد."}, status=400)
+
+    username = str(body.get("username") or "").strip().lstrip("@")[:64] or None
+    full_name = str(body.get("full_name") or "").strip()[:128] or None
+    plan_id = int(body.get("plan_id") or 0) or None
+    initial_balance = max(0, int(body.get("balance_toman") or 0))
+
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await UserRepository(session).get_or_create(tg_id, username=username, full_name=full_name)
+        if plan_id:
+            try:
+                await extend_user_quota_or_plan(session, tg_id, plan_id=plan_id)
+            except ValueError as exc:
+                return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        if initial_balance > 0:
+            await WalletRepository(session).adjust_balance(tg_id, initial_balance, kind="admin_adjust", note="موجودی اولیه ایجاد کاربر")
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="create_user",
+                target=str(tg_id),
+                details={"plan_id": plan_id, "balance_toman": initial_balance},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_get_user_detail(request: web.Request) -> web.Response:
+    require_admin(request)
+    tg_id = int(request.match_info["tg_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        detail = await get_admin_user_detail(session, tg_id)
+    if detail is None:
+        return web.json_response({"ok": False, "error": "کاربر یافت نشد."}, status=404)
+    return web.json_response({"ok": True, **detail})
+
+
+async def handle_update_user_profile(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request)
+    tg_id = int(request.match_info["tg_id"])
+    body = await request.json()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await update_admin_user_profile(session, tg_id, body or {})
+        if user is None:
+            return web.json_response({"ok": False, "error": "کاربر یافت نشد."}, status=404)
+        session.add(AdminLog(admin_telegram_id=int(admin["id"]), action="update_user_profile", target=str(tg_id), details={}))
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_extend_user_quota(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request)
+    tg_id = int(request.match_info["tg_id"])
+    body = await request.json()
+    plan_id = int(body.get("plan_id") or 0) or None
+    extend_days = int(body.get("extend_days") or 0)
+    extra_downloads = int(body.get("extra_downloads") or 0)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            res = await extend_user_quota_or_plan(
+                session,
+                tg_id,
+                plan_id=plan_id,
+                extend_days=extend_days,
+                extra_downloads=extra_downloads,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="extend_user_quota",
+                target=str(tg_id),
+                details={"plan_id": plan_id, "extend_days": extend_days, "extra_downloads": extra_downloads},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, **res})
+
+
+async def handle_delete_user(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request)
+    tg_id = int(request.match_info["tg_id"])
+    purge = request.query.get("purge_downloads") in ("1", "true", "yes")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        ok = await delete_admin_user(session, tg_id, purge_downloads=purge)
+        if not ok:
+            return web.json_response({"ok": False, "error": "کاربر یافت نشد."}, status=404)
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="delete_user",
+                target=str(tg_id),
+                details={"purge_downloads": purge},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_bulk_users(request: web.Request) -> web.Response:
+    admin = await require_admin_access(request)
+    body = await request.json()
+    telegram_ids = body.get("telegram_ids") or []
+    action = str(body.get("action") or "").strip()
+    delta = int(body.get("delta") or 0)
+    plan_id = int(body.get("plan_id") or 0) or None
+    message = str(body.get("message") or "")
+    bot = request.app.get("bot")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            res = await execute_bulk_user_action(
+                session,
+                telegram_ids,
+                action,
+                delta=delta,
+                plan_id=plan_id,
+                message=message,
+                bot=bot,
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action=f"bulk_{action}",
+                target=f"{len(telegram_ids)} users",
+                details={"affected": res["affected"]},
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, **res})
 
 
 async def handle_toggle_ban(request: web.Request) -> web.Response:

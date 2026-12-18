@@ -405,3 +405,94 @@ async def test_admin_executive_dashboard_endpoint_and_sync(db_session_factory, m
         assert (await r_sync.json())["ok"] is True
 
     get_settings.cache_clear()
+
+
+
+@pytest.mark.asyncio
+async def test_admin_user_management_dossier_quota_bulk_and_delete(db_session_factory, monkeypatch):
+    from bot.db.models import SubscriptionPlan
+    from bot.db.repositories.wallet_repo import WalletRepository
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
+
+    async with db_session_factory() as session:
+        plan = SubscriptionPlan(
+            slug="user_mgmt_vip",
+            name_fa="ویژه تست",
+            name_en="Test VIP",
+            duration_days=30,
+            price_toman=120_000,
+            daily_quota=50,
+            max_file_mb=2000,
+            max_quality="4k",
+            is_active=True,
+        )
+        session.add(plan)
+        await session.commit()
+        plan_id = plan.id
+
+    async with TestClient(TestServer(app)) as client:
+        # 1) Create user via admin
+        r_cr = await client.post(
+            "/api/admin/users",
+            headers=admin_headers,
+            json={"telegram_id": 7001, "full_name": "Sara", "username": "sara_dev", "plan_id": plan_id, "balance_toman": 40_000},
+        )
+        assert r_cr.status == 200
+
+        # 2) Enriched directory includes quota, balance, plan metadata
+        r_list = await client.get("/api/admin/users", headers=admin_headers)
+        assert r_list.status == 200
+        u_row = next(u for u in (await r_list.json())["users"] if u["telegram_id"] == 7001)
+        assert u_row["balance"] == 40_000
+        assert u_row["is_paid"] is True
+        assert u_row["daily_quota"] == 50
+
+        # 3) Update dossier + extend quota
+        r_upd = await client.post(
+            "/api/admin/users/7001/update",
+            headers=admin_headers,
+            json={"email": "sara@example.com", "birth_date_jalali": "1378/02/15"},
+        )
+        assert r_upd.status == 200
+
+        r_q = await client.post(
+            "/api/admin/users/7001/quota",
+            headers=admin_headers,
+            json={"extend_days": 10, "extra_downloads": 15},
+        )
+        assert r_q.status == 200
+        assert (await r_q.json())["extra_quota_balance"] == 15
+
+        # 4) Fetch full dossier
+        r_det = await client.get("/api/admin/users/7001", headers=admin_headers)
+        assert r_det.status == 200
+        det = await r_det.json()
+        assert det["user"]["email"] == "sara@example.com"
+        assert det["user"]["days_left"] >= 39
+
+        # 5) Bulk wallet bonus + ban
+        r_bulk = await client.post(
+            "/api/admin/users/bulk",
+            headers=admin_headers,
+            json={"telegram_ids": [7001], "action": "gift_wallet", "delta": 25_000},
+        )
+        assert r_bulk.status == 200
+
+        async with db_session_factory() as session:
+            bal = (await WalletRepository(session).get_wallet(7001)).balance
+            assert bal == 65_000
+
+        # 6) Clean delete without FK failures
+        r_del = await client.delete("/api/admin/users/7001?purge_downloads=1", headers=admin_headers)
+        assert r_del.status == 200
+        r_gone = await client.get("/api/admin/users/7001", headers=admin_headers)
+        assert r_gone.status == 404
+
+    get_settings.cache_clear()
