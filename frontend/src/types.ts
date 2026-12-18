@@ -652,6 +652,25 @@ export interface UserBadgeItem {
   earned: boolean;
 }
 
+export interface UserReportDailyPoint {
+  date: string;
+  iso_date?: string;
+  count: number;
+  completed?: number;
+  failed?: number;
+  bytes?: number;
+  top_platform?: string | null;
+}
+
+export interface UserReportHourlyPoint {
+  hour: number;
+  label: string;
+  count: number;
+  completed: number;
+  failed: number;
+  bytes: number;
+}
+
 export interface UserReportPayload {
   days?: number;
   total_downloads: number;
@@ -659,13 +678,25 @@ export interface UserReportPayload {
   failed_downloads: number;
   period_downloads?: number;
   period_completed?: number;
+  period_failed?: number;
   period_bytes?: number;
+  period_success_rate_pct?: number;
+  period_avg_bytes?: number;
+  period_largest_bytes?: number;
+  period_top_platforms?: { platform: string; count: number; completed?: number; bytes: number }[];
+  period_formats?: { format: string; count: number }[];
+  period_media_ratio?: { video: number; audio: number; image: number };
+  period_peak_hour?: string | null;
+  prev_period_downloads?: number;
+  prev_period_completed?: number;
+  prev_period_bytes?: number;
   success_rate_pct: number;
   total_bytes: number;
   streak_days: number;
   streak_best: number;
   invited_count: number;
-  daily_series: { date: string; count: number }[];
+  daily_series: UserReportDailyPoint[];
+  hourly_series?: UserReportHourlyPoint[];
   top_platforms: { platform: string; count: number; bytes: number }[];
   badges: UserBadgeItem[];
 }

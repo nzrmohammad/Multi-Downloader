@@ -162,13 +162,19 @@ async def test_collections_gift_drops_badges_and_dual_reports(db_session_factory
         assert r_dup.status == 400
 
         # User Reporting API + CSV + Wrapped PNG
-        r_urep = await client.get("/api/user/reports", headers=h_creator)
+        r_urep = await client.get("/api/user/reports?days=14", headers=h_creator)
         assert r_urep.status == 200
         urep_body = await r_urep.json()
         assert urep_body["completed_downloads"] == 3
         assert urep_body["total_bytes"] == 15_000_000
+        assert urep_body["period_avg_bytes"] == 5_000_000
+        assert urep_body["period_largest_bytes"] == 5_000_000
+        assert urep_body["period_success_rate_pct"] == 100.0
+        assert len(urep_body["hourly_series"]) == 24
+        assert "iso_date" in urep_body["daily_series"][0]
+        assert any(p["platform"] == "youtube" for p in urep_body["period_top_platforms"])
 
-        r_ucsv = await client.get("/api/user/reports/export.csv", headers=h_creator)
+        r_ucsv = await client.get("/api/user/reports/export.csv?days=14", headers=h_creator)
         assert r_ucsv.status == 200
         csv_text = (await r_ucsv.read()).decode("utf-8-sig")
         assert "job_0" in csv_text

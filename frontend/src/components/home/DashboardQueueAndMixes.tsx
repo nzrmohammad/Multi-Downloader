@@ -183,25 +183,6 @@ export function DashboardQueueAndMixes({
               const cleanTitle = cleanMediaTitle(job.title);
               return (
                 <div key={job.job_uid} class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
-                  <PlatformThumb
-                    platform={job.platform}
-                    thumbnailUrl={job.thumbnail_url}
-                    title={cleanTitle}
-                    sizeClass="w-10 h-10"
-                    iconSize={18}
-                  />
-                  <div class="min-w-0 flex-1">
-                    <div dir="auto" class="font-bold truncate text-start">{cleanTitle}</div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
-                      <span class="uppercase font-bold text-[var(--accent)]">{job.platform}</span>
-                      {job.file_size_bytes > 0 && (
-                        <>
-                          <span>·</span>
-                          <span class="tabular-nums">{fmtBytes(job.file_size_bytes)}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
                   <button
                     type="button"
                     disabled={sendingUid === job.job_uid}
@@ -212,6 +193,25 @@ export function DashboardQueueAndMixes({
                   >
                     <Send size={13} />
                   </button>
+                  <div class="min-w-0 flex-1">
+                    <div dir="auto" class="font-bold truncate text-start">{cleanTitle}</div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+                      <span class="uppercase font-bold text-[var(--accent)]">{job.platform}</span>
+                      {job.file_size_bytes > 0 && (
+                        <>
+                          <span>·</span>
+                          <span dir="ltr" class="tabular-nums">{fmtBytes(job.file_size_bytes)}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <PlatformThumb
+                    platform={job.platform}
+                    thumbnailUrl={job.thumbnail_url}
+                    title={cleanTitle}
+                    sizeClass="w-10 h-10"
+                    iconSize={18}
+                  />
                 </div>
               );
             })}

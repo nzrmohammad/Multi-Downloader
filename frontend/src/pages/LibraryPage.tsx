@@ -1,38 +1,31 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   AlertTriangle,
-  Award,
   BarChart3,
   CalendarClock,
-  Clock,
   CloudUpload,
   Copy,
   Download,
-  Flame,
   FolderHeart,
   FolderPlus,
-  HardDrive,
   ListMusic,
   Pause,
   Play,
   RefreshCw,
   Send,
   Trash2,
-  TrendingUp,
   X,
 } from "lucide-preact";
-import { BadgeCard } from "../components/BadgeCard";
 import { ConfirmActionModal } from "../components/ConfirmActionModal";
 import { FloatingAudioPlayer } from "../components/FloatingAudioPlayer";
 import { IosTile } from "../components/IosTile";
 import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SearchPillInput } from "../components/SearchPillInput";
 import { SheetModal } from "../components/SheetModal";
-import { StoryCardModal } from "../components/StoryCardModal";
-import { SegmentedBar } from "../components/settings/SettingControls";
+import { LibraryReportsSection } from "../components/library/LibraryReportsSection";
 import { api } from "../lib/api";
 import { triggerBlobDownload } from "../lib/download";
-import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
+import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtChartDayLabel, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
 import type { BadgeSideId } from "../lib/themePresets";
@@ -62,8 +55,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
   const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
   const [reportDays, setReportDays] = useState<"1" | "7" | "14" | "30">("14");
-  const [selectedDay, setSelectedDay] = useState<{ date: string; count: number } | null>(null);
-  const [storyOpen, setStoryOpen] = useState(false);
+  const [dateFilter, setDateFilter] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [sortBy, setSortBy] = useState<"recent" | "size">("recent");
@@ -85,7 +77,6 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
   const [targetChannel, setTargetChannel] = useState("");
   const [delayMin, setDelayMin] = useState("30");
   const [schedBusy, setSchedBusy] = useState(false);
-  const [exportCsvBusy, setExportCsvBusy] = useState(false);
   const [scheduledPosts, setScheduledPosts] = useState<ScheduledPostItem[]>([]);
   const [loadedScheduled, setLoadedScheduled] = useState(false);
   const [errorJob, setErrorJob] = useState<DownloadJobItem | null>(null);
@@ -117,6 +108,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
   const visible = jobs
     .filter((j) => {
       if (activeCol && !activeCol.job_uids.includes(j.job_uid)) return false;
+      if (dateFilter) {
+        const dt = new Date(j.created_at);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, "0");
+        const d = String(dt.getDate()).padStart(2, "0");
+        if (`${y}-${m}-${d}` !== dateFilter) return false;
+      }
       if (filter !== "all" && j.platform !== filter) return false;
       if (mediaFilter === "audio" && !["audio", "voice"].includes(j.media_type || "") && !AUDIO_FORMATS.has(j.target_format)) {
         return false;
@@ -346,384 +344,22 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
       </div>
 
       {section === "reports" && (
-        <div class="space-y-3 anim-fade-up">
-          <div class="glass-card rounded-3xl p-4 space-y-2.5">
-            <div class="font-bold text-xs flex items-center gap-2">
-              <IosTile color="amber" icon={BarChart3} size={14} />
-              <span>{t("report_title")}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={exportCsvBusy}
-                onClick={async () => {
-                  if (exportCsvBusy) return;
-                  setExportCsvBusy(true);
-                  try {
-                    const blob = await api.downloadBlob("/api/user/reports/export.csv");
-                    triggerBlobDownload(blob, "mediapulse_history.csv");
-                  } catch (err) {
-                    hapticNotify("error");
-                    onNotify((err as Error).message, true);
-                  } finally {
-                    setExportCsvBusy(false);
-                  }
-                }}
-                class="badge-info py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
-              >
-                <Download size={13} />
-                <span>{t("report_csv_btn")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  hapticImpact("light");
-                  if (me) {
-                    setStoryOpen(true);
-                  } else {
-                    api
-                      .downloadBlob("/api/user/reports/card")
-                      .then((blob) => triggerBlobDownload(blob, "mediapulse_wrapped.png"))
-                      .catch((err) => {
-                        hapticNotify("error");
-                        onNotify((err as Error).message, true);
-                      });
-                  }
-                }}
-                class="badge-accent py-2 px-3 rounded-full text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
-              >
-                <Award size={13} />
-                <span>{t("story_card_btn")}</span>
-              </button>
-            </div>
-
-            {/* Period Switcher (Today | 7d | 14d | 30d) */}
-            <SegmentedBar<"1" | "7" | "14" | "30">
-              compact
-              value={reportDays}
-              onChange={(d) => {
-                setReportDays(d);
-                setSelectedDay(null);
-                loadReport(Number(d));
-              }}
-              options={[
-                { id: "1", label: t("report_period_1") },
-                { id: "7", label: t("report_period_7") },
-                { id: "14", label: t("report_period_14") },
-                { id: "30", label: t("report_period_30") },
-              ]}
-            />
-          </div>
-
-          <StoryCardModal
-            open={storyOpen}
-            me={me}
-            report={userReport}
-            lang={lang}
-            onClose={() => setStoryOpen(false)}
-            onNotify={onNotify}
-          />
-
-          {!userReport ? (
-            <div class="glass-card rounded-3xl p-4 space-y-2.5">
-              <div class="h-24 rounded-2xl skeleton-pulse" />
-              <div class="h-16 rounded-2xl skeleton-pulse" />
-            </div>
-          ) : (
-            <>
-              {/* 4 KPI Summary Cards (2x2 clean grid) */}
-              {(() => {
-                const cutoffMs = Date.now() - Number(reportDays) * 86_400_000;
-                const periodJobs = jobs.filter((j) => {
-                  const ts = new Date(j.created_at).getTime();
-                  return Number.isNaN(ts) || ts >= cutoffMs;
-                });
-                const sizedJobs = periodJobs.filter((j) => (j.file_size_bytes || 0) > 0);
-                const avgBytes = sizedJobs.length
-                  ? Math.round(sizedJobs.reduce((acc, j) => acc + (j.file_size_bytes || 0), 0) / sizedJobs.length)
-                  : 0;
-                const largestBytes = sizedJobs.reduce((m, j) => Math.max(m, j.file_size_bytes || 0), 0);
-                return (
-                  <div class="grid grid-cols-2 gap-2.5">
-                    <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_total_success")}</div>
-                        <div class="font-bold text-base tabular-nums mt-0.5">
-                          {userReport.period_completed ?? userReport.completed_downloads}
-                        </div>
-                      </div>
-                      <IosTile color="green" icon={Download} size={14} />
-                    </div>
-                    <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_traffic")}</div>
-                        <div dir="ltr" class="font-bold text-sm text-[var(--accent)] tabular-nums mt-0.5">
-                          {fmtBytes(userReport.period_bytes ?? userReport.total_bytes)}
-                        </div>
-                      </div>
-                      <IosTile color="blue" icon={TrendingUp} size={14} />
-                    </div>
-                    <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_rate")}</div>
-                        <div class="font-bold text-sm text-status-success tabular-nums mt-0.5">
-                          {userReport.success_rate_pct}% · {userReport.streak_best}d
-                        </div>
-                      </div>
-                      <IosTile color="amber" icon={Flame} size={14} />
-                    </div>
-                    <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <div class="text-[10.5px] text-[var(--text-secondary)]">{t("reports_avg_size")}</div>
-                        <div dir="ltr" class="font-bold text-sm tabular-nums mt-0.5">
-                          {avgBytes > 0 ? fmtBytes(avgBytes) : "—"}
-                        </div>
-                        {largestBytes > 0 && (
-                          <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
-                            {t("reports_largest_file")}: {fmtBytes(largestBytes)}
-                          </div>
-                        )}
-                      </div>
-                      <IosTile color="violet" icon={HardDrive} size={14} />
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Upgraded Daily Activity Bar Chart with Peak & Daily Avg Footer */}
-              {(() => {
-                const series = userReport.daily_series || [];
-                const maxV = Math.max(1, ...series.map((d) => d.count));
-                const totalSeries = series.reduce((acc, d) => acc + d.count, 0);
-                const avgDaily = series.length > 0 ? (totalSeries / series.length).toFixed(1) : "0";
-                const peakPt = series.reduce(
-                  (best, d) => (d.count > best.count ? d : best),
-                  series[0] || { date: "", count: 0 },
-                );
-                return (
-                  <div class="glass-card rounded-3xl p-4 space-y-2.5">
-                    <div class="flex items-center justify-between text-[11px]">
-                      <span class="font-bold text-[var(--text-secondary)]">
-                        {selectedDay
-                          ? t("chart_selected_day", { date: selectedDay.date, count: selectedDay.count })
-                          : lang === "en"
-                            ? `Daily Activity (${reportDays}d)`
-                            : `نمودار فعالیت (${reportDays} روزه)`}
-                      </span>
-                      <span class="px-2 py-0.5 rounded-full badge-accent font-bold text-[10px] tabular-nums">
-                        {userReport.period_downloads ?? userReport.total_downloads} {lang === "en" ? "total" : "درخواست"}
-                      </span>
-                    </div>
-                    <div class="relative h-28 pt-4">
-                      <div class="absolute inset-x-0 top-4 bottom-5 flex flex-col justify-between pointer-events-none">
-                        <div class="border-t border-dashed border-[var(--border-subtle)]" />
-                        <div class="border-t border-dashed border-[var(--border-subtle)]" />
-                        <div class="border-t border-[var(--border-subtle)]" />
-                      </div>
-                      <div class="relative flex items-end gap-1.5 h-full">
-                        {series.map((pt) => {
-                          const hPct = pt.count > 0 ? Math.max(18, Math.round((pt.count / maxV) * 100)) : 6;
-                          const isSelected = selectedDay?.date === pt.date;
-                          const isPeak = pt.count > 0 && pt.date === peakPt.date;
-                          return (
-                            <button
-                              key={pt.date}
-                              type="button"
-                              onClick={() => {
-                                hapticImpact("light");
-                                setSelectedDay(isSelected ? null : pt);
-                              }}
-                              class="flex-1 flex flex-col items-center justify-end h-full gap-1 focus:outline-none"
-                            >
-                              <div class="flex-1 w-full flex flex-col items-center justify-end">
-                                {pt.count > 0 && (
-                                  <span class="text-[9px] font-extrabold text-[var(--accent)] leading-none mb-0.5 tabular-nums">
-                                    {pt.count}
-                                  </span>
-                                )}
-                                <div
-                                  class={`w-full max-w-[30px] mx-auto rounded-t-xl transition-all ${
-                                    pt.count === 0 && !isSelected ? "opacity-25" : isSelected ? "ring-2 ring-offset-1 ring-offset-[var(--bg-card)] ring-[var(--accent)]" : ""
-                                  }`}
-                                  style={{
-                                    height: `${hPct}%`,
-                                    background: isSelected
-                                      ? "var(--status-warning)"
-                                      : isPeak
-                                        ? "linear-gradient(180deg, var(--status-success) 0%, var(--accent) 100%)"
-                                        : "linear-gradient(180deg, var(--accent) 0%, var(--status-info) 100%)",
-                                  }}
-                                />
-                              </div>
-                              <span class="text-[8.5px] text-[var(--text-secondary)] truncate max-w-full tabular-nums">
-                                {pt.date.slice(8)}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-secondary)] tabular-nums">
-                      <span>
-                        {t("reports_daily_avg")}: <b class="text-[var(--text-primary)]">{avgDaily}</b>
-                      </span>
-                      {peakPt && peakPt.count > 0 && (
-                        <span>
-                          {t("reports_peak_day")}:{" "}
-                          <b class="text-status-success">
-                            {peakPt.date.slice(5)} ({peakPt.count})
-                          </b>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Media Format Ratio Stacked Bar */}
-              {(() => {
-                const cutoffMs = Date.now() - Number(reportDays) * 86_400_000;
-                const periodJobs = jobs.filter((j) => {
-                  const ts = new Date(j.created_at).getTime();
-                  return Number.isNaN(ts) || ts >= cutoffMs;
-                });
-                const videoCount = periodJobs.filter(
-                  (j) => ["video", "video_note"].includes(j.media_type || "") || ["mp4", "original"].includes(j.target_format),
-                ).length;
-                const audioCount = periodJobs.filter(
-                  (j) => ["audio", "voice"].includes(j.media_type || "") || AUDIO_FORMATS.has(j.target_format),
-                ).length;
-                const imageCount = Math.max(0, periodJobs.length - videoCount - audioCount);
-                const total = Math.max(1, videoCount + audioCount + imageCount);
-                const vPct = Math.round((videoCount / total) * 100);
-                const aPct = Math.round((audioCount / total) * 100);
-                const iPct = Math.max(0, 100 - vPct - aPct);
-                if (periodJobs.length === 0) return null;
-                return (
-                  <div class="glass-card rounded-3xl p-4 space-y-2.5">
-                    <div class="text-xs font-bold text-[var(--text-primary)]">{t("lib_ratio_title")}</div>
-                    <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-inset)] border border-[var(--border-subtle)]">
-                      {vPct > 0 && <div class="h-full bg-status-info" style={{ width: `${vPct}%` }} />}
-                      {aPct > 0 && <div class="h-full bg-brand-music" style={{ width: `${aPct}%` }} />}
-                      {iPct > 0 && <div class="h-full bg-status-warning" style={{ width: `${iPct}%` }} />}
-                    </div>
-                    <div class="flex items-center justify-between text-[10.5px] font-bold tabular-nums">
-                      <span class="text-status-info">{t("lib_type_video")} {vPct}%</span>
-                      <span class="text-brand-music">{t("lib_type_audio")} {aPct}%</span>
-                      <span class="text-status-warning">{t("lib_type_image")} {iPct}%</span>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Top Output Formats & Peak Download Hour */}
-              {(() => {
-                const cutoffMs = Date.now() - Number(reportDays) * 86_400_000;
-                const periodJobs = jobs.filter((j) => {
-                  const ts = new Date(j.created_at).getTime();
-                  return Number.isNaN(ts) || ts >= cutoffMs;
-                });
-                if (periodJobs.length === 0) return null;
-                const fmtMap = new Map<string, number>();
-                const hourBuckets = new Array<number>(24).fill(0);
-                for (const j of periodJobs) {
-                  const f = j.target_format || "original";
-                  fmtMap.set(f, (fmtMap.get(f) || 0) + 1);
-                  const dt = new Date(j.created_at);
-                  if (!Number.isNaN(dt.getTime())) {
-                    hourBuckets[dt.getHours()] += 1;
-                  }
-                }
-                const topFormats = Array.from(fmtMap.entries())
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 4);
-                let peakHour = 0;
-                for (let h = 1; h < 24; h += 1) {
-                  if (hourBuckets[h] > hourBuckets[peakHour]) peakHour = h;
-                }
-                const peakHourLabel = `${String(peakHour).padStart(2, "0")}:00`;
-                return (
-                  <div class="glass-card rounded-3xl p-4 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-xs font-bold">{t("reports_formats_title")}</span>
-                      {hourBuckets[peakHour] > 0 && (
-                        <span dir="ltr" class="px-2 py-0.5 rounded-full badge-info text-[10px] font-bold inline-flex items-center gap-1 tabular-nums">
-                          <Clock size={10} />
-                          <span>{peakHourLabel}</span>
-                        </span>
-                      )}
-                    </div>
-                    <div class="flex flex-wrap gap-1.5">
-                      {topFormats.map(([fmtKey, count]) => {
-                        const pct = Math.round((count / periodJobs.length) * 100);
-                        return (
-                          <span
-                            key={fmtKey}
-                            class="px-2.5 py-1 rounded-full inset-box text-[10.5px] font-bold inline-flex items-center gap-1.5 tabular-nums"
-                          >
-                            <span>{FORMAT_LABELS[fmtKey] || fmtKey}</span>
-                            <span class="text-[var(--accent)]">{pct}%</span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Top Platforms Breakdown */}
-              {userReport.top_platforms && userReport.top_platforms.length > 0 && (() => {
-                const totalPlatformCount = Math.max(1, userReport.top_platforms.reduce((acc, x) => acc + x.count, 0));
-                return (
-                  <div class="glass-card rounded-3xl p-4 space-y-2.5">
-                    <div class="text-xs font-bold text-[var(--text-primary)]">
-                      {t("reports_platforms_title")}
-                    </div>
-                    {userReport.top_platforms.slice(0, 6).map((pl) => {
-                      const maxP = Math.max(1, ...userReport.top_platforms.map((x) => x.count));
-                      const wPct = Math.max(12, Math.round((pl.count / maxP) * 100));
-                      const sharePct = Math.round((pl.count / totalPlatformCount) * 100);
-                      return (
-                        <div key={pl.platform} class="space-y-1 text-[11px]">
-                          <div dir="ltr" class="flex items-center justify-between font-bold">
-                            <span class="flex items-center gap-2 uppercase">
-                              <PlatformBrandTile platform={pl.platform} sizeClass="w-5 h-5" radiusClass="rounded-lg" iconSize={11} />
-                              <span>{pl.platform}</span>
-                            </span>
-                            <span class="text-[var(--text-secondary)] tabular-nums">
-                              {pl.count}× ({sharePct}%) · {fmtBytes(pl.bytes)}
-                            </span>
-                          </div>
-                          <div class="h-1.5 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
-                            <div class="h-full rounded-full" style={{ width: `${wPct}%`, backgroundColor: "var(--accent)" }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-
-              {/* Badges Grid with Earned Counter Header */}
-              <div class="space-y-2">
-                <div class="flex items-center justify-between px-1 text-xs font-bold">
-                  <span class="flex items-center gap-1.5">
-                    <Award size={14} class="text-status-warning" />
-                    <span>{t("account_badges_title")}</span>
-                  </span>
-                  <span dir="ltr" class="px-2 py-0.5 rounded-full badge-warning text-[10px] font-extrabold tabular-nums">
-                    {userReport.badges.filter((b) => b.earned).length}/{userReport.badges.length}
-                  </span>
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                  {userReport.badges.map((b) => (
-                    <BadgeCard key={b.id} badge={b} lang={lang} />
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        <LibraryReportsSection
+          me={me}
+          userReport={userReport}
+          reportDays={reportDays}
+          lang={lang}
+          onChangeDays={(d) => {
+            setReportDays(d);
+            loadReport(Number(d));
+          }}
+          onViewDayInArchive={(isoDate) => {
+            setDateFilter(isoDate);
+            setSection("archive");
+            setVisibleLimit(pageSize);
+          }}
+          onNotify={onNotify}
+        />
       )}
 
       {/* Scheduled Channel Publisher Box */}
@@ -980,6 +616,24 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
             </div>
           </div>
 
+          {dateFilter && (
+            <div class="flex items-center justify-between gap-2 glass-card rounded-2xl px-3 py-2 text-[11px]">
+              <span class="font-bold text-[var(--accent)]">
+                {t("reports_day_filter_chip", {
+                  date: fmtChartDayLabel(dateFilter, dateFilter, lang, "short"),
+                })}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDateFilter(null)}
+                class="p-1 rounded-full badge-muted"
+                aria-label={t("analyze_err_close_btn")}
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+
       {(() => {
         const platformCounts = new Map<string, number>();
         for (const j of jobs) {
@@ -1036,15 +690,16 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
               <IosTile color="blue" icon={FolderHeart} size={22} />
             </div>
             <div class="font-extrabold text-sm">
-              {filter !== "all" || mediaFilter !== "all" || searchQuery ? t("lib_empty_filtered") : t("library_empty")}
+              {filter !== "all" || mediaFilter !== "all" || searchQuery || dateFilter ? t("lib_empty_filtered") : t("library_empty")}
             </div>
-            {(filter !== "all" || mediaFilter !== "all" || searchQuery) && (
+            {(filter !== "all" || mediaFilter !== "all" || searchQuery || dateFilter) && (
               <button
                 type="button"
                 onClick={() => {
                   setFilter("all");
                   setMediaFilter("all");
                   setSearchQuery("");
+                  setDateFilter(null);
                 }}
                 class="px-4 py-1.5 rounded-full badge-accent text-xs font-bold"
               >

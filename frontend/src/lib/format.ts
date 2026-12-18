@@ -135,6 +135,31 @@ export function fmtJalaliShortDate(iso: string | null | undefined, lang: "fa" | 
   }
 }
 
+export function fmtChartDayLabel(
+  isoDate: string | undefined,
+  fallbackMmDd: string,
+  lang: "fa" | "en" = "fa",
+  mode: "day" | "short" = "day",
+): string {
+  if (!isoDate) {
+    const parts = fallbackMmDd.split("/");
+    return mode === "day" && parts.length === 2 ? parts[1] : fallbackMmDd;
+  }
+  try {
+    const dt = new Date(`${isoDate}T12:00:00Z`);
+    if (Number.isNaN(dt.getTime())) return fallbackMmDd;
+    if (lang === "en") {
+      return new Intl.DateTimeFormat("en-US", mode === "day" ? { day: "numeric" } : { month: "short", day: "numeric" }).format(dt);
+    }
+    return new Intl.DateTimeFormat(
+      "fa-IR-u-ca-persian-nu-latn",
+      mode === "day" ? { day: "numeric" } : { month: "short", day: "numeric" },
+    ).format(dt);
+  } catch {
+    return fallbackMmDd;
+  }
+}
+
 export function daysSinceIso(iso: string | null | undefined): number | null {
   if (!iso) return null;
   const ts = new Date(iso).getTime();

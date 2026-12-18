@@ -115,12 +115,27 @@ def format_nightly_report_html(summary: dict) -> str:
     )
 
 
+_AUDIO_FORMATS = frozenset({"mp3", "m4a", "flac", "ogg", "opus", "wav", "aac", "voice"})
+_IMAGE_FORMATS = frozenset({"thumbnail", "storyboard", "gif", "jpg", "jpeg", "png", "webp"})
+
+
+def _classify_media_kind(media_type: str | None, target_format: str | None) -> str:
+    fmt = (target_format or "").lower()
+    mtype = (media_type or "").lower()
+    if mtype in ("audio", "voice") or fmt in _AUDIO_FORMATS:
+        return "audio"
+    if mtype in ("photo", "animation", "sticker") or fmt in _IMAGE_FORMATS:
+        return "image"
+    return "video"
+
+
 async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: int = 14) -> dict:
-    """Build detailed personal analytics, 14-day activity series, traffic, and badges."""
+    """Build detailed personal analytics, daily/hourly series, period deltas, and badges."""
     settings = get_settings()
     tz = ZoneInfo(settings.TIMEZONE or "Asia/Tehran")
     now_local = datetime.now(tz)
     start_local = (now_local - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    prev_start_local = start_local - timedelta(days=days)
 
     user = (await session.execute(select(User).where(User.telegram_id == telegram_id))).scalar_one_or_none()
     invited_count = int(
@@ -130,28 +145,62 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
         await session.execute(select(DownloadJob).where(DownloadJob.user_telegram_id == telegram_id))
     ).scalars().all()
 
-    daily_map: dict[str, int] = {(start_local + timedelta(days=i)).strftime("%m/%d"): 0 for i in range(days)}
+    daily_buckets: dict[str, dict] = {}
+    for i in range(days):
+        day_dt = start_local + timedelta(days=i)
+        iso_str = day_dt.strftime("%Y-%m-%d")
+        daily_buckets[iso_str] = {
+            "date": day_dt.strftime("%m/%d"),
+            "iso_date": iso_str,
+            "count": 0,
+            "completed": 0,
+            "failed": 0,
+            "bytes": 0,
+            "_plats": {},
+        }
+
+    hourly_buckets = [
+        {"hour": h, "label": f"{h:02d}:00", "count": 0, "completed": 0, "failed": 0, "bytes": 0}
+        for h in range(24)
+    ]
+
     plat_stats: dict[str, dict[str, int]] = {}
+    period_plat_stats: dict[str, dict[str, int]] = {}
+    period_format_counts: dict[str, int] = {}
+    period_media_ratio = {"video": 0, "audio": 0, "image": 0}
+
     completed = 0
     failed = 0
     total_bytes = 0
     period_downloads = 0
     period_completed = 0
+    period_failed = 0
     period_bytes = 0
+    period_sized_sum = 0
+    period_sized_count = 0
+    period_largest_bytes = 0
+
+    prev_period_downloads = 0
+    prev_period_completed = 0
+    prev_period_bytes = 0
+
     audio_dl = 0
     video_dl = 0
     podcast_dl = 0
 
     for j in jobs:
-        if j.status == "done":
+        is_done = j.status == "done"
+        is_failed = j.status == "failed"
+        if is_done:
             completed += 1
-        elif j.status == "failed":
+        elif is_failed:
             failed += 1
         sz = int(j.file_size_bytes or 0)
         total_bytes += sz
-        if j.media_type in ("audio", "voice") or j.target_format in ("mp3", "m4a", "flac", "voice"):
+        media_kind = _classify_media_kind(j.media_type, j.target_format)
+        if media_kind == "audio":
             audio_dl += 1
-        elif j.media_type in ("video", "video_note"):
+        elif media_kind == "video":
             video_dl += 1
         if j.platform == "podcasts":
             podcast_dl += 1
@@ -161,23 +210,83 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
         p_entry["bytes"] += sz
 
         dt = j.created_at if j.created_at.tzinfo else j.created_at.replace(tzinfo=timezone.utc)
-        d_str = dt.astimezone(tz).strftime("%m/%d")
-        if d_str in daily_map:
-            daily_map[d_str] += 1
+        dt_local = dt.astimezone(tz)
+        iso_str = dt_local.strftime("%Y-%m-%d")
+
+        if iso_str in daily_buckets:
+            bucket = daily_buckets[iso_str]
+            bucket["count"] += 1
+            bucket["bytes"] += sz
+            if is_done:
+                bucket["completed"] += 1
+            elif is_failed:
+                bucket["failed"] += 1
+            bucket["_plats"][j.platform] = bucket["_plats"].get(j.platform, 0) + 1
+
+            hr_bucket = hourly_buckets[dt_local.hour]
+            hr_bucket["count"] += 1
+            hr_bucket["bytes"] += sz
+            if is_done:
+                hr_bucket["completed"] += 1
+            elif is_failed:
+                hr_bucket["failed"] += 1
+
             period_downloads += 1
             period_bytes += sz
-            if j.status == "done":
+            if is_done:
                 period_completed += 1
+            elif is_failed:
+                period_failed += 1
+            if sz > 0:
+                period_sized_sum += sz
+                period_sized_count += 1
+                if sz > period_largest_bytes:
+                    period_largest_bytes = sz
+
+            pp_entry = period_plat_stats.setdefault(j.platform, {"count": 0, "completed": 0, "bytes": 0})
+            pp_entry["count"] += 1
+            if is_done:
+                pp_entry["completed"] += 1
+            pp_entry["bytes"] += sz
+
+            fmt_key = j.target_format or "original"
+            period_format_counts[fmt_key] = period_format_counts.get(fmt_key, 0) + 1
+            period_media_ratio[media_kind] += 1
+        elif prev_start_local <= dt_local < start_local:
+            prev_period_downloads += 1
+            prev_period_bytes += sz
+            if is_done:
+                prev_period_completed += 1
 
     presets = dict(user.presets_json or {}) if user else {}
     streak_best = max(int(presets.get("streak_days") or 0), int(presets.get("streak_best") or 0))
     total_count = len(jobs)
     success_rate = round((completed / total_count) * 100, 1) if total_count else 100.0
+    period_success_rate = round((period_completed / period_downloads) * 100, 1) if period_downloads else 0.0
+    period_avg_bytes = round(period_sized_sum / period_sized_count) if period_sized_count else 0
 
     top_platforms = [
         {"platform": p, "count": v["count"], "bytes": v["bytes"]}
         for p, v in sorted(plat_stats.items(), key=lambda kv: kv[1]["count"], reverse=True)
     ]
+    period_top_platforms = [
+        {"platform": p, "count": v["count"], "completed": v["completed"], "bytes": v["bytes"]}
+        for p, v in sorted(period_plat_stats.items(), key=lambda kv: kv[1]["count"], reverse=True)
+    ]
+    period_formats = [
+        {"format": fmt, "count": cnt}
+        for fmt, cnt in sorted(period_format_counts.items(), key=lambda kv: kv[1], reverse=True)[:5]
+    ]
+
+    daily_series = []
+    for bucket in daily_buckets.values():
+        plats = bucket.pop("_plats")
+        top_plat = max(plats.items(), key=lambda kv: kv[1])[0] if plats else None
+        bucket["top_platform"] = top_plat
+        daily_series.append(bucket)
+
+    peak_hr_entry = max(hourly_buckets, key=lambda item: item["count"])
+    period_peak_hour = peak_hr_entry["label"] if peak_hr_entry["count"] > 0 else None
 
     summary = {
         "days": days,
@@ -186,7 +295,18 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
         "failed_downloads": failed,
         "period_downloads": period_downloads,
         "period_completed": period_completed,
+        "period_failed": period_failed,
         "period_bytes": period_bytes,
+        "period_success_rate_pct": period_success_rate,
+        "period_avg_bytes": period_avg_bytes,
+        "period_largest_bytes": period_largest_bytes,
+        "period_top_platforms": period_top_platforms,
+        "period_formats": period_formats,
+        "period_media_ratio": period_media_ratio,
+        "period_peak_hour": period_peak_hour,
+        "prev_period_downloads": prev_period_downloads,
+        "prev_period_completed": prev_period_completed,
+        "prev_period_bytes": prev_period_bytes,
         "success_rate_pct": success_rate,
         "total_bytes": total_bytes,
         "audio_downloads": audio_dl,
@@ -195,21 +315,28 @@ async def compute_user_report(session: AsyncSession, telegram_id: int, *, days: 
         "streak_days": int(presets.get("streak_days") or 0),
         "streak_best": streak_best,
         "invited_count": invited_count,
-        "daily_series": [{"date": d, "count": c} for d, c in daily_map.items()],
+        "daily_series": daily_series,
+        "hourly_series": hourly_buckets,
         "top_platforms": top_platforms,
     }
     summary["badges"] = compute_user_badges(summary)
     return summary
 
 
-async def build_user_jobs_csv(session: AsyncSession, telegram_id: int) -> bytes:
+async def build_user_jobs_csv(session: AsyncSession, telegram_id: int, *, days: int | None = None) -> bytes:
     """Export user's download history as UTF-8 BOM CSV for spreadsheet apps."""
+    stmt = select(DownloadJob).where(DownloadJob.user_telegram_id == telegram_id)
+    if days is not None and days > 0:
+        settings = get_settings()
+        tz = ZoneInfo(settings.TIMEZONE or "Asia/Tehran")
+        start_local = (datetime.now(tz) - timedelta(days=days - 1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        stmt = stmt.where(DownloadJob.created_at >= start_local.astimezone(timezone.utc))
+
     rows = (
         await session.execute(
-            select(DownloadJob)
-            .where(DownloadJob.user_telegram_id == telegram_id)
-            .order_by(DownloadJob.created_at.desc())
-            .limit(500)
+            stmt.order_by(DownloadJob.created_at.desc()).limit(500)
         )
     ).scalars().all()
 

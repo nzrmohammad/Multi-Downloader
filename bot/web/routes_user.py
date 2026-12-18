@@ -2085,13 +2085,16 @@ async def handle_user_report_csv(request: web.Request) -> web.Response:
     from bot.services.reports_service import build_user_jobs_csv
 
     tg_user = require_user(request)
+    raw_days = (request.query.get("days") or "").strip()
+    days = max(1, min(365, int(raw_days))) if raw_days.isdigit() else None
     sf = request.app["session_factory"]
     async with sf() as session:
-        csv_bytes = await build_user_jobs_csv(session, int(tg_user["id"]))
+        csv_bytes = await build_user_jobs_csv(session, int(tg_user["id"]), days=days)
+    suffix = f"_{days}d" if days else ""
     return web.Response(
         body=csv_bytes,
         content_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="mediapulse_my_history.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="mediapulse_history{suffix}.csv"'},
     )
 
 

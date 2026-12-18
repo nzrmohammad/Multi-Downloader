@@ -26,6 +26,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
   const [qrFailed, setQrFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [posterTheme, setPosterTheme] = useState<PosterTheme>("classic");
+  const [statScope, setStatScope] = useState<"all" | "period">("all");
 
   useEffect(() => {
     if (!open) return;
@@ -95,6 +96,12 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
         ? "story-theme-gold"
         : "story-poster-card";
 
+  const periodDays = report?.days || 14;
+  const shownBytes =
+    statScope === "period" && report ? (report.period_bytes ?? report.total_bytes) : report?.total_bytes ?? 0;
+  const shownCompleted =
+    statScope === "period" && report ? (report.period_completed ?? report.completed_downloads) : report?.completed_downloads ?? 0;
+
   return (
     <SheetModal
       open={open}
@@ -105,16 +112,29 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
       iconColor="violet"
       maxWidthClass="max-w-[370px]"
     >
-      <SegmentedBar<PosterTheme>
-        compact
-        value={posterTheme}
-        onChange={setPosterTheme}
-        options={[
-          { id: "classic", label: t("story_theme_classic") },
-          { id: "indigo", label: t("story_theme_indigo") },
-          { id: "gold", label: t("story_theme_gold") },
-        ]}
-      />
+      <div class="space-y-2">
+        <SegmentedBar<PosterTheme>
+          compact
+          value={posterTheme}
+          onChange={setPosterTheme}
+          options={[
+            { id: "classic", label: t("story_theme_classic") },
+            { id: "indigo", label: t("story_theme_indigo") },
+            { id: "gold", label: t("story_theme_gold") },
+          ]}
+        />
+        {report && (
+          <SegmentedBar<"all" | "period">
+            compact
+            value={statScope}
+            onChange={setStatScope}
+            options={[
+              { id: "all", label: t("story_scope_all") },
+              { id: "period", label: t("story_scope_period", { days: periodDays }) },
+            ]}
+          />
+        )}
+      </div>
 
       {/* Glassmorphic Story Poster */}
       <div class={`${posterClass} rounded-3xl p-4 text-center space-y-3 relative overflow-hidden`}>
@@ -156,11 +176,11 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
         <div class="story-poster-inset p-3 space-y-1.5">
           <div class="text-[11px] opacity-75">{t("story_metric_label")}</div>
           <div dir="ltr" class="text-2xl font-bold text-status-success tracking-tight">
-            {report ? fmtBytes(report.total_bytes) : "—"}
+            {report ? fmtBytes(shownBytes) : "—"}
           </div>
           <div class="flex items-center justify-center gap-3 text-[11px] pt-1 border-t border-[var(--border-subtle)]">
             <span class="font-bold">
-              {report ? report.completed_downloads : 0} {t("reports_total_success")}
+              {shownCompleted} {t("reports_total_success")}
             </span>
             <span class="opacity-40">•</span>
             <span class="text-status-warning font-bold inline-flex items-center gap-1">

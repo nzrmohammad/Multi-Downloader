@@ -916,12 +916,13 @@ export function AdminPoolsTab({
                         type="button"
                         disabled={actionBusyKey === `provider_${p.platform_id}`}
                         onClick={() => toggleProvider(p.platform_id)}
-                        class={`px-2.5 py-1 rounded-full text-[9.5px] font-bold flex items-center gap-1 ${
+                        title={p.is_enabled ? "فعال (کلیک برای غیرفعال کردن)" : "غیرفعال (کلیک برای فعال کردن)"}
+                        aria-label={p.is_enabled ? `${p.display_name}: فعال` : `${p.display_name}: غیرفعال`}
+                        class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
                           p.is_enabled ? "badge-success" : "badge-danger"
                         }`}
                       >
-                        <Power size={10} />
-                        <span>{p.is_enabled ? "فعال" : "غیرفعال"}</span>
+                        <Power size={13} />
                       </button>
                       {p.health_status && p.health_status !== "healthy" && (
                         <button
@@ -972,9 +973,6 @@ export function AdminPoolsTab({
                           {p.health_status === "down" ? "قطع" : "ناپایدار"}
                         </span>
                       )}
-                    </div>
-                    <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-left font-mono truncate">
-                      {p.platform_id}
                     </div>
                   </div>
                 </div>
