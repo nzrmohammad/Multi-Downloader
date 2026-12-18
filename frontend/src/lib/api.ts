@@ -26,7 +26,7 @@ export class ApiRequestError extends Error {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = buildAuthHeaders(options.body instanceof FormData);
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, { cache: "no-store", ...options, headers });
   const data = await res.json().catch(() => ({ ok: false, error: "خطای سرور" }));
   if (!res.ok || data.ok === false) {
     throw new ApiRequestError(data.error || `HTTP ${res.status}`, data.admin_error);

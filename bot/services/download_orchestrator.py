@@ -254,7 +254,12 @@ async def _send_media_with_id(
         return (msg.photo[-1].file_id if msg.photo else None), msg.message_id
     if media_type == "animation":
         msg = await bot.send_animation(chat_id, file_or_id, caption=caption, protect_content=protect_content, parse_mode="HTML")
-        return (msg.animation.file_id if msg.animation else None), msg.message_id
+        fid = (
+            (msg.animation.file_id if msg.animation else None)
+            or (msg.document.file_id if msg.document else None)
+            or (msg.video.file_id if msg.video else None)
+        )
+        return fid, msg.message_id
     if media_type == "sticker":
         msg = await bot.send_sticker(chat_id, file_or_id, protect_content=protect_content)
         return (msg.sticker.file_id if msg.sticker else None), msg.message_id
@@ -275,18 +280,38 @@ async def send_cached_or_file(
     thumb: FSInputFile | None = None,
 ) -> str | None:
     """Send media via Telegram Bot API and return resulting telegram file_id."""
-    fid, _ = await _send_media_with_id(
-        bot,
-        chat_id,
-        media_type,
-        file_or_id,
-        caption,
-        title=title,
-        performer=performer,
-        duration=duration,
-        thumb=thumb,
-    )
-    return fid
+    try:
+        fid, _ = await _send_media_with_id(
+            bot,
+            chat_id,
+            media_type,
+            file_or_id,
+            caption,
+            title=title,
+            performer=performer,
+            duration=duration,
+            thumb=thumb,
+        )
+        return fid
+    except Exception:
+        if media_type == "animation" and isinstance(file_or_id, str):
+            for fallback_type in ("document", "video"):
+                try:
+                    fid, _ = await _send_media_with_id(
+                        bot,
+                        chat_id,
+                        fallback_type,
+                        file_or_id,
+                        caption,
+                        title=title,
+                        performer=performer,
+                        duration=duration,
+                        thumb=thumb,
+                    )
+                    return fid
+                except Exception:
+                    continue
+        raise
 
 
 def schedule_auto_delete_message(

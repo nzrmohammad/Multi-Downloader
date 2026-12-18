@@ -69,6 +69,50 @@ interface Props {
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
+function formatQualityLabel(label: string): string {
+  return label
+    .replace(/بهترین کیفیت\s*\(([^)]+)\)/g, "$1")
+    .replace(/^بهترین کیفیت اصلی$/, "1080p")
+    .replace(/^بهترین کیفیت$/, "1080p")
+    .trim();
+}
+
+function getDisplayQualities(preview: AnalyzedMedia) {
+  const hasAudioOutput = preview.formats.some((f) => ["mp3", "m4a", "flac", "voice"].includes(f));
+  const nonAudio = preview.qualities.filter((q) => q.id !== "audio");
+  return hasAudioOutput && nonAudio.length > 0 ? nonAudio : preview.qualities;
+}
+
+function estimateSelectedSizeMb(preview: AnalyzedMedia, qualityId: string, formatId: string): number | null {
+  const audioQ = preview.qualities.find((q) => q.id === "audio");
+  if (["mp3", "m4a", "flac", "voice"].includes(formatId)) {
+    if (audioQ?.filesize_mb) return audioQ.filesize_mb;
+    if (preview.duration_sec) {
+      return Math.max(0.1, Math.round(((preview.duration_sec * 192) / 8192) * 10) / 10);
+    }
+    return null;
+  }
+  const activeQ = preview.qualities.find((q) => q.id === qualityId);
+  let baseMb: number | null = activeQ?.filesize_mb ?? null;
+  if (baseMb === null && preview.duration_sec) {
+    const kbps =
+      qualityId === "4k"
+        ? 12000
+        : qualityId === "720p"
+          ? 2100
+          : qualityId === "480p"
+            ? 1100
+            : qualityId === "360p"
+              ? 750
+              : 4200;
+    baseMb = Math.max(0.1, Math.round(((preview.duration_sec * kbps) / 8192) * 10) / 10);
+  }
+  if (baseMb !== null && formatId === "gif") {
+    return Math.max(0.1, Math.round(baseMb * 0.65 * 10) / 10);
+  }
+  return baseMb;
+}
+
 export function HomePage({
   me,
   jobs,
@@ -145,7 +189,7 @@ export function HomePage({
   const activeJobs = jobs.filter(
     (j) => j.status !== "done" && j.status !== "failed" && j.status !== "cancelled",
   );
-  const recentDoneJobs = jobs.filter((j) => j.status === "done" && j.has_file_id);
+  const recentDoneJobs = jobs.filter((j) => j.status === "done");
   const degradedProviders = me.providers.filter((p) => p.is_enabled && p.health_status && p.health_status !== "healthy");
   const hasDownProvider = degradedProviders.some((p) => p.health_status === "down");
   const [lastAnalyzeError, setLastAnalyzeError] = useState<string | null>(null);
@@ -166,16 +210,42 @@ export function HomePage({
     source_url: string;
     batch_count?: number;
   } | null>(null);
+  const [trackedJobFallback, setTrackedJobFallback] = useState<DownloadJobItem | null>(null);
 
-  const trackedJob = trackingJob ? jobs.find((j) => j.job_uid === trackingJob.job_uid) : undefined;
+  const trackedJobFromList = trackingJob ? jobs.find((j) => j.job_uid === trackingJob.job_uid) : undefined;
+  const trackedJob =
+    trackedJobFromList ||
+    (trackingJob && trackedJobFallback?.job_uid === trackingJob.job_uid ? trackedJobFallback : undefined);
   const trackedTerminal = trackedJob ? ["done", "failed", "cancelled"].includes(trackedJob.status) : false;
 
   useEffect(() => {
-    if (!trackingJob || trackedTerminal) return;
-    const timer = window.setInterval(() => {
-      onRefreshJobs();
-    }, 1500);
-    return () => window.clearInterval(timer);
+    if (!trackingJob) {
+      setTrackedJobFallback(null);
+      return;
+    }
+    if (trackedTerminal) return;
+    let stopped = false;
+    const pollSingle = async () => {
+      try {
+        const res = await api.get<{ ok: boolean; job: DownloadJobItem }>(`/api/user/jobs/${trackingJob.job_uid}`);
+        if (!stopped && res.job) {
+          setTrackedJobFallback(res.job);
+          if (["done", "failed", "cancelled"].includes(res.job.status)) {
+            onRefreshJobs();
+            onReloadMe?.();
+          }
+        }
+      } catch {
+        // fallback to list refresh
+      }
+      if (!stopped) onRefreshJobs();
+    };
+    pollSingle();
+    const timer = window.setInterval(pollSingle, 1200);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
   }, [trackingJob?.job_uid, trackedTerminal]);
 
   async function handleClaimBirthday() {
@@ -221,7 +291,8 @@ export function HomePage({
     try {
       const res = await api.post<AnalyzedMedia>("/api/user/analyze", { url: clean });
       setPreview(res);
-      const firstAllowed = res.qualities.find((q) => q.allowed)?.id || "best";
+      const displayQualities = getDisplayQualities(res);
+      const firstAllowed = displayQualities.find((q) => q.allowed)?.id || res.qualities.find((q) => q.allowed)?.id || "best";
       setSelectedQuality(firstAllowed);
       const platformDefault = me.user.presets?.platform_defaults?.[res.platform];
       const chosenFormat = platformDefault && res.formats.includes(platformDefault)
@@ -1112,9 +1183,12 @@ export function HomePage({
         headerLtr
         maxWidthClass="max-w-[440px]"
       >
-        {preview && (
+        {preview && (() => {
+          const displayQualities = getDisplayQualities(preview);
+          const selectedSizeMb = estimateSelectedSizeMb(preview, selectedQuality, selectedFormat);
+          return (
           <div class="space-y-3.5">
-            <div dir="ltr" class="inset-box p-3 rounded-2xl flex gap-3 items-center">
+            <div class="inset-box p-3 rounded-2xl flex gap-3 items-start">
               <PlatformThumb
                 platform={preview.platform}
                 thumbnailUrl={preview.thumbnail_url}
@@ -1124,11 +1198,18 @@ export function HomePage({
                 iconSize={24}
               />
               <div class="min-w-0 flex-1 text-start">
-                <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
+                <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
                   <span dir="ltr" class="font-bold text-[var(--accent)]">{cleanProviderName(preview.display_name)}</span>
-                  {preview.duration_sec && <span class="tabular-nums">• {fmtDuration(preview.duration_sec)}</span>}
+                  {preview.duration_sec && (
+                    <span dir="ltr" class="tabular-nums">· {fmtDuration(preview.duration_sec)}</span>
+                  )}
+                  {selectedSizeMb !== null && (
+                    <span dir="ltr" class="tabular-nums font-semibold text-[var(--text-primary)]">
+                      · ~{selectedSizeMb} MB
+                    </span>
+                  )}
                 </div>
-                <h3 dir="auto" class="font-bold text-xs sm:text-sm truncate mt-0.5 text-start">
+                <h3 dir="auto" class="font-bold text-xs sm:text-[13px] leading-relaxed line-clamp-3 break-words mt-1 text-start">
                   {cleanMediaTitle(preview.title)}
                 </h3>
               </div>
@@ -1196,10 +1277,11 @@ export function HomePage({
           {/* Quality Selection: Single Row for <=3 Options */}
           <div class="space-y-1.5">
             <div class="text-xs font-semibold text-[var(--text-secondary)]">{t("select_quality")}</div>
-            <div class={`grid gap-1.5 ${preview.qualities.length <= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
-              {preview.qualities.map((q) => {
+            <div class={`grid gap-1.5 ${displayQualities.length <= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+              {displayQualities.map((q) => {
                 const active = selectedQuality === q.id;
-                const singleRow = preview.qualities.length <= 3;
+                const singleRow = displayQualities.length <= 3;
+                const cleanLabel = formatQualityLabel(q.label);
                 return (
                   <button
                     key={q.id}
@@ -1215,9 +1297,9 @@ export function HomePage({
                       active ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow" : "inset-box text-[var(--text-primary)]"
                     } ${!q.allowed ? "opacity-45 cursor-not-allowed" : ""}`}
                   >
-                    <span class={singleRow ? "line-clamp-1 w-full" : "truncate"}>{q.label}</span>
+                    <span dir="ltr" class={singleRow ? "line-clamp-1 w-full" : "truncate"}>{cleanLabel}</span>
                     {(q.filesize_mb || !q.allowed) && (
-                      <span class="text-[10.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
+                      <span dir="ltr" class="text-[10.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
                         {!q.allowed && <Lock size={10} />}
                         {q.filesize_mb ? `${q.filesize_mb}MB` : !q.allowed ? "VIP" : ""}
                       </span>
@@ -1312,7 +1394,8 @@ export function HomePage({
             </button>
           )}
           </div>
-        )}
+          );
+        })()}
       </SheetModal>
 
       {/* Live Download Progress & Result Sheet Modal */}
@@ -1376,7 +1459,7 @@ export function HomePage({
 
           return (
             <div class="space-y-3.5">
-              <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-center gap-3">
+              <div class="inset-box p-3 rounded-2xl flex items-start gap-3">
                 <PlatformThumb
                   platform={trackingJob.platform}
                   thumbnailUrl={trackingJob.thumbnail_url}
@@ -1385,12 +1468,12 @@ export function HomePage({
                   sizeClass="w-12 h-12"
                   iconSize={22}
                 />
-                <div class="min-w-0 flex-1 text-left">
-                  <div class="text-[11px] font-bold text-[var(--accent)] truncate">
-                    {trackingJob.display_name}
+                <div class="min-w-0 flex-1 text-start">
+                  <div class="text-[11px] font-bold text-[var(--accent)] truncate text-start">
+                    <bdi dir="ltr">{trackingJob.display_name}</bdi>
                     {trackingJob.batch_count && trackingJob.batch_count > 1 ? ` · ${trackingJob.batch_count} items` : ""}
                   </div>
-                  <div dir="auto" class="font-bold text-xs truncate mt-0.5 text-[var(--text-primary)]">
+                  <div dir="auto" class="font-bold text-xs leading-relaxed line-clamp-3 break-words mt-0.5 text-[var(--text-primary)] text-start">
                     {cleanMediaTitle(trackingJob.title)}
                   </div>
                 </div>

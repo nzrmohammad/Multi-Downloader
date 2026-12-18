@@ -907,23 +907,23 @@ export function AdminPoolsTab({
               {filteredProviders.map((p) => (
                 <div
                   key={p.platform_id}
-                  class="glass-card rounded-3xl p-2.5 space-y-2 flex flex-col justify-between"
+                  class="glass-card rounded-2xl p-2.5 flex flex-col justify-center gap-1.5"
                 >
-                  {/* Top row: Toggle/Reset on RIGHT, Brand Tile on LEFT */}
-                  <div class="flex items-center justify-between gap-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                      <PlatformBrandTile
+                        platform={p.platform_id}
+                        accentColor={p.accent_color}
+                        sizeClass="w-7 h-7"
+                        radiusClass="rounded-xl"
+                        iconSize={14}
+                      />
+                      <span class="text-[11px] font-extrabold leading-tight break-words text-start min-w-0">
+                        <bdi dir="ltr">{p.display_name}</bdi>
+                      </span>
+                    </div>
+
                     <div class="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={actionBusyKey === `provider_${p.platform_id}`}
-                        onClick={() => toggleProvider(p.platform_id)}
-                        title={p.is_enabled ? "فعال (کلیک برای غیرفعال کردن)" : "غیرفعال (کلیک برای فعال کردن)"}
-                        aria-label={p.is_enabled ? `${p.display_name}: فعال` : `${p.display_name}: غیرفعال`}
-                        class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
-                          p.is_enabled ? "badge-success" : "badge-danger"
-                        }`}
-                      >
-                        <Power size={13} />
-                      </button>
                       {p.health_status && p.health_status !== "healthy" && (
                         <button
                           type="button"
@@ -947,34 +947,32 @@ export function AdminPoolsTab({
                           <RotateCcw size={11} />
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={actionBusyKey === `provider_${p.platform_id}`}
+                        onClick={() => toggleProvider(p.platform_id)}
+                        title={p.is_enabled ? "فعال (کلیک برای غیرفعال کردن)" : "غیرفعال (کلیک برای فعال کردن)"}
+                        aria-label={p.is_enabled ? `${p.display_name}: فعال` : `${p.display_name}: غیرفعال`}
+                        class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
+                          p.is_enabled ? "badge-success" : "badge-danger"
+                        }`}
+                      >
+                        <Power size={13} />
+                      </button>
                     </div>
-
-                    <PlatformBrandTile
-                      platform={p.platform_id}
-                      accentColor={p.accent_color}
-                      sizeClass="w-7 h-7"
-                      radiusClass="rounded-xl"
-                      iconSize={14}
-                    />
                   </div>
 
-                  {/* Bottom row: Name & slug aligned LEFT */}
-                  <div class="min-w-0 text-left">
-                    <div class="flex items-center justify-between gap-1" dir="ltr">
-                      <span class="text-[11px] font-extrabold truncate">
-                        {p.display_name}
+                  {p.health_status && p.health_status !== "healthy" && (
+                    <div class="flex justify-end">
+                      <span
+                        class={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
+                          p.health_status === "down" ? "badge-danger" : "badge-warning"
+                        }`}
+                      >
+                        {p.health_status === "down" ? "قطع" : "ناپایدار"}
                       </span>
-                      {p.health_status && p.health_status !== "healthy" && (
-                        <span
-                          class={`text-[9px] px-1.5 py-0.5 rounded-md font-bold shrink-0 ${
-                            p.health_status === "down" ? "badge-danger" : "badge-warning"
-                          }`}
-                        >
-                          {p.health_status === "down" ? "قطع" : "ناپایدار"}
-                        </span>
-                      )}
                     </div>
-                  </div>
+                  )}
                 </div>
               ))}
             </div>

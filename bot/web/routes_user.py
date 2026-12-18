@@ -9,6 +9,7 @@ import re
 import shutil
 import uuid
 from pathlib import Path
+from typing import Any
 
 from aiohttp import web
 
@@ -110,6 +111,7 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/tools/ocr", handle_tool_ocr)
     app.router.add_post("/api/user/tools/removebg", handle_tool_removebg)
     app.router.add_get("/api/user/jobs", handle_list_jobs)
+    app.router.add_get("/api/user/jobs/{job_uid}", handle_get_job)
     app.router.add_get("/api/user/jobs/{job_uid}/stream", handle_stream_job)
     app.router.add_post("/api/user/jobs/{job_uid}/resend", handle_resend_job)
     app.router.add_post("/api/user/jobs/{job_uid}/cancel", handle_cancel_job)
@@ -422,6 +424,18 @@ async def _ensure_provider_allowed(
     return None
 
 
+def _is_caller_admin(tg_id: int, store: Any) -> bool:
+    settings = get_settings()
+    return (
+        resolve_admin_role(
+            tg_id,
+            env_admin_ids=settings.ADMIN_IDS,
+            delegated_roles=getattr(store, "admin_roles", None),
+        )
+        is not None
+    )
+
+
 async def handle_analyze(request: web.Request) -> web.Response:
     tg_user = require_user(request)
     tg_id = int(tg_user["id"])
@@ -465,7 +479,7 @@ async def handle_analyze(request: web.Request) -> web.Response:
         except Exception as exc:
             await session.commit()
             payload: dict = {"ok": False, "error": format_download_error(exc)}
-            if resolve_admin_role(tg_id, store) is not None:
+            if _is_caller_admin(tg_id, store):
                 payload["admin_error"] = str(exc)[:350]
             return web.json_response(payload, status=400)
         finally:
@@ -838,6 +852,29 @@ async def handle_delete_scheduled_post(request: web.Request) -> web.Response:
     return web.json_response({"ok": ok})
 
 
+def _serialize_user_job(j: Any, positions: dict[str, int], caller_is_admin: bool) -> dict[str, Any]:
+    return {
+        "job_uid": j.job_uid,
+        "platform": j.platform,
+        "title": j.title or j.source_url,
+        "source_url": j.source_url,
+        "thumbnail_url": j.thumbnail_url,
+        "quality": j.quality,
+        "target_format": j.target_format,
+        "media_type": j.media_type,
+        "status": j.status,
+        "progress": j.progress,
+        "queue_position": positions.get(j.job_uid),
+        "is_priority": bool((j.options_json or {}).get("priority", False)),
+        "tags": list((j.options_json or {}).get("tags") or []),
+        "file_size_bytes": j.file_size_bytes,
+        "has_file_id": bool(j.telegram_file_id),
+        "error_message": sanitize_error_for_user(j.error_message) if j.error_message else None,
+        "admin_error": j.error_message if (caller_is_admin and j.error_message) else None,
+        "created_at": j.created_at.isoformat(),
+    }
+
+
 async def handle_list_jobs(request: web.Request) -> web.Response:
     tg_user = require_user(request)
     tg_id = int(tg_user["id"])
@@ -849,36 +886,30 @@ async def handle_list_jobs(request: web.Request) -> web.Response:
         repo = DownloadRepository(session)
         jobs = await repo.list_user_jobs(tg_id, limit=page_limit, platform=platform)
         positions = await repo.get_queue_positions()
-    caller_is_admin = resolve_admin_role(tg_id, store) is not None
+    caller_is_admin = _is_caller_admin(tg_id, store)
     return web.json_response(
         {
             "ok": True,
             "active_queue_total": len(positions),
-            "jobs": [
-                {
-                    "job_uid": j.job_uid,
-                    "platform": j.platform,
-                    "title": j.title or j.source_url,
-                    "source_url": j.source_url,
-                    "thumbnail_url": j.thumbnail_url,
-                    "quality": j.quality,
-                    "target_format": j.target_format,
-                    "media_type": j.media_type,
-                    "status": j.status,
-                    "progress": j.progress,
-                    "queue_position": positions.get(j.job_uid),
-                    "is_priority": bool((j.options_json or {}).get("priority", False)),
-                    "tags": list((j.options_json or {}).get("tags") or []),
-                    "file_size_bytes": j.file_size_bytes,
-                    "has_file_id": bool(j.telegram_file_id),
-                    "error_message": sanitize_error_for_user(j.error_message) if j.error_message else None,
-                    "admin_error": j.error_message if (caller_is_admin and j.error_message) else None,
-                    "created_at": j.created_at.isoformat(),
-                }
-                for j in jobs
-            ],
+            "jobs": [_serialize_user_job(j, positions, caller_is_admin) for j in jobs],
         }
     )
+
+
+async def handle_get_job(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info["job_uid"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        store = await get_store_settings(session)
+        repo = DownloadRepository(session)
+        job = await repo.get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id:
+            return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+        positions = await repo.get_queue_positions()
+    caller_is_admin = _is_caller_admin(tg_id, store)
+    return web.json_response({"ok": True, "job": _serialize_user_job(job, positions, caller_is_admin)})
 
 
 async def handle_cancel_job(request: web.Request) -> web.Response:

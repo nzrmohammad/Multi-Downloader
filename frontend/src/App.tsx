@@ -314,20 +314,21 @@ export function App() {
         try {
           const update = JSON.parse(ev.data) as { job_uid: string; progress: number; status: string };
           const isTerminal = update.status === "done" || update.status === "failed" || update.status === "cancelled";
+          let matchedExisting = false;
           setJobs((prev) =>
-            prev.map((j) =>
-              j.job_uid === update.job_uid
-                ? {
-                    ...j,
-                    progress: isTerminal || update.status !== j.status ? update.progress : Math.max(j.progress, update.progress),
-                    status: update.status,
-                  }
-                : j,
-            ),
+            prev.map((j) => {
+              if (j.job_uid !== update.job_uid) return j;
+              matchedExisting = true;
+              return {
+                ...j,
+                progress: isTerminal || update.status !== j.status ? update.progress : Math.max(j.progress, update.progress),
+                status: update.status,
+              };
+            }),
           );
-          if (isTerminal) {
+          if (isTerminal || !matchedExisting) {
             loadJobs();
-            loadMe();
+            if (isTerminal) loadMe();
           }
         } catch {
           // ignore heartbeat
@@ -493,17 +494,25 @@ export function App() {
             hapticImpact("light");
             setProfileQuickOpen(true);
           }}
-          class="app-header-profile ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
+          class="app-header-profile ios-glass-pill px-2 py-0.5 flex items-center gap-2.5 min-w-0 transition active:scale-[0.98]"
         >
           {photoUrl ? (
-            <img src={photoUrl} alt={displayName} class="w-7 h-7 rounded-full object-cover shrink-0" />
+            <img
+              src={photoUrl}
+              alt={displayName}
+              class="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-[var(--accent-soft)]"
+            />
           ) : (
-            <div class="w-7 h-7 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center text-xs font-bold shrink-0">
+            <div class="w-9 h-9 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center text-sm font-bold shrink-0 ring-2 ring-[var(--accent-soft)]">
               {displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <span dir="auto" class="font-bold text-xs truncate max-w-[130px]">{displayName}</span>
-          <ChevronDown size={13} class="text-[var(--text-secondary)] shrink-0" />
+          <div class="min-w-0 flex items-center gap-1 pt-1">
+            <span dir="auto" class="font-extrabold text-[13px] leading-none truncate max-w-[135px]">
+              {displayName}
+            </span>
+            <ChevronDown size={13} class="text-[var(--text-secondary)] shrink-0 mt-0.5" />
+          </div>
         </button>
 
         <div class="app-header-actions ios-glass-pill px-1.5 py-1 flex items-center gap-0.5 shrink-0">

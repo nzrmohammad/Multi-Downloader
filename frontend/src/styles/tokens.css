@@ -347,7 +347,7 @@ html.card-solid .app-header {
   margin-inline: -0.875rem;
   margin-top: -0.625rem;
   margin-bottom: 0.45rem;
-  padding: 0.5rem 0.95rem;
+  padding: 0.4rem 0.95rem;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border-subtle);
 }

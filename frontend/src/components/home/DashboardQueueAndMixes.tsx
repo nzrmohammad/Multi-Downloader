@@ -183,16 +183,22 @@ export function DashboardQueueAndMixes({
               const cleanTitle = cleanMediaTitle(job.title);
               return (
                 <div key={job.job_uid} class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs">
-                  <button
-                    type="button"
-                    disabled={sendingUid === job.job_uid}
-                    onClick={() => quickResend(job.job_uid)}
-                    title={t("resend_btn")}
-                    aria-label={t("resend_btn")}
-                    class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 transition active:scale-[0.95]"
-                  >
-                    <Send size={13} />
-                  </button>
+                  {job.has_file_id ? (
+                    <button
+                      type="button"
+                      disabled={sendingUid === job.job_uid}
+                      onClick={() => quickResend(job.job_uid)}
+                      title={t("resend_btn")}
+                      aria-label={t("resend_btn")}
+                      class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 transition active:scale-[0.95]"
+                    >
+                      <Send size={13} />
+                    </button>
+                  ) : (
+                    <span class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 opacity-45">
+                      <Send size={13} />
+                    </span>
+                  )}
                   <div class="min-w-0 flex-1">
                     <div dir="auto" class="font-bold truncate text-start">{cleanTitle}</div>
                     <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">

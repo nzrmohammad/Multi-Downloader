@@ -103,4 +103,49 @@ async def test_web_api_me_admin_toggle_and_sms_webhook(db_session_factory, monke
         r_me2 = await client.get("/api/user/me", headers=headers)
         assert (await r_me2.json())["user"]["email"] == "moh@example.com"
 
+        # Single-job status endpoint for live Mini App modal polling
+        from bot.db.repositories.download_repo import DownloadRepository
+
+        async with db_session_factory() as session:
+            await DownloadRepository(session).create_job(
+                job_uid="gifjob123",
+                user_telegram_id=555,
+                platform="twitter",
+                source_url="https://x.com/u/status/1",
+                quality="best",
+                target_format="gif",
+                title="Test GIF",
+            )
+            await session.commit()
+
+        r_list_jobs = await client.get("/api/user/jobs", headers=headers)
+        assert r_list_jobs.status == 200
+        assert any(j["job_uid"] == "gifjob123" for j in (await r_list_jobs.json())["jobs"])
+
+        r_single_job = await client.get("/api/user/jobs/gifjob123", headers=headers)
+        assert r_single_job.status == 200
+        assert (await r_single_job.json())["job"]["job_uid"] == "gifjob123"
+        r_missing_job = await client.get("/api/user/jobs/nonexistent", headers=headers)
+        assert r_missing_job.status == 404
+
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_send_media_animation_falls_back_to_document_file_id():
+    from types import SimpleNamespace
+
+    from bot.services.download_orchestrator import _send_media_with_id
+
+    fake_bot = AsyncMock()
+    fake_bot.send_animation = AsyncMock(
+        return_value=SimpleNamespace(
+            animation=None,
+            document=SimpleNamespace(file_id="doc_gif_fid"),
+            video=None,
+            message_id=77,
+        )
+    )
+    fid, mid = await _send_media_with_id(fake_bot, 555, "animation", "file_path_or_id", "cap")
+    assert fid == "doc_gif_fid"
+    assert mid == 77

@@ -18,7 +18,12 @@ from bot.downloaders.base import (
 )
 from bot.downloaders.media_pipeline import convert_media
 from bot.downloaders.providers.direct_file import build_safe_http_client, stream_url_to_file
-from bot.downloaders.ytdlp_helper import download_thumbnail, extract_ytdlp_info, run_ytdlp_pipeline
+from bot.downloaders.ytdlp_helper import (
+    download_thumbnail,
+    estimate_quality_sizes,
+    extract_ytdlp_info,
+    run_ytdlp_pipeline,
+)
 from bot.services.app_settings_service import get_cached_store_settings
 
 _X_ID_RE = re.compile(r"/status/(\d+)", re.IGNORECASE)
@@ -113,6 +118,7 @@ class TwitterDownloader(BaseDownloader):
 
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:
         m = _X_ID_RE.search(url)
+        sizes: dict[str, float | None] = {}
         try:
             info = await extract_ytdlp_info(url, cookies_file=ctx.cookies_file, proxy_url=ctx.proxy_url)
             media_id = str(info.get("id") or (m.group(1) if m else abs(hash(url))))
@@ -120,6 +126,7 @@ class TwitterDownloader(BaseDownloader):
             author = str(info.get("uploader") or info.get("uploader_id") or "")
             thumb = info.get("thumbnail")
             duration = int(info.get("duration") or 0) or None
+            sizes = estimate_quality_sizes(info)
         except Exception as exc:
             tweet = await _fetch_fxtwitter(url, ctx.proxy_url)
             if tweet is None:
@@ -131,6 +138,8 @@ class TwitterDownloader(BaseDownloader):
             title = str(tweet.get("text") or f"X Media ({author or media_id})")[:140]
             thumb = (videos[0].get("thumbnail_url") if videos else None) or (photos[0].get("url") if photos else None)
             duration = int(videos[0].get("duration") or 0) or None if videos else None
+            if duration:
+                sizes = estimate_quality_sizes({"duration": duration})
 
         return MediaMetadata(
             platform=self.platform_id,
@@ -141,10 +150,10 @@ class TwitterDownloader(BaseDownloader):
             thumbnail_url=thumb,
             duration_sec=duration,
             qualities=[
-                QualityOption(id="best", label="بهترین کیفیت (1080p)", ext="mp4"),
-                QualityOption(id="720p", label="720p HD", ext="mp4"),
-                QualityOption(id="480p", label="480p سبک", ext="mp4"),
-                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3"),
+                QualityOption(id="best", label="1080p", ext="mp4", filesize_mb=sizes.get("1080p")),
+                QualityOption(id="720p", label="720p HD", ext="mp4", filesize_mb=sizes.get("720p")),
+                QualityOption(id="480p", label="480p سبک", ext="mp4", filesize_mb=sizes.get("360p")),
+                QualityOption(id="audio", label="فقط صدا (MP3)", ext="mp3", filesize_mb=sizes.get("audio")),
             ],
         )
 
