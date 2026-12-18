@@ -70,6 +70,10 @@ async def cmd_start(
                 from bot.services.referral_service import apply_referral_signup
 
                 await apply_referral_signup(session, user, int(ref_raw), bot=bot)
+        elif param.startswith("cmp_"):
+            from bot.services.finance_ops_service import record_campaign_visit
+
+            await record_campaign_visit(session, param.removeprefix("cmp_"))
         elif param == "verify_phone":
             await message.answer(
                 t(lang, "phone_prompt"),

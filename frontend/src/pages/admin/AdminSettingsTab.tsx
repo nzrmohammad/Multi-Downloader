@@ -56,10 +56,10 @@ export function AdminSettingsTab({
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const [openGeneralBox, setOpenGeneralBox] = useState<GeneralBoxId | null>("general");
-  const [openFinanceBox, setOpenFinanceBox] = useState<FinanceBoxId | null>("card");
-  const [openSalesBox, setOpenSalesBox] = useState<SalesBoxId | null>("referral");
-  const [openAppsBox, setOpenAppsBox] = useState<AppsBoxId | null>("channel");
+  const [openGeneralBox, setOpenGeneralBox] = useState<GeneralBoxId | null>(null);
+  const [openFinanceBox, setOpenFinanceBox] = useState<FinanceBoxId | null>(null);
+  const [openSalesBox, setOpenSalesBox] = useState<SalesBoxId | null>(null);
+  const [openAppsBox, setOpenAppsBox] = useState<AppsBoxId | null>(null);
 
   useEffect(() => {
     setDraftPolicy(accessPolicy);
@@ -195,7 +195,7 @@ export function AdminSettingsTab({
           providers={providers}
           sponsors={sponsors}
           auditLogs={auditLogs}
-          openBox={q ? openGeneralBox : openGeneralBox}
+          openBox={openGeneralBox}
           onToggleBox={(id) => setOpenGeneralBox((prev) => (prev === id ? null : id))}
           matchesSearch={matchesSearch}
           onReload={onReload}

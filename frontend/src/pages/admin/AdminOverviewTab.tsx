@@ -33,8 +33,8 @@ import {
   DualTrendChart,
   VerticalBarChart,
 } from "../../components/admin/DashboardCharts";
+import { BroadcastModal } from "../../components/admin/BroadcastModal";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
-import { SheetModal } from "../../components/SheetModal";
 import { api } from "../../lib/api";
 import { fmtBytes, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
@@ -110,8 +110,6 @@ export function AdminOverviewTab({
   const [consumerWin, setConsumerWin] = useState<ConsumerWindow>("daily");
   const [syncing, setSyncing] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
-  const [broadcastText, setBroadcastText] = useState("");
-  const [broadcastBusy, setBroadcastBusy] = useState(false);
 
   const ramPct =
     telemetry && telemetry.ram_total_mb > 0
@@ -141,25 +139,6 @@ export function AdminOverviewTab({
       onNotify((err as Error).message, true);
     } finally {
       setSyncing(false);
-    }
-  }
-
-  async function sendBroadcast() {
-    if (!broadcastText.trim()) return;
-    setBroadcastBusy(true);
-    try {
-      const res = await api.post<{ sent: number; failed: number }>("/api/admin/broadcast", {
-        text: broadcastText.trim(),
-      });
-      setBroadcastText("");
-      setBroadcastOpen(false);
-      hapticNotify("success");
-      onNotify(`📣 ارسال همگانی تمام شد: ${res.sent} موفق، ${res.failed} ناموفق`);
-    } catch (err) {
-      hapticNotify("error");
-      onNotify((err as Error).message, true);
-    } finally {
-      setBroadcastBusy(false);
     }
   }
 
@@ -819,33 +798,7 @@ export function AdminOverviewTab({
         </button>
       </div>
 
-      <SheetModal
-        open={broadcastOpen}
-        onClose={() => setBroadcastOpen(false)}
-        title="ارسال پیام همگانی"
-        icon={Megaphone}
-        iconColor="amber"
-        busy={broadcastBusy}
-      >
-        <div class="space-y-3 text-xs">
-          <textarea
-            rows={4}
-            value={broadcastText}
-            onInput={(e) => setBroadcastText((e.target as HTMLTextAreaElement).value)}
-            placeholder="متن پیام همگانی با پشتیبانی از HTML..."
-            class="input-base resize-y"
-          />
-          <button
-            type="button"
-            disabled={broadcastBusy || !broadcastText.trim()}
-            onClick={sendBroadcast}
-            class="btn-primary rounded-2xl py-2.5 flex items-center justify-center gap-1.5"
-          >
-            <Send size={14} />
-            <span>{broadcastBusy ? "در حال ارسال..." : "ارسال به تمام کاربران"}</span>
-          </button>
-        </div>
-      </SheetModal>
+      <BroadcastModal open={broadcastOpen} onClose={() => setBroadcastOpen(false)} onNotify={onNotify} />
     </div>
   );
 }

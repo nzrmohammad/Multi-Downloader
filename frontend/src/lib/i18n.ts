@@ -473,7 +473,7 @@ const FA = {
   admin_title: "پنل مدیریت",
   admin_subtitle: "مدیریت متمرکز سیستم و سرور",
   admin_overview: "نمای کلی",
-  admin_finance: "مالی و تیکت",
+  admin_finance: "مالی",
   admin_plans: "سرویس‌ها",
   admin_users: "کاربران",
   admin_pools: "استخرها",

@@ -644,5 +644,197 @@ async def test_admin_services_plans_addons_batch_gifts_and_coupons(db_session_fa
         gifts_after = (await (await client.get("/api/admin/gifts", headers=admin_headers)).json())["gifts"]
         assert len(gifts_after) == 2
 
+        # 5) IG Session create & delete
+        r_ig_add = await client.post(
+            "/api/admin/ig-sessions",
+            headers=admin_headers,
+            json={"label": "pool-ig-1", "username": "test_ig", "cookies": "sessionid=abc123;"},
+        )
+        assert r_ig_add.status == 200
+        ig_id = (await r_ig_add.json())["id"]
+        r_ig_del = await client.delete(f"/api/admin/ig-sessions/{ig_id}", headers=admin_headers)
+        assert r_ig_del.status == 200
+        ov = await (await client.get("/api/admin/overview", headers=admin_headers)).json()
+        assert all(s["id"] != ig_id for s in ov["ig_sessions"])
+
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_admin_broadcast_campaigns_raffles_csv_and_txid(db_session_factory, monkeypatch):
+    from datetime import timedelta
+
+    from bot.db.models import CryptoInvoice, User, utcnow
+    from bot.services.finance_ops_service import record_campaign_visit
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    get_settings.cache_clear()
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
+
+    async with db_session_factory() as session:
+        session.add_all([User(telegram_id=8101, full_name="Alice"), User(telegram_id=8102, full_name="Bob")])
+        await WalletRepository(session).adjust_balance(8101, 50_000, kind="topup", note="init")
+        session.add(
+            CryptoInvoice(
+                code="CR998877",
+                user_telegram_id=8101,
+                coin="TON",
+                amount_toman=100_000,
+                expected_coin_amount="1.250",
+                wallet_address="EQDummyTonAddressForTestOnly12345678901234567890123",
+                memo="CR998877",
+                status="paid",
+                tx_hash="ton_hash_verified_01",
+                expires_at=utcnow() + timedelta(hours=1),
+            )
+        )
+        await session.commit()
+
+    async with TestClient(TestServer(app)) as client:
+        # 1) Segmented broadcast only targets wallet holder (8101)
+        r_bc = await client.post(
+            "/api/admin/broadcast",
+            headers=admin_headers,
+            json={"text": "سلام به کیف‌پول‌دارها!", "segment": "wallet"},
+        )
+        assert r_bc.status == 200
+        bc = await r_bc.json()
+        assert bc["sent"] == 1
+        fake_bot.send_message.assert_called()
+
+        # Reject private SSRF photo URL
+        r_bc_ssrf = await client.post(
+            "/api/admin/broadcast",
+            headers=admin_headers,
+            json={"text": "bad", "segment": "all", "photo_url": "http://127.0.0.1/secret.png"},
+        )
+        assert r_bc_ssrf.status == 400
+
+        # 2) Finance CSV export
+        r_csv = await client.get("/api/admin/finance/export.csv?kind=wallet&days=30", headers=admin_headers)
+        assert r_csv.status == 200
+        csv_text = await r_csv.text()
+        assert "AmountToman" in csv_text
+        assert "8101" in csv_text
+
+        # 3) Campaigns CRUD & visit tracking
+        r_cmp = await client.post(
+            "/api/admin/finance/campaigns",
+            headers=admin_headers,
+            json={"title": "تبلیغ تلگرام", "source": "Telegram", "slug": "tg_promo"},
+        )
+        assert r_cmp.status == 200
+        cmp_id = (await r_cmp.json())["campaign"]["id"]
+
+        async with db_session_factory() as session:
+            await record_campaign_visit(session, "tg_promo")
+            await session.commit()
+
+        cmps = (await (await client.get("/api/admin/finance/campaigns", headers=admin_headers)).json())["campaigns"]
+        assert cmps[0]["clicks"] == 1
+
+        assert (await client.delete(f"/api/admin/finance/campaigns/{cmp_id}", headers=admin_headers)).status == 200
+
+        # 4) Raffles CRUD & Winner Draw
+        r_raf = await client.post(
+            "/api/admin/finance/raffles",
+            headers=admin_headers,
+            json={
+                "title": "قرعه‌کشی تست",
+                "reward_type": "extra_downloads",
+                "reward_amount": 10,
+                "winners_count": 1,
+                "duration_hours": 12,
+            },
+        )
+        assert r_raf.status == 200
+        raf_id = (await r_raf.json())["raffle"]["id"]
+
+        r_draw = await client.post(f"/api/admin/finance/raffles/{raf_id}/draw", headers=admin_headers)
+        assert r_draw.status == 200
+        drawn = (await r_draw.json())["raffle"]
+        assert drawn["status"] == "drawn"
+        assert len(drawn["winners"]) == 1
+
+        assert (await client.delete(f"/api/admin/finance/raffles/{raf_id}", headers=admin_headers)).status == 200
+
+        # 5) TxID lookup finds DB CryptoInvoice without external HTTP dependency when wallet not configured
+        r_tx = await client.post(
+            "/api/admin/finance/verify-txid",
+            headers=admin_headers,
+            json={"txid": "ton_hash_verified_01", "network": "auto"},
+        )
+        assert r_tx.status == 200
+        tx_res = await r_tx.json()
+        assert tx_res["found_in_db"] is True
+        assert tx_res["invoice"]["code"] == "CR998877"
+
+    get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_session_factory, monkeypatch):
+    from bot.services import proxy_service
+
+    monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setenv("ADMIN_IDS", "[555]")
+    monkeypatch.setenv("OPERA_PROXY_URL", "http://opera-proxy:18080")
+    monkeypatch.setenv("PSIPHON_PROXY_URL", "socks5://psiphon:1080")
+    get_settings.cache_clear()
+
+    # 1) Fallback ordering prefers Opera over Psiphon when WARP/OUTBOUND unset and pool empty
+    async with db_session_factory() as session:
+        p1 = await proxy_service.acquire_healthy_proxy(session)
+        assert p1 == "http://opera-proxy:18080"
+        p2 = await proxy_service.acquire_healthy_proxy(session, exclude_urls={p1})
+        assert p2 == "socks5://psiphon:1080"
+
+    # 2) Mock network check in API routes for fast deterministic verification
+    async def _fake_probe(tunnel_id: str, label: str, url: str, default_url: str) -> dict:
+        return {
+            "id": tunnel_id,
+            "label": label,
+            "configured": bool(url),
+            "active": tunnel_id == "opera",
+            "url": url,
+            "default_url": default_url,
+            "ip": "1.2.3.4" if tunnel_id == "opera" else "",
+            "latency_ms": 42 if tunnel_id == "opera" else None,
+        }
+
+    monkeypatch.setattr(proxy_service, "_probe_native_tunnel", _fake_probe)
+    monkeypatch.setattr(proxy_service, "check_proxy_health", AsyncMock(return_value={"healthy": True}))
+
+    fake_bot = AsyncMock()
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
+    admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
+
+    async with TestClient(TestServer(app)) as client:
+        r_st = await client.get("/api/admin/proxies/tunnels-status", headers=admin_headers)
+        assert r_st.status == 200
+        tunnels = (await r_st.json())["tunnels"]
+        assert {t["id"] for t in tunnels} == {"warp", "opera", "psiphon"}
+        opera_row = next(t for t in tunnels if t["id"] == "opera")
+        assert opera_row["active"] is True
+
+        r_add = await client.post(
+            "/api/admin/proxies/quick-add-tunnel",
+            headers=admin_headers,
+            json={"tunnel_id": "opera"},
+        )
+        assert r_add.status == 200
+        assert (await r_add.json())["proxy"]["url"] == "http://opera-proxy:18080"
+
+        # Calling twice does not create duplicates
+        await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "opera"})
+        r_list = await client.get("/api/admin/proxies", headers=admin_headers)
+        assert len((await r_list.json())["proxies"]) == 1
+
+    get_settings.cache_clear()
+
+
 

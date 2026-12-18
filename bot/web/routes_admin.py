@@ -22,12 +22,12 @@ from bot.db.models import (
     DownloadJob,
     GiftCode,
     GiftRedemption,
+    IGSession,
     Order,
     SubscriptionPlan,
     SupportTicket,
     TGUserbotSession,
     TopupRequest,
-    User,
     UserSubscription,
     utcnow,
 )
@@ -59,18 +59,34 @@ from bot.services.birthday_service import (
     set_birthday_reward_config,
 )
 from bot.services.engagement_service import list_tickets
+from bot.services.finance_ops_service import (
+    build_finance_csv,
+    create_campaign,
+    create_raffle,
+    delete_campaign,
+    delete_raffle,
+    draw_raffle_winners,
+    execute_broadcast,
+    list_broadcast_targets,
+    list_campaigns,
+    list_raffles,
+    resolve_broadcast_photo,
+    verify_crypto_txid,
+)
 from bot.services.menu import add_sponsor_channel, delete_sponsor_channel, get_sponsor_channels
 from bot.services.nobitex_service import fetch_live_crypto_rates, sync_crypto_rates_once
 from bot.services.provider_health import reset_provider_health
 from bot.services.proxy_service import (
     add_proxy,
     auto_fetch_and_verify_proxies,
+    check_native_tunnels_status,
     check_proxy_health,
     check_warp_status,
     delete_proxy,
     get_auto_proxy_config,
     get_proxy_latency_history,
     list_proxies,
+    quick_register_native_tunnel,
     run_server_speedtest,
     set_auto_proxy_config,
 )
@@ -102,6 +118,7 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/providers/{platform_id}/reset-health", handle_reset_provider_health)
     app.router.add_post("/api/admin/ig-sessions", handle_add_ig_session)
     app.router.add_post("/api/admin/ig-sessions/{session_id}/reset", handle_reset_ig_session)
+    app.router.add_delete("/api/admin/ig-sessions/{session_id}", handle_delete_ig_session)
     app.router.add_post("/api/admin/tg-userbots", handle_add_tg_userbot)
     app.router.add_delete("/api/admin/tg-userbots/{bot_id}", handle_delete_tg_userbot)
     app.router.add_post("/api/admin/topups/{topup_id}/decide", handle_decide_topup)
@@ -142,6 +159,8 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/proxies/auto-fetch", handle_proxy_auto_fetch)
     app.router.add_post("/api/admin/proxies/auto-config", handle_proxy_auto_config)
     app.router.add_get("/api/admin/proxies/warp-status", handle_warp_status)
+    app.router.add_get("/api/admin/proxies/tunnels-status", handle_native_tunnels_status)
+    app.router.add_post("/api/admin/proxies/quick-add-tunnel", handle_quick_add_tunnel)
     app.router.add_get("/api/admin/ops/queue", handle_admin_queue_inspector)
     app.router.add_post("/api/admin/ops/jobs/{job_uid}/retry", handle_admin_retry_job)
     app.router.add_post("/api/admin/ops/jobs/{job_uid}/cancel", handle_admin_cancel_job)
@@ -172,6 +191,15 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/ops/sync-dashboard", handle_admin_sync_dashboard)
     app.router.add_get("/api/admin/reports/detailed", handle_admin_detailed_report)
     app.router.add_get("/api/admin/reports/export.csv", handle_admin_export_csv)
+    app.router.add_get("/api/admin/finance/export.csv", handle_finance_export_csv)
+    app.router.add_get("/api/admin/finance/campaigns", handle_list_campaigns)
+    app.router.add_post("/api/admin/finance/campaigns", handle_create_campaign)
+    app.router.add_delete("/api/admin/finance/campaigns/{campaign_id}", handle_delete_campaign)
+    app.router.add_get("/api/admin/finance/raffles", handle_list_raffles)
+    app.router.add_post("/api/admin/finance/raffles", handle_create_raffle)
+    app.router.add_post("/api/admin/finance/raffles/{raffle_id}/draw", handle_draw_raffle)
+    app.router.add_delete("/api/admin/finance/raffles/{raffle_id}", handle_delete_raffle)
+    app.router.add_post("/api/admin/finance/verify-txid", handle_verify_crypto_txid)
     app.router.add_post("/api/admin/reports/send-nightly", handle_send_nightly_report)
     app.router.add_get("/api/admin/access-policy", handle_get_access_policy)
     app.router.add_post("/api/admin/access-policy", handle_update_access_policy)
@@ -323,6 +351,18 @@ async def handle_reset_ig_session(request: web.Request) -> web.Response:
         target.status = "healthy"
         target.cooldown_until = None
         target.last_error = None
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_delete_ig_session(request: web.Request) -> web.Response:
+    from sqlalchemy import delete
+
+    require_admin(request)
+    session_id = int(request.match_info["session_id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await session.execute(delete(IGSession).where(IGSession.id == session_id))
         await session.commit()
     return web.json_response({"ok": True})
 
@@ -1139,25 +1179,48 @@ async def handle_admin_reply_ticket(request: web.Request) -> web.Response:
 
 
 async def handle_broadcast(request: web.Request) -> web.Response:
-    require_admin(request)
+    admin = await require_admin_access(request)
     body = await request.json()
     text = str(body.get("text") or "").strip()
+    segment = str(body.get("segment") or "all").strip().lower()
+    photo_url = str(body.get("photo_url") or "").strip()
     if not text:
         return web.json_response({"ok": False, "error": "متن پیام خالی است."}, status=400)
+
+    uploads_dir_raw = request.app.get("uploads_dir")
+    uploads_dir = Path(uploads_dir_raw) if uploads_dir_raw else Path("data/uploads")
+    photo_arg, photo_err = resolve_broadcast_photo(photo_url, uploads_dir)
+    if photo_err:
+        return web.json_response({"ok": False, "error": photo_err}, status=400)
+
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     async with sf() as session:
-        rows = (await session.execute(select(User.telegram_id).where(User.is_banned.is_(False)))).scalars().all()
+        rows = await list_broadcast_targets(session, segment)
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="broadcast",
+                target=segment,
+                details={"target_count": len(rows), "has_photo": photo_arg is not None},
+            )
+        )
+        await session.commit()
 
-    sent = 0
-    failed = 0
-    for uid in rows:
-        try:
-            await bot.send_message(uid, text, parse_mode="HTML")
-            sent += 1
-        except Exception:
-            failed += 1
-    return web.json_response({"ok": True, "sent": sent, "failed": failed})
+    if len(rows) > 30:
+        async def _bg() -> None:
+            sent_n, failed_n = await execute_broadcast(bot, rows, text, photo=photo_arg)
+            await notify_admin_topic(
+                bot,
+                "ADMIN_TOPIC_REPORTS",
+                f"📣 <b>ارسال همگانی تکمیل شد ({escape(segment)})</b>\n✅ موفق: {sent_n} · ❌ ناموفق: {failed_n}",
+            )
+
+        asyncio.create_task(_bg())
+        return web.json_response({"ok": True, "queued": True, "sent": len(rows), "failed": 0, "target_count": len(rows)})
+
+    sent, failed = await execute_broadcast(bot, rows, text, photo=photo_arg)
+    return web.json_response({"ok": True, "queued": False, "sent": sent, "failed": failed, "target_count": len(rows)})
 
 
 async def handle_admin_analytics(request: web.Request) -> web.Response:
@@ -1215,6 +1278,123 @@ async def handle_admin_export_csv(request: web.Request) -> web.Response:
         content_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="mediapulse_admin_report.csv"'},
     )
+
+
+async def handle_finance_export_csv(request: web.Request) -> web.Response:
+    require_admin(request)
+    kind = str(request.query.get("kind") or "all").strip().lower()
+    days = max(1, min(3650, int(request.query.get("days") or 30)))
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        csv_bytes = await build_finance_csv(session, kind=kind, days=days)
+    return web.Response(
+        body=csv_bytes,
+        content_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="mediapulse_finance_{kind}_{days}d.csv"'},
+    )
+
+
+async def handle_list_campaigns(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    bot = request.app.get("bot")
+    async with sf() as session:
+        items = await list_campaigns(session, bot=bot)
+    return web.json_response({"ok": True, "campaigns": items})
+
+
+async def handle_create_campaign(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    title = str(body.get("title") or "").strip()
+    source = str(body.get("source") or "تلگرام").strip()
+    slug = str(body.get("slug") or "").strip() or None
+    if not title:
+        return web.json_response({"ok": False, "error": "عنوان کمپین الزامی است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            item = await create_campaign(session, title=title, source=source, slug=slug)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        await session.commit()
+    return web.json_response({"ok": True, "campaign": item})
+
+
+async def handle_delete_campaign(request: web.Request) -> web.Response:
+    require_admin(request)
+    campaign_id = request.match_info["campaign_id"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await delete_campaign(session, campaign_id)
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_list_raffles(request: web.Request) -> web.Response:
+    require_admin(request)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        items = await list_raffles(session)
+    return web.json_response({"ok": True, "raffles": items})
+
+
+async def handle_create_raffle(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    title = str(body.get("title") or "").strip()
+    if not title:
+        return web.json_response({"ok": False, "error": "عنوان قرعه‌کشی الزامی است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        item = await create_raffle(
+            session,
+            title=title,
+            reward_type=str(body.get("reward_type") or "extra_downloads"),
+            reward_amount=int(body.get("reward_amount") or 5),
+            winners_count=int(body.get("winners_count") or 3),
+            duration_hours=int(body.get("duration_hours") or 24),
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "raffle": item})
+
+
+async def handle_draw_raffle(request: web.Request) -> web.Response:
+    require_admin(request)
+    raffle_id = request.match_info["raffle_id"]
+    sf = request.app["session_factory"]
+    bot = request.app.get("bot")
+    async with sf() as session:
+        try:
+            item = await draw_raffle_winners(session, raffle_id, bot=bot)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        await session.commit()
+    return web.json_response({"ok": True, "raffle": item})
+
+
+async def handle_delete_raffle(request: web.Request) -> web.Response:
+    require_admin(request)
+    raffle_id = request.match_info["raffle_id"]
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        await delete_raffle(session, raffle_id)
+        await session.commit()
+    return web.json_response({"ok": True})
+
+
+async def handle_verify_crypto_txid(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    txid = str(body.get("txid") or "").strip()
+    network = str(body.get("network") or "auto").strip()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            res = await verify_crypto_txid(session, txid=txid, network=network)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    return web.json_response(res)
 
 
 async def handle_send_nightly_report(request: web.Request) -> web.Response:
@@ -1409,6 +1589,28 @@ async def handle_warp_status(request: web.Request) -> web.Response:
     require_admin(request)
     warp = await check_warp_status()
     return web.json_response({"ok": True, "warp": warp})
+
+
+async def handle_native_tunnels_status(request: web.Request) -> web.Response:
+    require_admin(request)
+    probe_defaults = str(request.query.get("probe_defaults") or "") in ("1", "true", "yes")
+    tunnels = await check_native_tunnels_status(probe_defaults=probe_defaults)
+    return web.json_response({"ok": True, "tunnels": tunnels})
+
+
+async def handle_quick_add_tunnel(request: web.Request) -> web.Response:
+    require_admin(request)
+    body = await request.json()
+    tunnel_id = str(body.get("tunnel_id") or "").strip().lower()
+    custom_url = str(body.get("url") or "").strip()
+    sf = request.app["session_factory"]
+    try:
+        async with sf() as session:
+            item = await quick_register_native_tunnel(session, tunnel_id, custom_url=custom_url)
+            await session.commit()
+        return web.json_response({"ok": True, "proxy": item})
+    except ValueError as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
 
 async def handle_add_proxy(request: web.Request) -> web.Response:

@@ -27,7 +27,7 @@
 - [🔌 Adding a New Downloader Plugin (DRY)](#-adding-a-new-downloader-plugin-dry)
 - [🚀 Production Deployment & Multi-Docker Guide](#-production-deployment--multi-docker-guide)
 - [🔓 Removing the 50 MB Bot Limit (Local Bot API & Safety)](#-removing-the-50-mb-bot-limit-local-bot-api--safety)
-- [🛡 Anti-Ban, Gluetun (ProtonVPN), WARP & Server Isolation](#-anti-ban-gluetun-protonvpn-warp--server-isolation)
+- [🛡 Anti-Ban, Gluetun, WARP, Opera Proxy & Psiphon Isolation](#-anti-ban-gluetun-warp-opera-proxy--psiphon-isolation)
 - [🧰 Docker Operations, Logs & Cheat Sheet](#-docker-operations-logs--cheat-sheet)
 - [⏰ Background Schedulers](#-background-schedulers)
 - [🧪 Testing, Design Token Guards & Quality Assurance](#-testing-design-token-guards--quality-assurance)
@@ -107,6 +107,7 @@ Multi_Downloader/
 │   ├── services/                 # Quotas, billing, crypto, Shazam, Whisper, Creative Studio, Social/IG Monitor, Access Policy, Bridge, Groups, Backups, Reports
 │   └── web/                      # aiohttp API (User, Admin, Public Mix, Reseller X-API-Key, SSE, Bank SMS, JSON error middleware)
 ├── deploy/nginx.conf             # Production Nginx SSL + Webhook + SSE config
+├── docker/psiphon/               # Native Alpine multi-stage build for Psiphon ConsoleClient
 ├── docs/assets/banner.png        # Project hero banner
 ├── frontend/                     # Preact + TypeScript + Vite + Tailwind Mini App
 │   └── src/styles/tokens.css     # Single Source of Truth for Dark/Light iOS Liquid Glass tokens
@@ -156,13 +157,16 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 > [`deploy/nginx.conf`](deploy/nginx.conf) disables proxy buffering on `/api/user/progress` so real-time SSE download progress streams cleanly.
 
-### Step 4: Launch with Docker Compose (Local Bot API + ARQ Workers + Optional Gluetun & WARP)
+### Step 4: Launch with Docker Compose (Local Bot API + ARQ Workers + Optional Tunnels)
 ```bash
 # Standard stack:
 docker compose up -d --build
 
-# Recommended isolated anti-ban stack (Cloudflare WARP + ProtonVPN Gluetun sidecars):
+# Recommended isolated anti-ban stack (WARP + Gluetun sidecars):
 docker compose --profile warp --profile gluetun up -d --build
+
+# Full 4-tunnel anti-ban stack (WARP + Gluetun + Opera Proxy + Psiphon):
+docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --build
 ```
 On startup, Alembic migrations run automatically on PostgreSQL, bot slash commands & the `MenuButtonWebApp` button are registered in Telegram, and ARQ worker pools start consuming media jobs.
 
@@ -201,15 +205,23 @@ docker compose --profile warp --profile gluetun up -d --build
 
 ---
 
-## 🛡 Anti-Ban, Gluetun (ProtonVPN), WARP & Server Isolation
+## 🛡 Anti-Ban, Gluetun, WARP, Opera Proxy & Psiphon Isolation
 
-Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429 Too Many Requests`, `"Sign in to confirm you're not a bot"`) by **YouTube**, **Instagram**, **Reddit**, **Adult/18+ sites**, and **X/Twitter**. MediaPulse never downloads blocked streams directly from your host IP when proxies are configured and supports **two isolated VPN/proxy sidecars** that run side-by-side.
+Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429 Too Many Requests`, `"Sign in to confirm you're not a bot"`) by **YouTube**, **Instagram**, **Reddit**, **Adult/18+ sites**, and **X/Twitter**. MediaPulse never downloads blocked streams directly from your host IP when proxies are configured and supports **five isolated VPN/proxy sidecars** that run side-by-side:
+
+| Sidecar Service | Profile | Internal Proxy Endpoint | Notes |
+| :--- | :--- | :--- | :--- |
+| **`warp`** | `warp` | `socks5://warp:1080` | Cloudflare WARP WireGuard tunnel |
+| **`gluetun`** | `gluetun` | `http://gluetun:8888` | ProtonVPN / 30+ VPN providers (WireGuard or OpenVPN) |
+| **`gluetun-2`** | `gluetun2` | `http://gluetun-2:8888` | Optional 2nd isolated VPN account (e.g. Windscribe / 2nd Proton) |
+| **`opera-proxy`** | `opera` | `http://opera-proxy:18080` | Unlimited data Opera VPN HTTP/HTTPS proxy (`-country EU/AM/AS`, `-timeout 20s`) |
+| **`psiphon`** | `psiphon` | `socks5://psiphon:1080` | Native `psiphon-tunnel-core` build (`http://psiphon:8080` also exposed); best as censorship/analysis fallback (~2 Mbps free speed cap) |
 
 ### Host Isolation Guarantee (Co-Hosting Safe)
-Both `gluetun` and `warp` in [`docker-compose.yml`](docker-compose.yml):
-- Run inside the private `mediapulse` Docker bridge network (`http://gluetun:8888` and `socks5://warp:1080`).
+All sidecars (`warp`, `gluetun`, `gluetun-2`, `opera-proxy`, `psiphon`) in [`docker-compose.yml`](docker-compose.yml):
+- Run strictly inside the private `mediapulse` Docker bridge network.
 - Do **NOT** use `network_mode: host` and do **NOT** expose proxy ports on your VPS public IP.
-- Leave SSH, Nginx, databases, and co-hosted projects (such as **Remnawave** or **3x-ui**) **100% untouched**.
+- Leave SSH, Nginx, PostgreSQL, and co-hosted projects (such as **Remnawave** or **3x-ui**) **100% untouched**.
 
 ### Setup Guide: ProtonVPN WireGuard inside Gluetun (`--profile gluetun`)
 1. Sign in at [account.protonvpn.com](https://account.protonvpn.com) -> **Downloads** -> **WireGuard configuration**.
@@ -240,12 +252,27 @@ Both `gluetun` and `warp` in [`docker-compose.yml`](docker-compose.yml):
    docker compose exec worker curl -s --socks5-hostname warp:1080 https://ifconfig.me; echo
    ```
 
-### Running WARP + Gluetun Together as Complements
-You can combine both tunnels in two ways without any code changes:
-- **Method A — Admin Proxy Pool (Recommended: Round-Robin + Circuit Breaker)**:
-  Add both `socks5://warp:1080` and `http://gluetun:8888` inside **Admin -> Pools -> Proxy Rotator**. MediaPulse distributes downloads evenly across both tunnels; if either hits a `403`/`429` block, it automatically quarantines that tunnel for `PROXY_COOLDOWN_SECONDS` (default `300s`) and retries the job on the healthy tunnel within the same request.
-- **Method B — Chained `.env` Fallback (`WARP_PROXY_URL` + `OUTBOUND_PROXY_URL`)**:
-  Set `WARP_PROXY_URL=socks5://warp:1080` and `OUTBOUND_PROXY_URL=http://gluetun:8888` with an empty Admin pool. Downloads try WARP first and automatically fail over to Gluetun (ProtonVPN) whenever an anti-bot IP error occurs.
+### Running All 4 Tunnels Together (WARP + Gluetun + Opera + Psiphon)
+1. Configure your desired fallback URLs in `.env`:
+   ```dotenv
+   WARP_PROXY_URL=socks5://warp:1080
+   OUTBOUND_PROXY_URL=http://gluetun:8888
+   OPERA_PROXY_URL=http://opera-proxy:18080
+   OPERA_PROXY_COUNTRY=EU
+   OPERA_PROXY_TIMEOUT=20s
+   PSIPHON_PROXY_URL=socks5://psiphon:1080
+   PSIPHON_REGION=
+   ```
+2. Launch the 4 sidecars alongside the main stack:
+   ```bash
+   docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --build
+   ```
+   *(Or include `--profile gluetun2` to run all 5 sidecars together.)*
+3. You can use two routing strategies without any code changes:
+   - **Method A — Admin Proxy Pool (Recommended: Round-Robin + 1-Click Registration)**:
+     Open **Admin -> Pools -> Proxies & WARP**, click **Status of Tunnels** and tap **WARP / Opera / Psiphon** to register them directly into the rotating pool (plus `http://gluetun:8888`). MediaPulse distributes downloads across healthy tunnels and quarantines blocked IPs for `PROXY_COOLDOWN_SECONDS` (default `300s`).
+   - **Method B — Chained `.env` Fallback Priority**:
+     When the rotating pool is empty or exhausted, `acquire_healthy_proxy` falls back in order: `WARP_PROXY_URL` -> `OUTBOUND_PROXY_URL` (Gluetun) -> `OPERA_PROXY_URL` -> `PSIPHON_PROXY_URL` (so faster tunnels are always tried before Psiphon's 2 Mbps free-tier fallback).
 
 ### Other Supported VPN & Proxy Providers (Beyond ProtonVPN)
 Gluetun natively supports **30+ VPN providers** and custom WireGuard/OpenVPN tunnels inside the exact same isolated `http://gluetun:8888` sidecar:
@@ -294,22 +321,25 @@ A single Gluetun container maintains one VPN tunnel, so [`docker-compose.yml`](d
 
 ### Build, Start & Update Commands
 ```bash
-# Full stack build & start (recommended: WARP + Gluetun, plus optional gluetun2 for multi-account VPN)
-docker compose --profile warp --profile gluetun up -d --build
-docker compose --profile warp --profile gluetun --profile gluetun2 up -d --build
+# Full 4-tunnel stack build & start (WARP + Gluetun + Opera Proxy + Psiphon)
+docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --build
+
+# Or all 5 tunnels including 2nd Gluetun VPN account
+docker compose --profile warp --profile gluetun --profile gluetun2 --profile opera --profile psiphon up -d --build
 
 # Start without rebuilding images
-docker compose --profile warp --profile gluetun up -d
+docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d
 
 # Rebuild & restart only Bot + Worker after code or frontend updates
-docker compose --profile warp --profile gluetun up -d --build bot worker
+docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --build bot worker
 
-# Restart only a VPN container (e.g., after changing server country or key)
-docker compose --profile warp --profile gluetun up -d --force-recreate gluetun
-docker compose --profile warp --profile gluetun --profile gluetun2 up -d --force-recreate gluetun-2
+# Restart only a tunnel container (e.g., after changing server country or key)
+docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --force-recreate gluetun
+docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --force-recreate opera-proxy
+docker compose --profile warp --profile gluetun --profile opera --profile psiphon up -d --force-recreate psiphon
 
 # Check running containers & healthcheck status
-docker compose --profile warp --profile gluetun --profile gluetun2 ps
+docker compose --profile warp --profile gluetun --profile gluetun2 --profile opera --profile psiphon ps
 ```
 
 ### Viewing Live Logs
@@ -318,8 +348,10 @@ docker compose --profile warp --profile gluetun --profile gluetun2 ps
 docker compose logs -f --tail=50 gluetun
 docker compose logs -f --tail=50 gluetun-2
 
-# Follow Cloudflare WARP sidecar logs
+# Follow Cloudflare WARP, Opera Proxy & Psiphon sidecar logs
 docker compose logs -f --tail=50 warp
+docker compose logs -f --tail=50 opera-proxy
+docker compose logs -f --tail=50 psiphon
 
 # Follow Bot & Mini App API logs
 docker compose logs -f --tail=100 bot
@@ -337,14 +369,16 @@ docker compose logs -f --tail=50 telegram-bot-api
 docker compose exec worker curl -s -x http://gluetun:8888 https://ifconfig.me; echo
 docker compose exec worker curl -s -x http://gluetun-2:8888 https://ifconfig.me; echo
 docker compose exec worker curl -s --socks5-hostname warp:1080 https://ifconfig.me; echo
+docker compose exec worker curl -s -x http://opera-proxy:18080 https://ifconfig.me; echo
+docker compose exec worker curl -s --socks5-hostname psiphon:1080 https://ifconfig.me; echo
 
-# Stop all containers cleanly (preserves PostgreSQL, Redis & Gluetun volumes)
-docker compose --profile warp --profile gluetun --profile gluetun2 down
+# Stop all containers cleanly (preserves PostgreSQL, Redis, Psiphon & Gluetun volumes)
+docker compose --profile warp --profile gluetun --profile gluetun2 --profile opera --profile psiphon down
 
 # Remove dangling unused Docker build cache / old images safely
 docker image prune -f
 ```
-> **Warning:** Never run `docker compose down -v` in production — `-v` deletes named volumes (`pg_data`, `redis_data`, `gluetun_data`).
+> **Warning:** Never run `docker compose down -v` in production — `-v` deletes named volumes (`pg_data`, `redis_data`, `gluetun_data`, `psiphon_data`).
 
 ---
 

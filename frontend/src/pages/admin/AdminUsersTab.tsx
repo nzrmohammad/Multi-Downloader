@@ -331,9 +331,9 @@ export function AdminUsersTab({
                   isSelected ? "border-[var(--accent)]" : ""
                 }`}
               >
-                {/* Header */}
+                {/* Header: Balance on RIGHT, Name + Avatar on LEFT */}
                 <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div class="flex items-center gap-2 shrink-0">
                     {selectMode && (
                       <button
                         type="button"
@@ -346,6 +346,44 @@ export function AdminUsersTab({
                       </button>
                     )}
 
+                    <div class="text-start tabular-nums">
+                      <div class="font-extrabold text-xs text-status-success">{fmtToman(u.balance)}</div>
+                      <div class="text-[9.5px] text-[var(--text-secondary)]">تومان</div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-end gap-2.5 min-w-0 flex-1">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                        {(u.commission_percent || 0) > 0 && (u.invited_count || 0) > 0 && (
+                          <span class="badge-info px-1.5 py-0.5 rounded-md text-[9.5px] font-bold inline-flex items-center gap-0.5">
+                            <Handshake size={10} />
+                            <span>معرف {u.commission_percent}%</span>
+                          </span>
+                        )}
+
+                        {u.is_paid && (
+                          <span class="badge-success px-1.5 py-0.5 rounded-md text-[9.5px] font-bold">
+                            {u.plan_name}
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticImpact("light");
+                            setDossierUser(u);
+                          }}
+                          class="font-bold text-xs truncate hover:text-[var(--accent)] text-left"
+                        >
+                          {u.full_name || u.username || `#${u.telegram_id}`}
+                        </button>
+                      </div>
+                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-left mt-0.5">
+                        {u.username ? `@${u.username} · ` : ""}#{u.telegram_id}
+                      </div>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -356,45 +394,9 @@ export function AdminUsersTab({
                     >
                       {(u.full_name || u.username || "U").slice(0, 1).toUpperCase()}
                       <span
-                        class={`w-2.5 h-2.5 rounded-full absolute -bottom-0.5 -end-0.5 border border-[var(--bg-surface)] ${dotClass}`}
+                        class={`w-2.5 h-2.5 rounded-full absolute -bottom-0.5 -start-0.5 border border-[var(--bg-surface)] ${dotClass}`}
                       />
                     </button>
-
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            hapticImpact("light");
-                            setDossierUser(u);
-                          }}
-                          class="font-bold text-xs truncate hover:text-[var(--accent)]"
-                        >
-                          {u.full_name || u.username || `#${u.telegram_id}`}
-                        </button>
-
-                        {u.is_paid && (
-                          <span class="badge-success px-1.5 py-0.5 rounded-md text-[9.5px] font-bold">
-                            {u.plan_name}
-                          </span>
-                        )}
-
-                        {(u.commission_percent || 0) > 0 && (u.invited_count || 0) > 0 && (
-                          <span class="badge-info px-1.5 py-0.5 rounded-md text-[9.5px] font-bold inline-flex items-center gap-0.5">
-                            <Handshake size={10} />
-                            <span>معرف {u.commission_percent}%</span>
-                          </span>
-                        )}
-                      </div>
-                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-start mt-0.5">
-                        {u.username ? `@${u.username} · ` : ""}#{u.telegram_id}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="text-end shrink-0 tabular-nums">
-                    <div class="font-extrabold text-xs text-status-success">{fmtToman(u.balance)}</div>
-                    <div class="text-[9.5px] text-[var(--text-secondary)]">تومان</div>
                   </div>
                 </div>
 
@@ -509,8 +511,8 @@ export function AdminUsersTab({
         </div>
       )}
 
-      {/* 7. Pagination Footer */}
-      {filteredUsers.length > 0 && (
+      {/* 7. Pagination Footer (shown only when exceeding PAGE_SIZE) */}
+      {totalPages > 1 && (
         <div class="flex items-center justify-between gap-2 pt-1">
           <button
             type="button"

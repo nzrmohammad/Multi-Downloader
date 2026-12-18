@@ -139,6 +139,27 @@ services:
     volumes:
       - gluetun2_data:/gluetun
 
+  opera-proxy:
+    image: ghcr.io/snawoot/opera-proxy:latest
+    restart: unless-stopped
+    profiles: ["opera"]
+    command:
+      - "-bind-address=0.0.0.0:18080"
+      - "-country=${OPERA_PROXY_COUNTRY:-EU}"
+      - "-timeout=${OPERA_PROXY_TIMEOUT:-20s}"
+
+  psiphon:
+    build:
+      context: ./docker/psiphon
+    restart: unless-stopped
+    profiles: ["psiphon"]
+    environment:
+      PSIPHON_SOCKS_PORT: 1080
+      PSIPHON_HTTP_PORT: 8080
+      PSIPHON_REGION: ${PSIPHON_REGION:-}
+    volumes:
+      - psiphon_data:/config
+
 volumes:
   pg_data:
   redis_data:
@@ -148,3 +169,4 @@ volumes:
   warp_data:
   gluetun_data:
   gluetun2_data:
+  psiphon_data:

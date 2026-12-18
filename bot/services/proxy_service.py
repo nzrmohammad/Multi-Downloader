@@ -248,7 +248,12 @@ async def acquire_healthy_proxy(
         return str(chosen["url"])
 
     settings = get_settings()
-    for fallback_url in (settings.WARP_PROXY_URL.strip(), settings.OUTBOUND_PROXY_URL.strip()):
+    for fallback_url in (
+        settings.WARP_PROXY_URL.strip(),
+        settings.OUTBOUND_PROXY_URL.strip(),
+        settings.OPERA_PROXY_URL.strip(),
+        settings.PSIPHON_PROXY_URL.strip(),
+    ):
         if fallback_url and fallback_url not in excluded:
             return fallback_url
     return None
@@ -399,6 +404,94 @@ async def check_warp_status(warp_url: str | None = None) -> dict:
             "proxy_url": proxy,
             "error": str(exc)[:120],
         }
+
+
+NATIVE_TUNNEL_DEFAULTS: dict[str, tuple[str, str]] = {
+    "warp": ("Cloudflare WARP", "socks5://warp:1080"),
+    "opera": ("Opera Proxy", "http://opera-proxy:18080"),
+    "psiphon": ("Psiphon Tunnel", "socks5://psiphon:1080"),
+}
+
+
+async def _probe_native_tunnel(tunnel_id: str, label: str, url: str, default_url: str) -> dict:
+    clean = (url or "").strip()
+    if not clean:
+        return {
+            "id": tunnel_id,
+            "label": label,
+            "configured": False,
+            "active": False,
+            "url": "",
+            "default_url": default_url,
+            "ip": "",
+            "latency_ms": None,
+        }
+    t0 = time.monotonic()
+    try:
+        async with httpx.AsyncClient(proxy=clean, timeout=5.0) as client:
+            resp = await client.get("https://www.cloudflare.com/cdn-cgi/trace")
+            resp.raise_for_status()
+            fields = dict(line.split("=", 1) for line in resp.text.splitlines() if "=" in line)
+            return {
+                "id": tunnel_id,
+                "label": label,
+                "configured": True,
+                "active": True,
+                "url": clean,
+                "default_url": default_url,
+                "ip": fields.get("ip", "").strip(),
+                "latency_ms": int((time.monotonic() - t0) * 1000),
+            }
+    except Exception as exc:
+        return {
+            "id": tunnel_id,
+            "label": label,
+            "configured": True,
+            "active": False,
+            "url": clean,
+            "default_url": default_url,
+            "ip": "",
+            "latency_ms": None,
+            "error": str(exc)[:120],
+        }
+
+
+async def check_native_tunnels_status(*, probe_defaults: bool = False) -> list[dict]:
+    """Probe native sidecar tunnels (WARP, Opera Proxy, Psiphon) concurrently."""
+    settings = get_settings()
+    configured_map = {
+        "warp": settings.WARP_PROXY_URL.strip(),
+        "opera": settings.OPERA_PROXY_URL.strip(),
+        "psiphon": settings.PSIPHON_PROXY_URL.strip(),
+    }
+    tasks = []
+    for tid, (label, default_url) in NATIVE_TUNNEL_DEFAULTS.items():
+        target_url = configured_map[tid] or (default_url if probe_defaults else "")
+        tasks.append(_probe_native_tunnel(tid, label, target_url, default_url))
+    return list(await asyncio.gather(*tasks))
+
+
+async def quick_register_native_tunnel(session: AsyncSession, tunnel_id: str, custom_url: str = "") -> dict:
+    """Register a native sidecar proxy (WARP / Opera / Psiphon) into the rotating pool if not already present."""
+    tid = (tunnel_id or "").strip().lower()
+    if tid not in NATIVE_TUNNEL_DEFAULTS:
+        raise ValueError("شناسه تونل معتبر نیست.")
+    label, default_url = NATIVE_TUNNEL_DEFAULTS[tid]
+    settings = get_settings()
+    env_url = {
+        "warp": settings.WARP_PROXY_URL.strip(),
+        "opera": settings.OPERA_PROXY_URL.strip(),
+        "psiphon": settings.PSIPHON_PROXY_URL.strip(),
+    }[tid]
+    target_url = (custom_url or env_url or default_url).strip()
+
+    proxies = await list_proxies(session)
+    existing = next((p for p in proxies if str(p.get("url") or "").strip() == target_url), None)
+    if existing is not None:
+        return existing
+    item = await add_proxy(session, target_url, label=label)
+    await check_proxy_health(session, item["id"])
+    return item
 
 
 async def _probe_candidate_proxy(candidate_url: str, sem: asyncio.Semaphore) -> tuple[str, int] | None:
