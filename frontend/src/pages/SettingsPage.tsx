@@ -297,6 +297,45 @@ export function SettingsPage(props: Props) {
             </div>
           </div>
         </div>
+
+        {/* Profile Completion % Bar */}
+        {(() => {
+          const checks = [
+            { id: "phone", ok: Boolean(me.user.phone_verified), label: lang === "en" ? "Phone" : "شماره" },
+            { id: "email", ok: Boolean(me.user.email), label: lang === "en" ? "Email" : "ایمیل" },
+            { id: "bday", ok: Boolean(me.birthday?.birth_date), label: lang === "en" ? "Birthday" : "تولد" },
+            { id: "ref", ok: (referral?.invited_count ?? me.referral?.invited_count ?? 0) > 0, label: lang === "en" ? "Invite" : "دعوت" },
+          ];
+          const doneCount = checks.filter((c) => c.ok).length;
+          const pct = Math.round((doneCount / checks.length) * 100);
+          if (pct >= 100) return null;
+          return (
+            <div class="inset-box rounded-2xl p-2.5 text-start space-y-1.5">
+              <div class="flex items-center justify-between text-[10.5px] font-bold">
+                <span>{lang === "en" ? "Profile completion" : "تکمیل پروفایل"}</span>
+                <span dir="ltr" class="text-[var(--accent)] tabular-nums">{pct}%</span>
+              </div>
+              <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }} />
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                {checks.filter((c) => !c.ok).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setSection("account");
+                      setOpenGroup(c.id === "ref" ? "referral" : "identity");
+                    }}
+                    class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-bold"
+                  >
+                    + {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Collapsible Quick Settings Jump Search */}

@@ -147,6 +147,7 @@ export function SettingsGeneralSection({
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [liveAuditLogs, setLiveAuditLogs] = useState<AdminAuditLogItem[]>(auditLogs);
+  const [auditQuery, setAuditQuery] = useState("");
   const [auditBusy, setAuditBusy] = useState(false);
   const [testingTopic, setTestingTopic] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -1472,19 +1473,69 @@ export function SettingsGeneralSection({
         icon={MessageSquare}
         iconColor="green"
       >
-        <div class="space-y-2 max-h-80 overflow-y-auto no-scrollbar text-xs">
+        <div class="space-y-2 text-xs">
+          <div class="flex gap-2">
+            <input
+              type="text"
+              value={auditQuery}
+              onInput={(e) => setAuditQuery((e.currentTarget as HTMLInputElement).value)}
+              placeholder="فیلتر بر اساس اکشن، هدف یا آیدی..."
+              class="input-base flex-1 py-1.5 text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const q = auditQuery.trim().toLowerCase();
+                const rows = liveAuditLogs.filter(
+                  (l) =>
+                    !q ||
+                    l.action.toLowerCase().includes(q) ||
+                    (l.target || "").toLowerCase().includes(q) ||
+                    String(l.admin_telegram_id).includes(q),
+                );
+                const csv = [
+                  "id,admin_telegram_id,action,target,created_at",
+                  ...rows.map((l) =>
+                    [l.id, l.admin_telegram_id, l.action, (l.target || "").replace(/,/g, " "), l.created_at].join(","),
+                  ),
+                ].join("\n");
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "admin_audit_logs.csv";
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              class="badge-accent px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0"
+            >
+              CSV
+            </button>
+          </div>
+          <div class="space-y-2 max-h-72 overflow-y-auto no-scrollbar">
           {auditBusy ? (
             <div class="py-6 text-center text-[var(--text-secondary)]">در حال بارگذاری...</div>
-          ) : liveAuditLogs.length === 0 ? (
-            <div class="inset-box p-4 rounded-2xl text-center text-[var(--text-secondary)]">
-              لاگی ثبت نشده است.
-            </div>
-          ) : (
-            liveAuditLogs.map((log) => (
+          ) : (() => {
+            const q = auditQuery.trim().toLowerCase();
+            const filtered = liveAuditLogs.filter(
+              (l) =>
+                !q ||
+                l.action.toLowerCase().includes(q) ||
+                (l.target || "").toLowerCase().includes(q) ||
+                String(l.admin_telegram_id).includes(q),
+            );
+            if (filtered.length === 0) {
+              return (
+                <div class="inset-box p-4 rounded-2xl text-center text-[var(--text-secondary)]">
+                  لاگی مطابق فیلتر یافت نشد.
+                </div>
+              );
+            }
+            return filtered.map((log) => (
               <div key={log.id} class="inset-box p-2.5 rounded-2xl flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="font-bold truncate">
-                    {log.action} {log.target ? `· ${log.target}` : ""}
+                    {log.action} {log.target ? `- ${log.target}` : ""}
                   </div>
                   <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] text-start">
                     {fmtJalaliShortDate(log.created_at)}
@@ -1494,8 +1545,9 @@ export function SettingsGeneralSection({
                   #{log.admin_telegram_id}
                 </code>
               </div>
-            ))
-          )}
+            ));
+          })()}
+          </div>
         </div>
       </SheetModal>
 

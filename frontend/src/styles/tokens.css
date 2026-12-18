@@ -507,6 +507,53 @@ html.reduce-motion .tab-panel-enter {
   animation: none;
 }
 
+@keyframes mpCheckDraw {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-draw-path {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: mpCheckDraw 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+
+@keyframes mpConfettiPop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0px), var(--dy, -20px)) scale(0.9);
+  }
+}
+
+.confetti-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: mpConfettiPop 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html.reduce-motion .check-draw-path {
+  stroke-dashoffset: 0;
+  animation: none;
+}
+
+html.reduce-motion .confetti-dot {
+  display: none;
+}
+
 html.compact {
   --radius-card: 1rem;
   --radius-control: 0.75rem;

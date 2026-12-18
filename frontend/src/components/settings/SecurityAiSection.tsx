@@ -4,7 +4,7 @@ import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
 import { triggerBlobDownload } from "../../lib/download";
 import { createT, type Lang } from "../../lib/i18n";
-import { hapticImpact, hapticNotify } from "../../lib/telegram";
+import { hapticImpact, hapticNotify, getWebSessionToken, setWebSessionToken } from "../../lib/telegram";
 import type { MePayload } from "../../types";
 
 interface Props {
@@ -510,6 +510,35 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           </div>
         )}
       </AccordionGroup>
+
+      {/* Active Session & Web Login Card */}
+      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 font-bold min-w-0">
+            <KeyRound size={14} class="text-[var(--accent)] shrink-0" />
+            <span class="truncate">{lang === "en" ? "Active Session" : "دستگاه و سشن فعال"}</span>
+          </div>
+          <span class="badge-success px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0">
+            {getWebSessionToken() ? (lang === "en" ? "Web Session" : "نسخه وب") : "Telegram Mini App"}
+          </span>
+        </div>
+        <div class="inset-box rounded-2xl px-3 py-2 text-[10.5px] text-[var(--text-secondary)] truncate" dir="ltr">
+          {typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 72) : "Client"}
+        </div>
+        {getWebSessionToken() && (
+          <button
+            type="button"
+            onClick={() => {
+              setWebSessionToken("");
+              hapticNotify("success");
+              onNotify(lang === "en" ? "Web session cleared." : "سشن وب با موفقیت بسته شد.");
+            }}
+            class="w-full py-2 rounded-full badge-danger text-xs font-bold"
+          >
+            {lang === "en" ? "Log out web session" : "خروج از سشن وب"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

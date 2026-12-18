@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronRight,
+  Download,
   Film,
   Globe,
   GraduationCap,
@@ -21,9 +22,10 @@ import {
 import { IosTile, type IosTileColor } from "../IosTile";
 import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
 import { EqualizerBars } from "./ArchiveJobCard";
+import { api } from "../../lib/api";
 import { cleanMediaTitle, fmtBytes } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
-import { hapticImpact } from "../../lib/telegram";
+import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { DownloadJobItem, LibraryCollectionItem, ProviderItem } from "../../types";
 
 export type MoodId = "music" | "video" | "podcast" | "edu" | "saved";
@@ -315,6 +317,34 @@ export function PlaylistCollectionsView({
                   <span>{lang === "en" ? "Shuffle" : "پخش تصادفی"}</span>
                 </button>
               </div>
+            )}
+            {colJobs.some((j) => Boolean(j.source_url)) && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const items = colJobs
+                    .filter((j) => Boolean(j.source_url))
+                    .slice(0, 15)
+                    .map((j) => ({ url: j.source_url, title: j.title }));
+                  if (items.length === 0) return;
+                  hapticImpact("medium");
+                  try {
+                    await api.post("/api/user/download-batch", {
+                      items,
+                      quality: "best",
+                      target_format: "original",
+                      pack_zip: true,
+                    });
+                    hapticNotify("success");
+                  } catch {
+                    hapticNotify("error");
+                  }
+                }}
+                class="w-full py-2 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 text-[var(--accent)]"
+              >
+                <Download size={13} />
+                <span>{lang === "en" ? "Download Playlist as ZIP" : "دانلود همه به‌صورت فایل ZIP"}</span>
+              </button>
             )}
           </div>
         </div>

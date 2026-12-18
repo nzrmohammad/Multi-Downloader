@@ -9,6 +9,7 @@ import {
   Gift,
   PhoneCall,
   Plus,
+  Printer,
   RefreshCw,
   Send,
   Ticket,
@@ -375,14 +376,47 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                           <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
                         </div>
                       </div>
-                      <span
-                        dir="ltr"
-                        class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                          isCredit ? "badge-success" : "badge-danger"
-                        }`}
-                      >
-                        {hideBalance ? "•••••" : isCredit ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
-                      </span>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span
+                          dir="ltr"
+                          class={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                            isCredit ? "badge-success" : "badge-danger"
+                          }`}
+                        >
+                          {hideBalance ? "•••••" : isCredit ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
+                        </span>
+                        <button
+                          type="button"
+                          title={lang === "en" ? "Print receipt (PDF)" : "چاپ رسید / PDF"}
+                          aria-label={lang === "en" ? "Print receipt" : "چاپ رسید"}
+                          onClick={() => {
+                            const win = window.open("", "_blank", "width=460,height=600");
+                            if (!win) return;
+                            const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                            const amt = `${isCredit ? "+" : ""}${fmtToman(item.delta, lang)}`;
+                            win.document.write(
+                              `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>رسید تراکنش #${item.id}</title></head>` +
+                              `<body style="font-family:system-ui,sans-serif;padding:24px;color:#0f172a;background:#fff">` +
+                              `<h2 style="margin:0 0 8px">${esc(me.app_name || "MediaPulse")} — رسید تراکنش</h2>` +
+                              `<hr style="border:none;border-top:1px solid #cbd5e1;margin:12px 0">` +
+                              `<p><b>شماره رسید:</b> #${item.id}</p>` +
+                              `<p><b>شرح:</b> ${esc(item.note || item.kind)}</p>` +
+                              `<p><b>تاریخ:</b> ${esc(fmtJalaliDate(item.created_at, lang))}</p>` +
+                              `<p><b>مبلغ:</b> <span dir="ltr">${esc(amt)}</span></p>` +
+                              `<p><b>کاربر:</b> ${esc(me.user.full_name || String(me.user.telegram_id))}</p>` +
+                              `<hr style="border:none;border-top:1px solid #cbd5e1;margin:12px 0">` +
+                              `<p style="font-size:11px;color:#64748b">این رسید به‌صورت سیستمی صادر شده است.</p>` +
+                              `</body></html>`,
+                            );
+                            win.document.close();
+                            win.focus();
+                            win.print();
+                          }}
+                          class="w-7 h-7 rounded-full inset-box flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                        >
+                          <Printer size={12} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

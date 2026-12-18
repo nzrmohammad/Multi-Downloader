@@ -140,6 +140,11 @@ def matches_watcher_filters(
     kw = str(cfg.get("keyword_filter") or "").strip().lower()
     if kw and kw not in (title or "").lower():
         return False
+    ex_raw = str(cfg.get("exclude_keywords") or "").strip().lower()
+    if ex_raw:
+        low_title = (title or "").lower()
+        if any(tok.strip() and tok.strip() in low_title for tok in ex_raw.split(",")):
+            return False
     min_d = cfg.get("min_duration_sec")
     if min_d is not None and duration_sec is not None and duration_sec < int(min_d):
         return False
@@ -180,6 +185,8 @@ async def update_watcher_config(
     ig_notify_bio: bool | None = None,
     ig_notify_only: bool | None = None,
     ig_custom_alert: str | None = None,
+    keyword_filter: str | None = None,
+    exclude_keywords: str | None = None,
 ) -> WatchSubscription | None:
     """Update per-username/per-watcher triggers, notification mode, target channel & custom alert text."""
     watcher = (
@@ -215,6 +222,10 @@ async def update_watcher_config(
             filters[key] = bool(val)
     if ig_custom_alert is not None:
         filters["ig_custom_alert"] = ig_custom_alert.strip()[:140]
+    if keyword_filter is not None:
+        filters["keyword_filter"] = keyword_filter.strip()[:120]
+    if exclude_keywords is not None:
+        filters["exclude_keywords"] = exclude_keywords.strip()[:120]
     watcher.filters_json = filters
     await session.flush()
     return watcher

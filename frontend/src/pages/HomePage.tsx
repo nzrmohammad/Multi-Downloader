@@ -38,6 +38,7 @@ import { HappyHourBanner } from "../components/HappyHourBanner";
 import { formatCountdown } from "../components/LuckyWheelModal";
 import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SheetModal } from "../components/SheetModal";
+import { SuccessCheck } from "../components/SuccessCheck";
 import { IosToggleRow } from "../components/settings/SettingControls";
 import { api, ApiRequestError } from "../lib/api";
 import { cleanMediaTitle, cleanProviderName, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, fmtSizeMb, FORMAT_LABELS } from "../lib/format";
@@ -1848,6 +1849,11 @@ export function HomePage({
 
           return (
             <div class="space-y-3.5">
+              {st === "done" && (
+                <div class="flex justify-center pt-1">
+                  <SuccessCheck size={44} withConfetti />
+                </div>
+              )}
               <div dir="ltr" class="playlist-hero-blur inset-box p-3 rounded-2xl flex items-start gap-3">
                 {trackingJob.thumbnail_url && (
                   <div

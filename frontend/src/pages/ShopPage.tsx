@@ -374,22 +374,68 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
               </div>
             </button>
             {compareOpen && (
-              <div class="grid grid-cols-2 gap-2 text-[10.5px] pt-1">
-                <div class="inset-box rounded-2xl p-2.5 space-y-1">
-                  <div class="font-bold text-[var(--text-secondary)]">{t("shop_compare_free")}</div>
-                  <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_quota_free")}</div>
-                  <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_q_free")}</div>
-                  <div class="text-[var(--text-secondary)] truncate">• {t("shop_compare_speed_free")}</div>
-                </div>
-                <div class="inset-box rounded-2xl p-2.5 space-y-1 border border-[var(--accent-border)]">
-                  <div class="font-bold text-[var(--accent)] flex items-center gap-1">
-                    <Crown size={11} />
-                    <span>{t("shop_compare_vip")}</span>
-                  </div>
-                  <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_quota_vip")}</div>
-                  <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_q_vip")}</div>
-                  <div class="text-[var(--text-primary)] font-medium truncate">✓ {t("shop_compare_speed_vip")}</div>
-                </div>
+              <div class="overflow-x-auto no-scrollbar pt-1">
+                <table class="w-full text-[10.5px] border-separate border-spacing-y-1">
+                  <thead>
+                    <tr class="text-[var(--text-secondary)]">
+                      <th class="text-start font-bold px-2 pb-1">{lang === "en" ? "Feature" : "ویژگی"}</th>
+                      <th class="text-center font-bold px-1.5 pb-1">{t("shop_compare_free")}</th>
+                      {me.plans.slice(0, 3).map((pl) => (
+                        <th key={pl.id} class="text-center font-bold px-1.5 pb-1 text-[var(--accent)] truncate max-w-[72px]">
+                          {lang === "en" ? pl.name_en : pl.name_fa}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      {
+                        label: lang === "en" ? "Daily Quota" : "سهمیه روزانه",
+                        free: "10",
+                        val: (pl: (typeof me.plans)[number]) => (pl.daily_quota <= 0 ? "∞" : String(pl.daily_quota)),
+                      },
+                      {
+                        label: lang === "en" ? "Max Size" : "سقف حجم",
+                        free: "50MB",
+                        val: (pl: (typeof me.plans)[number]) => `${pl.max_file_mb}MB`,
+                      },
+                      {
+                        label: lang === "en" ? "Max Quality" : "سقف کیفیت",
+                        free: "720p",
+                        val: (pl: (typeof me.plans)[number]) => pl.max_quality.toUpperCase(),
+                      },
+                      {
+                        label: lang === "en" ? "AI Tools" : "ابزار AI",
+                        free: "×",
+                        val: (pl: (typeof me.plans)[number]) => (pl.allow_ai_tools ? "✓" : "×"),
+                      },
+                      {
+                        label: lang === "en" ? "Priority Queue" : "صف ویژه",
+                        free: "×",
+                        val: (pl: (typeof me.plans)[number]) => (pl.priority_queue ? "✓" : "×"),
+                      },
+                    ].map((row) => (
+                      <tr key={row.label} class="inset-box">
+                        <td class="px-2 py-1.5 font-semibold rounded-s-xl">{row.label}</td>
+                        <td dir="ltr" class="px-1.5 py-1.5 text-center text-[var(--text-secondary)] tabular-nums">{row.free}</td>
+                        {me.plans.slice(0, 3).map((pl, idx, arr) => {
+                          const v = row.val(pl);
+                          return (
+                            <td
+                              key={pl.id}
+                              dir="ltr"
+                              class={`px-1.5 py-1.5 text-center font-bold tabular-nums ${
+                                idx === arr.length - 1 ? "rounded-e-xl" : ""
+                              } ${v === "✓" ? "text-status-success" : v === "×" ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]"}`}
+                            >
+                              {v}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

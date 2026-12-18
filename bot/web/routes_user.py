@@ -2945,6 +2945,8 @@ async def handle_update_watcher_config(request: web.Request) -> web.Response:
             ig_notify_bio=body.get("ig_notify_bio"),
             ig_notify_only=body.get("ig_notify_only"),
             ig_custom_alert=body.get("ig_custom_alert"),
+            keyword_filter=body.get("keyword_filter"),
+            exclude_keywords=body.get("exclude_keywords"),
         )
         if w is None:
             return web.json_response({"ok": False, "error": "واچر یافت نشد."}, status=404)

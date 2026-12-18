@@ -1882,11 +1882,21 @@ async def handle_set_happy_hour(request: web.Request) -> web.Response:
 
 async def handle_list_audit_logs(request: web.Request) -> web.Response:
     await require_admin_access(request, "superadmin_only")
+    q = (request.query.get("q") or "").strip().lower()
     sf = request.app["session_factory"]
     async with sf() as session:
         rows = (
-            await session.execute(select(AdminLog).order_by(AdminLog.created_at.desc()).limit(30))
+            await session.execute(select(AdminLog).order_by(AdminLog.created_at.desc()).limit(100))
         ).scalars().all()
+    if q:
+        rows = [
+            r
+            for r in rows
+            if q in (r.action or "").lower()
+            or q in (r.target or "").lower()
+            or q in str(r.admin_telegram_id)
+        ]
+    rows = rows[:50]
     return web.json_response(
         {
             "ok": True,

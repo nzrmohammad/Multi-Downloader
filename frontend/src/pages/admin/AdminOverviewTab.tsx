@@ -123,6 +123,9 @@ export function AdminOverviewTab({
   const [peakDay, setPeakDay] = useState<"today" | "yesterday">("today");
   const [consumerWin, setConsumerWin] = useState<ConsumerWindow>("daily");
   const [selectedPlatBar, setSelectedPlatBar] = useState<string | null>(null);
+  const [testUrl, setTestUrl] = useState("");
+  const [testBusy, setTestBusy] = useState(false);
+  const [testResult, setTestResult] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
 
@@ -680,6 +683,61 @@ export function AdminOverviewTab({
       {/* TAB 4: Live Server Telemetry, Workers & Queue Jobs */}
       {dashTab === "server" && (
         <div class="space-y-3">
+          {/* Admin Link Tester / Simulator */}
+          <DashboardChartCard
+            title="تست و شبیه‌ساز بررسی لینک"
+            icon={Globe}
+            color="blue"
+            rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">عیب‌یابی سریع</span>}
+          >
+            <div class="space-y-2">
+              <div class="flex gap-2" dir="ltr">
+                <input
+                  type="text"
+                  value={testUrl}
+                  onInput={(e) => setTestUrl((e.currentTarget as HTMLInputElement).value)}
+                  placeholder="https://..."
+                  class="input-base flex-1 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={testBusy || !testUrl.trim()}
+                  onClick={async () => {
+                    setTestBusy(true);
+                    setTestResult(null);
+                    const t0 = performance.now();
+                    try {
+                      const res = await api.post<{
+                        platform: string;
+                        title: string;
+                        duration_sec?: number | null;
+                        qualities: { label: string; filesize_mb?: number | null }[];
+                      }>("/api/user/analyze", { url: testUrl.trim() });
+                      const ms = Math.round(performance.now() - t0);
+                      const qText = (res.qualities || [])
+                        .slice(0, 4)
+                        .map((q) => `${q.label}${q.filesize_mb ? ` (${q.filesize_mb}MB)` : ""}`)
+                        .join(" - ");
+                      setTestResult(`${res.platform.toUpperCase()} - ${ms}ms - ${qText || "OK"}`);
+                    } catch (err) {
+                      setTestResult(`خطا: ${(err as Error).message}`);
+                    } finally {
+                      setTestBusy(false);
+                    }
+                  }}
+                  class="btn-teal-action px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 disabled:opacity-50"
+                >
+                  {testBusy ? "..." : "تست"}
+                </button>
+              </div>
+              {testResult && (
+                <div dir="ltr" class="inset-box rounded-2xl px-3 py-2 text-[11px] font-mono break-words text-[var(--text-primary)]">
+                  {testResult}
+                </div>
+              )}
+            </div>
+          </DashboardChartCard>
+
           {(detailedReport?.provider_timeline_24h?.length || 0) > 0 && (
             <DashboardChartCard
               title="وضعیت ۲۴ ساعته سرویس‌ها"

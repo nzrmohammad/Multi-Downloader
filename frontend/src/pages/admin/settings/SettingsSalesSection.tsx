@@ -675,6 +675,20 @@ export function SettingsSalesSection({
                 </select>
               </div>
             </div>
+            {/* Live User-Facing Preview of Happy Hour Banner */}
+            <div class="inset-box rounded-2xl p-2.5 flex items-center justify-between gap-2 text-[11px]">
+              <div class="min-w-0">
+                <div class="font-bold text-[var(--accent)] truncate">
+                  {happyHour.enabled ? "پیش‌نمایش بنر فعال برای کاربران" : "پیش‌نمایش بنر (فعلاً غیرفعال)"}
+                </div>
+                <div class="text-[10.5px] text-[var(--text-secondary)] truncate tabular-nums">
+                  {happyHour.mode === "free" ? "دانلود آزاد رایگان" : "سهمیه ۲ برابر"} - {String(happyHour.start_hour).padStart(2, "0")}:00 تا {String(happyHour.end_hour).padStart(2, "0")}:00
+                </div>
+              </div>
+              <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${happyHour.enabled ? "badge-success" : "badge-muted"}`}>
+                {happyHour.enabled ? "فعال" : "خاموش"}
+              </span>
+            </div>
             <button
               type="button"
               disabled={hhBusy}

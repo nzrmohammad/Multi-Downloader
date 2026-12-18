@@ -487,7 +487,7 @@ export function App() {
   const photoUrl = getTelegramUserPhoto();
 
   return (
-    <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-2.5 pb-24">
+    <div class="min-h-screen max-w-lg md:max-w-2xl mx-auto px-3.5 pt-2.5 pb-24">
       {/* Header: Sticky Liquid Glass floating capsules vs Classic docked bar */}
       <header dir="ltr" class="app-header app-header-sticky flex items-center justify-between mb-1.5 px-0.5 gap-2">
         <button
