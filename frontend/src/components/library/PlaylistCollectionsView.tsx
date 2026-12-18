@@ -1,0 +1,593 @@
+import { useState } from "preact/hooks";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  Film,
+  Globe,
+  GraduationCap,
+  Heart,
+  ListMusic,
+  Lock,
+  Mic,
+  Music2,
+  Play,
+  Plus,
+  Send,
+  Shuffle,
+  Trash2,
+  X,
+} from "lucide-preact";
+import { IosTile, type IosTileColor } from "../IosTile";
+import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
+import { EqualizerBars } from "./ArchiveJobCard";
+import { cleanMediaTitle, fmtBytes } from "../../lib/format";
+import { createT, type Lang } from "../../lib/i18n";
+import { hapticImpact } from "../../lib/telegram";
+import type { DownloadJobItem, LibraryCollectionItem, ProviderItem } from "../../types";
+
+export type MoodId = "music" | "video" | "podcast" | "edu" | "saved";
+
+const MOOD_STORAGE_KEY = "mp_col_moods_v1";
+const ORDER_STORAGE_KEY = "mp_col_order_v1";
+
+function readOrderMap(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(ORDER_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveOrderMap(map: Record<string, string[]>): void {
+  try {
+    localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const MOOD_OPTIONS: { id: MoodId; labelFa: string; labelEn: string; icon: typeof Music2; color: IosTileColor }[] = [
+  { id: "music", labelFa: "موزیک", labelEn: "Music", icon: Music2, color: "green" },
+  { id: "video", labelFa: "ویدیو", labelEn: "Video", icon: Film, color: "blue" },
+  { id: "podcast", labelFa: "پادکست", labelEn: "Podcast", icon: Mic, color: "amber" },
+  { id: "edu", labelFa: "آموزشی", labelEn: "Study", icon: GraduationCap, color: "cyan" },
+  { id: "saved", labelFa: "ذخیره", labelEn: "Saved", icon: Heart, color: "pink" },
+];
+
+function readMoodMap(): Record<string, MoodId> {
+  try {
+    const raw = localStorage.getItem(MOOD_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, MoodId>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveMoodMap(map: Record<string, MoodId>): void {
+  try {
+    localStorage.setItem(MOOD_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function PlaylistCollageCover({
+  items,
+  mood,
+  providers,
+  sizeClass = "aspect-square w-full",
+}: {
+  items: DownloadJobItem[];
+  mood: MoodId;
+  providers: ProviderItem[];
+  sizeClass?: string;
+}) {
+  const moodMeta = MOOD_OPTIONS.find((m) => m.id === mood) || MOOD_OPTIONS[0];
+  const MoodIcon = moodMeta.icon;
+  const thumbs = items
+    .map((j) => j.thumbnail_url)
+    .filter((u): u is string => Boolean(u))
+    .slice(0, 4);
+
+  if (thumbs.length >= 4) {
+    return (
+      <div class={`${sizeClass} rounded-2xl overflow-hidden grid grid-cols-2 grid-rows-2 gap-[1px] bg-[var(--bg-card)]`}>
+        {thumbs.map((src, i) => (
+          <img key={i} src={src} alt="" class="w-full h-full object-cover" />
+        ))}
+      </div>
+    );
+  }
+  if (thumbs.length >= 1) {
+    return (
+      <div class={`${sizeClass} rounded-2xl overflow-hidden relative bg-[var(--bg-inset)]`}>
+        <img src={thumbs[0]} alt="" class="w-full h-full object-cover" />
+        <div class="absolute inset-0 playlist-cover-scrim pointer-events-none" />
+      </div>
+    );
+  }
+  const topPlat = items[0]?.platform;
+  const topProv = topPlat ? providers.find((p) => p.platform_id === topPlat) : undefined;
+  return (
+    <div
+      class={`${sizeClass} rounded-2xl flex items-center justify-center`}
+      style={{ background: topProv?.accent_color ? `color-mix(in srgb, ${topProv.accent_color} 22%, var(--bg-inset))` : "var(--accent-soft)" }}
+    >
+      <IosTile color={moodMeta.color} icon={MoodIcon} size={22} />
+    </div>
+  );
+}
+
+interface Props {
+  collections: LibraryCollectionItem[];
+  activeCol: LibraryCollectionItem | null;
+  jobs: DownloadJobItem[];
+  providers: ProviderItem[];
+  lang: Lang;
+  newColName: string;
+  colBusy: boolean;
+  playingJobUid: string | null;
+  sendingUid: string | null;
+  isPlayableMedia: (job: DownloadJobItem) => boolean;
+  onNewColNameChange: (val: string) => void;
+  onCreateCollection: (onCreated?: (id: number) => void) => void;
+  onSelectCollection: (id: number | null) => void;
+  onTogglePublish: (col: LibraryCollectionItem) => void;
+  onDeleteCollection: (col: LibraryCollectionItem) => void;
+  onPlayQueue: (queue: DownloadJobItem[], shuffle?: boolean) => void;
+  onToggleSinglePlay: (job: DownloadJobItem) => void;
+  onRemoveTrack?: (colId: number, jobUid: string) => void;
+  onResendJob: (jobUid: string) => void;
+}
+
+export function PlaylistCollectionsView({
+  collections,
+  activeCol,
+  jobs,
+  providers,
+  lang,
+  newColName,
+  colBusy,
+  playingJobUid,
+  sendingUid,
+  isPlayableMedia,
+  onNewColNameChange,
+  onCreateCollection,
+  onSelectCollection,
+  onTogglePublish,
+  onDeleteCollection,
+  onPlayQueue,
+  onToggleSinglePlay,
+  onRemoveTrack,
+  onResendJob,
+}: Props) {
+  const t = createT(lang);
+  const [moodMap, setMoodMap] = useState<Record<string, MoodId>>(() => readMoodMap());
+  const [orderMap, setOrderMap] = useState<Record<string, string[]>>(() => readOrderMap());
+  const [selectedMood, setSelectedMood] = useState<MoodId>("music");
+
+  function setMoodForId(id: number, mood: MoodId) {
+    const next = { ...moodMap, [String(id)]: mood };
+    setMoodMap(next);
+    saveMoodMap(next);
+  }
+
+  // Playlist Detail Hero View (Spotify-style blurred backdrop + numbered tracklist)
+  if (activeCol) {
+    const baseJobs = jobs.filter((j) => activeCol.job_uids.includes(j.job_uid));
+    const savedOrder = orderMap[String(activeCol.id)] || [];
+    const rankMap = new Map(savedOrder.map((uid, i) => [uid, i]));
+    const colJobs = [...baseJobs].sort((a, b) => {
+      const ra = rankMap.has(a.job_uid) ? rankMap.get(a.job_uid)! : 9999;
+      const rb = rankMap.has(b.job_uid) ? rankMap.get(b.job_uid)! : 9999;
+      return ra - rb;
+    });
+    const moveTrack = (index: number, delta: -1 | 1) => {
+      const targetIdx = index + delta;
+      if (targetIdx < 0 || targetIdx >= colJobs.length) return;
+      const ids = colJobs.map((j) => j.job_uid);
+      [ids[index], ids[targetIdx]] = [ids[targetIdx], ids[index]];
+      const next = { ...orderMap, [String(activeCol.id)]: ids };
+      setOrderMap(next);
+      saveOrderMap(next);
+      hapticImpact("light");
+    };
+    const playable = colJobs.filter((j) => isPlayableMedia(j));
+    const totalBytes = colJobs.reduce((acc, j) => acc + (j.file_size_bytes || 0), 0);
+    const heroThumb = colJobs.find((j) => j.thumbnail_url)?.thumbnail_url || null;
+    const mood = moodMap[String(activeCol.id)] || "music";
+    const uniquePlats = Array.from(new Set(colJobs.map((j) => j.platform))).slice(0, 4);
+
+    return (
+      <div class="space-y-3 anim-fade-up">
+        <div class="playlist-hero-blur glass-card rounded-3xl p-4 space-y-3.5">
+          {heroThumb && (
+            <div class="playlist-hero-bg" style={{ backgroundImage: `url(${heroThumb})` }} aria-hidden="true" />
+          )}
+
+          <div class="relative space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  onSelectCollection(null);
+                }}
+                class="badge-muted px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
+              >
+                <ChevronRight size={13} />
+                <span>{lang === "en" ? "All Playlists" : "همه پلی‌لیست‌ها"}</span>
+              </button>
+
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={colBusy}
+                  onClick={() => onTogglePublish(activeCol)}
+                  class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 ${
+                    activeCol.is_public ? "badge-accent" : "badge-muted"
+                  }`}
+                >
+                  {activeCol.is_public ? <Globe size={11} /> : <Lock size={11} />}
+                  <span>
+                    {activeCol.is_public
+                      ? `${activeCol.upvotes || 0}👍`
+                      : (lang === "en" ? "Private" : "خصوصی")}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={colBusy}
+                  onClick={() => onDeleteCollection(activeCol)}
+                  aria-label={lang === "en" ? "Delete playlist" : "حذف پلی‌لیست"}
+                  class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            </div>
+
+            <div dir="ltr" class="flex items-center gap-3.5">
+              <div class="w-20 h-20 shrink-0 shadow-lg rounded-2xl">
+                <PlaylistCollageCover
+                  items={colJobs}
+                  mood={mood}
+                  providers={providers}
+                  sizeClass="w-20 h-20"
+                />
+              </div>
+              <div class="min-w-0 flex-1 space-y-1 text-left">
+                <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base truncate">
+                  {activeCol.name}
+                </div>
+                <div class="text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                  {colJobs.length} {lang === "en" ? "items" : "فایل"}
+                  {totalBytes > 0 ? ` - ${fmtBytes(totalBytes)}` : ""}
+                </div>
+                {uniquePlats.length > 0 && (
+                  <div class="flex items-center pt-0.5">
+                    {uniquePlats.map((pid, idx) => {
+                      const prov = providers.find((p) => p.platform_id === pid);
+                      return (
+                        <span
+                          key={pid}
+                          class={`${idx > 0 ? "-ms-1.5" : ""} ring-2 ring-[var(--bg-card)] rounded-full inline-flex`}
+                        >
+                          <PlatformBrandTile
+                            platform={pid}
+                            accentColor={prov?.accent_color}
+                            sizeClass="w-4 h-4"
+                            radiusClass="rounded-full"
+                            iconSize={9}
+                          />
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {playable.length > 0 && (
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("medium");
+                    onPlayQueue(playable, false);
+                  }}
+                  class="bg-[var(--accent-solid)] text-[var(--text-on-accent)] py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  <Play size={14} />
+                  <span>{lang === "en" ? "Play All" : "پخش همه"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    onPlayQueue(playable, true);
+                  }}
+                  class="inset-box py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 text-[var(--text-primary)]"
+                >
+                  <Shuffle size={14} />
+                  <span>{lang === "en" ? "Shuffle" : "پخش تصادفی"}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Clean Numbered Track List */}
+        {colJobs.length === 0 ? (
+          <div class="glass-card rounded-3xl p-6 text-center text-xs text-[var(--text-secondary)]">
+            {lang === "en"
+              ? "This playlist is empty. Add items from Archive."
+              : "این پلی‌لیست هنوز خالی است؛ از تب آرشیو فایل اضافه کنید."}
+          </div>
+        ) : (
+          <div class="glass-card rounded-3xl divide-y divide-[var(--border-subtle)] px-3 py-1">
+            {colJobs.map((job, idx) => {
+              const isPlaying = playingJobUid === job.job_uid;
+              const playableItem = isPlayableMedia(job);
+              const cleanTitle = cleanMediaTitle(job.title);
+              const prov = providers.find((p) => p.platform_id === job.platform);
+              return (
+                <div
+                  key={job.job_uid}
+                  dir="ltr"
+                  class="py-2.5 flex items-center gap-2.5 text-xs"
+                >
+                  <span class="w-5 text-center text-[10.5px] font-bold text-[var(--text-secondary)] tabular-nums shrink-0">
+                    {isPlaying ? <EqualizerBars /> : String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <div class="relative w-10 h-10 rounded-xl overflow-hidden shrink-0">
+                    <PlatformThumb
+                      platform={job.platform}
+                      thumbnailUrl={job.thumbnail_url}
+                      title={cleanTitle}
+                      accentColor={prov?.accent_color}
+                      sizeClass="w-10 h-10"
+                      iconSize={16}
+                    />
+                    {playableItem && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          onToggleSinglePlay(job);
+                        }}
+                        aria-label={t("player_play")}
+                        class="absolute inset-0 flex items-center justify-center text-[var(--text-on-accent)]"
+                        style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
+                      >
+                        {isPlaying ? <EqualizerBars /> : <Play size={13} />}
+                      </button>
+                    )}
+                  </div>
+                  <div class="min-w-0 flex-1 text-left">
+                    <div
+                      dir="auto"
+                      style={{ unicodeBidi: "plaintext" }}
+                      class={`font-bold truncate ${isPlaying ? "text-[var(--accent)]" : ""}`}
+                    >
+                      {cleanTitle}
+                    </div>
+                    <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5 tabular-nums">
+                      <PlatformBrandTile
+                        platform={job.platform}
+                        accentColor={prov?.accent_color}
+                        sizeClass="w-3.5 h-3.5"
+                        radiusClass="rounded-[4px]"
+                        iconSize={8}
+                      />
+                      {job.file_size_bytes > 0 && <span>{fmtBytes(job.file_size_bytes)}</span>}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    {colJobs.length > 1 && (
+                      <div class="flex flex-col gap-0.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveTrack(idx, -1)}
+                          aria-label="Move up"
+                          class="w-5 h-4 rounded-md inset-box flex items-center justify-center text-[var(--text-secondary)] disabled:opacity-30"
+                        >
+                          <ArrowUp size={9} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === colJobs.length - 1}
+                          onClick={() => moveTrack(idx, 1)}
+                          aria-label="Move down"
+                          class="w-5 h-4 rounded-md inset-box flex items-center justify-center text-[var(--text-secondary)] disabled:opacity-30"
+                        >
+                          <ArrowDown size={9} />
+                        </button>
+                      </div>
+                    )}
+                    {job.has_file_id && (
+                      <button
+                        type="button"
+                        disabled={sendingUid === job.job_uid}
+                        onClick={() => onResendJob(job.job_uid)}
+                        aria-label={t("resend_btn")}
+                        class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
+                      >
+                        <Send size={12} />
+                      </button>
+                    )}
+                    {onRemoveTrack && (
+                      <button
+                        type="button"
+                        disabled={colBusy}
+                        onClick={() => onRemoveTrack(activeCol.id, job.job_uid)}
+                        aria-label="Remove from playlist"
+                        class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0 text-[var(--text-secondary)]"
+                      >
+                        <X size={11} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Collections Grid View with Spotify-style 2x2 Collage Covers
+  return (
+    <div class="space-y-3 anim-fade-up">
+      {/* Create New Playlist with Mood/Theme Selector */}
+      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
+        <div class="flex items-center gap-2 text-xs font-bold">
+          <IosTile color="violet" icon={ListMusic} size={13} />
+          <span>{t("collections_title")}</span>
+        </div>
+        <div class="flex gap-2">
+          <input
+            type="text"
+            value={newColName}
+            onInput={(e) => onNewColNameChange((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && newColName.trim()) {
+                onCreateCollection((id) => setMoodForId(id, selectedMood));
+              }
+            }}
+            placeholder={t("collection_new_ph")}
+            class="input-base rounded-2xl py-2 px-3 flex-1"
+          />
+          <button
+            type="button"
+            disabled={colBusy || !newColName.trim()}
+            onClick={() => onCreateCollection((id) => setMoodForId(id, selectedMood))}
+            class="btn-teal-action rounded-2xl px-3.5 py-2 font-bold text-xs shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
+          >
+            <Plus size={14} />
+            <span>{t("collection_create_btn")}</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+          {MOOD_OPTIONS.map((m) => {
+            const Icon = m.icon;
+            const active = selectedMood === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  setSelectedMood(m.id);
+                }}
+                class={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 transition ${
+                  active ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                }`}
+              >
+                <Icon size={11} />
+                <span>{lang === "en" ? m.labelEn : m.labelFa}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2-Column Spotify-Style Collage Cards */}
+      {collections.length === 0 ? (
+        <div class="glass-card rounded-3xl p-4">
+          <div class="empty-state-dashed py-7 px-4 text-center space-y-2">
+            <div class="flex justify-center">
+              <IosTile color="violet" icon={ListMusic} size={20} />
+            </div>
+            <div class="font-bold text-xs">
+              {lang === "en" ? "No playlists yet" : "هنوز پلی‌لیستی نساخته‌اید"}
+            </div>
+            <div class="text-[11px] text-[var(--text-secondary)]">
+              {lang === "en"
+                ? "Create your first playlist above to organize tracks and videos."
+                : "بالا نام و سبک را انتخاب کنید تا اولین پلی‌لیست شما ساخته شود."}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div class="grid grid-cols-2 gap-2.5">
+          {collections.map((col) => {
+            const colJobs = jobs.filter((j) => col.job_uids.includes(j.job_uid));
+            const playable = colJobs.filter((j) => isPlayableMedia(j));
+            const totalBytes = colJobs.reduce((acc, j) => acc + (j.file_size_bytes || 0), 0);
+            const mood = moodMap[String(col.id)] || "music";
+            const uniquePlats = Array.from(new Set(colJobs.map((j) => j.platform))).slice(0, 3);
+            return (
+              <div
+                key={col.id}
+                onClick={() => {
+                  hapticImpact("light");
+                  onSelectCollection(col.id);
+                }}
+                class="glass-card rounded-3xl p-2.5 space-y-2 cursor-pointer transition active:scale-[0.98]"
+              >
+                <div class="relative">
+                  <PlaylistCollageCover items={colJobs} mood={mood} providers={providers} />
+                  {playable.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        hapticImpact("medium");
+                        onPlayQueue(playable, false);
+                      }}
+                      aria-label={t("collection_play_all")}
+                      class="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center shadow-lg"
+                    >
+                      <Play size={13} />
+                    </button>
+                  )}
+                  {col.is_public && (
+                    <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full badge-accent text-[9px] font-bold">
+                      🌐 {col.upvotes || 0}
+                    </span>
+                  )}
+                </div>
+                <div class="space-y-1 px-0.5">
+                  <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-xs font-extrabold truncate">
+                    {col.name}
+                  </div>
+                  <div dir="ltr" class="flex items-center justify-between gap-1 text-[10px] text-[var(--text-secondary)] tabular-nums">
+                    <span class="truncate">
+                      {colJobs.length}×{totalBytes > 0 ? ` - ${fmtBytes(totalBytes)}` : ""}
+                    </span>
+                    {uniquePlats.length > 0 && (
+                      <span class="flex items-center shrink-0">
+                        {uniquePlats.map((pid, idx) => {
+                          const prov = providers.find((p) => p.platform_id === pid);
+                          return (
+                            <span
+                              key={pid}
+                              class={`${idx > 0 ? "-ms-1" : ""} ring-1 ring-[var(--bg-card)] rounded-full inline-flex`}
+                            >
+                              <PlatformBrandTile
+                                platform={pid}
+                                accentColor={prov?.accent_color}
+                                sizeClass="w-3.5 h-3.5"
+                                radiusClass="rounded-full"
+                                iconSize={8}
+                              />
+                            </span>
+                          );
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

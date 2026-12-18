@@ -475,6 +475,13 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         </span>
                         <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
                       </div>
+                      {p.duration_days > 1 && finalPrice > 0 && (
+                        <div class="text-[9.5px] font-semibold text-[var(--text-secondary)] mt-0.5 tabular-nums">
+                          {lang === "en"
+                            ? `≈ ${fmtToman(Math.round(finalPrice / p.duration_days), lang)} / day`
+                            : `فقط روزی ${fmtToman(Math.round(finalPrice / p.duration_days), lang)}`}
+                        </div>
+                      )}
                       {loyaltyPct > 0 && finalPrice < p.price_toman && (
                         <div class="text-[9.5px] font-semibold text-status-success mt-0.5 tabular-nums">
                           {t("shop_loyalty_live", { pct: loyaltyPct })}
@@ -523,6 +530,24 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   )}
 
                   {/* 4 Key Plan Specs in 1 Single Horizontal Remnabot Line (No /روز) */}
+                  {!isCurrent && (p.daily_quota === 0 && me.entitlements.daily_quota > 0 || p.daily_quota > me.entitlements.daily_quota) && (
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="badge-success px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums">
+                        {p.daily_quota === 0
+                          ? (lang === "en" ? "Unlimited daily quota" : "سهمیه روزانه نامحدود")
+                          : (lang === "en"
+                            ? `+${p.daily_quota - me.entitlements.daily_quota} DL / day vs current`
+                            : `+${p.daily_quota - me.entitlements.daily_quota} دانلود بیشتر در روز`)}
+                      </span>
+                      {p.max_file_mb > me.entitlements.max_file_mb && (
+                        <span class="badge-info px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums">
+                          {lang === "en"
+                            ? `Up to ${fmtMbLimit(p.max_file_mb)}`
+                            : `تا ${fmtMbLimit(p.max_file_mb)}`}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div class="soft-grid-4">
                     <div class="min-w-0">
                       <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">

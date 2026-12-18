@@ -293,6 +293,41 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           count={filteredLedger.length}
         />
 
+        {filteredLedger.length > 1 && (() => {
+          const ordered = [...filteredLedger].slice(0, 14).reverse();
+          const vals = ordered.map((x) => x.balance_after);
+          const minV = Math.min(...vals);
+          const maxV = Math.max(...vals);
+          const span = Math.max(1, maxV - minV);
+          const pts = vals
+            .map((v, i) => {
+              const x = (i / Math.max(1, vals.length - 1)) * 280;
+              const y = 34 - ((v - minV) / span) * 26;
+              return `${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join(" ");
+          return (
+            <div dir="ltr" class="inset-box rounded-2xl px-3 py-2 space-y-1">
+              <div class="flex items-center justify-between text-[9.5px] font-bold text-[var(--text-secondary)]">
+                <span>{lang === "en" ? "Balance Trend" : "روند موجودی"}</span>
+                <span class="tabular-nums text-[var(--accent)]">
+                  {hideBalance ? "•••••" : `${fmtToman(vals[vals.length - 1], lang)}`}
+                </span>
+              </div>
+              <svg viewBox="0 0 280 40" class="w-full h-9 overflow-visible" aria-hidden="true">
+                <polyline
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={pts}
+                />
+              </svg>
+            </div>
+          );
+        })()}
+
         {filteredLedger.length === 0 ? (
           <div class="empty-state-dashed py-6 px-4 text-center space-y-2">
             <div class="flex justify-center">
@@ -303,32 +338,56 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           </div>
         ) : (
           <div class="divide-y divide-[var(--border-subtle)]">
-            {filteredLedger.map((item) => {
-              const kind = (item.kind || "").toLowerCase();
-              const isTransfer = TRANSFER_KINDS.has(kind);
-              const isCredit = item.delta >= 0;
-              const TxIcon = isTransfer ? Gift : isCredit ? ArrowDownLeft : ArrowUpRight;
-              const tileColor = isTransfer ? "pink" : isCredit ? "green" : "amber";
-              return (
-                <div key={item.id} class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <IosTile color={tileColor} icon={TxIcon} size={13} />
-                    <div class="min-w-0">
-                      <div class="font-bold truncate">{item.note || item.kind}</div>
-                      <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
+            {(() => {
+              let lastMonth = "";
+              return filteredLedger.map((item) => {
+                const kind = (item.kind || "").toLowerCase();
+                const isTransfer = TRANSFER_KINDS.has(kind);
+                const isCredit = item.delta >= 0;
+                const TxIcon = isTransfer ? Gift : isCredit ? ArrowDownLeft : ArrowUpRight;
+                const tileColor = isTransfer ? "pink" : isCredit ? "green" : "amber";
+                let monthLbl = "";
+                try {
+                  monthLbl = new Intl.DateTimeFormat(
+                    lang === "en" ? "en-US" : "fa-IR-u-ca-persian",
+                    { year: "numeric", month: "long" },
+                  ).format(new Date(item.created_at));
+                } catch {
+                  monthLbl = "";
+                }
+                const showMonth = Boolean(monthLbl) && monthLbl !== lastMonth;
+                if (showMonth) lastMonth = monthLbl;
+                return (
+                  <div key={item.id}>
+                    {showMonth && (
+                      <div class="pt-2.5 pb-1 flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">
+                          {monthLbl}
+                        </span>
+                        <span class="flex-1 border-t border-[var(--border-subtle)]" />
+                      </div>
+                    )}
+                    <div class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <IosTile color={tileColor} icon={TxIcon} size={13} />
+                        <div class="min-w-0">
+                          <div class="font-bold truncate">{item.note || item.kind}</div>
+                          <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
+                        </div>
+                      </div>
+                      <span
+                        dir="ltr"
+                        class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                          isCredit ? "badge-success" : "badge-danger"
+                        }`}
+                      >
+                        {hideBalance ? "•••••" : isCredit ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
+                      </span>
                     </div>
                   </div>
-                  <span
-                    dir="ltr"
-                    class={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                      isCredit ? "badge-success" : "badge-danger"
-                    }`}
-                  >
-                    {hideBalance ? "•••••" : isCredit ? `+${fmtToman(item.delta, lang)}` : fmtToman(item.delta, lang)}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              });
+            })()}
           </div>
         )}
       </div>

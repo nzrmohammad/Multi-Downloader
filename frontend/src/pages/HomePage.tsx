@@ -1214,16 +1214,25 @@ export function HomePage({
                 </span>
               </div>
             )}
-            <div dir="ltr" class="inset-box p-3 rounded-2xl flex gap-3 items-start">
-              <PlatformThumb
-                platform={preview.platform}
-                thumbnailUrl={preview.thumbnail_url}
-                title={cleanMediaTitle(preview.title)}
-                accentColor={preview.accent_color || "var(--accent)"}
-                sizeClass="w-12 h-12"
-                iconSize={24}
-              />
-              <div class="min-w-0 flex-1 text-left">
+            <div dir="ltr" class="playlist-hero-blur inset-box p-3 rounded-2xl flex gap-3 items-start">
+              {preview.thumbnail_url && (
+                <div
+                  class="playlist-hero-bg"
+                  style={{ backgroundImage: `url(${preview.thumbnail_url})`, opacity: 0.22 }}
+                  aria-hidden="true"
+                />
+              )}
+              <div class="relative shrink-0">
+                <PlatformThumb
+                  platform={preview.platform}
+                  thumbnailUrl={preview.thumbnail_url}
+                  title={cleanMediaTitle(preview.title)}
+                  accentColor={preview.accent_color || "var(--accent)"}
+                  sizeClass="w-12 h-12"
+                  iconSize={24}
+                />
+              </div>
+              <div class="relative min-w-0 flex-1 text-left">
                 <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
                   <span
                     title={cleanProviderName(preview.display_name)}
@@ -1322,6 +1331,11 @@ export function HomePage({
                 const active = selectedQuality === q.id;
                 const singleRow = displayQualities.length <= 3;
                 const cleanLabel = formatQualityLabel(q.label);
+                const maxQSize = Math.max(0, ...displayQualities.map((item) => item.filesize_mb || 0));
+                const savePct =
+                  maxQSize > 0 && q.filesize_mb && q.filesize_mb < maxQSize
+                    ? Math.round(((maxQSize - q.filesize_mb) / maxQSize) * 100)
+                    : 0;
                 return (
                   <button
                     key={q.id}
@@ -1339,7 +1353,7 @@ export function HomePage({
                   >
                     <span dir="ltr" class={singleRow ? "line-clamp-1 w-full" : "truncate"}>{cleanLabel}</span>
                     {(q.filesize_mb || !q.allowed) && (
-                      <span dir="ltr" class="text-[10.5px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
+                      <span dir="ltr" class="text-[10px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
                         {!q.allowed && <Lock size={10} />}
                         {q.filesize_mb
                           ? `${q.is_exact_size ? "" : "~"}${fmtSizeMb(q.filesize_mb, true)}`
@@ -1347,6 +1361,16 @@ export function HomePage({
                         {q.allowed && maxFileMb > 0 && q.filesize_mb && q.filesize_mb > maxFileMb && (
                           <AlertTriangle size={9} class="text-status-warning ms-0.5" />
                         )}
+                      </span>
+                    )}
+                    {singleRow && savePct >= 15 && q.allowed && (
+                      <span
+                        dir="ltr"
+                        class={`text-[8.5px] font-extrabold tabular-nums ${
+                          active ? "opacity-90" : "text-status-success"
+                        }`}
+                      >
+                        -{savePct}%
                       </span>
                     )}
                   </button>
@@ -1530,16 +1554,25 @@ export function HomePage({
 
           return (
             <div class="space-y-3.5">
-              <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-start gap-3">
-                <PlatformThumb
-                  platform={trackingJob.platform}
-                  thumbnailUrl={trackingJob.thumbnail_url}
-                  title={cleanMediaTitle(trackingJob.title)}
-                  accentColor={trackingJob.accent_color}
-                  sizeClass="w-12 h-12"
-                  iconSize={22}
-                />
-                <div class="min-w-0 flex-1 text-left">
+              <div dir="ltr" class="playlist-hero-blur inset-box p-3 rounded-2xl flex items-start gap-3">
+                {trackingJob.thumbnail_url && (
+                  <div
+                    class="playlist-hero-bg"
+                    style={{ backgroundImage: `url(${trackingJob.thumbnail_url})`, opacity: 0.22 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <div class="relative shrink-0">
+                  <PlatformThumb
+                    platform={trackingJob.platform}
+                    thumbnailUrl={trackingJob.thumbnail_url}
+                    title={cleanMediaTitle(trackingJob.title)}
+                    accentColor={trackingJob.accent_color}
+                    sizeClass="w-12 h-12"
+                    iconSize={22}
+                  />
+                </div>
+                <div class="relative min-w-0 flex-1 text-left">
                   <div class="text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
                     <span
                       title={trackingJob.display_name}
@@ -1609,7 +1642,9 @@ export function HomePage({
                       class="h-full rounded-full progress-shimmer transition-all duration-300"
                       style={{
                         width: `${pct}%`,
-                        background: "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
+                        background: trackingJob.accent_color
+                          ? `linear-gradient(90deg, ${trackingJob.accent_color} 0%, var(--accent) 100%)`
+                          : "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
                       }}
                     />
                   </div>
@@ -1664,6 +1699,36 @@ export function HomePage({
                   </>
                 ) : (
                   <>
+                    {trackingJob.source_url && trackedJob?.media_type !== "audio" && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const srcUrl = trackingJob.source_url;
+                          const titleSnap = trackingJob.title;
+                          const thumbSnap = trackingJob.thumbnail_url;
+                          setTrackingJob(null);
+                          try {
+                            await api.post("/api/user/download", {
+                              url: srcUrl,
+                              quality: "audio",
+                              target_format: "mp3",
+                              title: titleSnap,
+                              thumbnail_url: thumbSnap,
+                            });
+                            hapticNotify("success");
+                            onNotify(lang === "en" ? "MP3 conversion queued!" : "تبدیل به MP3 در صف قرار گرفت!");
+                            onRefreshJobs();
+                          } catch (err) {
+                            hapticNotify("error");
+                            onNotify((err as Error).message, true);
+                          }
+                        }}
+                        class="col-span-2 badge-music py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <Music2 size={13} />
+                        <span>{lang === "en" ? "Also get MP3 audio" : "دریافت نسخه صوتی (MP3)"}</span>
+                      </button>
+                    )}
                     {onOpenArchive && (
                       <button
                         type="button"

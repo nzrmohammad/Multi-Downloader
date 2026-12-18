@@ -39,6 +39,17 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
         : `${remaining} / ${total}`;
   const displayLabel = quotaMode === "used" ? t("quota_used_short") : t("quota_ring_short");
   const lowQuota = remaining !== null && remainingPct <= 25;
+  const criticalQuota = remaining !== null && usedPct >= 90;
+  const ringStartColor = criticalQuota
+    ? "var(--status-danger)"
+    : usedPct >= 70
+      ? "var(--status-warning)"
+      : "var(--accent)";
+  const ringEndColor = criticalQuota
+    ? "var(--status-warning)"
+    : usedPct >= 70
+      ? "var(--accent)"
+      : "var(--status-info)";
 
   const headerBadges = (
     <div class="flex items-center gap-1.5 flex-wrap">
@@ -97,9 +108,11 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
               class="h-full rounded-full transition-all duration-500"
               style={{
                 width: `${displayPct > 0 ? Math.max(4, displayPct) : 0}%`,
-                background: lowQuota
-                  ? "var(--status-warning)"
-                  : "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
+                background: criticalQuota
+                  ? "var(--status-danger)"
+                  : usedPct >= 70
+                    ? "var(--status-warning)"
+                    : "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
               }}
             />
           </div>
@@ -142,8 +155,8 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
           <svg class="w-full h-full -rotate-90" viewBox="0 0 124 124">
             <defs>
               <linearGradient id="quotaRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="var(--accent)" />
-                <stop offset="100%" stop-color={lowQuota ? "var(--status-warning)" : "var(--status-info)"} />
+                <stop offset="0%" stop-color={ringStartColor} />
+                <stop offset="100%" stop-color={ringEndColor} />
               </linearGradient>
             </defs>
             <circle cx="62" cy="62" r={radius} fill="none" stroke="var(--border-subtle)" strokeWidth="8.5" />

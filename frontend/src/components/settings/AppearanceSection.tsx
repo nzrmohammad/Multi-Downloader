@@ -150,6 +150,38 @@ export function AppearanceSection(props: Props) {
         </div>
       </div>
 
+      {/* Live Theme Preview Mini-Card */}
+      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-[var(--accent-solid)] text-[var(--text-on-accent)] inline-flex items-center justify-center shrink-0 shadow-sm">
+              <Sparkles size={13} />
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold truncate">
+                {lang === "en" ? "Live Theme Preview" : "پیش‌نمایش زنده ظاهر"}
+              </div>
+              <div class="text-[10px] text-[var(--text-secondary)] truncate">
+                {theme === "dark" ? (lang === "en" ? "Dark" : "تاریک") : (lang === "en" ? "Light" : "روشن")}
+                {" - "}
+                {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
+              </div>
+            </div>
+          </div>
+          <span class="badge-success px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0">
+            {lang === "en" ? "Active" : "فعال"}
+          </span>
+        </div>
+        <div class="inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
+            {lang === "en" ? "Sample media card" : "نمونه کارت مدیا و دکمه"}
+          </span>
+          <span class="px-3 py-1 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] text-[10px] font-bold shrink-0 shadow-sm">
+            {lang === "en" ? "Download" : "دانلود"}
+          </span>
+        </div>
+      </div>
+
       {/* 1. Theme, Accent Color & Background Skins */}
       <AccordionGroup
         title={t("appear_grp_colors")}

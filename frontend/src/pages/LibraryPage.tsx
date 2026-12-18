@@ -3,16 +3,16 @@ import {
   AlertTriangle,
   BarChart3,
   CalendarClock,
-  CloudUpload,
   Copy,
-  Download,
   FolderHeart,
-  FolderPlus,
+  LayoutGrid,
+  LayoutList,
   ListMusic,
-  Pause,
   Play,
   RefreshCw,
+  Rows3,
   Send,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-preact";
@@ -22,10 +22,12 @@ import { IosTile } from "../components/IosTile";
 import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SearchPillInput } from "../components/SearchPillInput";
 import { SheetModal } from "../components/SheetModal";
+import { ArchiveJobCard, type ArchiveViewMode } from "../components/library/ArchiveJobCard";
 import { LibraryReportsSection } from "../components/library/LibraryReportsSection";
+import { PlaylistCollectionsView } from "../components/library/PlaylistCollectionsView";
 import { api } from "../lib/api";
 import { triggerBlobDownload } from "../lib/download";
-import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtChartDayLabel, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
+import { cleanMediaTitle, cleanProviderName, fmtChartDayLabel, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
 import type { BadgeSideId } from "../lib/themePresets";
@@ -53,34 +55,27 @@ interface Props {
 
 const AUDIO_FORMATS = new Set(["mp3", "m4a", "flac", "voice"]);
 
-function resolveMediaTypeLabel(job: DownloadJobItem, lang: Lang): string {
-  if (job.target_format && job.target_format !== "original") {
-    return FORMAT_LABELS[job.target_format] || job.target_format;
+function getDateGroupLabel(iso: string, lang: Lang): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return lang === "en" ? "Earlier" : "قدیمی‌تر";
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startItem = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+  const diffDays = Math.round((startToday - startItem) / 86_400_000);
+  if (diffDays <= 0) return lang === "en" ? "Today" : "امروز";
+  if (diffDays === 1) return lang === "en" ? "Yesterday" : "دیروز";
+  if (diffDays < 7) return lang === "en" ? "This Week" : "این هفته";
+  try {
+    return new Intl.DateTimeFormat(
+      lang === "en" ? "en-US" : "fa-IR-u-ca-persian",
+      { year: "numeric", month: "long" },
+    ).format(dt);
+  } catch {
+    return lang === "en" ? "Earlier" : "قدیمی‌تر";
   }
-  const mt = (job.media_type || "").toLowerCase();
-  if (lang === "en") {
-    if (mt === "video") return "Video";
-    if (mt === "audio") return "Audio";
-    if (mt === "voice") return "Voice";
-    if (mt === "video_note") return "Video Note";
-    if (mt === "photo") return "Photo";
-    if (mt === "animation") return "GIF";
-    if (mt === "sticker") return "Sticker";
-    if (mt === "document") return "Document";
-    return "Original";
-  }
-  if (mt === "video") return "ویدیو";
-  if (mt === "audio") return "فایل صوتی";
-  if (mt === "voice") return "ویس";
-  if (mt === "video_note") return "ویدیو دایره‌ای";
-  if (mt === "photo") return "تصویر";
-  if (mt === "animation") return "گیف متحرک";
-  if (mt === "sticker") return "استیکر";
-  if (mt === "document") return "سند";
-  return "فایل اصلی";
 }
 
-export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "auto", wheelStatus = null, onRefresh, onNotify }: Props) {
+export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badgeSide = "auto", wheelStatus = null, onRefresh, onNotify }: Props) {
   const t = createT(lang);
   const [section, setSection] = useState<"archive" | "collections" | "reports" | "scheduled">("archive");
   const [userReport, setUserReport] = useState<UserReportPayload | null>(null);
@@ -92,6 +87,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [sortBy, setSortBy] = useState<"recent" | "size">("recent");
   const [searchQuery, setSearchQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ArchiveViewMode>("card");
   const pageSize = Math.max(5, me?.history_page_size || 20);
   const [visibleLimit, setVisibleLimit] = useState(pageSize);
   const [sendingUid, setSendingUid] = useState<string | null>(null);
@@ -297,7 +294,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
     }
   }
 
-  async function createCollection() {
+  async function createCollection(onCreated?: (id: number) => void) {
     const clean = newColName.trim();
     if (!clean || colBusy) return;
     setColBusy(true);
@@ -306,6 +303,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
         name: clean,
       });
       setNewColName("");
+      onCreated?.(res.collection.id);
       setActiveColId(res.collection.id);
       loadCollections();
     } catch (err) {
@@ -501,214 +499,222 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
         }}
       />
 
-      {/* Personal Playlists / Collections */}
+      {/* Personal Playlists / Collections (Spotify-style 2x2 collage + blurred hero detail) */}
       {section === "collections" && (
-        <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between gap-2 text-xs font-bold">
-          <span class="flex items-center gap-2">
-            <IosTile color="violet" icon={ListMusic} size={13} />
-            <span>{t("collections_title")}</span>
-          </span>
-          {activeCol && (
-            <div class="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={colBusy}
-                onClick={async () => {
-                  if (colBusy) return;
-                  setColBusy(true);
-                  try {
-                    const res = await api.post<{ is_public: boolean; share_slug: string | null }>(
-                      `/api/user/collections/${activeCol.id}/publish`,
-                      { is_public: !activeCol.is_public },
-                    );
-                    onNotify(
-                      res.is_public
-                        ? lang === "en"
-                          ? `🌐 Published (#${res.share_slug})`
-                          : `🌐 منتشر شد (#${res.share_slug})`
-                        : lang === "en"
-                          ? "🔒 Set to private"
-                          : "🔒 خصوصی شد",
-                    );
-                    loadCollections();
-                  } catch (err) {
-                    hapticNotify("error");
-                    onNotify((err as Error).message, true);
-                  } finally {
-                    setColBusy(false);
-                  }
-                }}
-                class={`px-2.5 py-1 rounded-xl text-[11px] ${activeCol.is_public ? "badge-accent" : "badge-muted"}`}
-              >
-                {activeCol.is_public ? `🌐 ${activeCol.upvotes || 0}👍` : t("publish_mix_btn")}
-              </button>
-              {activeCol.job_uids.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const playable = jobs.filter((j) => activeCol.job_uids.includes(j.job_uid) && isPlayableMedia(j));
-                    if (playable.length) {
-                      setQueueUids(playable.map((j) => j.job_uid));
-                      setPlayingJob(playable[0]);
-                    } else {
-                      hapticNotify("warning");
-                      onNotify(t("collection_no_playable"), true);
-                    }
-                  }}
-                  class="px-2.5 py-1 rounded-xl badge-success text-[11px]"
-                >
-                  {t("collection_play_all")} ({activeCol.job_uids.length})
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={colBusy}
-                onClick={() => setConfirmDeleteCol(activeCol)}
-                aria-label={lang === "en" ? "Delete collection" : "حذف کالکشن"}
-                class="w-7 h-7 rounded-xl badge-danger flex items-center justify-center shrink-0"
-              >
-                <Trash2 size={12} />
-              </button>
-            </div>
-          )}
-        </div>
-        <div class="flex gap-2">
-          <input
-            type="text"
-            value={newColName}
-            onInput={(e) => setNewColName((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && newColName.trim()) {
-                createCollection();
-              }
-            }}
-            placeholder={t("collection_new_ph")}
-            class="input-base rounded-2xl py-2 px-3 flex-1"
-          />
-          <button
-            type="button"
-            disabled={colBusy || !newColName.trim()}
-            onClick={createCollection}
-            class="btn-teal-action rounded-2xl px-4 py-2 font-bold text-xs shrink-0 disabled:opacity-50"
-          >
-            {t("collection_create_btn")}
-          </button>
-        </div>
-        {collections.length > 0 && (
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
-            <button
-              type="button"
-              onClick={() => setActiveColId(null)}
-              class={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                activeColId === null ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
-              }`}
-            >
-              {t("filter_all")}
-            </button>
-            {collections.map((col) => (
-              <div key={col.id} class="shrink-0 flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveColId(col.id)}
-                  class={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
-                    activeColId === col.id ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box"
-                  }`}
-                >
-                  {col.name} ({col.job_uids.length})
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        </div>
+        <PlaylistCollectionsView
+          collections={collections}
+          activeCol={activeCol}
+          jobs={jobs}
+          providers={providers}
+          lang={lang}
+          newColName={newColName}
+          colBusy={colBusy}
+          playingJobUid={playingJob?.job_uid || null}
+          sendingUid={sendingUid}
+          isPlayableMedia={isPlayableMedia}
+          onNewColNameChange={setNewColName}
+          onCreateCollection={createCollection}
+          onSelectCollection={setActiveColId}
+          onTogglePublish={async (col) => {
+            if (colBusy) return;
+            setColBusy(true);
+            try {
+              const res = await api.post<{ is_public: boolean; share_slug: string | null }>(
+                `/api/user/collections/${col.id}/publish`,
+                { is_public: !col.is_public },
+              );
+              onNotify(
+                res.is_public
+                  ? lang === "en"
+                    ? `🌐 Published (#${res.share_slug})`
+                    : `🌐 منتشر شد (#${res.share_slug})`
+                  : lang === "en"
+                    ? "🔒 Set to private"
+                    : "🔒 خصوصی شد",
+              );
+              loadCollections();
+            } catch (err) {
+              hapticNotify("error");
+              onNotify((err as Error).message, true);
+            } finally {
+              setColBusy(false);
+            }
+          }}
+          onDeleteCollection={setConfirmDeleteCol}
+          onPlayQueue={(queue, shuffle) => {
+            if (!queue.length) return;
+            const ordered = shuffle ? [...queue].sort(() => Math.random() - 0.5) : queue;
+            setQueueUids(ordered.map((j) => j.job_uid));
+            setPlayingJob(ordered[0]);
+          }}
+          onToggleSinglePlay={(job) => {
+            setQueueUids([]);
+            setPlayingJob(playingJob?.job_uid === job.job_uid ? null : job);
+          }}
+          onRemoveTrack={async (colId, jobUid) => {
+            if (colBusy) return;
+            setColBusy(true);
+            try {
+              await api.post(`/api/user/collections/${colId}/toggle`, { job_uid: jobUid });
+              hapticNotify("success");
+              loadCollections();
+            } catch (err) {
+              hapticNotify("error");
+              onNotify((err as Error).message, true);
+            } finally {
+              setColBusy(false);
+            }
+          }}
+          onResendJob={resend}
+        />
       )}
 
-      {section !== "scheduled" && section !== "reports" && (
+      {section === "archive" && (() => {
+        const activeFilterCount =
+          (mediaFilter !== "all" ? 1 : 0) +
+          (filter !== "all" ? 1 : 0) +
+          (sortBy !== "recent" ? 1 : 0);
+        return (
         <>
-          {/* Cohesive Search + Result Counter, Sort & Media Type Quick Filters Card */}
-          <div class="glass-card rounded-3xl p-3 space-y-2.5">
-            <SearchPillInput
-              value={searchQuery}
-              onInput={setSearchQuery}
-              placeholder={t("lib_search_ph")}
-            />
-            <div class="flex items-center gap-1.5 flex-wrap">
-              {(
-                [
-                  ["all", t("lib_type_all")],
-                  ["video", t("lib_type_video")],
-                  ["audio", t("lib_type_audio")],
-                  ["image", t("lib_type_image")],
-                ] as const
-              ).map(([mId, mLabel]) => (
-                <button
-                  key={mId}
-                  type="button"
-                  onClick={() => setMediaFilter(mId)}
-                  class={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
-                    mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {mLabel}
-                </button>
-              ))}
-            </div>
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] flex-wrap">
-              <div class="flex items-center gap-1.5">
-                {visible.some((j) => isPlayableMedia(j)) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const playable = visible.filter((j) => isPlayableMedia(j));
-                      if (playable.length) {
-                        hapticImpact("light");
-                        setQueueUids(playable.map((j) => j.job_uid));
-                        setPlayingJob(playable[0]);
-                      }
-                    }}
-                    class="badge-music px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
-                  >
-                    <Play size={10} />
-                    <span>{lang === "en" ? "Play all" : "پخش همه"}</span>
-                  </button>
+          {/* Compact Search + Collapsible Filter Drawer + 3-Way View Switcher */}
+          <div class="glass-card rounded-3xl p-2.5 space-y-2.5">
+            <div class="flex items-center gap-1.5">
+              <div class="flex-1 min-w-0">
+                <SearchPillInput
+                  value={searchQuery}
+                  onInput={setSearchQuery}
+                  placeholder={t("lib_search_ph")}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  setFiltersOpen((v) => !v);
+                }}
+                aria-label="Toggle filters"
+                class={`relative w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition ${
+                  filtersOpen || activeFilterCount > 0
+                    ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
+                    : "inset-box text-[var(--text-secondary)]"
+                }`}
+              >
+                <SlidersHorizontal size={14} />
+                {activeFilterCount > 0 && !filtersOpen && (
+                  <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full badge-warning text-[8.5px] font-extrabold flex items-center justify-center tabular-nums">
+                    {activeFilterCount}
+                  </span>
                 )}
-                {visible.some((j) => j.has_file_id) && (
+              </button>
+              <div dir="ltr" class="inset-box rounded-full p-0.5 flex items-center shrink-0">
+                {(
+                  [
+                    ["card", Rows3],
+                    ["grid", LayoutGrid],
+                    ["list", LayoutList],
+                  ] as const
+                ).map(([vm, VIcon]) => (
                   <button
+                    key={vm}
                     type="button"
                     onClick={() => {
                       hapticImpact("light");
-                      setSelectMode((v) => !v);
-                      setSelectedUids(new Set());
+                      setViewMode(vm);
                     }}
-                    class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${
-                      selectMode ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+                    aria-label={`${vm} view`}
+                    class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
+                      viewMode === vm
+                        ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]"
+                        : "text-[var(--text-secondary)]"
                     }`}
                   >
-                    {selectMode ? (lang === "en" ? "Done" : "بستن") : (lang === "en" ? "Select" : "انتخاب چندتایی")}
-                  </button>
-                )}
-              </div>
-              <div class="flex items-center gap-1 shrink-0 inset-box p-0.5 rounded-full">
-                {(
-                  [
-                    ["recent", t("lib_sort_recent")],
-                    ["size", t("lib_sort_size")],
-                  ] as const
-                ).map(([sId, sLbl]) => (
-                  <button
-                    key={sId}
-                    type="button"
-                    onClick={() => setSortBy(sId)}
-                    class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold transition ${
-                      sortBy === sId ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {sLbl}
+                    <VIcon size={12} />
                   </button>
                 ))}
               </div>
             </div>
+
+            {filtersOpen && (
+              <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)] anim-pop">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  {(
+                    [
+                      ["all", t("lib_type_all")],
+                      ["video", t("lib_type_video")],
+                      ["audio", t("lib_type_audio")],
+                      ["image", t("lib_type_image")],
+                    ] as const
+                  ).map(([mId, mLabel]) => (
+                    <button
+                      key={mId}
+                      type="button"
+                      onClick={() => setMediaFilter(mId)}
+                      class={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                        mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {mLabel}
+                    </button>
+                  ))}
+                </div>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-1.5">
+                    {visible.some((j) => isPlayableMedia(j)) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const playable = visible.filter((j) => isPlayableMedia(j));
+                          if (playable.length) {
+                            hapticImpact("light");
+                            setQueueUids(playable.map((j) => j.job_uid));
+                            setPlayingJob(playable[0]);
+                          }
+                        }}
+                        class="badge-music px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
+                      >
+                        <Play size={10} />
+                        <span>{lang === "en" ? "Play all" : "پخش همه"}</span>
+                      </button>
+                    )}
+                    {visible.some((j) => j.has_file_id) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setSelectMode((v) => !v);
+                          setSelectedUids(new Set());
+                        }}
+                        class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${
+                          selectMode ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+                        }`}
+                      >
+                        {selectMode ? (lang === "en" ? "Done" : "بستن") : (lang === "en" ? "Select" : "انتخاب چندتایی")}
+                      </button>
+                    )}
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0 inset-box p-0.5 rounded-full">
+                    {(
+                      [
+                        ["recent", t("lib_sort_recent")],
+                        ["size", t("lib_sort_size")],
+                      ] as const
+                    ).map(([sId, sLbl]) => (
+                      <button
+                        key={sId}
+                        type="button"
+                        onClick={() => setSortBy(sId)}
+                        class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold transition ${
+                          sortBy === sId ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {sLbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {selectMode && selectedUids.size > 0 && (
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
                 <span class="font-bold text-[var(--accent)] tabular-nums">
@@ -840,235 +846,86 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
           </div>
         </div>
       ) : (
-        <div class={`space-y-2.5 ${playingJob ? "pb-24" : ""}`}>
-          {visible.slice(0, visibleLimit).map((job) => {
-            const isPlayingThis = playingJob?.job_uid === job.job_uid;
-            const playable = isPlayableMedia(job);
-            const cleanTitle = cleanMediaTitle(job.title);
-            const matchedProv = providers.find((p) => p.platform_id === job.platform);
-            const platformBadgeLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
-            const platformColor = matchedProv?.accent_color || "var(--accent)";
-            const isLeftRibbon = badgeSide === "left";
-            const ribbonCls = isLeftRibbon ? "shop-ribbon-left" : "shop-ribbon-right";
-            const isFailed = job.status === "failed";
-            return (
-              <div
-                key={job.job_uid}
-                class={`relative overflow-hidden glass-card rounded-3xl px-3.5 py-3 space-y-2.5 ${
-                  isFailed ? "pb-8" : ""
-                }`}
-              >
-                {/* Flush Corner Platform Ribbon Badge */}
-                <div
-                  dir="ltr"
-                  class={`${ribbonCls} z-10 shadow-sm`}
-                  style={{ backgroundColor: platformColor }}
-                >
-                  <PlatformBrandTile
-                    platform={job.platform}
-                    accentColor={platformColor}
-                    sizeClass="w-3.5 h-3.5"
-                    radiusClass="rounded-full"
-                    iconSize={9}
-                  />
-                  <span>{platformBadgeLabel}</span>
-                </div>
-
-                {/* Flush Bottom-Left Corner Error Ribbon */}
-                {isFailed && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticImpact("light");
-                      setErrorJob(job);
-                    }}
-                    dir="auto"
-                    class="shop-ribbon-bottom-left shop-ribbon-danger z-10 shadow-sm transition active:scale-[0.97]"
-                  >
-                    <AlertTriangle size={10} class="shrink-0" />
-                    <span>{job.error_message || "Error"}</span>
-                  </button>
-                )}
-
-                {/* Card Body: 56px Thumbnail on Left, Title lifted up + Date/Size/Type directly beneath */}
-                <div
-                  dir="ltr"
-                  onClick={() => {
-                    if (selectMode && job.has_file_id) {
-                      setSelectedUids((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(job.job_uid)) next.delete(job.job_uid);
-                        else next.add(job.job_uid);
-                        return next;
-                      });
+        <div class={`${viewMode === "grid" ? "grid grid-cols-2 gap-2.5" : viewMode === "list" ? "space-y-2" : "space-y-2.5"} ${playingJob ? "pb-24" : ""}`}>
+          {(() => {
+            const slice = visible.slice(0, visibleLimit);
+            let lastGroup = "";
+            return slice.map((job) => {
+              const groupLbl = viewMode !== "grid" && sortBy === "recent" ? getDateGroupLabel(job.created_at, lang) : "";
+              const showHeader = Boolean(groupLbl) && groupLbl !== lastGroup;
+              if (showHeader) lastGroup = groupLbl;
+              const isPlayingThis = playingJob?.job_uid === job.job_uid;
+              const playable = isPlayableMedia(job);
+              const cardEl = (
+                <ArchiveJobCard
+                  key={job.job_uid}
+                  job={job}
+                  viewMode={viewMode}
+                  providers={providers}
+                  formatLabels={FORMAT_LABELS}
+                  lang={lang}
+                  isPlayingThis={isPlayingThis}
+                  playable={playable}
+                  sendingUid={sendingUid}
+                  downloadingUid={downloadingUid}
+                  selectMode={selectMode}
+                  isSelected={selectedUids.has(job.job_uid)}
+                  canQuickAddCol={Boolean(activeCol || collections[0])}
+                  colBusy={colBusy}
+                  onToggleSelect={() => {
+                    setSelectedUids((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(job.job_uid)) next.delete(job.job_uid);
+                      else next.add(job.job_uid);
+                      return next;
+                    });
+                  }}
+                  onTogglePlay={() => {
+                    setQueueUids([]);
+                    setPlayingJob(isPlayingThis ? null : job);
+                  }}
+                  onResend={() => resend(job.job_uid)}
+                  onDownload={() => downloadJobFile(job)}
+                  onQuickAddCol={async () => {
+                    if (colBusy) return;
+                    setColBusy(true);
+                    try {
+                      const targetCol = activeCol || collections[0];
+                      await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
+                      hapticNotify("success");
+                      onNotify(`${targetCol.name} ✓`);
+                      loadCollections();
+                    } catch (err) {
+                      hapticNotify("error");
+                      onNotify((err as Error).message, true);
+                    } finally {
+                      setColBusy(false);
                     }
                   }}
-                  class={`flex items-start gap-3 ${
-                    selectMode && job.has_file_id ? "cursor-pointer" : ""
-                  } ${selectMode && selectedUids.has(job.job_uid) ? "opacity-95" : ""}`}
-                >
-                  {selectMode && job.has_file_id && (
-                    <span
-                      class={`mt-4 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-extrabold ${
-                        selectedUids.has(job.job_uid)
-                          ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]"
-                          : "inset-box text-[var(--text-secondary)]"
-                      }`}
-                    >
-                      {selectedUids.has(job.job_uid) ? "✓" : ""}
+                  onSchedule={() => setSchedulingUid(job.job_uid)}
+                  onExportCloud={() => exportCloud(job.job_uid)}
+                  onOpenError={() => setErrorJob(job)}
+                />
+              );
+              if (!showHeader) return cardEl;
+              return (
+                <div key={`grp-${job.job_uid}`} class="space-y-2">
+                  <div class="sticky top-12 z-10 flex items-center gap-2 px-1 py-0.5">
+                    <span class="px-2.5 py-0.5 rounded-full ios-glass-pill text-[10px] font-extrabold text-[var(--text-secondary)]">
+                      {groupLbl}
                     </span>
-                  )}
-                  <div class={`relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 ${isLeftRibbon ? "mt-5" : "-mt-0.5"}`}>
-                    <PlatformThumb
-                      platform={job.platform}
-                      thumbnailUrl={job.thumbnail_url}
-                      title={cleanTitle}
-                      sizeClass="w-14 h-14"
-                      iconSize={24}
-                    />
-                    {playable && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          hapticImpact("light");
-                          setQueueUids([]);
-                          setPlayingJob(isPlayingThis ? null : job);
-                        }}
-                        aria-label={t("player_play")}
-                        class="absolute inset-0 flex items-center justify-center text-[var(--text-on-accent)]"
-                        style={{ backgroundColor: "rgba(15, 23, 42, 0.45)" }}
-                      >
-                        {isPlayingThis ? <Pause size={16} /> : <Play size={16} />}
-                      </button>
-                    )}
+                    <span class="flex-1 border-t border-[var(--border-subtle)]" />
                   </div>
-
-                  <div class={`min-w-0 flex-1 space-y-1 text-left ${isLeftRibbon ? "pt-1" : "pt-3.5"}`}>
-                    <div class="font-bold text-xs leading-snug line-clamp-2 break-words">
-                      <bdi>{cleanTitle}</bdi>
-                    </div>
-
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap tabular-nums">
-                      <span dir={lang === "en" ? "ltr" : "rtl"}>{fmtJalaliDate(job.created_at, lang)}</span>
-                      {job.file_size_bytes > 0 && (
-                        <>
-                          <span>-</span>
-                          <span>{fmtBytes(job.file_size_bytes)}</span>
-                        </>
-                      )}
-                      <span>-</span>
-                      <span dir={lang === "en" ? "ltr" : "rtl"}>{resolveMediaTypeLabel(job, lang)}</span>
-                    </div>
-
-                    {job.status === "cancelled" && (
-                      <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
-                    )}
-                  </div>
+                  {cardEl}
                 </div>
-
-                {/* Bottom Row: 3 Action Icons on Left, Resend on Right */}
-                {(isPlayableMedia(job) || job.has_file_id) && (
-                  <div dir="ltr" class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
-                    <div class="flex items-center gap-1.5">
-                      {isPlayableMedia(job) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            hapticImpact("light");
-                            setQueueUids([]);
-                            setPlayingJob(isPlayingThis ? null : job);
-                          }}
-                          title={t("player_play")}
-                          aria-label={t("player_play")}
-                          class={`w-8 h-8 rounded-full flex items-center justify-center ${
-                            isPlayingThis ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-music"
-                          }`}
-                        >
-                          {isPlayingThis ? <Pause size={14} /> : <Play size={14} />}
-                        </button>
-                      )}
-                      {job.has_file_id && (activeCol || collections[0]) && (
-                        <button
-                          type="button"
-                          disabled={colBusy}
-                          onClick={async () => {
-                            if (colBusy) return;
-                            setColBusy(true);
-                            try {
-                              const targetCol = activeCol || collections[0];
-                              await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
-                              hapticNotify("success");
-                              onNotify(`${targetCol.name} ✓`);
-                              loadCollections();
-                            } catch (err) {
-                              hapticNotify("error");
-                              onNotify((err as Error).message, true);
-                            } finally {
-                              setColBusy(false);
-                            }
-                          }}
-                          title={t("lib_quick_col_add")}
-                          aria-label={t("lib_quick_col_add")}
-                          class="w-8 h-8 rounded-full badge-accent flex items-center justify-center"
-                        >
-                          <FolderPlus size={14} />
-                        </button>
-                      )}
-                      {job.has_file_id && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={downloadingUid === job.job_uid}
-                            onClick={() => downloadJobFile(job)}
-                            title={t("download_start_btn")}
-                            aria-label={t("download_start_btn")}
-                            class="w-8 h-8 rounded-full badge-success flex items-center justify-center disabled:opacity-50"
-                          >
-                            <Download size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSchedulingUid(job.job_uid)}
-                            title={t("schedule_btn")}
-                            aria-label={t("schedule_btn")}
-                            class="w-8 h-8 rounded-full badge-warning flex items-center justify-center"
-                          >
-                            <CalendarClock size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => exportCloud(job.job_uid)}
-                            title={t("export_btn")}
-                            aria-label={t("export_btn")}
-                            class="w-8 h-8 rounded-full badge-info flex items-center justify-center"
-                          >
-                            <CloudUpload size={14} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    {job.has_file_id && (
-                      <button
-                        type="button"
-                        disabled={sendingUid === job.job_uid}
-                        onClick={() => resend(job.job_uid)}
-                        class="px-3 py-1.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-bold flex items-center gap-1 shrink-0"
-                      >
-                        <Send size={12} />
-                        <span>{t("resend_btn")}</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
           {visible.length > visibleLimit && (
             <button
               type="button"
               onClick={() => setVisibleLimit((v) => v + pageSize)}
-              class="btn-secondary w-full py-2.5 rounded-2xl text-xs font-bold"
+              class={`btn-secondary w-full py-2.5 rounded-2xl text-xs font-bold ${viewMode === "grid" ? "col-span-2" : ""}`}
             >
               {lang === "en" ? `Show more (${visible.length - visibleLimit})` : `نمایش بیشتر (${visible.length - visibleLimit})`}
             </button>
@@ -1076,7 +933,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide = "aut
         </div>
       )}
         </>
-      )}
+        );
+      })()}
 
       <SheetModal
         open={Boolean(errorJob)}

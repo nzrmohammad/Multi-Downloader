@@ -89,7 +89,10 @@
 
   --radius-card: 1.5rem;
   --radius-control: 1rem;
-  --glass-highlight: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.16);
+  --glass-sheen: rgba(255, 255, 255, 0.06);
+  --glass-shadow-edge: rgba(0, 0, 0, 0.28);
+  --glass-border-top: rgba(255, 255, 255, 0.16);
   --gauge-track: rgba(148, 163, 184, 0.22);
   --tg-viewport-stable-height: 100dvh;
 }
@@ -123,7 +126,10 @@ html.light {
   --status-danger-soft: rgba(190, 18, 60, 0.08);
   --status-info: #1d4ed8;
   --status-info-soft: rgba(29, 78, 216, 0.08);
-  --glass-highlight: rgba(255, 255, 255, 0.65);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+  --glass-sheen: rgba(255, 255, 255, 0.55);
+  --glass-shadow-edge: rgba(15, 23, 42, 0.07);
+  --glass-border-top: rgba(255, 255, 255, 0.9);
   --gauge-track: rgba(15, 23, 42, 0.10);
 }
 
@@ -292,36 +298,36 @@ html.light.skin-midnight {
 
 /* --- Liquid Glass Transparency Levels (alpha-only so skins keep their colors) --- */
 html.glass-clear:not(.card-solid) .glass-card {
-  backdrop-filter: blur(26px) saturate(180%);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(185%);
+  -webkit-backdrop-filter: blur(14px) saturate(185%);
 }
 
 html.glass-clear:not(.card-solid) {
   --card-alpha: 0.52;
-  --inset-alpha: 0.46;
-  --elevated-alpha: 0.86;
+  --inset-alpha: 0.44;
+  --elevated-alpha: 0.80;
 }
 
 html.light.glass-clear:not(.card-solid) {
-  --card-alpha: 0.62;
-  --inset-alpha: 0.56;
-  --elevated-alpha: 0.84;
+  --card-alpha: 0.60;
+  --inset-alpha: 0.52;
+  --elevated-alpha: 0.82;
 }
 
 html.glass-frosted:not(.card-solid) .glass-card {
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(30px) saturate(195%);
+  -webkit-backdrop-filter: blur(30px) saturate(195%);
 }
 
 html.glass-frosted:not(.card-solid) {
-  --card-alpha: 0.92;
-  --inset-alpha: 0.88;
-  --elevated-alpha: 0.96;
+  --card-alpha: 0.86;
+  --inset-alpha: 0.82;
+  --elevated-alpha: 0.94;
 }
 
 html.light.glass-frosted:not(.card-solid) {
-  --card-alpha: 0.88;
-  --inset-alpha: 0.86;
+  --card-alpha: 0.86;
+  --inset-alpha: 0.84;
   --elevated-alpha: 0.94;
 }
 
@@ -510,28 +516,60 @@ textarea::placeholder {
 body {
   background-color: var(--bg-surface);
   background-image:
-    radial-gradient(circle at 20% -5%, var(--accent-soft), transparent 44%),
-    radial-gradient(circle at 78% 105%, var(--status-success-soft), transparent 46%);
+    radial-gradient(ellipse 75% 42% at 15% 0%, var(--accent-soft) 0%, transparent 62%),
+    radial-gradient(ellipse 68% 36% at 90% 22%, var(--status-info-soft) 0%, transparent 60%),
+    radial-gradient(ellipse 72% 40% at 78% 102%, var(--status-success-soft) 0%, transparent 56%);
   background-attachment: fixed;
   color: var(--text-primary);
   padding-bottom: env(safe-area-inset-bottom);
   overflow-x: hidden;
 }
 
+/* Subtle frosted grain texture to eliminate gradient banding */
+html:not(.card-solid) body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 @layer components {
   .glass-card {
-    background: var(--bg-card);
+    background:
+      linear-gradient(155deg, var(--glass-sheen) 0%, transparent 42%, color-mix(in srgb, var(--accent) 3%, transparent) 100%),
+      var(--bg-card);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
     border: 1px solid var(--border-subtle);
-    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 6px 20px -12px rgba(15, 23, 42, 0.14);
+    border-top-color: var(--glass-border-top);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      inset 0 -1px 0 var(--glass-shadow-edge),
+      0 10px 28px -14px rgba(15, 23, 42, 0.34);
+    transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
 
   .ios-glass-pill {
-    background: var(--bg-card);
-    backdrop-filter: blur(26px) saturate(170%);
-    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    background:
+      linear-gradient(160deg, var(--glass-sheen) 0%, transparent 55%),
+      var(--bg-elevated);
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
     border: 1px solid var(--border-subtle);
-    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 10px 28px -10px rgba(15, 23, 42, 0.22);
+    border-top-color: var(--glass-border-top);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      inset 0 -1px 0 var(--glass-shadow-edge),
+      0 14px 34px -12px rgba(15, 23, 42, 0.42);
     border-radius: 9999px;
+    transition: transform 0.16s ease, box-shadow 0.2s ease;
+  }
+
+  .ios-glass-pill:active {
+    transform: scale(0.985);
   }
 
   .ios-segment-track {
@@ -627,6 +665,7 @@ body {
     background: var(--bg-inset);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-control);
+    box-shadow: inset 0 1px 2px var(--glass-shadow-edge);
   }
 
   .input-base {
@@ -994,6 +1033,65 @@ body {
     color: var(--status-success);
   }
 
+  .archive-spine-card {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .archive-accent-spine {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 999px 999px 0;
+  }
+
+  .archive-playing-ring {
+    box-shadow: 0 0 0 1.5px var(--accent), 0 8px 24px -10px var(--accent-soft);
+  }
+
+  .eq-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 12px;
+  }
+
+  .eq-bar {
+    width: 2.5px;
+    border-radius: 999px;
+    background: var(--text-on-accent);
+    animation: mpEqBounce 0.85s ease-in-out infinite;
+  }
+
+  .eq-bar:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .eq-bar:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  .playlist-cover-scrim {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.58) 100%);
+  }
+
+  .playlist-hero-blur {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .playlist-hero-bg {
+    position: absolute;
+    inset: -24px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(28px) saturate(1.3);
+    opacity: 0.28;
+    pointer-events: none;
+  }
+
   .notice-warning-box {
     background: var(--status-warning-soft);
     border: 1px solid rgba(245, 158, 11, 0.35);
@@ -1335,9 +1433,14 @@ html.light .ambient-orb {
 }
 
 html:not(.card-solid) .app-header-sticky {
-  background: linear-gradient(to bottom, var(--bg-surface) 0%, var(--bg-surface) 58%, transparent 100%);
-  backdrop-filter: blur(12px) saturate(135%);
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  background: linear-gradient(
+    to bottom,
+    var(--bg-surface) 0%,
+    color-mix(in srgb, var(--bg-surface) 78%, transparent) 62%,
+    transparent 100%
+  );
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
 }
 
 html.card-solid .app-header-sticky {
@@ -1349,10 +1452,24 @@ html.card-solid .app-header-sticky {
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(3.25rem + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(to top, var(--bg-surface) 0%, var(--bg-surface) 22%, transparent 100%);
+  height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(
+    to top,
+    var(--bg-surface) 0%,
+    color-mix(in srgb, var(--bg-surface) 58%, transparent) 38%,
+    transparent 100%
+  );
   pointer-events: none;
   z-index: 35;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card,
+  .ios-glass-pill,
+  html:not(.card-solid) .app-header-sticky {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 html.card-solid .app-bottom-fade {
@@ -1476,6 +1593,11 @@ html.light .skin-swatch-sunset {
 @keyframes mpShimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+@keyframes mpEqBounce {
+  0%, 100% { height: 4px; }
+  50% { height: 12px; }
 }
 
 .skeleton-pulse {

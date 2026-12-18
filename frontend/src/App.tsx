@@ -782,6 +782,7 @@ export function App() {
       <BottomNav
         active={tab}
         lang={lang}
+        activeJobsCount={jobs.filter((j) => j.status !== "done" && j.status !== "failed" && j.status !== "cancelled").length}
         onSelect={selectTab}
       />
 
