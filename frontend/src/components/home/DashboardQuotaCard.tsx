@@ -147,12 +147,12 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
   }
 
   /* Remna Hub Style: Clean Header + Centered Large Ring + 2 Crisp Bottom Sub-Cards */
-  const radius = 52;
+  const radius = 68;
   const ringCircumference = 2 * Math.PI * radius;
   const ringOffset = ringCircumference * (1 - displayPct / 100);
 
   return (
-    <div class="relative overflow-hidden glass-card rounded-3xl px-3.5 pt-3 pb-3 flex flex-col gap-2.5">
+    <div class="relative overflow-hidden glass-card rounded-3xl px-4 pt-4 pb-4 flex flex-col gap-4">
       <div
         class="quota-top-strip"
         style={{
@@ -163,63 +163,63 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
               : "linear-gradient(90deg, var(--accent-solid), var(--accent))",
         }}
       />
-      <div class="flex items-center justify-between gap-2 text-xs font-bold">
+      <div class="flex items-center justify-between gap-2 text-sm font-bold">
         <div class="flex items-center gap-2 min-w-0">
-          <IosTile color="cyan" icon={Zap} size={14} />
+          <IosTile color="cyan" icon={Zap} size={15} />
           <span class="truncate">{t("dash_quota_header")}</span>
         </div>
         {headerBadges}
       </div>
 
-      <div class="flex justify-center">
-        <div class="relative w-[124px] h-[124px] flex items-center justify-center">
-          <svg class="w-full h-full -rotate-90" viewBox="0 0 124 124">
+      <div class="flex justify-center py-1">
+        <div class="relative w-[164px] h-[164px] flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 164 164">
             <defs>
               <linearGradient id="quotaRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color={ringStartColor} />
                 <stop offset="100%" stop-color={ringEndColor} />
               </linearGradient>
             </defs>
-            <circle cx="62" cy="62" r={radius} fill="none" stroke="var(--border-subtle)" strokeWidth="8.5" />
+            <circle cx="82" cy="82" r={radius} fill="none" stroke="var(--border-subtle)" strokeWidth="11" />
             <circle
-              cx="62"
-              cy="62"
+              cx="82"
+              cy="82"
               r={radius}
               fill="none"
               stroke="url(#quotaRingGrad)"
-              strokeWidth="8.5"
+              strokeWidth="11"
               strokeLinecap="round"
               strokeDasharray={ringCircumference}
               strokeDashoffset={ringOffset}
               style={{ transition: "stroke-dashoffset 0.55s ease" }}
             />
           </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-            <span class="text-xl font-bold leading-none tabular-nums">
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-5">
+            <span class="text-3xl font-extrabold leading-none tabular-nums">
               {remaining === null ? "♾" : `${displayPct}%`}
             </span>
-            <span class="text-[10.5px] text-[var(--text-secondary)] mt-1 leading-none">
+            <span class="text-xs text-[var(--text-secondary)] mt-1.5 leading-none">
               {displayLabel}
             </span>
-            <span dir="ltr" class="mt-1.5 px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold text-[var(--accent)] tabular-nums">
+            <span dir="ltr" class="mt-2 px-3 py-1 rounded-full inset-box text-xs font-bold text-[var(--accent)] tabular-nums">
               {displayRatio}
             </span>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
-        <div class="inset-box px-3 py-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-center">
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="inset-box px-3.5 py-3.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
           <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="green" icon={BarChart3} size={13} compact />
-            <span class="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
+            <span class="text-xs font-semibold text-[var(--text-secondary)] truncate">
               {t("quota_used_today")}
             </span>
           </div>
-          <span class="font-extrabold text-sm text-[var(--accent)] tabular-nums">{used}</span>
+          <span class="font-extrabold text-lg text-[var(--accent)] tabular-nums">{used}</span>
         </div>
 
-        <div class="inset-box px-3 py-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-center">
+        <div class="inset-box px-3.5 py-3.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
           <div class="flex items-center gap-1.5 min-w-0">
             <IosTile
               color={me.entitlements.expires_at ? "amber" : "indigo"}
@@ -227,7 +227,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
               size={13}
               compact
             />
-            <span class="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
+            <span class="text-xs font-semibold text-[var(--text-secondary)] truncate">
               {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
             </span>
           </div>
@@ -235,8 +235,8 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
             dir="ltr"
             class={`font-extrabold tabular-nums ${
               me.entitlements.expires_at
-                ? "text-[11.5px] text-status-warning"
-                : "text-sm text-[var(--text-primary)]"
+                ? "text-xs text-status-warning"
+                : "text-lg text-[var(--text-primary)]"
             }`}
           >
             {me.entitlements.expires_at

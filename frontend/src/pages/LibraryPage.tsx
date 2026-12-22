@@ -115,6 +115,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [newColName, setNewColName] = useState("");
   const [colBusy, setColBusy] = useState(false);
   const [confirmDeleteCol, setConfirmDeleteCol] = useState<LibraryCollectionItem | null>(null);
+  const [confirmTryMp3Job, setConfirmTryMp3Job] = useState<DownloadJobItem | null>(null);
 
   const [schedulingUid, setSchedulingUid] = useState<string | null>(null);
   const [targetChannel, setTargetChannel] = useState("");
@@ -1000,7 +1001,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   canQuickAddCol={Boolean(activeCol || collections[0])}
                   colBusy={colBusy}
                   onRetry={job.status === "failed" && job.source_url ? () => retryArchiveJob(job, false) : undefined}
-                  onTryMp3={job.status === "failed" && job.source_url ? () => retryArchiveJob(job, true) : undefined}
+                  onTryMp3={job.status === "failed" && job.source_url ? () => setConfirmTryMp3Job(job) : undefined}
                   onToggleSelect={() => {
                     setSelectedUids((prev) => {
                       const next = new Set(prev);
@@ -1179,6 +1180,31 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         }}
         onConfirm={() => {
           if (confirmDeleteCol) return deleteCollection(confirmDeleteCol);
+        }}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(confirmTryMp3Job)}
+        title={lang === "en" ? "Retry as MP3 Audio?" : "دانلود مجدد به‌صورت MP3؟"}
+        message={
+          lang === "en"
+            ? `The video "${confirmTryMp3Job?.title || ""}" exceeded the size limit. Do you want to download only its audio as MP3?`
+            : `حجم ویدیوی «${confirmTryMp3Job?.title || ""}» از حد مجاز بیشتر بود. آیا می‌خواهید فقط فایل صوتی آن به‌صورت MP3 دانلود شود؟`
+        }
+        confirmLabel={lang === "en" ? "Yes, Download MP3" : "بله، دانلود MP3"}
+        cancelLabel={t("invoice_cancel")}
+        danger={false}
+        busy={Boolean(confirmTryMp3Job && retryingUid === confirmTryMp3Job.job_uid)}
+        onCancel={() => {
+          if (!(confirmTryMp3Job && retryingUid === confirmTryMp3Job.job_uid)) {
+            setConfirmTryMp3Job(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!confirmTryMp3Job) return;
+          const job = confirmTryMp3Job;
+          await retryArchiveJob(job, true);
+          setConfirmTryMp3Job(null);
         }}
       />
     </div>

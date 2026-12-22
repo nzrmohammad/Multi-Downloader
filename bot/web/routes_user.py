@@ -627,6 +627,32 @@ async def handle_download(request: web.Request) -> web.Response:
         )
         if gate_err:
             return web.json_response({"ok": False, "error": gate_err}, status=gate_status)
+
+        presets = user.presets_json or {}
+        pred_mb = options_json.get("predicted_size_mb")
+        has_trim = "trim_start" in options_json or "trim_end" in options_json
+        compress_target = options_json.get("compress_mb")
+        has_valid_compress = compress_target is not None and compress_target <= ent.max_file_mb
+        can_auto_split = bool(options_json.get("auto_split") or presets.get("auto_split")) and provider.platform_id != "adult_18"
+        if (
+            ent.max_file_mb > 0
+            and pred_mb is not None
+            and pred_mb > ent.max_file_mb
+            and not has_trim
+            and not has_valid_compress
+            and not can_auto_split
+        ):
+            return web.json_response(
+                {
+                    "ok": False,
+                    "error": (
+                        f"حجم تخمینی فایل ({pred_mb:g} MB) از سقف پلن شما ({ent.max_file_mb} MB) بیشتر است. "
+                        f"کیفیت پایین‌تر، فرمت MP3 یا فشرده‌سازی زیر {ent.max_file_mb} MB را انتخاب کنید."
+                    ),
+                },
+                status=400,
+            )
+
         if bool(body.get("defer_happy_hour")):
             from bot.db.models import DownloadJob
             from bot.services.quota_service import get_happy_hour_config, next_happy_hour_start_utc
@@ -661,7 +687,6 @@ async def handle_download(request: web.Request) -> web.Response:
         if not ent.is_quality_allowed(quality):
             return web.json_response({"ok": False, "error": f"سقف کیفیت پلن شما {ent.max_quality} است."}, status=403)
 
-        presets = user.presets_json or {}
         if target_format in ("", "auto"):
             plat_defaults = presets.get("platform_defaults") or {}
             target_format = str(plat_defaults.get(provider.platform_id) or "original")

@@ -38,6 +38,7 @@ const PLATFORM_BRAND_COLOR: Record<string, string> = {
   direct_file: "#0284c7",
   torrent: "#6366f1",
   adult: "#be123c",
+  adult_18: "#be123c",
 };
 
 function BrandGlyph({ platform, size }: { platform: string; size: number }) {

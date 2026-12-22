@@ -290,6 +290,8 @@ class AdultMediaDownloader(BaseDownloader):
             )
         except Exception as primary_exc:
             cleanup_partial_files(ctx.work_dir)
+            if "سقف پلن" in str(primary_exc):
+                raise
             try:
                 og_title, og_thumb, candidates = await _extract_adult_html_data(req.url, proxy_url=ctx.proxy_url)
             except Exception:

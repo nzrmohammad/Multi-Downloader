@@ -1,4 +1,4 @@
-import { Check, CreditCard, LayoutGrid, Moon, Palette, RotateCcw, Settings2, Sparkles, Sun, Type } from "lucide-preact";
+import { Check, CreditCard, LayoutGrid, Moon, Palette, RotateCcw, Settings2, Sun, Type } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
@@ -148,28 +148,6 @@ export function AppearanceSection(props: Props) {
             ]}
           />
         </div>
-      </div>
-
-      {/* Live Liquid Glass Preview Card */}
-      <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="ios-tile ios-tile-cyan">
-            <Sparkles size={15} />
-          </span>
-          <div class="min-w-0">
-            <div class="text-xs font-extrabold truncate">
-              {lang === "en" ? "Live Theme Preview" : "پیش‌نمایش زنده ظاهر"}
-            </div>
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">
-              {theme === "dark" ? (lang === "en" ? "Dark" : "تاریک") : lang === "en" ? "Light" : "روشن"}
-              {" · "}
-              {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
-            </div>
-          </div>
-        </div>
-        <span class="px-2.5 py-1 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] text-[10px] font-bold shrink-0">
-          {lang === "en" ? "Active" : "فعال"}
-        </span>
       </div>
 
       {/* 1. Theme, Accent Color & Background Skins */}
@@ -379,37 +357,15 @@ export function AppearanceSection(props: Props) {
         </div>
       </AccordionGroup>
 
-      {/* Live Interactive Appearance Preview + Reset Card */}
-      <div class="glass-card rounded-3xl p-3.5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-[11px] font-bold text-[var(--accent)] flex items-center gap-1.5">
-            <Sparkles size={13} />
-            <span>{t("settings_preview_title")}</span>
-          </div>
-          <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold">
-            {theme === "dark" ? t("theme_dark") : t("theme_light")}
-          </span>
-        </div>
-
-        <div class="inset-box rounded-2xl p-3 space-y-2.5">
-          <p class="text-xs leading-relaxed text-[var(--text-primary)]">{t("settings_preview_sample")}</p>
-          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[11px]">
-            <span dir="ltr" class="font-bold text-[var(--text-secondary)] tabular-nums">128 / 200 GB</span>
-            <span class="px-3 py-1 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] font-bold text-[10.5px]">
-              {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={resetAppearance}
-          class="w-full py-2.5 rounded-full badge-muted text-xs font-bold flex items-center justify-center gap-1.5"
-        >
-          <RotateCcw size={13} />
-          <span>{t("settings_reset_btn")}</span>
-        </button>
-      </div>
+      {/* Reset Appearance Button */}
+      <button
+        type="button"
+        onClick={resetAppearance}
+        class="glass-card w-full py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.99]"
+      >
+        <RotateCcw size={13} />
+        <span>{t("settings_reset_btn")}</span>
+      </button>
     </div>
   );
 }

@@ -432,13 +432,18 @@ async def download_with_ytdlp(
 
     def _hook(d: dict[str, Any]) -> None:
         nonlocal last_pct, last_emit_ts
-        if progress_cb is None:
-            return
         status = d.get("status")
         now = time.monotonic()
         if status == "downloading":
-            total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+            total_exact = d.get("total_bytes") or 0
+            total = total_exact or d.get("total_bytes_estimate") or 0
             downloaded = d.get("downloaded_bytes") or 0
+            if max_filesize_bytes and max_filesize_bytes > 0 and not extract_audio_fmt:
+                if total_exact > max_filesize_bytes or downloaded > max_filesize_bytes:
+                    limit_mb = max(1, max_filesize_bytes // (1024 * 1024))
+                    raise RuntimeError(f"حجم فایل از سقف پلن شما ({limit_mb} MB) بیشتر است.")
+            if progress_cb is None:
+                return
             frag_count = d.get("fragment_count") or 0
             frag_idx = d.get("fragment_index") or 0
             if total > 0:
@@ -455,6 +460,8 @@ async def download_with_ytdlp(
                 last_emit_ts = now
                 asyncio.run_coroutine_threadsafe(progress_cb(pct, "downloading"), loop)
         elif status == "finished":
+            if progress_cb is None:
+                return
             if last_pct < 82:
                 last_pct = 82
                 last_emit_ts = now
@@ -656,8 +663,17 @@ async def run_ytdlp_pipeline(
 
     await progress(12, "extracting")
     cookies = _resolve_youtube_cookies(target_url, ctx.cookies_file if use_cookies else None)
+    is_audio_target = req.quality == "audio" or req.target_format in ("mp3", "m4a", "voice", "flac")
+    has_trim = req.trim_start is not None or req.trim_end is not None
     max_filesize_bytes: int | None = None
-    if req.max_file_mb and req.max_file_mb > 0 and not req.compress_mb and not req.auto_split:
+    if (
+        req.max_file_mb
+        and req.max_file_mb > 0
+        and not req.compress_mb
+        and not req.auto_split
+        and not is_audio_target
+        and not has_trim
+    ):
         max_filesize_bytes = int(req.max_file_mb) * 1024 * 1024
 
     try:
@@ -673,6 +689,8 @@ async def run_ytdlp_pipeline(
         )
     except Exception as ytdlp_exc:
         cleanup_partial_files(ctx.work_dir)
+        if "سقف پلن" in str(ytdlp_exc):
+            raise
         fallback_res = await fetch_via_fallback(
             target_url,
             ctx.work_dir,

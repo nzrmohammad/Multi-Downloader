@@ -494,7 +494,10 @@ export function AccountSection({
               <div class="text-[10.5px] text-[var(--text-secondary)]">
                 {lang === "fa" ? "پاداش هر دعوت" : "Per Invite"}
               </div>
-              <div class="font-bold text-sm mt-0.5 text-status-success">+{referral.bonus_downloads_per_invite} DL</div>
+              <div class="font-bold text-sm mt-0.5 text-status-success inline-flex items-center justify-center gap-1 tabular-nums">
+                <span dir="ltr">+{referral.bonus_downloads_per_invite}</span>
+                <span>{lang === "fa" ? "دانلود" : "DL"}</span>
+              </div>
             </div>
             <div class="inset-box p-2.5 text-center rounded-2xl">
               <div class="text-[10.5px] text-[var(--text-secondary)]">{t("referral_earned")}</div>
@@ -504,12 +507,9 @@ export function AccountSection({
             </div>
           </div>
 
-          {/* Commission Badge + Milestones */}
-          <div class="flex items-center justify-between text-xs pt-0.5">
-            <span class="font-bold">{t("referral_desc", { bonus: referral.bonus_downloads_per_invite, pct: referral.commission_percent })}</span>
-            <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold shrink-0">
-              {referral.commission_percent}%
-            </span>
+          {/* Referral description */}
+          <div class="text-xs font-bold pt-0.5 leading-relaxed">
+            {t("referral_desc", { bonus: referral.bonus_downloads_per_invite, pct: referral.commission_percent })}
           </div>
 
           {/* Copyable Referral URL (URL left-to-right, Copy icon on right) */}
@@ -622,12 +622,15 @@ export function AccountSection({
                 {referral.milestones.map((m) => (
                   <span
                     key={m.target}
-                    class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold tabular-nums ${
+                    class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold tabular-nums inline-flex items-center gap-1 ${
                       m.reached || m.claimed ? "badge-success" : "badge-muted"
                     }`}
                   >
-                    {m.reached || m.claimed ? "✓ " : ""}
-                    {m.target} → +{m.bonus_downloads} DL
+                    {m.reached || m.claimed ? <span>✓</span> : null}
+                    <span>{m.target}</span>
+                    <span>{lang === "fa" ? "←" : "→"}</span>
+                    <span dir="ltr">+{m.bonus_downloads}</span>
+                    <span>{lang === "fa" ? "دانلود" : "DL"}</span>
                   </span>
                 ))}
               </div>
@@ -698,9 +701,15 @@ export function AccountSection({
       )}
 
       {/* 7. Smart Account Preferences: Auto-Renew & Quiet Hours */}
-      <div class="glass-card rounded-3xl px-3.5 py-1.5 divide-y divide-[var(--border-subtle)]">
+      <AccordionGroup
+        title={lang === "en" ? "Smart Account Preferences" : "تنظیمات هوشمند حساب"}
+        subtitle={lang === "en" ? "Auto-renew & quiet hours" : "تمدید خودکار و ساعت سکوت اعلان‌ها"}
+        color="green"
+        icon={Zap}
+        open={openGroup === "preferences"}
+        onToggle={() => onToggleGroup("preferences")}
+      >
         <IosToggleRow
-          flat
           title={lang === "en" ? "Wallet Auto-Renew" : "تمدید خودکار از کیف پول"}
           subtitle={
             lang === "en"
@@ -722,7 +731,7 @@ export function AccountSection({
           icon={Zap}
           color="green"
         />
-        <div class="py-1">
+        <div class="inset-box overflow-hidden">
           <IosToggleRow
             flat
             title={lang === "en" ? "Quiet Hours" : "ساعت سکوت اعلان‌ها"}
@@ -753,7 +762,7 @@ export function AccountSection({
             color="indigo"
           />
           {me.user.presets?.quiet_hours?.enabled && (
-            <div dir="ltr" class="flex items-center justify-center gap-2 pb-2 pt-1 text-[11px]">
+            <div dir="ltr" class="flex items-center justify-center gap-2 pb-2.5 pt-1 text-[11px]">
               <select
                 value={me.user.presets.quiet_hours.start_hour}
                 onChange={async (e) => {
@@ -790,7 +799,7 @@ export function AccountSection({
             </div>
           )}
         </div>
-      </div>
+      </AccordionGroup>
 
       {/* 8. Telegram MTProto Proxies */}
       {activeProxies.length > 0 && (

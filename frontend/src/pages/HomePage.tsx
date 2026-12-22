@@ -435,8 +435,30 @@ export function HomePage({
     }
   }
 
+  function isSizeCapBlocked(p: AnalyzedMedia): boolean {
+    const maxFileMb = me.entitlements.max_file_mb || 0;
+    if (maxFileMb <= 0) return false;
+    const est = estimateSelectedSize(p, selectedQuality, selectedFormat);
+    if (est.mb === null || est.mb <= maxFileMb) return false;
+    const hasValidCompress = compressMb.trim() !== "" && Number(compressMb) > 0 && Number(compressMb) <= maxFileMb;
+    const hasTrim = trimStart.trim() !== "" || trimEnd.trim() !== "";
+    const canAutoSplit = p.platform !== "adult_18" && Boolean(autoSplit);
+    return !hasValidCompress && !hasTrim && !canAutoSplit;
+  }
+
   async function startDownload(deferHappyHour = false) {
     if (!preview) return;
+    if (isSizeCapBlocked(preview)) {
+      const maxFileMb = me.entitlements.max_file_mb || 0;
+      hapticNotify("warning");
+      onNotify(
+        lang === "en"
+          ? `Estimated size exceeds your ${maxFileMb} MB limit. Choose MP3, lower quality, or compress below ${maxFileMb} MB.`
+          : `حجم تخمینی از سقف ${maxFileMb} MB پلن شما بیشتر است. فرمت MP3، کیفیت پایین‌تر یا فشرده‌سازی زیر ${maxFileMb} MB را انتخاب کنید.`,
+        true,
+      );
+      return;
+    }
     setSubmitting(true);
     hapticImpact("medium");
     try {
@@ -800,34 +822,6 @@ export function HomePage({
                 )}
               </div>
 
-              {!hint && !preview && (
-                <div dir="ltr" class="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1 opacity-75">
-                  {["youtube", "instagram", "tiktok", "twitter", "spotify", "soundcloud"]
-                    .map((pid) => me.providers.find((p) => p.platform_id === pid && p.is_enabled))
-                    .filter((item): item is NonNullable<typeof item> => Boolean(item))
-                    .map((item) => (
-                      <button
-                        key={item.platform_id}
-                        type="button"
-                        title={cleanProviderName(item.display_name)}
-                        onClick={() => {
-                          hapticImpact("light");
-                          urlInputRef.current?.focus();
-                        }}
-                        class="w-7 h-7 rounded-xl inset-box flex items-center justify-center shrink-0 transition active:scale-90 hover:opacity-100"
-                      >
-                        <PlatformBrandTile
-                          platform={item.platform_id}
-                          accentColor={item.accent_color || "var(--accent)"}
-                          sizeClass="w-5 h-5"
-                          radiusClass="rounded-lg"
-                          iconSize={11}
-                        />
-                      </button>
-                    ))}
-                </div>
-              )}
-
               {isIgHandle && (
                 <button
                   type="button"
@@ -889,6 +883,34 @@ export function HomePage({
                 )}
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
               </button>
+
+              {!hint && !preview && (
+                <div dir="ltr" class="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1 opacity-75">
+                  {["youtube", "instagram", "tiktok", "twitter", "spotify", "soundcloud"]
+                    .map((pid) => me.providers.find((p) => p.platform_id === pid && p.is_enabled))
+                    .filter((item): item is NonNullable<typeof item> => Boolean(item))
+                    .map((item) => (
+                      <button
+                        key={item.platform_id}
+                        type="button"
+                        title={cleanProviderName(item.display_name)}
+                        onClick={() => {
+                          hapticImpact("light");
+                          urlInputRef.current?.focus();
+                        }}
+                        class="w-7 h-7 rounded-xl inset-box flex items-center justify-center shrink-0 transition active:scale-90 hover:opacity-100"
+                      >
+                        <PlatformBrandTile
+                          platform={item.platform_id}
+                          accentColor={item.accent_color || "var(--accent)"}
+                          sizeClass="w-5 h-5"
+                          radiusClass="rounded-lg"
+                          iconSize={11}
+                        />
+                      </button>
+                    ))}
+                </div>
+              )}
             </>
           ) : (
             <div class="space-y-2.5">
@@ -1295,7 +1317,9 @@ export function HomePage({
           const displayFormats = getDisplayFormats(preview);
           const selectedSize = estimateSelectedSize(preview, selectedQuality, selectedFormat);
           const maxFileMb = me.entitlements.max_file_mb || 0;
-          const exceedsPlanCap = maxFileMb > 0 && selectedSize.mb !== null && selectedSize.mb > maxFileMb;
+          const blockedBySizeLimit = isSizeCapBlocked(preview);
+          const canSwitchToMp3 =
+            displayFormats.includes("mp3") || displayQualities.some((q) => q.id === "audio" && q.allowed);
           const previewProv = me.providers.find((p) => p.platform_id === preview.platform);
           const previewDegraded = Boolean(previewProv && previewProv.health_status && previewProv.health_status !== "healthy");
           const normUrl = (u: string) => u.trim().replace(/\/+$/, "").split("#")[0];
@@ -1563,30 +1587,52 @@ export function HomePage({
                 );
               })}
             </div>
-            {exceedsPlanCap && (
-              <div class="notice-warning-box px-3 py-2 flex items-center justify-between gap-2 text-[10.5px]">
-                <span class="font-bold text-status-warning leading-snug">
-                  {lang === "en"
-                    ? `Estimated size exceeds your ${maxFileMb} MB limit.`
-                    : `حجم این کیفیت از سقف ${maxFileMb} MB پلن شما بیشتر است.`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetMb = Math.max(1, Math.floor(maxFileMb - 2));
-                    setCompressMb(String(targetMb));
-                    setShowTools(true);
-                    hapticImpact("light");
-                    onNotify(
-                      lang === "en"
-                        ? `Auto-compress set to ${targetMb} MB`
-                        : `فشرده‌سازی خودکار روی ${targetMb} MB تنظیم شد.`,
-                    );
-                  }}
-                  class="px-2.5 py-1 rounded-full badge-warning font-extrabold shrink-0 whitespace-nowrap"
-                >
-                  {lang === "en" ? `Compress < ${maxFileMb}MB` : `فشرده‌سازی زیر ${maxFileMb}MB`}
-                </button>
+            {blockedBySizeLimit && (
+              <div class="notice-warning-box px-3 py-2.5 space-y-2 text-[10.5px]">
+                <div class="font-bold text-status-warning leading-snug flex items-start gap-1.5">
+                  <AlertTriangle size={13} class="shrink-0 mt-0.5" />
+                  <span>
+                    {lang === "en"
+                      ? `Estimated size (${fmtSizeMb(selectedSize.mb!, true)}) exceeds your ${maxFileMb} MB plan limit. Select a lower quality, MP3, or compress below ${maxFileMb} MB to start.`
+                      : `حجم تخمینی (${fmtSizeMb(selectedSize.mb!, true)}) از سقف ${maxFileMb} MB پلن شما بیشتر است. برای شروع دانلود، کیفیت پایین‌تر، MP3 یا فشرده‌سازی زیر ${maxFileMb} MB را انتخاب کنید.`}
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetMb = Math.max(1, Math.floor(maxFileMb - 2));
+                      setCompressMb(String(targetMb));
+                      setShowTools(true);
+                      hapticImpact("light");
+                      onNotify(
+                        lang === "en"
+                          ? `Auto-compress set to ${targetMb} MB`
+                          : `فشرده‌سازی خودکار روی ${targetMb} MB تنظیم شد.`,
+                      );
+                    }}
+                    class="px-2.5 py-1 rounded-full badge-warning font-extrabold whitespace-nowrap"
+                  >
+                    {lang === "en" ? `Compress < ${maxFileMb}MB` : `فشرده‌سازی زیر ${maxFileMb}MB`}
+                  </button>
+                  {canSwitchToMp3 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (displayQualities.some((q) => q.id === "audio" && q.allowed)) {
+                          setSelectedQuality("audio");
+                        }
+                        if (displayFormats.includes("mp3")) {
+                          setSelectedFormat("mp3");
+                        }
+                        hapticImpact("light");
+                      }}
+                      class="px-2.5 py-1 rounded-full badge-music font-extrabold whitespace-nowrap"
+                    >
+                      {lang === "en" ? "Audio only (MP3)" : "فقط صدا (MP3)"}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1667,14 +1713,30 @@ export function HomePage({
             <div class="space-y-2">
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || blockedBySizeLimit}
                 onClick={() => startDownload(false)}
-                class="w-full py-3 rounded-2xl font-bold text-sm bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+                class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                  blockedBySizeLimit
+                    ? "inset-box text-status-warning border border-[var(--status-warning)] opacity-80 cursor-not-allowed"
+                    : "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-lg"
+                }`}
               >
-                {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
-                <span>{t("download_start_btn")}</span>
+                {submitting ? (
+                  <Loader2 size={18} class="animate-spin" />
+                ) : blockedBySizeLimit ? (
+                  <AlertTriangle size={17} />
+                ) : (
+                  <Download size={18} />
+                )}
+                <span>
+                  {blockedBySizeLimit
+                    ? lang === "en"
+                      ? `Exceeds plan limit (${maxFileMb} MB)`
+                      : `حجم بیشتر از سقف پلن (${maxFileMb} MB)`
+                    : t("download_start_btn")}
+                </span>
               </button>
-              {!me.entitlements.happy_hour_active && (
+              {!me.entitlements.happy_hour_active && !blockedBySizeLimit && (
                 <button
                   type="button"
                   disabled={submitting}

@@ -421,19 +421,22 @@ export function SettingsPage(props: Props) {
         </div>
       )}
 
-      {/* Compact Single-Row Horizontal Tab Bar */}
-      <div class="glass-card rounded-2xl p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+      {/* Horizontal Scrollable Tab Bar */}
+      <div class="glass-card rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth snap-x">
         {tabs.map(({ id, label, icon: Icon, tileClass }) => (
           <button
             key={id}
             type="button"
-            onClick={() => switchTab(id)}
-            class={`shrink-0 flex-1 min-w-fit rounded-xl py-2 px-1.5 inline-flex items-center justify-center gap-1 text-[10px] font-bold whitespace-nowrap transition ${
+            onClick={(e) => {
+              switchTab(id);
+              e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+            }}
+            class={`shrink-0 flex-1 min-w-fit snap-start rounded-xl py-2.5 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap transition ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
-            <span class={`w-4 h-4 rounded-[5px] inline-flex items-center justify-center shrink-0 ${tileClass}`}>
-              <Icon size={10} />
+            <span class={`w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0 ${tileClass}`}>
+              <Icon size={12} />
             </span>
             <span>{label}</span>
           </button>

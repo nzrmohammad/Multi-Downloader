@@ -1,7 +1,6 @@
 import { useState } from "preact/hooks";
 import {
   Activity,
-  Award,
   BarChart3,
   Flame,
   Gift,
@@ -13,7 +12,6 @@ import {
   Trophy,
   Zap,
 } from "lucide-preact";
-import { BadgeCard } from "../BadgeCard";
 import { IosTile } from "../IosTile";
 import { fmtBytes } from "../../lib/format";
 import type { Lang } from "../../lib/i18n";
@@ -22,7 +20,6 @@ import type {
   MePayload,
   ReportsHubPeakBucket,
   ReportsHubTimeOfDayItem,
-  UserReportPayload,
   UserReportsHubPayload,
   WheelQuestItem,
 } from "../../types";
@@ -32,7 +29,6 @@ type LeaderPeriod = "daily" | "yesterday" | "7d" | "30d" | "monthly";
 
 interface Props {
   hub: UserReportsHubPayload;
-  userReport: UserReportPayload | null;
   me: MePayload | null;
   weeklyQuests?: WheelQuestItem[];
   lang: Lang;
@@ -143,7 +139,7 @@ function PeakAreaChart({ bucket, lang }: { bucket: ReportsHubPeakBucket; lang: L
   );
 }
 
-export function ReportsAnalyticsTab({ hub, userReport, me, weeklyQuests = [], lang }: Props) {
+export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props) {
   const [peakRange, setPeakRange] = useState<PeakRange>("yesterday");
   const [leaderPeriod, setLeaderPeriod] = useState<LeaderPeriod>("7d");
 
@@ -511,26 +507,6 @@ export function ReportsAnalyticsTab({ hub, userReport, me, weeklyQuests = [], la
           })}
         </div>
       </div>
-
-      {/* Earned Badges Grid */}
-      {userReport && userReport.badges?.length > 0 && (
-        <div class="space-y-2">
-          <div class="flex items-center justify-between px-1 text-xs font-bold">
-            <span class="flex items-center gap-1.5">
-              <Award size={14} class="text-status-warning" />
-              <span>{lang === "en" ? "Badges" : "نشان‌ها و افتخارات"}</span>
-            </span>
-            <span dir="ltr" class="px-2 py-0.5 rounded-full badge-warning text-[10px] font-extrabold tabular-nums">
-              {userReport.badges.filter((b) => b.earned).length}/{userReport.badges.length}
-            </span>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            {userReport.badges.map((b) => (
-              <BadgeCard key={b.id} badge={b} lang={lang} />
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

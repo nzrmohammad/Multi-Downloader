@@ -745,7 +745,6 @@ export function LibraryReportsSection({
       })() : (
         <ReportsAnalyticsTab
           hub={reportsHub}
-          userReport={userReport}
           me={me}
           weeklyQuests={weeklyQuests}
           lang={lang}

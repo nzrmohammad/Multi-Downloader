@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { Film, Globe, Headphones, Instagram, Mic, Music2, PlaySquare, Radio, Sliders, Sparkles, Tag, Video, Zap } from "lucide-preact";
+import { Film, Sliders, Sparkles, Tag, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
-import { IosTile, type IosTileColor } from "../IosTile";
+import { PlatformBrandTile } from "../PlatformThumb";
 import { api } from "../../lib/api";
 import { cleanProviderName } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
@@ -9,14 +9,14 @@ import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { MePayload } from "../../types";
 import { IosToggleRow } from "./SettingControls";
 
-const PROVIDER_META_MAP: Record<string, { formats: string[]; icon: typeof PlaySquare; color: IosTileColor }> = {
-  youtube: { formats: ["mp4", "mp3", "m4a"], icon: PlaySquare, color: "pink" },
-  instagram: { formats: ["mp4", "mp3", "gif"], icon: Instagram, color: "violet" },
-  tiktok: { formats: ["mp4", "mp3", "gif"], icon: Video, color: "cyan" },
-  twitter: { formats: ["mp4", "mp3", "gif"], icon: Radio, color: "indigo" },
-  soundcloud: { formats: ["mp3", "m4a", "flac"], icon: Headphones, color: "amber" },
-  spotify: { formats: ["mp3", "flac", "m4a"], icon: Music2, color: "green" },
-  clubhouse: { formats: ["mp3", "m4a", "voice"], icon: Mic, color: "amber" },
+const PROVIDER_FORMATS_MAP: Record<string, string[]> = {
+  youtube: ["mp4", "mp3", "m4a"],
+  instagram: ["mp4", "mp3", "gif"],
+  tiktok: ["mp4", "mp3", "gif"],
+  twitter: ["mp4", "mp3", "gif"],
+  soundcloud: ["mp3", "m4a", "flac"],
+  spotify: ["mp3", "flac", "m4a"],
+  clubhouse: ["mp3", "m4a", "voice"],
 };
 
 const AUDIO_PLATFORMS = new Set(["spotify", "apple_music", "soundcloud", "ytmusic", "podcasts", "radiojavan", "clubhouse"]);
@@ -66,17 +66,13 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
   ]);
 
   const dynamicPlatformOptions = me.providers
-    .filter((p) => p.is_enabled && (p.capabilities?.supported_formats?.length || PROVIDER_META_MAP[p.platform_id]))
-    .map((p) => {
-      const meta = PROVIDER_META_MAP[p.platform_id];
-      return {
-        id: p.platform_id,
-        label: cleanProviderName(p.display_name),
-        formats: meta?.formats || sanitizeFormats(p.capabilities?.supported_formats, p.platform_id),
-        icon: meta?.icon || Globe,
-        color: meta?.color || ("indigo" as IosTileColor),
-      };
-    });
+    .filter((p) => p.is_enabled && (p.capabilities?.supported_formats?.length || PROVIDER_FORMATS_MAP[p.platform_id]))
+    .map((p) => ({
+      id: p.platform_id,
+      label: cleanProviderName(p.display_name),
+      formats: PROVIDER_FORMATS_MAP[p.platform_id] || sanitizeFormats(p.capabilities?.supported_formats, p.platform_id),
+      accentColor: p.accent_color || undefined,
+    }));
 
   const presetKeys = ["auto_best", "strip_caption", "privacy_clean", "data_saver"] as const;
   const presetsOnCount = presetKeys.filter((k) => Boolean(me.user.presets?.[k])).length;
@@ -134,8 +130,14 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                 dir="ltr"
                 class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-xs rounded-2xl"
               >
-                <div class="flex items-center gap-2 min-w-0">
-                  <IosTile color={plat.color} icon={plat.icon} size={13} />
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <PlatformBrandTile
+                    platform={plat.id}
+                    accentColor={plat.accentColor}
+                    sizeClass="w-7 h-7"
+                    radiusClass="rounded-xl"
+                    iconSize={15}
+                  />
                   <span class="font-bold truncate">{plat.label}</span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
