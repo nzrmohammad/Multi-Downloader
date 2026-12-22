@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Crown, Headphones, Lock, Moon, RefreshCw, Sun, WifiOff, Wrench } from "lucide-preact";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { IosTile } from "./components/IosTile";
+import { PlatformBrandTile } from "./components/PlatformThumb";
 import { LanguageFlag } from "./components/LanguageFlag";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
@@ -10,6 +11,7 @@ import { ProviderHealthModal } from "./components/ProviderHealthModal";
 import { SupportModal } from "./components/SupportModal";
 import { WebLoginCard } from "./components/WebLoginCard";
 import { api } from "./lib/api";
+import { cleanProviderName } from "./lib/format";
 import { createT, type Lang } from "./lib/i18n";
 import {
   getInitData,
@@ -625,27 +627,56 @@ export function App() {
           me.system_status.vip_only_mode ||
           me.system_status.platform_maintenance_enabled ||
           (me.system_status.invite_only && !me.system_status.invite_authorized)) && (
-          <div class="mb-3 glass-card rounded-3xl p-3 text-xs space-y-2">
+          <div class="mb-3 glass-card rounded-2xl px-3.5 py-2.5 text-xs space-y-2">
             {me.system_status.maintenance_mode && (
-              <div class="flex items-center gap-2 font-bold text-status-warning">
-                <IosTile color="amber" icon={Wrench} size={13} />
-                <span class="min-w-0">
+              <div class="flex items-center gap-2.5 font-bold text-status-warning">
+                <IosTile color="amber" icon={Wrench} size={13} compact solid />
+                <span class="min-w-0 leading-snug">
                   {me.system_status.maintenance_message || t("sys_maintenance_fallback")}
                   {me.system_status.maintenance_eta ? ` (${me.system_status.maintenance_eta})` : ""}
                 </span>
               </div>
             )}
-            {me.system_status.platform_maintenance_enabled && (
-              <div class="flex items-center gap-2 font-bold text-status-warning">
-                <IosTile color="amber" icon={AlertTriangle} size={13} />
-                <span class="min-w-0">
-                  {me.system_status.platform_maintenance_message || t("sys_maintenance_fallback")}
-                  {me.system_status.platform_maintenance_targets?.length
-                    ? ` (${me.system_status.platform_maintenance_targets.join("، ")})`
-                    : ""}
-                </span>
-              </div>
-            )}
+            {me.system_status.platform_maintenance_enabled && (() => {
+              const targets = me.system_status.platform_maintenance_targets || [];
+              const firstTarget = targets[0];
+              const targetLabels = targets.map((tid) => {
+                const found = me.providers.find((p) => p.platform_id === tid);
+                return found ? cleanProviderName(found.display_name) : tid;
+              });
+              return (
+                <div class="flex items-center gap-2.5 font-bold text-status-warning">
+                  {firstTarget ? (
+                    <span class="flex items-center shrink-0">
+                      {targets.slice(0, 3).map((tid, idx) => {
+                        const found = me.providers.find((p) => p.platform_id === tid);
+                        return (
+                          <span key={tid} class={idx > 0 ? "-ms-1.5 ring-1 ring-[var(--bg-card)] rounded-lg inline-flex" : "inline-flex"}>
+                            <PlatformBrandTile
+                              platform={tid}
+                              accentColor={found?.accent_color}
+                              sizeClass="w-6 h-6"
+                              radiusClass="rounded-lg"
+                              iconSize={13}
+                            />
+                          </span>
+                        );
+                      })}
+                    </span>
+                  ) : (
+                    <IosTile color="amber" icon={AlertTriangle} size={13} compact solid />
+                  )}
+                  <span class="min-w-0 leading-snug">
+                    {me.system_status.platform_maintenance_message || t("sys_maintenance_fallback")}
+                    {targetLabels.length > 0 && (
+                      <span dir="ltr" class="ms-1 text-[11px] opacity-90">
+                        ({targetLabels.join("، ")})
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
             {me.system_status.drain_mode && (
               <div class="flex items-center gap-2 font-bold text-status-warning">
                 <IosTile color="amber" icon={Clock} size={13} />

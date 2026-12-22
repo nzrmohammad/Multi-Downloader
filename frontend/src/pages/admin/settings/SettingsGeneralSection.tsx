@@ -268,51 +268,52 @@ export function SettingsGeneralSection({
           onToggle={() => onToggleBox("general")}
         >
           <div class="space-y-2.5 text-xs">
-            {/* Access Mode Picker Row */}
-            <div class="inset-box p-3 rounded-2xl flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <IosTile color="green" icon={Globe} size={15} />
-                <div class="min-w-0">
-                  <div class="font-bold text-xs">حالت دسترسی ربات</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
-                    {accessMode === "open"
-                      ? "ورود و ثبت‌نام برای تمامی کاربران آزاد است"
-                      : accessMode === "invite"
-                        ? "فقط کاربران دارای کد دعوت مجاز هستند"
-                        : accessMode === "vip"
-                          ? "فقط کاربران دارای اشتراک فعال مجاز هستند"
-                          : "حالت تعمیرات فعال است"}
+            {/* Access Mode & Timezone Flat Rows */}
+            <div class="divide-y divide-[var(--border-subtle)]">
+              <div class="py-2 first:pt-0 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <IosTile color="green" icon={Globe} size={14} compact solid />
+                  <div class="min-w-0">
+                    <div class="font-bold text-xs">حالت دسترسی ربات</div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                      {accessMode === "open"
+                        ? "ورود و ثبت‌نام برای تمامی کاربران آزاد است"
+                        : accessMode === "invite"
+                          ? "فقط کاربران دارای کد دعوت مجاز هستند"
+                          : accessMode === "vip"
+                            ? "فقط کاربران دارای اشتراک فعال مجاز هستند"
+                            : "حالت تعمیرات فعال است"}
+                    </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setAccessModalOpen(true)}
+                  class={`px-3 py-1.5 rounded-xl font-bold text-[11px] shrink-0 ${accessBadgeClass}`}
+                >
+                  {accessBadgeText} ▾
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setAccessModalOpen(true)}
-                class={`px-3 py-1.5 rounded-xl font-bold text-[11px] shrink-0 ${accessBadgeClass}`}
-              >
-                {accessBadgeText} ▾
-              </button>
-            </div>
 
-            {/* Timezone Picker Row */}
-            <div class="inset-box p-3 rounded-2xl flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <IosTile color="indigo" icon={Clock} size={15} />
-                <div class="min-w-0">
-                  <div class="font-bold text-xs">منطقه زمانی سامانه</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
-                    مبنای ثبت تاریخ، سهمیه روزانه و گزارش‌ها
+              <div class="py-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <IosTile color="indigo" icon={Clock} size={14} compact solid />
+                  <div class="min-w-0">
+                    <div class="font-bold text-xs">منطقه زمانی سامانه</div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                      مبنای ثبت تاریخ، سهمیه روزانه و گزارش‌ها
+                    </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  dir="ltr"
+                  onClick={() => setTzModalOpen(true)}
+                  class="px-3 py-1.5 rounded-xl badge-muted font-bold text-[11px] shrink-0"
+                >
+                  {settings.timezone} ▾
+                </button>
               </div>
-              <button
-                type="button"
-                dir="ltr"
-                onClick={() => setTzModalOpen(true)}
-                class="px-3 py-1.5 rounded-xl badge-muted font-bold text-[11px] shrink-0"
-              >
-                {settings.timezone} ▾
-              </button>
             </div>
 
             {/* History Page Size */}
@@ -396,23 +397,34 @@ export function SettingsGeneralSection({
                   </select>
                 </div>
               </div>
-              <IosToggleRow
-                title="پشتیبانی از دانلود در گروه‌ها"
-                subtitle="امکان استفاده از دستورات دانلود در گروه‌های مجاز"
-                checked={settings.group_mode_enabled}
-                onToggle={() => onPatch({ group_mode_enabled: !settings.group_mode_enabled })}
-              />
-              <IosToggleRow
-                title="بخش محتوای بزرگسالان (+18)"
-                subtitle="نیازمند احراز سن قانونی کاربر قبل از دسترسی"
-                checked={settings.adult_enabled}
-                onToggle={() => onPatch({ adult_enabled: !settings.adult_enabled })}
-              />
+              <div class="divide-y divide-[var(--border-subtle)] pt-1">
+                <IosToggleRow
+                  flat
+                  icon={Users}
+                  color="blue"
+                  title="پشتیبانی از دانلود در گروه‌ها"
+                  subtitle="امکان استفاده از دستورات دانلود در گروه‌های مجاز"
+                  checked={settings.group_mode_enabled}
+                  onToggle={() => onPatch({ group_mode_enabled: !settings.group_mode_enabled })}
+                />
+                <IosToggleRow
+                  flat
+                  icon={ShieldAlert}
+                  color="pink"
+                  title="بخش محتوای بزرگسالان (+18)"
+                  subtitle="نیازمند احراز سن قانونی کاربر قبل از دسترسی"
+                  checked={settings.adult_enabled}
+                  onToggle={() => onPatch({ adult_enabled: !settings.adult_enabled })}
+                />
+              </div>
             </div>
 
             {/* Support & Force-Join */}
-            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
               <IosToggleRow
+                flat
+                icon={MessageSquare}
+                color="cyan"
                 title="چت پشتیبانی درون ربات"
                 subtitle="ارسال مستقیم پیام تیکت به تاپیک پشتیبانی ادمین"
                 checked={settings.support_direct_enabled}
@@ -429,12 +441,17 @@ export function SettingsGeneralSection({
                   class="input-base font-mono text-start"
                 />
               </div>
-              <IosToggleRow
-                title="عضویت اجباری در کانال"
-                subtitle="اجبار عضویت در کانال تلگرام جهت استفاده از ربات و مینی‌اپ (ربات باید ادمین کانال باشد)"
-                checked={settings.join_gate_enabled}
-                onToggle={() => onPatch({ join_gate_enabled: !settings.join_gate_enabled })}
-              />
+              <div class="pt-1 border-t border-[var(--border-subtle)]">
+                <IosToggleRow
+                  flat
+                  icon={Send}
+                  color="violet"
+                  title="عضویت اجباری در کانال"
+                  subtitle="اجبار عضویت جهت استفاده از ربات (ربات باید ادمین باشد)"
+                  checked={settings.join_gate_enabled}
+                  onToggle={() => onPatch({ join_gate_enabled: !settings.join_gate_enabled })}
+                />
+              </div>
               <div>
                 <label class="text-[11px] text-[var(--text-secondary)] block mb-1">آیدی یا لینک کانال تلگرام</label>
                 <input
@@ -448,7 +465,7 @@ export function SettingsGeneralSection({
               </div>
 
               {/* Multi-Sponsor Force-Join Channels */}
-              <div class="inset-box p-2.5 rounded-2xl space-y-2 mt-2">
+              <div class="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-[11px]">کانال‌های اسپانسر عضویت اجباری</span>
                   <span class="badge-success px-2 py-0.5 rounded-full text-[9.5px] font-bold">
@@ -581,6 +598,7 @@ export function SettingsGeneralSection({
             </div>
 
             <IosToggleRow
+                flat
               title="حذف خودکار گزارش قبلی"
               subtitle="پس از ارسال هر گزارش جدید، پیام گزارش قبلی حذف شود تا تاپیک گزارش‌ها همیشه خلوت باشد."
               checked={settings.auto_clean_reports}
@@ -915,9 +933,12 @@ export function SettingsGeneralSection({
           open={openBox === "infra_ai"}
           onToggle={() => onToggleBox("infra_ai")}
         >
-          <div class="space-y-3 text-xs">
-            <div class="inset-box p-2.5 rounded-2xl space-y-2">
-              <div class="font-bold text-[11px] text-[var(--accent)]">تونل‌های پشتیبان و ضدتحریم (Proxy Fallback)</div>
+          <div class="space-y-4 text-xs">
+            <div class="space-y-2.5">
+              <div class="flex items-center gap-2 font-extrabold text-[11.5px] text-[var(--accent)]">
+                <IosTile color="cyan" icon={Globe} size={12} compact solid />
+                <span>تونل‌های پشتیبان و ضدتحریم (Proxy Fallback)</span>
+              </div>
               <div class="grid grid-cols-1 gap-2">
                 <div>
                   <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">WARP Proxy URL</label>
@@ -1076,15 +1097,23 @@ export function SettingsGeneralSection({
                   </div>
                 </div>
               </div>
-              <IosToggleRow
-                title="هشدار ساعتی خودکار Canary در تاپیک Alerts"
-                checked={settings.canary_alerts_enabled}
-                onToggle={() => onPatch({ canary_alerts_enabled: !settings.canary_alerts_enabled })}
-              />
+              <div class="pt-1 border-t border-[var(--border-subtle)]">
+                <IosToggleRow
+                  flat
+                  icon={AlertTriangle}
+                  color="amber"
+                  title="هشدار ساعتی خودکار Canary در تاپیک Alerts"
+                  checked={settings.canary_alerts_enabled}
+                  onToggle={() => onPatch({ canary_alerts_enabled: !settings.canary_alerts_enabled })}
+                />
+              </div>
             </div>
 
-            <div class="inset-box p-2.5 rounded-2xl space-y-2">
-              <div class="font-bold text-[11px] text-status-info">کلیدهای ابزارهای هوشمند (Pro AI Suite)</div>
+            <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+              <div class="flex items-center gap-2 font-extrabold text-[11.5px] text-status-info">
+                <IosTile color="violet" icon={Sparkles} size={12} compact solid />
+                <span>کلیدهای ابزارهای هوشمند (Pro AI Suite)</span>
+              </div>
               <div>
                 <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">AudD API Token (تشخیص آهنگ / Shazam)</label>
                 <input
@@ -1408,6 +1437,7 @@ export function SettingsGeneralSection({
       >
         <div class="space-y-3 text-xs">
           <IosToggleRow
+                flat
             title="فعال‌سازی بنر اطلاع‌رسانی / اختلال"
             checked={settings.platform_maintenance_enabled}
             onToggle={() =>

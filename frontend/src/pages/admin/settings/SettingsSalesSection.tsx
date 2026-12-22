@@ -119,6 +119,7 @@ export function SettingsSalesSection({
         >
           <div class="space-y-3 text-xs">
             <IosToggleRow
+                flat
               title="فعالسازی سیستم رفرال"
               subtitle="نمایش لینک دعوت، اعطای پاداش ثبت‌نام و محاسبه پورسانت خرید"
               checked={settings.referral_enabled}
@@ -163,6 +164,7 @@ export function SettingsSalesSection({
             </div>
 
             <IosToggleRow
+                flat
               title="پورسانت در تمدید و خریدهای بعدی"
               subtitle="اگر خاموش باشد فقط در اولین خرید زیرمجموعه پورسانت واریز می‌شود"
               checked={settings.referral_renew_commission_enabled}
@@ -261,6 +263,7 @@ export function SettingsSalesSection({
         >
           <div class="space-y-3 text-xs">
             <IosToggleRow
+                flat
               title="فعالسازی هدیه خودکار تولد"
               subtitle="ارسال پیام تبریک و هدایای تولد برای کاربرانی که تاریخ تولدشان را ثبت کرده‌اند"
               checked={bday.enabled}
@@ -307,6 +310,7 @@ export function SettingsSalesSection({
             </div>
 
             <IosToggleRow
+                flat
               title="الزام داشتن حداقل یک خرید موفق"
               subtitle="هدیه تولد فقط به مشتریانی تعلق گیرد که قبلاً اشتراک خریده‌اند"
               checked={bday.require_paid_order}
@@ -374,6 +378,7 @@ export function SettingsSalesSection({
         >
           <div class="space-y-3 text-xs">
             <IosToggleRow
+                flat
               title="فعالسازی باشگاه مشتریان"
               subtitle="محاسبه خودکار امتیاز فعالیت و اعمال تخفیف سطح وفاداری روی سفارش‌ها"
               checked={settings.loyalty_enabled}
@@ -440,6 +445,7 @@ export function SettingsSalesSection({
         >
           <div class="space-y-3 text-xs">
             <IosToggleRow
+                flat
               title="فروش شگفت‌انگیز زمان‌دار"
               subtitle="اعمال تخفیف خودکار با شمارشگر معکوس روی پلن‌های فروشگاه"
               checked={settings.flash_sale_enabled}
@@ -551,6 +557,7 @@ export function SettingsSalesSection({
         >
           <div class="space-y-3 text-xs">
             <IosToggleRow
+                flat
               title="فعالسازی هدیه شارژ"
               subtitle="واریز درصد هدیه اضافه بلافاصله پس از تایید شارژ کیف پول"
               checked={settings.wallet_bonus_enabled}
@@ -631,6 +638,7 @@ export function SettingsSalesSection({
         >
           <div class="space-y-2.5 text-xs">
             <IosToggleRow
+                flat
               title="فعال‌سازی ساعت آزاد شبانه"
               subtitle="کاربران در این بازه بدون کسر سهمیه دانلود می‌کنند"
               checked={happyHour.enabled}

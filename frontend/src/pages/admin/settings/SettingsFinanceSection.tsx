@@ -140,6 +140,7 @@ export function SettingsFinanceSection({
         >
           <div class="space-y-2.5 text-xs">
             <IosToggleRow
+                flat
               title="درگاه کارت به کارت"
               subtitle="واریز و دریافت فیش دستی توسط کاربران"
               checked={settings.card_enabled}
@@ -181,6 +182,7 @@ export function SettingsFinanceSection({
             </div>
 
             <IosToggleRow
+                flat
               title="طراحی گرافیکی مدرن کارت"
               subtitle="نمایش کارت بانکی به شکل کارت اعتباری سه‌بعدی و مدرن با قابلیت چرخش"
               checked={settings.card_graphical_view_enabled}
@@ -248,6 +250,7 @@ export function SettingsFinanceSection({
             </div>
 
             <IosToggleRow
+                flat
               title="احراز هویت شماره تماس"
               subtitle="فقط کاربرانی که شماره تلفن خود را به اشتراک گذاشته‌اند مجاز به پرداخت کارت‌به‌کارت باشند"
               checked={settings.card_require_phone_verification}
@@ -257,6 +260,7 @@ export function SettingsFinanceSection({
             />
 
             <IosToggleRow
+                flat
               title="محدودیت احراز فقط برای شماره ایران (+98)"
               subtitle="تنها شماره‌های معتبر ایران مجاز به تأیید هویت و شارژ کارت به کارت باشند"
               checked={settings.card_phone_iran_only}
@@ -264,6 +268,7 @@ export function SettingsFinanceSection({
             />
 
             <IosToggleRow
+                flat
               title="کارت‌به‌کارت هوشمند و آنی (پیامکی)"
               subtitle="شارژ خودکار و لحظه‌ای کیف پول با پیامک واریز بانکی"
               checked={settings.card_auto_enabled}
@@ -271,6 +276,7 @@ export function SettingsFinanceSection({
             />
 
             <IosToggleRow
+                flat
               title="ارسال دستی تصویر فیش واریزی"
               subtitle="امکان باز کردن جزئیات کارت و ارسال دستی رسید توسط کاربران"
               checked={settings.card_manual_receipt_enabled}
@@ -540,6 +546,7 @@ export function SettingsFinanceSection({
 
             <div class="space-y-2 pt-1 border-t border-[var(--border-subtle)]">
               <IosToggleRow
+                flat
                 title="درگاه TON"
                 checked={settings.ton_enabled}
                 onToggle={() => {
@@ -548,6 +555,7 @@ export function SettingsFinanceSection({
                 }}
               />
               <IosToggleRow
+                flat
                 title="درگاه ترون (TRX - شبکه Tron)"
                 checked={settings.trx_enabled}
                 onToggle={() => {
@@ -556,11 +564,13 @@ export function SettingsFinanceSection({
                 }}
               />
               <IosToggleRow
+                flat
                 title="درگاه استارز تلگرام (Stars)"
                 checked={settings.stars_enabled}
                 onToggle={() => onPatch({ stars_enabled: !settings.stars_enabled })}
               />
               <IosToggleRow
+                flat
                 title="همگام‌سازی خودکار نرخ ارزها با نوبیتکس"
                 subtitle="بروزرسانی خودکار نرخ‌های کریپتو/تتر هر 30 دقیقه"
                 checked={settings.crypto_auto_rate_sync_enabled}
