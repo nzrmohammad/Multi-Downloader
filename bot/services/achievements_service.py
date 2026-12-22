@@ -24,9 +24,9 @@ def compute_user_badges(stats: dict[str, Any]) -> list[dict[str, Any]]:
         ("music_hunter", "شکارچی موزیک", "Music Hunter", "🎧", audio_cnt, 10),
         ("video_master", "استاد ویدیو", "Video Master", "🎬", video_cnt, 20),
         ("podcast_lover", "همراه پادکست", "Podcast Lover", "🎙", podcast_cnt, 5),
-        ("streak_keeper", "وفادار ۷ روزه", "7-Day Streaker", "🔥", best_streak, 7),
+        ("streak_keeper", "وفادار 7 روزه", "7-Day Streaker", "🔥", best_streak, 7),
         ("ambassador", "سفیر دعوت", "Top Ambassador", "🤝", invites, 3),
-        ("power_downloader", "غول دانلود (۵۰+)", "Power Downloader", "⚡", total_done, 50),
+        ("power_downloader", "غول دانلود (50+)", "Power Downloader", "⚡", total_done, 50),
     ]
     return [
         {

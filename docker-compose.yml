@@ -1,5 +1,36 @@
 name: mediapulse
 
+x-gluetun-base: &gluetun-base
+  image: qmcgaw/gluetun:latest
+  restart: unless-stopped
+  cap_add:
+    - NET_ADMIN
+  devices:
+    - /dev/net/tun:/dev/net/tun
+
+x-hideme-base: &hideme-base
+  image: mediapulse-hideme:latest
+  build:
+    context: ./docker/hideme
+  restart: unless-stopped
+  cap_add:
+    - NET_ADMIN
+  devices:
+    - /dev/net/tun:/dev/net/tun
+  sysctls:
+    - net.ipv4.conf.all.src_valid_mark=1
+    - net.ipv6.conf.all.disable_ipv6=1
+  healthcheck:
+    test:
+      [
+        "CMD-SHELL",
+        "curl -sf --max-time 8 --socks5-hostname 127.0.0.1:1080 https://www.cloudflare.com/cdn-cgi/trace | grep -q 'ip='",
+      ]
+    interval: 30s
+    timeout: 12s
+    retries: 3
+    start_period: 25s
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -99,13 +130,8 @@ services:
       - warp_data:/var/lib/cloudflare-warp
 
   gluetun:
-    image: qmcgaw/gluetun:latest
-    restart: unless-stopped
+    <<: *gluetun-base
     profiles: ["gluetun"]
-    cap_add:
-      - NET_ADMIN
-    devices:
-      - /dev/net/tun:/dev/net/tun
     environment:
       VPN_SERVICE_PROVIDER: ${GLUETUN_VPN_PROVIDER:-protonvpn}
       VPN_TYPE: ${GLUETUN_VPN_TYPE:-wireguard}
@@ -119,13 +145,8 @@ services:
       - gluetun_data:/gluetun
 
   gluetun-2:
-    image: qmcgaw/gluetun:latest
-    restart: unless-stopped
+    <<: *gluetun-base
     profiles: ["gluetun2"]
-    cap_add:
-      - NET_ADMIN
-    devices:
-      - /dev/net/tun:/dev/net/tun
     environment:
       VPN_SERVICE_PROVIDER: ${GLUETUN2_VPN_PROVIDER:-windscribe}
       VPN_TYPE: ${GLUETUN2_VPN_TYPE:-wireguard}
@@ -142,6 +163,44 @@ services:
       TZ: ${TIMEZONE:-Asia/Tehran}
     volumes:
       - gluetun2_data:/gluetun
+
+  windscribe:
+    <<: *gluetun-base
+    profiles: ["windscribe"]
+    environment:
+      VPN_SERVICE_PROVIDER: windscribe
+      VPN_TYPE: ${WINDSCRIBE_VPN_TYPE:-wireguard}
+      WIREGUARD_PRIVATE_KEY: ${WINDSCRIBE_WG_PRIVATE_KEY:-}
+      WIREGUARD_ADDRESSES: ${WINDSCRIBE_WG_ADDRESSES:-}
+      WIREGUARD_PRESHARED_KEY: ${WINDSCRIBE_WG_PRESHARED_KEY:-}
+      OPENVPN_USER: ${WINDSCRIBE_OPENVPN_USER:-}
+      OPENVPN_PASSWORD: ${WINDSCRIBE_OPENVPN_PASSWORD:-}
+      SERVER_REGIONS: ${WINDSCRIBE_SERVER_REGIONS:-}
+      SERVER_CITIES: ${WINDSCRIBE_SERVER_CITIES:-}
+      SERVER_HOSTNAMES: ${WINDSCRIBE_SERVER_HOSTNAMES:-}
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+      TZ: ${TIMEZONE:-Asia/Tehran}
+    volumes:
+      - windscribe_data:/gluetun
+
+  nordvpn:
+    <<: *gluetun-base
+    profiles: ["nordvpn"]
+    environment:
+      VPN_SERVICE_PROVIDER: nordvpn
+      VPN_TYPE: ${NORDVPN_VPN_TYPE:-wireguard}
+      WIREGUARD_PRIVATE_KEY: ${NORDVPN_WG_PRIVATE_KEY:-}
+      OPENVPN_USER: ${NORDVPN_OPENVPN_USER:-}
+      OPENVPN_PASSWORD: ${NORDVPN_OPENVPN_PASSWORD:-}
+      SERVER_COUNTRIES: ${NORDVPN_SERVER_COUNTRIES:-}
+      SERVER_CITIES: ${NORDVPN_SERVER_CITIES:-}
+      SERVER_HOSTNAMES: ${NORDVPN_SERVER_HOSTNAMES:-}
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+      TZ: ${TIMEZONE:-Asia/Tehran}
+    volumes:
+      - nordvpn_data:/gluetun
 
   opera-proxy:
     build:
@@ -164,6 +223,36 @@ services:
     volumes:
       - psiphon_data:/config
 
+  hideme:
+    <<: *hideme-base
+    profiles: ["hideme"]
+    environment:
+      HIDEME_SERVER: ${HIDEME_SERVER:-free-nl}
+      HIDEME_TOKEN: ${HIDEME_TOKEN:-}
+      HIDEME_USERNAME: ${HIDEME_USERNAME:-}
+      HIDEME_PASSWORD: ${HIDEME_PASSWORD:-}
+      HIDEME_ALLOW_NETWORKS: ${HIDEME_ALLOW_NETWORKS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      HIDEME_DNS: ${HIDEME_DNS:-}
+      HIDEME_IPV4_ONLY: ${HIDEME_IPV4_ONLY:-true}
+      HIDEME_SOCKS_PORT: 1080
+    volumes:
+      - hideme_data:/config
+
+  hideme-2:
+    <<: *hideme-base
+    profiles: ["hideme2"]
+    environment:
+      HIDEME_SERVER: ${HIDEME2_SERVER:-free-us}
+      HIDEME_TOKEN: ${HIDEME2_TOKEN:-}
+      HIDEME_USERNAME: ${HIDEME2_USERNAME:-}
+      HIDEME_PASSWORD: ${HIDEME2_PASSWORD:-}
+      HIDEME_ALLOW_NETWORKS: ${HIDEME2_ALLOW_NETWORKS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      HIDEME_DNS: ${HIDEME2_DNS:-}
+      HIDEME_IPV4_ONLY: ${HIDEME2_IPV4_ONLY:-true}
+      HIDEME_SOCKS_PORT: 1080
+    volumes:
+      - hideme2_data:/config
+
 volumes:
   pg_data:
   redis_data:
@@ -173,4 +262,8 @@ volumes:
   warp_data:
   gluetun_data:
   gluetun2_data:
+  windscribe_data:
+  nordvpn_data:
   psiphon_data:
+  hideme_data:
+  hideme2_data:

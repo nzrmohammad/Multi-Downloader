@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import {
   AlertTriangle,
+  Ban,
   CalendarClock,
   CloudUpload,
   Download,
@@ -113,6 +114,7 @@ export function ArchiveJobCard({
   const platformLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
   const typeLabel = resolveMediaTypeLabel(job, lang, formatLabels);
   const isFailed = job.status === "failed";
+  const isCancelled = job.status === "cancelled";
   const hasMoreActions = job.has_file_id;
   const savedPct =
     job.original_size_bytes && job.file_size_bytes > 0 && job.original_size_bytes > job.file_size_bytes
@@ -181,6 +183,13 @@ export function ArchiveJobCard({
             >
               <AlertTriangle size={11} />
             </button>
+          ) : isCancelled ? (
+            <span
+              aria-label="Cancelled"
+              class="absolute top-2 right-2 w-6 h-6 rounded-full badge-warning flex items-center justify-center"
+            >
+              <Ban size={11} />
+            </span>
           ) : null}
 
           {/* Center play button / equalizer */}
@@ -314,6 +323,11 @@ export function ArchiveJobCard({
           >
             {job.error_message || "Error"}
           </button>
+        ) : isCancelled ? (
+          <span class="px-2 py-1 rounded-full badge-warning text-[9.5px] font-bold shrink-0 inline-flex items-center gap-1">
+            <Ban size={10} class="shrink-0" />
+            <span>Cancelled</span>
+          </span>
         ) : job.has_file_id ? (
           <button
             type="button"
@@ -337,7 +351,7 @@ export function ArchiveJobCard({
     <div
       class={`archive-spine-card glass-card rounded-3xl ps-4 pe-3.5 py-3 space-y-2.5 transition ${
         isPlayingThis ? "archive-playing-ring" : ""
-      } ${isFailed ? "pb-8" : ""}`}
+      } ${isFailed || isCancelled ? "pb-8" : ""}`}
     >
       <span class="archive-accent-spine" style={{ backgroundColor: platformColor }} aria-hidden="true" />
 
@@ -354,6 +368,12 @@ export function ArchiveJobCard({
           <AlertTriangle size={10} class="shrink-0" />
           <span>{job.error_message || "Error"}</span>
         </button>
+      )}
+      {isCancelled && (
+        <span dir="ltr" class="shop-ribbon-bottom-left shop-ribbon-warning z-10 shadow-sm">
+          <Ban size={10} class="shrink-0" />
+          <span>Cancelled</span>
+        </span>
       )}
 
       {/* Body: 56px Thumbnail with corner platform tile + clean metadata */}
@@ -447,9 +467,6 @@ export function ArchiveJobCard({
               </span>
             )}
           </div>
-          {job.status === "cancelled" && (
-            <div class="text-[11px] text-status-warning truncate">{t("cancelled_label")}</div>
-          )}
         </div>
       </div>
 
@@ -563,7 +580,7 @@ export function ArchiveJobCard({
                       ["mp3", "MP3"],
                       ["gif", "GIF"],
                       ["ringtone", lang === "en" ? "30s" : "رینگتون"],
-                      ["vertical_9_16", "۹:۱۶"],
+                      ["vertical_9_16", "9:16"],
                     ] as const
                   ).map(([fmtId, fmtLbl]) => (
                     <button

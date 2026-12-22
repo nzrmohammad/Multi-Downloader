@@ -220,7 +220,7 @@ export function AdminOverviewTab({
             <span class="text-[10px] text-[var(--text-secondary)]">تومان</span>
           </div>
           <div class="text-[10px] text-[var(--text-secondary)] tabular-nums truncate">
-            ۳۰ روز اخیر: {fmtToman(kpis?.sales_30d_toman ?? 0)} تومان
+            30 روز اخیر: {fmtToman(kpis?.sales_30d_toman ?? 0)} تومان
           </div>
         </div>
 
@@ -228,7 +228,7 @@ export function AdminOverviewTab({
         <div class="glass-card rounded-3xl p-3 space-y-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="indigo" icon={Wallet} size={13} compact />
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">شارژ ۳۰ روز اخیر</span>
+            <span class="text-[11px] text-[var(--text-secondary)] truncate">شارژ 30 روز اخیر</span>
           </div>
           <div class="flex items-baseline gap-1">
             <span class="font-extrabold text-base tabular-nums">
@@ -290,7 +290,7 @@ export function AdminOverviewTab({
       {dashTab === "sales" && (
         <div class="space-y-3">
           <DashboardChartCard
-            title="روند فروش و درآمد ۷ روز اخیر"
+            title="روند فروش و درآمد 7 روز اخیر"
             icon={Coins}
             color="green"
             rightSlot={
@@ -306,12 +306,12 @@ export function AdminOverviewTab({
               formatTick={fmtCompactToman}
               emptyIcon={Coins}
               emptyColor="green"
-              emptyText="فروشی در ۷ روز گذشته ثبت نشده است"
+              emptyText="فروشی در 7 روز گذشته ثبت نشده است"
             />
           </DashboardChartCard>
 
           <DashboardChartCard
-            title="روند فروش ۱ ماه گذشته"
+            title="روند فروش 1 ماه گذشته"
             icon={BarChart3}
             color="blue"
             rightSlot={
@@ -327,7 +327,7 @@ export function AdminOverviewTab({
               formatTick={fmtCompactToman}
               emptyIcon={BarChart3}
               emptyColor="blue"
-              emptyText="تراکنشی در ۳۰ روز گذشته ثبت نشده است"
+              emptyText="تراکنشی در 30 روز گذشته ثبت نشده است"
               maxLabels={8}
             />
           </DashboardChartCard>
@@ -552,7 +552,7 @@ export function AdminOverviewTab({
               formatTick={fmtCompactGb}
               emptyIcon={Zap}
               emptyColor="amber"
-              emptyText="ترافیکی در ۷ روز گذشته ثبت نشده است"
+              emptyText="ترافیکی در 7 روز گذشته ثبت نشده است"
             />
           </DashboardChartCard>
 
@@ -740,10 +740,10 @@ export function AdminOverviewTab({
 
           {(detailedReport?.provider_timeline_24h?.length || 0) > 0 && (
             <DashboardChartCard
-              title="وضعیت ۲۴ ساعته سرویس‌ها"
+              title="وضعیت 24 ساعته سرویس‌ها"
               icon={Activity}
               color="green"
-              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">۲۴ ساعت اخیر</span>}
+              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">24 ساعت اخیر</span>}
             >
               <div class="space-y-2.5">
                 {(detailedReport?.provider_timeline_24h || []).map((row) => {

@@ -29,21 +29,21 @@ from bot.services.purchase_service import (
 )
 
 WHEEL_PRIZES: tuple[tuple[str, int, str, int], ...] = (
-    ("bonus_downloads", 2, "🎁 +۲ دانلود رایگان امروز", 35),
-    ("bonus_downloads", 5, "🚀 +۵ دانلود رایگان امروز", 20),
-    ("wallet_toman", 5_000, "💰 ۵,۰۰۰ تومان شارژ کیف پول", 20),
-    ("wallet_toman", 15_000, "💎 ۱۵,۰۰۰ تومان شارژ کیف پول", 10),
-    ("wallet_toman", 30_000, "👑 ۳۰,۰۰۰ تومان جایزه ویژه", 5),
-    ("bonus_downloads", 1, "✨ +۱ دانلود هدیه", 10),
+    ("bonus_downloads", 2, "🎁 +2 دانلود رایگان امروز", 35),
+    ("bonus_downloads", 5, "🚀 +5 دانلود رایگان امروز", 20),
+    ("wallet_toman", 5_000, "💰 5,000 تومان شارژ کیف پول", 20),
+    ("wallet_toman", 15_000, "💎 15,000 تومان شارژ کیف پول", 10),
+    ("wallet_toman", 30_000, "👑 30,000 تومان جایزه ویژه", 5),
+    ("bonus_downloads", 1, "✨ +1 دانلود هدیه", 10),
 )
 
 _WHEEL_PRIZE_DISPLAY: tuple[dict[str, str], ...] = (
-    {"id": "dl_2", "icon": "🎁", "short_fa": "+۲ دانلود", "short_en": "+2 DL", "label_en": "🎁 +2 Free Downloads Today"},
-    {"id": "dl_5", "icon": "🚀", "short_fa": "+۵ دانلود", "short_en": "+5 DL", "label_en": "🚀 +5 Free Downloads Today"},
-    {"id": "wallet_5k", "icon": "💰", "short_fa": "۵ هزار ت", "short_en": "5K T", "label_en": "💰 5,000 Toman Wallet Credit"},
-    {"id": "wallet_15k", "icon": "💎", "short_fa": "۱۵ هزار ت", "short_en": "15K T", "label_en": "💎 15,000 Toman Wallet Credit"},
-    {"id": "wallet_30k", "icon": "👑", "short_fa": "۳۰ هزار ت", "short_en": "30K T", "label_en": "👑 30,000 Toman Grand Prize"},
-    {"id": "dl_1", "icon": "✨", "short_fa": "+۱ دانلود", "short_en": "+1 DL", "label_en": "✨ +1 Bonus Download"},
+    {"id": "dl_2", "icon": "🎁", "short_fa": "+2 دانلود", "short_en": "+2 DL", "label_en": "🎁 +2 Free Downloads Today"},
+    {"id": "dl_5", "icon": "🚀", "short_fa": "+5 دانلود", "short_en": "+5 DL", "label_en": "🚀 +5 Free Downloads Today"},
+    {"id": "wallet_5k", "icon": "💰", "short_fa": "5 هزار ت", "short_en": "5K T", "label_en": "💰 5,000 Toman Wallet Credit"},
+    {"id": "wallet_15k", "icon": "💎", "short_fa": "15 هزار ت", "short_en": "15K T", "label_en": "💎 15,000 Toman Wallet Credit"},
+    {"id": "wallet_30k", "icon": "👑", "short_fa": "30 هزار ت", "short_en": "30K T", "label_en": "👑 30,000 Toman Grand Prize"},
+    {"id": "dl_1", "icon": "✨", "short_fa": "+1 دانلود", "short_en": "+1 DL", "label_en": "✨ +1 Bonus Download"},
 )
 
 
@@ -141,7 +141,7 @@ async def get_wheel_status(session: AsyncSession, telegram_id: int) -> dict:
     quests = [
         {
             "id": "weekly_downloads",
-            "title_fa": "۵ دانلود موفق هفتگی",
+            "title_fa": "5 دانلود موفق هفتگی",
             "title_en": "5 Weekly Downloads",
             "progress": min(5, weekly_downloads),
             "target": 5,
@@ -149,7 +149,7 @@ async def get_wheel_status(session: AsyncSession, telegram_id: int) -> dict:
         },
         {
             "id": "daily_streak",
-            "title_fa": "زنجیره حضور ۳ روزه",
+            "title_fa": "زنجیره حضور 3 روزه",
             "title_en": "3-Day Activity Streak",
             "progress": min(3, streak_days),
             "target": 3,
@@ -157,7 +157,7 @@ async def get_wheel_status(session: AsyncSession, telegram_id: int) -> dict:
         },
         {
             "id": "invite_friend",
-            "title_fa": "دعوت حداقل ۱ دوست",
+            "title_fa": "دعوت حداقل 1 دوست",
             "title_en": "Invite 1 Friend",
             "progress": min(1, invited_count),
             "target": 1,

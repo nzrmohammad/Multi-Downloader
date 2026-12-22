@@ -41,7 +41,7 @@ CHANNEL_BUNDLES: tuple[dict[str, Any], ...] = (
         "id": "tech_crypto",
         "title_fa": "⚡ پکیج فناوری و کریپتو",
         "title_en": "⚡ Tech & Crypto Pulse",
-        "desc_fa": "رصد تازه‌ترین اخبار فناوری و وب۳ در X و RSS",
+        "desc_fa": "رصد تازه‌ترین اخبار فناوری و وب3 در X و RSS",
         "feeds": [
             {"label": "VitalikButerin (X)", "url": "https://x.com/VitalikButerin", "interval_hours": 4},
             {"label": "HackerNews RSS", "url": "https://hnrss.org/frontpage", "interval_hours": 6},

@@ -67,7 +67,7 @@ async def run_winback_offers_once(session: AsyncSession, bot: Bot | None = None)
             lang = user.language or "fa"
             msg = (
                 f"💌 <b>دلتنگ شما شدیم!</b>\n"
-                f"یک کد تخفیف ویژه <b>۲۵٪</b> با اعتبار ۲۴ ساعت فقط برای تمدید اشتراک شما صادر شد:\n\n"
+                f"یک کد تخفیف ویژه <b>25٪</b> با اعتبار 24 ساعت فقط برای تمدید اشتراک شما صادر شد:\n\n"
                 f"🎁 کد: <code>{code}</code>"
                 if lang == "fa"
                 else f"💌 <b>We miss you!</b>\n"

@@ -64,9 +64,9 @@ def parse_and_validate_jalali_birthdate(raw_input: str) -> tuple[bool, str | Non
     month = int(m_str)
     day = int(d_str)
     if year < 1300 or year > 1420:
-        return False, None, "سال تولد شمسی باید بین ۱۳۰۰ تا ۱۴۲۰ باشد."
+        return False, None, "سال تولد شمسی باید بین 1300 تا 1420 باشد."
     if month < 1 or month > 12:
-        return False, None, "ماه تولد باید بین ۱ تا ۱۲ باشد."
+        return False, None, "ماه تولد باید بین 1 تا 12 باشد."
 
     if month <= 6:
         max_days = 31
@@ -80,7 +80,7 @@ def parse_and_validate_jalali_birthdate(raw_input: str) -> tuple[bool, str | Non
         max_days = 30 if is_leap else 29
 
     if day < 1 or day > max_days:
-        return False, None, f"روز تولد برای ماه {month} باید بین ۱ تا {max_days} باشد."
+        return False, None, f"روز تولد برای ماه {month} باید بین 1 تا {max_days} باشد."
 
     return True, f"{year:04d}/{month:02d}/{day:02d}", "تاریخ تولد با موفقیت ثبت شد."
 
@@ -299,7 +299,7 @@ async def claim_birthday_gift(
                 gift_lines.append(f"💰 <b>{wallet_gift:,} تومان شارژ هدیه</b> به کیف پول شما واریز شد")
             if coupon_code:
                 gift_lines.append(
-                    f"🎟 <b>کد تخفیف اختصاصی {discount_pct}% (اعتبار ۷ روز):</b>\n<code>{coupon_code}</code>"
+                    f"🎟 <b>کد تخفیف اختصاصی {discount_pct}% (اعتبار 7 روز):</b>\n<code>{coupon_code}</code>"
                 )
             body = "\n".join(gift_lines) if gift_lines else "🎁 یک پکیج هدیه تولد برایتان فعال شد!"
             msg = (

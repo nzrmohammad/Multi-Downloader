@@ -109,7 +109,7 @@ def format_nightly_report_html(summary: dict) -> str:
         f"💎 اشتراک‌های فعال: <b>{summary['active_subscriptions']}</b>\n"
         f"💰 درآمد فروش پلن: <b>{fmt_toman(summary['total_order_revenue_toman'])} تومان</b>\n"
         f"💳 مجموع شارژهای تاییدشده: <b>{fmt_toman(summary['approved_topups_toman'])} تومان</b>\n"
-        f"⬇️ دانلود ۷ روز اخیر: <b>{summary['period_downloads']}</b> ({fmt_bytes(summary['period_traffic_bytes'])})\n"
+        f"⬇️ دانلود 7 روز اخیر: <b>{summary['period_downloads']}</b> ({fmt_bytes(summary['period_traffic_bytes'])})\n"
         f"💾 دیسک سرور: <b>{summary['disk_used_pct']}%</b> مصرف‌شده ({summary['disk_free_gb']} GB آزاد)\n\n"
         f"🔥 <b>محبوب‌ترین پلتفرم‌ها:</b>\n{top_lines}"
     )

@@ -84,6 +84,10 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
               { label: "Opera Proxy", url: "http://opera-proxy:18080" },
               { label: "Psiphon", url: "socks5://psiphon:1080" },
               { label: "WARP", url: "socks5://warp:1080" },
+              { label: "Windscribe", url: "http://windscribe:8888" },
+              { label: "NordVPN", url: "http://nordvpn:8888" },
+              { label: "Hide.me 1", url: "socks5://hideme:1080" },
+              { label: "Hide.me 2", url: "socks5://hideme-2:1080" },
               { label: "Gluetun 1", url: "http://gluetun:8888" },
               { label: "Gluetun 2", url: "http://gluetun-2:8888" },
             ].map((preset) => (
@@ -574,13 +578,13 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
           <div class="inset-box p-3 space-y-1.5 text-[10.5px] leading-relaxed text-[var(--text-secondary)]">
             <div class="font-bold text-[var(--text-primary)]">این عملیات چه کاری انجام داد؟</div>
             <div>
-              ۱. از فیدهای عمومی پروکسی لیست کاندیداها را دریافت کرد ({state.fetched_candidates} مورد).
+              1. از فیدهای عمومی پروکسی لیست کاندیداها را دریافت کرد ({state.fetched_candidates} مورد).
             </div>
             <div>
-              ۲. اتصال هم‌زمان آن‌ها را به <span dir="ltr" class="font-mono">api.telegram.org</span> تست کرد ({state.verified_count} مورد سالم).
+              2. اتصال هم‌زمان آن‌ها را به <span dir="ltr" class="font-mono">api.telegram.org</span> تست کرد ({state.verified_count} مورد سالم).
             </div>
             <div>
-              ۳. پروکسی‌های سالم و سریع با برچسب <span dir="ltr" class="font-mono">Auto-</span> جایگزین شدند (پروکسی‌های دستی و تونل‌های بومی دست‌نخورده می‌مانند؛ پینگ ۴۰۰ تا ۲۵۰۰ms برای پروکسی عمومی رایگان طبیعی است).
+              3. پروکسی‌های سالم و سریع با برچسب <span dir="ltr" class="font-mono">Auto-</span> جایگزین شدند (پروکسی‌های دستی و تونل‌های بومی دست‌نخورده می‌مانند؛ پینگ 400 تا 2500ms برای پروکسی عمومی رایگان طبیعی است).
             </div>
           </div>
 

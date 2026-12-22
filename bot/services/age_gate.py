@@ -28,6 +28,6 @@ def verify_jalali_age_18_plus(raw_date: str, tz_name: str = "Asia/Tehran") -> tu
     today = datetime.now(ZoneInfo(tz_name)).date()
     age = today.year - g_birth.year - ((today.month, today.day) < (g_birth.month, g_birth.day))
     if age < 18:
-        return False, None, "⛔ دسترسی به این بخش فقط برای افراد بالای ۱۸ سال مجاز است."
+        return False, None, "⛔ دسترسی به این بخش فقط برای افراد بالای 18 سال مجاز است."
     formatted = f"{year:04d}/{month:02d}/{day:02d}"
-    return True, formatted, "سن شما (۱۸+) با موفقیت تأیید شد."
+    return True, formatted, "سن شما (18+) با موفقیت تأیید شد."

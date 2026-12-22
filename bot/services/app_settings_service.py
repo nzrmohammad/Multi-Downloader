@@ -229,6 +229,10 @@ class StoreSettings:
     outbound_proxy_url: str = ""
     opera_proxy_url: str = ""
     psiphon_proxy_url: str = ""
+    windscribe_proxy_url: str = ""
+    nordvpn_proxy_url: str = ""
+    hideme_proxy_url: str = ""
+    hideme2_proxy_url: str = ""
     cobalt_api_url: str = ""
     piped_api_url: str = "https://pipedapi.kavin.rocks"
     ytdlp_sleep_requests: float = 0.75
@@ -438,6 +442,10 @@ def _defaults_from_env() -> dict[str, Any]:
         "outbound_proxy_url": env.OUTBOUND_PROXY_URL,
         "opera_proxy_url": env.OPERA_PROXY_URL,
         "psiphon_proxy_url": env.PSIPHON_PROXY_URL,
+        "windscribe_proxy_url": env.WINDSCRIBE_PROXY_URL,
+        "nordvpn_proxy_url": env.NORDVPN_PROXY_URL,
+        "hideme_proxy_url": env.HIDEME_PROXY_URL,
+        "hideme2_proxy_url": env.HIDEME2_PROXY_URL,
         "cobalt_api_url": env.COBALT_API_URL,
         "piped_api_url": env.PIPED_API_URL,
         "ytdlp_sleep_requests": env.YTDLP_SLEEP_REQUESTS,
@@ -664,6 +672,10 @@ def _coerce_store_settings(merged: dict[str, Any]) -> StoreSettings:
         outbound_proxy_url=str(merged.get("outbound_proxy_url") or "").strip()[:255],
         opera_proxy_url=str(merged.get("opera_proxy_url") or "").strip()[:255],
         psiphon_proxy_url=str(merged.get("psiphon_proxy_url") or "").strip()[:255],
+        windscribe_proxy_url=str(merged.get("windscribe_proxy_url") or "").strip()[:255],
+        nordvpn_proxy_url=str(merged.get("nordvpn_proxy_url") or "").strip()[:255],
+        hideme_proxy_url=str(merged.get("hideme_proxy_url") or "").strip()[:255],
+        hideme2_proxy_url=str(merged.get("hideme2_proxy_url") or "").strip()[:255],
         cobalt_api_url=str(merged.get("cobalt_api_url") or "").strip()[:500],
         piped_api_url=str(merged.get("piped_api_url") or "https://pipedapi.kavin.rocks").strip()[:500],
         ytdlp_sleep_requests=min(max(_as_float(merged.get("ytdlp_sleep_requests"), 0.75), 0.0), 5.0),

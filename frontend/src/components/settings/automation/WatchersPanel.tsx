@@ -213,7 +213,7 @@ export function WatchersPanel({
       {bundles.length > 0 && (
         <div class="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
           <div class="text-[11px] font-bold text-[var(--text-secondary)]">
-            {lang === "en" ? "Ready Channel Bundles (1-Click)" : "پکیج‌های آماده اتصال به کانال (۱ کلیک)"}
+            {lang === "en" ? "Ready Channel Bundles (1-Click)" : "پکیج‌های آماده اتصال به کانال (1 کلیک)"}
           </div>
           {bundles.map((bn) => (
             <div key={bn.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-[11px]">

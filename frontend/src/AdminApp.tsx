@@ -160,14 +160,14 @@ export function AdminApp() {
           <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
         </div>
 
-        <div class="app-header-actions ios-glass-pill px-1.5 py-1 flex items-center gap-1 shrink-0">
+        <div class="app-header-actions flex items-center gap-1.5 shrink-0">
           {me?.is_admin && (!effectiveAdminRole || effectiveAdminRole === "superadmin") && (
             <button
               type="button"
               onClick={openAuditLogsModal}
               title={lang === "en" ? "Admin Audit Logs" : "لاگ ممیزی عملیات ادمین"}
               aria-label={lang === "en" ? "Admin Audit Logs" : "لاگ ممیزی عملیات ادمین"}
-              class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
+              class="glass-card w-9 h-9 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition text-[var(--accent)]"
             >
               <ClipboardList size={15} />
             </button>
@@ -184,7 +184,7 @@ export function AdminApp() {
                 notify((err as Error).message, true);
               });
             }}
-            class="p-1.5 rounded-full hover:bg-[var(--bg-elevated)] transition text-[var(--text-secondary)]"
+            class="glass-card w-9 h-9 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition text-[var(--text-secondary)]"
           >
             {theme === "dark" ? <Sun size={15} class="text-status-warning" /> : <Moon size={15} class="text-[var(--accent)]" />}
           </button>
@@ -193,7 +193,7 @@ export function AdminApp() {
             onClick={toggleLang}
             title={lang === "fa" ? "فارسی / English" : "English / فارسی"}
             aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
-            class="px-2 py-1 rounded-full hover:bg-[var(--bg-elevated)] transition flex items-center justify-center"
+            class="glass-card h-9 px-2.5 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition"
           >
             <LanguageFlag lang={lang} />
           </button>

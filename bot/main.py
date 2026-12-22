@@ -105,7 +105,7 @@ async def main() -> None:
                 BotCommand(command="transcript", description="تبدیل ویس یا ویدیو به متن و زیرنویس / Whisper"),
                 BotCommand(command="summary", description="خلاصه‌ساز هوشمند ویدیو/ویس / AI Summary"),
                 BotCommand(command="watermark", description="تنظیم واترمارک کانال روی ویدیوها / Watermark"),
-                BotCommand(command="verify_age", description="تایید سن ۱۸+ (در صورت فعال بودن) / Age verification"),
+                BotCommand(command="verify_age", description="تایید سن 18+ (در صورت فعال بودن) / Age verification"),
                 BotCommand(command="ig_cookie", description="اتصال کوکی شخصی اینستاگرام (Pro)"),
             ]
         )

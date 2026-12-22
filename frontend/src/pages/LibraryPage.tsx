@@ -69,7 +69,7 @@ function getDateGroupLabel(iso: string, lang: Lang): string {
   if (diffDays < 7) return lang === "en" ? "This Week" : "این هفته";
   try {
     return new Intl.DateTimeFormat(
-      lang === "en" ? "en-US" : "fa-IR-u-ca-persian",
+      lang === "en" ? "en-US" : "fa-IR-u-ca-persian-nu-latn",
       { year: "numeric", month: "long" },
     ).format(dt);
   } catch {
@@ -847,7 +847,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                     active ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "inset-box text-[var(--text-secondary)]"
                   }`}
                 >
-                  {tg} ({cnt})
+                  {tg.replace(/^#+/, "")} ({cnt})
                 </button>
               );
             })}

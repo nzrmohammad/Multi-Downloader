@@ -87,6 +87,8 @@
   --teal-action-end: #0284c7;
   --emerald-action: #047857;
   --emerald-action-end: #059669;
+  --amber-action: #b45309;
+  --amber-action-end: #d97706;
 
   --radius-card: 1.5rem;
   --radius-control: 1rem;
@@ -1058,6 +1060,10 @@ html:not(.card-solid) body::before {
 
   .shop-ribbon-danger {
     background: linear-gradient(135deg, var(--status-danger), var(--tile-pink));
+  }
+
+  .shop-ribbon-warning {
+    background: linear-gradient(135deg, var(--amber-action), var(--amber-action-end));
   }
 
   .shop-ribbon-left::after,

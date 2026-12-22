@@ -34,7 +34,7 @@ export function AccordionGroup({
   children,
 }: Props) {
   return (
-    <div class="glass-card rounded-3xl overflow-hidden transition-all">
+    <div class="glass-card rounded-2xl overflow-hidden transition-all">
       <button
         type="button"
         aria-expanded={open}
@@ -42,7 +42,7 @@ export function AccordionGroup({
           hapticImpact("light");
           onToggle();
         }}
-        class="w-full px-3.5 py-3 flex items-center justify-between gap-2.5 text-start"
+        class="w-full px-4 py-3.5 flex items-center justify-between gap-2.5 text-start"
       >
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <IosTile color={color} icon={icon} size={15} />

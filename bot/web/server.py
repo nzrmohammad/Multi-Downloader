@@ -110,7 +110,7 @@ async def handle_public_status_page(request: web.Request) -> web.Response:
         f'<title>{escape(get_settings().APP_NAME)} — وضعیت سرویس‌ها</title></head>'
         f'<body style="margin:0;background:#0c1220;color:#e2e8f0;font-family:system-ui,sans-serif;padding:24px 16px">'
         f'<div style="max-width:560px;margin:0 auto">'
-        f'<h1 style="font-size:20px;margin:0 0 6px">{escape(get_settings().APP_NAME)} — وضعیت ۲۴ ساعته سرویس‌ها</h1>'
+        f'<h1 style="font-size:20px;margin:0 0 6px">{escape(get_settings().APP_NAME)} — وضعیت 24 ساعته سرویس‌ها</h1>'
         f'<p style="color:#94a3b8;font-size:12px;margin:0 0 18px">سبز: سالم • زرد: ناپایدار • قرمز: اختلال • خاکستری: بدون درخواست</p>'
         f'{"".join(rows_html)}</div></body></html>'
     )

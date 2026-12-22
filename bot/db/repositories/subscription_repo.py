@@ -22,7 +22,7 @@ class SubscriptionRepository:
                 slug="plus-monthly",
                 name_fa="پلاس ماهانه",
                 name_en="Plus Monthly",
-                description_fa="۵۰ دانلود روزانه تا کیفیت 1080p، تبدیل فرمت و دانلود پلی‌لیست",
+                description_fa="50 دانلود روزانه تا کیفیت 1080p، تبدیل فرمت و دانلود پلی‌لیست",
                 description_en="50 daily downloads up to 1080p, format converter & playlists",
                 price_toman=99_000,
                 duration_days=30,

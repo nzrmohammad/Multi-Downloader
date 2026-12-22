@@ -671,7 +671,7 @@ export function SettingsSalesSection({
                   class="input-base py-1.5"
                 >
                   <option value="free">دانلود آزاد</option>
-                  <option value="half">سهمیه ۲ برابر</option>
+                  <option value="half">سهمیه 2 برابر</option>
                 </select>
               </div>
             </div>
@@ -682,7 +682,7 @@ export function SettingsSalesSection({
                   {happyHour.enabled ? "پیش‌نمایش بنر فعال برای کاربران" : "پیش‌نمایش بنر (فعلاً غیرفعال)"}
                 </div>
                 <div class="text-[10.5px] text-[var(--text-secondary)] truncate tabular-nums">
-                  {happyHour.mode === "free" ? "دانلود آزاد رایگان" : "سهمیه ۲ برابر"} - {String(happyHour.start_hour).padStart(2, "0")}:00 تا {String(happyHour.end_hour).padStart(2, "0")}:00
+                  {happyHour.mode === "free" ? "دانلود آزاد رایگان" : "سهمیه 2 برابر"} - {String(happyHour.start_hour).padStart(2, "0")}:00 تا {String(happyHour.end_hour).padStart(2, "0")}:00
                 </div>
               </div>
               <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${happyHour.enabled ? "badge-success" : "badge-muted"}`}>

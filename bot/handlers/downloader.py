@@ -66,9 +66,9 @@ async def _check_platform_gate(
     prov = get_registry().get(platform_id)
     if prov is not None and prov.requires_age_verification:
         if not store.adult_enabled:
-            return "⛔ دسترسی به سایت‌های +۱۸ در تنظیمات ربات غیرفعال است."
+            return "⛔ دسترسی به سایت‌های +18 در تنظیمات ربات غیرفعال است."
         if not user.is_age_verified:
-            return "🔞 برای استفاده از این سرویس ابتدا باید سن بالای ۱۸ سال را تأیید کنید (/verify_age)."
+            return "🔞 برای استفاده از این سرویس ابتدا باید سن بالای 18 سال را تأیید کنید (/verify_age)."
 
     cfg = await SessionPoolRepository(session).get_provider(platform_id)
     if cfg is not None and not cfg.is_enabled:
@@ -242,7 +242,7 @@ async def cmd_verify_age(message: Message, session: AsyncSession) -> None:
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) < 2 or not parts[1].strip():
         await message.reply(
-            "🔞 <b>تایید سن (۱۸+)</b>\n\n"
+            "🔞 <b>تایید سن (18+)</b>\n\n"
             "تاریخ تولد شمسی خود را به صورت <code>YYYY/MM/DD</code> ارسال کنید، مثال:\n"
             "<code>/verify_age 1380/04/15</code>",
             parse_mode="HTML",
@@ -424,7 +424,7 @@ async def _enqueue_batch_urls(
 async def handle_txt_batch_upload(message: Message, bot: Bot, session: AsyncSession) -> None:
     doc = message.document
     if doc is None or (doc.file_size or 0) > 262_144:
-        await message.reply("⚠️ حداکثر حجم مجاز برای فایل متنی لینک‌ها ۲۵۶ کیلوبایت است.")
+        await message.reply("⚠️ حداکثر حجم مجاز برای فایل متنی لینک‌ها 256 کیلوبایت است.")
         return
 
     user_repo = UserRepository(session)
@@ -546,11 +546,11 @@ async def handle_url_message(
 
     if provider.requires_age_verification:
         if not store.adult_enabled:
-            await message.reply("⛔ دسترسی به سایت‌های +۱۸ در تنظیمات ربات غیرفعال است.")
+            await message.reply("⛔ دسترسی به سایت‌های +18 در تنظیمات ربات غیرفعال است.")
             return
         if not user.is_age_verified:
             await message.reply(
-                "🔞 برای استفاده از این سرویس ابتدا باید سن بالای ۱۸ سال را تأیید کنید:\n"
+                "🔞 برای استفاده از این سرویس ابتدا باید سن بالای 18 سال را تأیید کنید:\n"
                 "<code>/verify_age 1380/04/15</code>",
                 parse_mode="HTML",
             )

@@ -25,12 +25,12 @@ const SLICE_GRADIENTS: readonly [string, string][] = [
 ];
 
 const DEFAULT_PRIZES: WheelPrizeItem[] = [
-  { index: 0, id: "dl_2", icon: "🎁", reward_type: "bonus_downloads", reward_value: 2, short_fa: "+۲ دانلود", short_en: "+2 DL", label_fa: "🎁 +۲ دانلود رایگان امروز", label_en: "🎁 +2 Free Downloads Today" },
-  { index: 1, id: "dl_5", icon: "🚀", reward_type: "bonus_downloads", reward_value: 5, short_fa: "+۵ دانلود", short_en: "+5 DL", label_fa: "🚀 +۵ دانلود رایگان امروز", label_en: "🚀 +5 Free Downloads Today" },
-  { index: 2, id: "wallet_5k", icon: "💰", reward_type: "wallet_toman", reward_value: 5000, short_fa: "۵ هزار ت", short_en: "5K T", label_fa: "💰 ۵,۰۰۰ تومان شارژ کیف پول", label_en: "💰 5,000 Toman Wallet Credit" },
-  { index: 3, id: "wallet_15k", icon: "💎", reward_type: "wallet_toman", reward_value: 15000, short_fa: "۱۵ هزار ت", short_en: "15K T", label_fa: "💎 ۱۵,۰۰۰ تومان شارژ کیف پول", label_en: "💎 15,000 Toman Wallet Credit" },
-  { index: 4, id: "wallet_30k", icon: "👑", reward_type: "wallet_toman", reward_value: 30000, short_fa: "۳۰ هزار ت", short_en: "30K T", label_fa: "👑 ۳۰,۰۰۰ تومان جایزه ویژه", label_en: "👑 30,000 Toman Grand Prize" },
-  { index: 5, id: "dl_1", icon: "✨", reward_type: "bonus_downloads", reward_value: 1, short_fa: "+۱ دانلود", short_en: "+1 DL", label_fa: "✨ +۱ دانلود هدیه", label_en: "✨ +1 Bonus Download" },
+  { index: 0, id: "dl_2", icon: "🎁", reward_type: "bonus_downloads", reward_value: 2, short_fa: "+2 دانلود", short_en: "+2 DL", label_fa: "🎁 +2 دانلود رایگان امروز", label_en: "🎁 +2 Free Downloads Today" },
+  { index: 1, id: "dl_5", icon: "🚀", reward_type: "bonus_downloads", reward_value: 5, short_fa: "+5 دانلود", short_en: "+5 DL", label_fa: "🚀 +5 دانلود رایگان امروز", label_en: "🚀 +5 Free Downloads Today" },
+  { index: 2, id: "wallet_5k", icon: "💰", reward_type: "wallet_toman", reward_value: 5000, short_fa: "5 هزار ت", short_en: "5K T", label_fa: "💰 5,000 تومان شارژ کیف پول", label_en: "💰 5,000 Toman Wallet Credit" },
+  { index: 3, id: "wallet_15k", icon: "💎", reward_type: "wallet_toman", reward_value: 15000, short_fa: "15 هزار ت", short_en: "15K T", label_fa: "💎 15,000 تومان شارژ کیف پول", label_en: "💎 15,000 Toman Wallet Credit" },
+  { index: 4, id: "wallet_30k", icon: "👑", reward_type: "wallet_toman", reward_value: 30000, short_fa: "30 هزار ت", short_en: "30K T", label_fa: "👑 30,000 تومان جایزه ویژه", label_en: "👑 30,000 Toman Grand Prize" },
+  { index: 5, id: "dl_1", icon: "✨", reward_type: "bonus_downloads", reward_value: 1, short_fa: "+1 دانلود", short_en: "+1 DL", label_fa: "✨ +1 دانلود هدیه", label_en: "✨ +1 Bonus Download" },
 ];
 
 const PERIMETER_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];

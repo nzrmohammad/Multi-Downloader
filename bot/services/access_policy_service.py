@@ -194,7 +194,7 @@ async def create_invite_code(
             or 0
         )
         if active_cnt >= 3:
-            raise ValueError("هر کاربر حداکثر ۳ کد دعوت فعال می‌تواند بسازد.")
+            raise ValueError("هر کاربر حداکثر 3 کد دعوت فعال می‌تواند بسازد.")
         max_uses = 1
 
     code_str = f"INV-{secrets.token_hex(3).upper()}"

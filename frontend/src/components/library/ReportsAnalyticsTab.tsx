@@ -292,7 +292,7 @@ export function ReportsAnalyticsTab({ hub, userReport, me, weeklyQuests = [], la
         <div class="grid grid-cols-2 gap-2">
           <div class="inset-box rounded-2xl p-3 space-y-1">
             <div class="text-[10px] text-[var(--text-secondary)]">
-              {lang === "en" ? "3-day daily avg" : "میانگین ۳ روز اخیر"}
+              {lang === "en" ? "3-day daily avg" : "میانگین 3 روز اخیر"}
             </div>
             <div dir="ltr" class="font-extrabold text-sm text-[var(--accent)] tabular-nums text-start">
               {f.avg_3d_bytes > 0 ? fmtBytes(f.avg_3d_bytes) : "—"}
@@ -327,7 +327,7 @@ export function ReportsAnalyticsTab({ hub, userReport, me, weeklyQuests = [], la
             {f.daily_quota === 0
               ? (lang === "en"
                 ? `You're on an unlimited plan (${me?.entitlements.plan_name || "VIP"}) averaging ${f.avg_3d_count} downloads/day.`
-                : `پلن فعال شما (${me?.entitlements.plan_name || "نامحدود"}) بدون محدودیت روزانه است؛ میانگین ۳ روز اخیر شما ${f.avg_3d_count} دانلود در روز بوده است.`)
+                : `پلن فعال شما (${me?.entitlements.plan_name || "نامحدود"}) بدون محدودیت روزانه است؛ میانگین 3 روز اخیر شما ${f.avg_3d_count} دانلود در روز بوده است.`)
               : f.avg_3d_count > f.daily_quota
                 ? (lang === "en"
                   ? `Your recent avg (${f.avg_3d_count}/day) exceeds your daily limit (${f.daily_quota}). Upgrading or adding a quota pack saves time.`

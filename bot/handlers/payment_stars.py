@@ -62,7 +62,7 @@ async def show_stars_options(call: CallbackQuery, bot: Bot, session: AsyncSessio
         user,
         user_repo,
         f"⭐ <b>شارژ آنی کیف پول با Telegram Stars</b>\n\n"
-        f"نرخ تبدیل فعلی: هر ۱ استارز = <b>{fmt_toman(store.stars_rate_toman)} تومان</b>\n"
+        f"نرخ تبدیل فعلی: هر 1 استارز = <b>{fmt_toman(store.stars_rate_toman)} تومان</b>\n"
         "مقدار مورد نظر را انتخاب کنید:",
         kb.as_markup(),
     )

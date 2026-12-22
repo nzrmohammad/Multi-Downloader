@@ -805,16 +805,28 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     monkeypatch.setenv("OPERA_PROXY_URL", "http://opera-proxy:18080")
     monkeypatch.setenv("PSIPHON_PROXY_URL", "socks5://psiphon:1080")
+    monkeypatch.setenv("WINDSCRIBE_PROXY_URL", "http://windscribe:8888")
+    monkeypatch.setenv("NORDVPN_PROXY_URL", "http://nordvpn:8888")
+    monkeypatch.setenv("HIDEME_PROXY_URL", "socks5://hideme:1080")
+    monkeypatch.setenv("HIDEME2_PROXY_URL", "socks5://hideme-2:1080")
     get_settings.cache_clear()
 
 
 
-    # 1) Fallback ordering prefers Opera over Psiphon when WARP/OUTBOUND unset and pool empty
+    # 1) Fallback ordering prefers Opera -> Psiphon -> Windscribe -> NordVPN -> Hide.me 1 -> Hide.me 2 when WARP/OUTBOUND unset and pool empty
     async with db_session_factory() as session:
         p1 = await proxy_service.acquire_healthy_proxy(session)
         assert p1 == "http://opera-proxy:18080"
         p2 = await proxy_service.acquire_healthy_proxy(session, exclude_urls={p1})
         assert p2 == "socks5://psiphon:1080"
+        p3 = await proxy_service.acquire_healthy_proxy(session, exclude_urls={p1, p2})
+        assert p3 == "http://windscribe:8888"
+        p4 = await proxy_service.acquire_healthy_proxy(session, exclude_urls={p1, p2, p3})
+        assert p4 == "http://nordvpn:8888"
+        p5 = await proxy_service.acquire_healthy_proxy(session, exclude_urls={p1, p2, p3, p4})
+        assert p5 == "socks5://hideme:1080"
+        p6 = await proxy_service.acquire_healthy_proxy(session, exclude_urls={p1, p2, p3, p4, p5})
+        assert p6 == "socks5://hideme-2:1080"
 
     # 2) Mock network check in API routes for fast deterministic verification
     async def _fake_probe(tunnel_id: str, label: str, url: str, default_url: str) -> dict:
@@ -840,7 +852,17 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
         r_st = await client.get("/api/admin/proxies/tunnels-status", headers=admin_headers)
         assert r_st.status == 200
         tunnels = (await r_st.json())["tunnels"]
-        assert {t["id"] for t in tunnels} == {"warp", "opera", "psiphon", "gluetun", "gluetun2"}
+        assert {t["id"] for t in tunnels} == {
+            "warp",
+            "opera",
+            "psiphon",
+            "windscribe",
+            "nordvpn",
+            "hideme",
+            "hideme2",
+            "gluetun",
+            "gluetun2",
+        }
         opera_row = next(t for t in tunnels if t["id"] == "opera")
         assert opera_row["active"] is True
 
@@ -854,8 +876,20 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
 
         # Calling twice does not create duplicates
         await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "opera"})
+        r_ws = await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "windscribe"})
+        assert r_ws.status == 200
+        assert (await r_ws.json())["proxy"]["url"] == "http://windscribe:8888"
+        r_nv = await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "nordvpn"})
+        assert r_nv.status == 200
+        assert (await r_nv.json())["proxy"]["url"] == "http://nordvpn:8888"
+        r_hm1 = await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "hideme"})
+        assert r_hm1.status == 200
+        assert (await r_hm1.json())["proxy"]["url"] == "socks5://hideme:1080"
+        r_hm2 = await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "hideme2"})
+        assert r_hm2.status == 200
+        assert (await r_hm2.json())["proxy"]["url"] == "socks5://hideme-2:1080"
         r_list = await client.get("/api/admin/proxies", headers=admin_headers)
-        assert len((await r_list.json())["proxies"]) == 1
+        assert len((await r_list.json())["proxies"]) == 5
 
     get_settings.cache_clear()
 
@@ -884,6 +918,10 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
             json={
                 "opera_proxy_url": "http://opera-proxy:18080",
                 "psiphon_proxy_url": "socks5://psiphon:1080",
+                "windscribe_proxy_url": "http://windscribe:8888",
+                "nordvpn_proxy_url": "http://nordvpn:8888",
+                "hideme_proxy_url": "socks5://hideme:1080",
+                "hideme2_proxy_url": "socks5://hideme-2:1080",
                 "toncenter_api_key": "ton_live_key",
                 "reseller_fee_toman": 1200,
                 "gift_drop_price_per_download_toman": 900,
@@ -898,6 +936,10 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
         assert r_upd.status == 200
         saved = (await r_upd.json())["settings"]
         assert saved["opera_proxy_url"] == "http://opera-proxy:18080"
+        assert saved["windscribe_proxy_url"] == "http://windscribe:8888"
+        assert saved["nordvpn_proxy_url"] == "http://nordvpn:8888"
+        assert saved["hideme_proxy_url"] == "socks5://hideme:1080"
+        assert saved["hideme2_proxy_url"] == "socks5://hideme-2:1080"
         assert saved["reseller_fee_toman"] == 1200
         assert saved["canary_alerts_enabled"] is True
 

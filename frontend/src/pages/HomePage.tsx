@@ -15,12 +15,10 @@ import {
   Flame,
   Gift,
   Instagram,
-  Link2,
   ListMusic,
   Loader2,
   Lock,
   Music2,
-  QrCode,
   RefreshCw,
   Search,
   Send,
@@ -177,7 +175,6 @@ export function HomePage({
   const [preview, setPreview] = useState<AnalyzedMedia | null>(null);
   const [selectedQuality, setSelectedQuality] = useState("best");
   const [selectedFormat, setSelectedFormat] = useState("original");
-  const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryText, setSummaryText] = useState("");
@@ -245,7 +242,6 @@ export function HomePage({
     }
   });
   const [slowNetHint, setSlowNetHint] = useState(false);
-  const qrInputRef = useRef<HTMLInputElement | null>(null);
 
   const trackedJobFromList = trackingJob ? jobs.find((j) => j.job_uid === trackingJob.job_uid) : undefined;
   const trackedJob =
@@ -388,42 +384,6 @@ export function HomePage({
       onNotify((err as Error).message, true);
     } finally {
       setSearchingMusic(false);
-    }
-  }
-
-  async function handleQrImagePick(ev: Event) {
-    const input = ev.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file) return;
-    const BarcodeDetectorCtor = (
-      window as unknown as {
-        BarcodeDetector?: new (opts: { formats: string[] }) => { detect: (src: ImageBitmap) => Promise<{ rawValue?: string }[]> };
-      }
-    ).BarcodeDetector;
-    if (!BarcodeDetectorCtor) {
-      onNotify(
-        lang === "en"
-          ? "QR image scanning is not supported in this WebView."
-          : "اسکن تصویر QR در این مرورگر تلگرام پشتیبانی نمی‌شود.",
-        true,
-      );
-      return;
-    }
-    try {
-      const bitmap = await createImageBitmap(file);
-      const detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
-      const codes = await detector.detect(bitmap);
-      const val = (codes[0]?.rawValue || "").trim();
-      if (val && /^https?:\/\//i.test(val)) {
-        hapticNotify("success");
-        setUrl(val);
-        await analyzeUrl(val);
-      } else {
-        onNotify(lang === "en" ? "No link QR found in image." : "کد QR حاوی لینک در این تصویر یافت نشد.", true);
-      }
-    } catch {
-      onNotify(lang === "en" ? "Could not read QR image." : "خطا در خواندن تصویر QR.", true);
     }
   }
 
@@ -620,9 +580,9 @@ export function HomePage({
 
   return (
     <div class="space-y-3.5">
-      {/* Quick Actions Pills (Wheel + Services with live pulsing LED) */}
+      {/* Quick Actions Cards (Wheel + Services with live pulsing LED) */}
       {(onOpenWheel || onOpenHealth) && (
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2.5">
           {onOpenWheel && (
             <button
               type="button"
@@ -630,18 +590,18 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-3.5 py-3 min-h-[50px] flex items-center justify-between gap-2 min-w-0 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
-                <span class="w-5 h-5 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
-                  <Sparkles size={11} />
+              <span class="flex items-center gap-2 text-xs font-extrabold min-w-0">
+                <span class="w-6 h-6 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                  <Sparkles size={13} />
                 </span>
                 <span class="truncate">{t("dash_wheel_card")}</span>
               </span>
               {wheelStatus?.can_spin ? (
                 <span class="status-dot-pulse status-dot-ok shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9px] font-mono font-bold tabular-nums">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9.5px] font-mono font-bold tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -654,11 +614,11 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenHealth();
               }}
-              class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-3.5 py-3 min-h-[50px] flex items-center justify-between gap-2 min-w-0 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
-                <span class="w-5 h-5 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
-                  <Activity size={11} />
+              <span class="flex items-center gap-2 text-xs font-extrabold min-w-0">
+                <span class="w-6 h-6 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                  <Activity size={13} />
                 </span>
                 <span class="truncate">{t("dash_services_short")}</span>
               </span>
@@ -788,47 +748,16 @@ export function HomePage({
 
           {mode === "link" ? (
             <>
-              {clipboardUrl && clipboardUrl !== url.trim() && !preview && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const detected = clipboardUrl;
-                    setClipboardUrl(null);
-                    setUrl(detected);
-                    analyzeUrl(detected);
-                  }}
-                  dir="ltr"
-                  class="w-full inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold anim-pop transition active:scale-[0.98]"
-                >
-                  <span class="flex items-center gap-1.5 min-w-0">
-                    <Sparkles size={13} class="text-[var(--accent)] shrink-0" />
-                    <span class="truncate text-[var(--text-primary)]">{clipboardUrl}</span>
-                  </span>
-                  <span class="badge-accent px-2 py-0.5 rounded-full text-[10px] shrink-0">
-                    {lang === "en" ? "Analyze" : "بررسی لینک"}
-                  </span>
-                </button>
-              )}
               <div
                 dir="ltr"
                 class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5 transition"
                 style={hint ? { boxShadow: `0 0 0 1px ${hint.color}55, 0 8px 24px ${hint.color}18` } : undefined}
               >
-                <Link2 size={15} class="text-[var(--text-secondary)] ms-2 shrink-0" />
                 <input
                   ref={urlInputRef}
                   type="text"
-                  dir="ltr"
+                  dir={url ? "ltr" : lang === "en" ? "ltr" : "rtl"}
                   value={url}
-                  onFocus={() => {
-                    if (url.trim() || analyzing) return;
-                    readTelegramClipboardText().then((txt) => {
-                      const clean = (txt || "").trim();
-                      if (clean && /^https?:\/\//i.test(clean) && detectPlatformHint(clean)) {
-                        setClipboardUrl(clean);
-                      }
-                    }).catch(() => {});
-                  }}
                   onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
                   onPaste={(e) => {
                     if (analyzing) return;
@@ -848,10 +777,10 @@ export function HomePage({
                   }}
                   placeholder={
                     lang === "en"
-                      ? "Paste link (https://...) or @username"
-                      : "لینک (https://...) یا آیدی @username را بچسبانید"
+                      ? "Paste link or @username..."
+                      : "لینک یا @آیدی را وارد کنید..."
                   }
-                  class="flex-1 bg-transparent px-1.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
+                  class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
                 {url.length > 0 && (
                   <button
@@ -860,7 +789,7 @@ export function HomePage({
                       setUrl("");
                       setPreview(null);
                       setLastAnalyzeError(null);
-    setLastAdminAnalyzeError(null);
+                      setLastAdminAnalyzeError(null);
                       urlInputRef.current?.focus();
                     }}
                     aria-label="Clear URL"
@@ -869,22 +798,6 @@ export function HomePage({
                     <X size={13} />
                   </button>
                 )}
-                <input
-                  ref={qrInputRef}
-                  type="file"
-                  accept="image/*"
-                  class="hidden"
-                  onChange={handleQrImagePick}
-                />
-                <button
-                  type="button"
-                  onClick={() => qrInputRef.current?.click()}
-                  title={lang === "en" ? "Scan QR image" : "اسکن لینک از تصویر QR"}
-                  aria-label={lang === "en" ? "Scan QR image" : "اسکن لینک از تصویر QR"}
-                  class="w-8 h-8 rounded-xl inset-box flex items-center justify-center hover:opacity-85 transition shrink-0 text-[var(--text-secondary)]"
-                >
-                  <QrCode size={14} />
-                </button>
                 <button
                   type="button"
                   onClick={handlePaste}
@@ -1532,7 +1445,7 @@ export function HomePage({
                 class="w-full py-2 px-3 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60"
               >
                 {summaryLoading ? <Loader2 size={13} class="animate-spin text-[var(--accent)]" /> : <Sparkles size={13} class="text-[var(--accent)]" />}
-                <span>{lang === "en" ? "AI 5-Line Summary" : "خلاصه هوشمند ۵ خطی"}</span>
+                <span>{lang === "en" ? "AI 5-Line Summary" : "خلاصه هوشمند 5 خطی"}</span>
               </button>
               {summaryError && (
                 <div class="notice-warning-box px-3 py-2 text-[11px] text-status-warning leading-relaxed">

@@ -562,7 +562,7 @@ export function SettingsFinanceSection({
               />
               <IosToggleRow
                 title="همگام‌سازی خودکار نرخ ارزها با نوبیتکس"
-                subtitle="بروزرسانی خودکار نرخ‌های کریپتو/تتر هر ۳۰ دقیقه"
+                subtitle="بروزرسانی خودکار نرخ‌های کریپتو/تتر هر 30 دقیقه"
                 checked={settings.crypto_auto_rate_sync_enabled}
                 onToggle={() =>
                   onPatch({ crypto_auto_rate_sync_enabled: !settings.crypto_auto_rate_sync_enabled })

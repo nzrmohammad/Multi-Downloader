@@ -85,6 +85,12 @@ export function PlatformLogoBarChart({
 }) {
   const useBytes = bars.some((b) => b.bytes > 0);
   const maxVal = Math.max(1, ...bars.map((b) => (useBytes ? b.bytes : b.count)));
+  const midLabel = useBytes
+    ? fmtBytes(Math.round(maxVal / 2))
+    : maxVal >= 2
+      ? String(Math.round(maxVal / 2))
+      : "";
+  const bottomPadClass = angledLabels ? "pb-10" : "pb-7";
   const selectedBar = bars.find((b) => b.key === selectedKey) || null;
   const provColor = (pid: string | null) =>
     pid ? providers.find((p) => p.platform_id === pid)?.accent_color : undefined;
@@ -96,21 +102,29 @@ export function PlatformLogoBarChart({
 
   return (
     <div class="space-y-2.5">
-      <div dir="ltr" class="flex items-stretch gap-2">
-        <div class="flex flex-col justify-between text-[9px] text-[var(--text-secondary)] tabular-nums pb-7 pt-6 shrink-0 w-10 text-right">
+      <div dir="ltr" class="flex items-stretch gap-1.5">
+        <div
+          class={`flex flex-col justify-between text-[9px] leading-none font-medium text-[var(--text-secondary)] tabular-nums ${bottomPadClass} pt-6 shrink-0 text-right whitespace-nowrap ${
+            useBytes ? "min-w-[34px]" : "min-w-[14px]"
+          }`}
+        >
           <span>{useBytes ? fmtBytes(maxVal) : maxVal}</span>
-          <span>{useBytes ? fmtBytes(Math.round(maxVal / 2)) : Math.round(maxVal / 2)}</span>
+          <span>{midLabel}</span>
           <span>{useBytes ? "0 B" : "0"}</span>
         </div>
 
         <div class="relative flex-1 min-w-0">
-          <div class="absolute inset-x-0 top-6 bottom-7 flex flex-col justify-between pointer-events-none">
+          <div
+            class={`absolute inset-x-0 top-6 ${
+              angledLabels ? "bottom-10" : "bottom-7"
+            } flex flex-col justify-between pointer-events-none`}
+          >
             <div class="border-t border-dashed border-[var(--border-subtle)]" />
             <div class="border-t border-dashed border-[var(--border-subtle)]" />
             <div class="border-t border-[var(--border-subtle)]" />
           </div>
 
-          <div class="relative flex items-end gap-1.5 h-44 pt-6">
+          <div class={`relative flex items-end ${angledLabels ? "gap-1 h-48" : "gap-1.5 h-44"} pt-6`}>
             {bars.map((bar) => {
               const metric = useBytes ? bar.bytes : bar.count;
               const hPct = metric > 0 ? Math.max(12, Math.round((metric / maxVal) * 100)) : 0;
@@ -160,13 +174,17 @@ export function PlatformLogoBarChart({
                       }}
                     />
                   </div>
-                  <span
-                    class={`h-6 flex items-center justify-center text-[8.5px] font-semibold text-[var(--text-secondary)] tabular-nums truncate max-w-full ${
-                      angledLabels ? "-rotate-45 origin-center mt-0.5" : "mt-1"
-                    }`}
-                  >
-                    {bar.label}
-                  </span>
+                  {angledLabels ? (
+                    <span class="relative h-10 w-full flex items-start justify-center pt-1.5 overflow-visible">
+                      <span class="block text-[8.5px] leading-none font-semibold text-[var(--text-secondary)] tabular-nums whitespace-nowrap -rotate-45 origin-top-right -translate-x-1">
+                        {bar.label}
+                      </span>
+                    </span>
+                  ) : (
+                    <span class="h-6 mt-1 flex items-center justify-center text-[8.5px] font-semibold text-[var(--text-secondary)] tabular-nums truncate max-w-full">
+                      {bar.label}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -511,8 +529,8 @@ export function LibraryReportsSection({
             <div class="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
               <div class="text-[11px] font-bold text-[var(--text-secondary)]">
                 {hubTab === "today"
-                  ? (lang === "en" ? "Hourly activity (today):" : "نمودار مصرف ساعتی امروز (۲۴ ساعت):")
-                  : (lang === "en" ? "Hourly activity (yesterday):" : "نمودار مصرف ساعتی دیشب (۲۴ ساعت):")}
+                  ? (lang === "en" ? "Hourly activity (today):" : "نمودار مصرف ساعتی امروز (24 ساعت):")
+                  : (lang === "en" ? "Hourly activity (yesterday):" : "نمودار مصرف ساعتی دیشب (24 ساعت):")}
               </div>
               <PlatformLogoBarChart
                 bars={bars}
@@ -557,7 +575,7 @@ export function LibraryReportsSection({
               <div class="flex items-center gap-2 min-w-0">
                 <IosTile color="blue" icon={BarChart3} size={14} />
                 <span class="font-extrabold text-xs truncate">
-                  {lang === "en" ? "Weekly Report (Last 7 Days)" : "گزارش جامع ۷ روز گذشته"}
+                  {lang === "en" ? "Weekly Report (Last 7 Days)" : "گزارش جامع 7 روز گذشته"}
                 </span>
               </div>
               <span class="text-[10.5px] font-bold text-[var(--text-secondary)] shrink-0">

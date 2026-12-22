@@ -25,7 +25,7 @@ async def create_collection(session: AsyncSession, user_telegram_id: int, name: 
         raise ValueError("نام پلی‌لیست نمی‌تواند خالی باشد.")
     existing = await list_collections(session, user_telegram_id)
     if len(existing) >= 20:
-        raise ValueError("حداکثر ۲۰ پلی‌لیست شخصی مجاز است.")
+        raise ValueError("حداکثر 20 پلی‌لیست شخصی مجاز است.")
     col = LibraryCollection(user_telegram_id=user_telegram_id, name=clean_name, job_uids_json=[])
     session.add(col)
     await session.flush()

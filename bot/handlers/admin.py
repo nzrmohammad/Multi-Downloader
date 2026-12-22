@@ -158,7 +158,7 @@ async def cmd_admin_restore_zip(message: Message, bot: Bot, session: AsyncSessio
     if not await _has_admin_scope(session, message.from_user.id, "*") or message.document is None:
         return
     if (message.document.file_size or 0) > 25 * 1024 * 1024:
-        await message.reply("⚠️ حداکثر حجم فایل بکاپ ۲۵ مگابایت است.")
+        await message.reply("⚠️ حداکثر حجم فایل بکاپ 25 مگابایت است.")
         return
 
     buf = io.BytesIO()

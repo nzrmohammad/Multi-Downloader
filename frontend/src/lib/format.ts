@@ -58,7 +58,7 @@ export function cleanProviderName(raw: string | null | undefined): string {
 }
 
 export function fmtToman(amount: number, lang: "fa" | "en" = "fa"): string {
-  return new Intl.NumberFormat(lang === "en" ? "en-US" : "fa-IR").format(Math.round(amount));
+  return new Intl.NumberFormat(lang === "en" ? "en-US" : "fa-IR-u-nu-latn").format(Math.round(amount));
 }
 
 export function fmtBytes(bytes: number): string {
@@ -115,7 +115,7 @@ export function fmtJalaliDate(iso: string | null | undefined, lang: "fa" | "en" 
         minute: "2-digit",
       }).format(dt);
     }
-    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    return new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-latn", {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -256,8 +256,8 @@ export const FORMAT_LABELS: Record<string, string> = {
   webm_sticker: "استیکر ویدیویی",
   sticker_pack: "پک استیکر خودکار",
   gif: "گیف متحرک",
-  ringtone: "رینگتون ۳۰ث",
-  vertical_9_16: "ریلز ۹:۱۶",
+  ringtone: "رینگتون 30ث",
+  vertical_9_16: "ریلز 9:16",
   storyboard: "خلاصه تصویری (3x3)",
   thumbnail: "فقط کاور / عکس",
   pdf: "فایل PDF",
@@ -276,8 +276,8 @@ export const COMPACT_FORMAT_LABELS: Record<string, string> = {
   sticker_pack: "پک استیکر",
   gif: "GIF",
   ringtone: "رینگتون",
-  vertical_9_16: "۹:۱۶",
-  storyboard: "پوستر ۳×۳",
+  vertical_9_16: "9:16",
+  storyboard: "پوستر 3×3",
   thumbnail: "کاور/عکس",
   pdf: "PDF",
   zip: "ZIP",

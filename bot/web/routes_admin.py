@@ -1795,7 +1795,7 @@ async def _read_backup_multipart(request: web.Request) -> tuple[bytes, str, str]
             file_bytes = await read_part_limited(
                 part,
                 max_bytes=25 * 1024 * 1024,
-                err_msg="حداکثر حجم مجاز بکاپ ۲۵ مگابایت است.",
+                err_msg="حداکثر حجم مجاز بکاپ 25 مگابایت است.",
             )
         elif part.name == "mode":
             mode = (await part.text()).strip().lower() or "merge"
@@ -2239,7 +2239,7 @@ async def handle_upload_store_logo(request: web.Request) -> web.Response:
             request,
             max_bytes=5 * 1024 * 1024,
             empty_msg="فایل لوگو انتخاب نشده است.",
-            size_msg="حجم لوگو نباید بیشتر از ۵ مگابایت باشد.",
+            size_msg="حجم لوگو نباید بیشتر از 5 مگابایت باشد.",
         )
     except ValueError as exc:
         return web.json_response({"ok": False, "error": str(exc)}, status=400)
@@ -2325,7 +2325,7 @@ async def handle_upload_admin_media(request: web.Request) -> web.Response:
             request,
             max_bytes=8 * 1024 * 1024,
             empty_msg="فایل تصویر انتخاب نشده است.",
-            size_msg="حجم تصویر نباید بیشتر از ۸ مگابایت باشد.",
+            size_msg="حجم تصویر نباید بیشتر از 8 مگابایت باشد.",
         )
     except ValueError as exc:
         return web.json_response({"ok": False, "error": str(exc)}, status=400)

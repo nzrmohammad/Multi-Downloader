@@ -208,34 +208,34 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
-        <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <IosTile color="green" icon={BarChart3} size={14} compact />
-            <span class="text-[11px] font-medium text-[var(--text-secondary)] truncate">
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="inset-box px-3 py-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <IosTile color="green" icon={BarChart3} size={13} compact />
+            <span class="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
               {t("quota_used_today")}
             </span>
           </div>
-          <span class="font-bold text-sm text-[var(--accent)] tabular-nums shrink-0">{used}</span>
+          <span class="font-extrabold text-sm text-[var(--accent)] tabular-nums">{used}</span>
         </div>
 
-        <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
+        <div class="inset-box px-3 py-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+          <div class="flex items-center gap-1.5 min-w-0">
             <IosTile
               color={me.entitlements.expires_at ? "amber" : "indigo"}
               icon={me.entitlements.expires_at ? Clock : Sparkles}
-              size={14}
+              size={13}
               compact
             />
-            <span class="text-[11px] font-medium text-[var(--text-secondary)] truncate">
+            <span class="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
               {me.entitlements.expires_at ? t("plan_expires") : t("extra_suffix")}
             </span>
           </div>
           <span
-            dir={me.entitlements.expires_at ? undefined : "ltr"}
-            class={`font-bold tabular-nums shrink-0 ${
+            dir="ltr"
+            class={`font-extrabold tabular-nums ${
               me.entitlements.expires_at
-                ? "text-[11.5px] text-[var(--text-primary)]"
+                ? "text-[11.5px] text-status-warning"
                 : "text-sm text-[var(--text-primary)]"
             }`}
           >

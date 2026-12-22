@@ -21,6 +21,7 @@ interface TgWebApp {
   };
   openTelegramLink?: (url: string) => void;
   openInvoice?: (url: string, cb?: (status: string) => void) => void;
+  isVersionAtLeast?: (version: string) => boolean;
   readTextFromClipboard?: (callback: (text: string) => void) => void;
   HapticFeedback?: {
     impactOccurred: (style: "light" | "medium" | "heavy") => void;
@@ -203,64 +204,51 @@ export function openTelegramInvoice(url: string, onStatus?: (status: string) => 
   }
 }
 
-export async function readTelegramClipboardText(): Promise<string> {
-  const wa = getWebApp();
-  const tasks: Promise<string>[] = [];
-
-  if (typeof wa?.readTextFromClipboard === "function") {
-    tasks.push(
-      new Promise<string>((resolve) => {
-        let settled = false;
-        const done = (val: string) => {
-          if (!settled) {
-            settled = true;
-            window.clearTimeout(timer);
-            resolve(val.trim());
-          }
-        };
-        const timer = window.setTimeout(() => done(""), 1200);
-        try {
-          wa.readTextFromClipboard?.((txt: string) => done(typeof txt === "string" ? txt : ""));
-        } catch {
-          done("");
-        }
-      }),
-    );
-  }
-
-  try {
-    if (navigator.clipboard?.readText) {
-      tasks.push(
-        Promise.race([
-          navigator.clipboard
-            .readText()
-            .then((t) => (t || "").trim())
-            .catch(() => ""),
-          new Promise<string>((resolve) => window.setTimeout(() => resolve(""), 1200)),
-        ]),
-      );
-    }
-  } catch {
-    // ignore synchronous denial inside restricted WebViews
-  }
-
-  if (tasks.length === 0) return "";
-  // Return the first non-empty clipboard value immediately without letting a hanging API block the other
+function readNativeTelegramClipboard(wa: TgWebApp): Promise<string> {
   return new Promise<string>((resolve) => {
-    let remaining = tasks.length;
-    let resolved = false;
-    for (const p of tasks) {
-      p.then((val) => {
-        remaining -= 1;
-        if (resolved) return;
-        if (val) {
-          resolved = true;
-          resolve(val);
-        } else if (remaining === 0) {
-          resolved = true;
-          resolve("");
-        }
-      });
+    let settled = false;
+    const finish = (val: string) => {
+      if (!settled) {
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(val.trim());
+      }
+    };
+    // Allow enough time for the user to tap "Allow" if Telegram prompts
+    const timer = window.setTimeout(() => finish(""), 8000);
+    try {
+      wa.readTextFromClipboard?.((txt: string) => finish(typeof txt === "string" ? txt : ""));
+    } catch {
+      finish("");
     }
   });
+}
+
+async function readBrowserClipboard(): Promise<string> {
+  try {
+    if (!navigator.clipboard?.readText) return "";
+    return await Promise.race([
+      navigator.clipboard
+        .readText()
+        .then((t) => (t || "").trim())
+        .catch(() => ""),
+      new Promise<string>((resolve) => window.setTimeout(() => resolve(""), 2000)),
+    ]);
+  } catch {
+    return "";
+  }
+}
+
+export async function readTelegramClipboardText(): Promise<string> {
+  const wa = getWebApp();
+  const canUseNative =
+    typeof wa?.readTextFromClipboard === "function" &&
+    (typeof wa.isVersionAtLeast !== "function" || wa.isVersionAtLeast("6.4"));
+
+  // Invoke Telegram's native bridge synchronously inside the user gesture first
+  if (canUseNative && wa) {
+    const nativeText = await readNativeTelegramClipboard(wa);
+    if (nativeText) return nativeText;
+  }
+  return readBrowserClipboard();
 }

@@ -451,9 +451,9 @@ export function AdminPoolsTab({
             </button>
           </div>
 
-          {/* Native Sidecars (WARP · Opera Proxy · Psiphon · Gluetun) */}
+          {/* Native Sidecars (WARP · Opera · Psiphon · Windscribe · NordVPN · Hide.me · Gluetun) */}
           <div class="glass-card rounded-3xl p-3 space-y-2">
-            <div class="text-[11px] font-extrabold">تونل‌های بومی (WARP · Opera · Psiphon · Gluetun)</div>
+            <div class="text-[11px] font-extrabold">تونل‌های بومی (WARP · Opera · Psiphon · Windscribe · NordVPN · Hide.me · Gluetun)</div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {(
                 nativeTunnels.length > 0
@@ -462,6 +462,10 @@ export function AdminPoolsTab({
                       { id: "warp", label: "WARP", configured: false, active: false, url: "", default_url: "socks5://warp:1080" },
                       { id: "opera", label: "Opera", configured: false, active: false, url: "", default_url: "http://opera-proxy:18080" },
                       { id: "psiphon", label: "Psiphon", configured: false, active: false, url: "", default_url: "socks5://psiphon:1080" },
+                      { id: "windscribe", label: "Windscribe", configured: false, active: false, url: "", default_url: "http://windscribe:8888" },
+                      { id: "nordvpn", label: "NordVPN", configured: false, active: false, url: "", default_url: "http://nordvpn:8888" },
+                      { id: "hideme", label: "Hide.me 1", configured: false, active: false, url: "", default_url: "socks5://hideme:1080" },
+                      { id: "hideme2", label: "Hide.me 2", configured: false, active: false, url: "", default_url: "socks5://hideme-2:1080" },
                       { id: "gluetun", label: "Gluetun 1", configured: false, active: false, url: "", default_url: "http://gluetun:8888" },
                       { id: "gluetun2", label: "Gluetun 2", configured: false, active: false, url: "", default_url: "http://gluetun-2:8888" },
                     ]
@@ -515,7 +519,7 @@ export function AdminPoolsTab({
           <div class="glass-card rounded-3xl px-3 py-1">
             <IosToggleRow
               flat
-              title="به‌روزرسانی خودکار پروکسی (هر ۶ ساعت)"
+              title="به‌روزرسانی خودکار پروکسی (هر 6 ساعت)"
               subtitle={
                 warpInfo
                   ? `WARP: ${
@@ -535,7 +539,7 @@ export function AdminPoolsTab({
                 try {
                   await api.post("/api/admin/proxies/auto-config", { enabled: nextVal });
                   setAutoProxyEnabled(nextVal);
-                  onNotify(nextVal ? "✅ دریافت خودکار ۶ ساعته فعال شد" : "⏸ دریافت خودکار متوقف شد");
+                  onNotify(nextVal ? "✅ دریافت خودکار 6 ساعته فعال شد" : "⏸ دریافت خودکار متوقف شد");
                 } catch (err) {
                   onNotify((err as Error).message, true);
                 } finally {

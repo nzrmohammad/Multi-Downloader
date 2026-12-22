@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, CheckCircle2, Crown, Download, Maximize2, Search, Shield, Sliders, Sparkles, User, X, Zap } from "lucide-preact";
+import { Check, CheckCircle2, ChevronDown, Crown, Download, Maximize2, Search, Shield, Sliders, Sparkles, User, X, Zap } from "lucide-preact";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
@@ -125,6 +125,7 @@ export function SettingsPage(props: Props) {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [profileCheckOpen, setProfileCheckOpen] = useState(false);
 
   useEffect(() => {
     setSection(initialSection);
@@ -298,7 +299,7 @@ export function SettingsPage(props: Props) {
           </div>
         </div>
 
-        {/* Profile Completion % Bar */}
+        {/* Compact Collapsible Profile Completion Row */}
         {(() => {
           const checks = [
             { id: "phone", ok: Boolean(me.user.phone_verified), label: lang === "en" ? "Phone" : "شماره" },
@@ -307,32 +308,63 @@ export function SettingsPage(props: Props) {
             { id: "ref", ok: (referral?.invited_count ?? me.referral?.invited_count ?? 0) > 0, label: lang === "en" ? "Invite" : "دعوت" },
           ];
           const doneCount = checks.filter((c) => c.ok).length;
+          const missingCount = checks.length - doneCount;
           const pct = Math.round((doneCount / checks.length) * 100);
           if (pct >= 100) return null;
           return (
-            <div class="inset-box rounded-2xl p-2.5 text-start space-y-1.5">
-              <div class="flex items-center justify-between text-[10.5px] font-bold">
-                <span>{lang === "en" ? "Profile completion" : "تکمیل پروفایل"}</span>
-                <span dir="ltr" class="text-[var(--accent)] tabular-nums">{pct}%</span>
-              </div>
-              <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
-                <div class="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }} />
-              </div>
-              <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
-                {checks.filter((c) => !c.ok).map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setSection("account");
-                      setOpenGroup(c.id === "ref" ? "referral" : "identity");
-                    }}
-                    class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-bold"
-                  >
-                    + {c.label}
-                  </button>
-                ))}
-              </div>
+            <div class="inset-box rounded-2xl overflow-hidden text-start">
+              <button
+                type="button"
+                aria-expanded={profileCheckOpen}
+                onClick={() => {
+                  hapticImpact("light");
+                  setProfileCheckOpen((v) => !v);
+                }}
+                class="w-full px-3 py-2.5 flex items-center justify-between gap-2"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-[11.5px] font-bold truncate">
+                    {lang === "en" ? "Profile completion" : "تکمیل پروفایل"}
+                  </span>
+                  <span class="badge-warning px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 tabular-nums">
+                    {lang === "en" ? `${missingCount} left` : `${missingCount} مورد`}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span dir="ltr" class="text-[11px] font-extrabold text-[var(--accent)] tabular-nums">
+                    {pct}%
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    class={`text-[var(--text-secondary)] transition-transform ${profileCheckOpen ? "rotate-180" : ""}`}
+                  />
+                </div>
+              </button>
+              {profileCheckOpen && (
+                <div class="px-3 pb-3 pt-0.5 space-y-2 border-t border-[var(--border-subtle)] anim-pop">
+                  <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden mt-2">
+                    <div
+                      class="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }}
+                    />
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    {checks.filter((c) => !c.ok).map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setSection("account");
+                          setOpenGroup(c.id === "ref" ? "referral" : "identity");
+                        }}
+                        class="px-2.5 py-1 rounded-full badge-accent text-[10px] font-bold"
+                      >
+                        + {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           );
         })()}
@@ -389,21 +421,21 @@ export function SettingsPage(props: Props) {
         </div>
       )}
 
-      {/* 5-Tab Navigation Grid with Mini Color Tiles */}
-      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-5 gap-1">
+      {/* Compact Single-Row Horizontal Tab Bar */}
+      <div class="glass-card rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar">
         {tabs.map(({ id, label, icon: Icon, tileClass }) => (
           <button
             key={id}
             type="button"
             onClick={() => switchTab(id)}
-            class={`rounded-2xl py-2 px-0.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-semibold transition ${
+            class={`shrink-0 flex-1 min-w-fit rounded-xl py-2 px-2.5 inline-flex items-center justify-center gap-1.5 text-[11px] font-bold whitespace-nowrap transition ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
-            <span class={`mini-tab-icon ${tileClass}`}>
+            <span class={`mini-tab-icon shrink-0 ${tileClass}`}>
               <Icon size={11} />
             </span>
-            <span class="truncate max-w-full">{label}</span>
+            <span>{label}</span>
           </button>
         ))}
       </div>

@@ -26,7 +26,7 @@ def test_jalali_age_18_plus_verification():
 
     underage, _, msg = verify_jalali_age_18_plus("1398/01/01")
     assert underage is False
-    assert "۱۸" in msg
+    assert "18" in msg
 
     invalid, _, _ = verify_jalali_age_18_plus("not-a-date")
     assert invalid is False

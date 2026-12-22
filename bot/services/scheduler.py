@@ -43,7 +43,7 @@ async def run_expiry_and_autorenew_once(session: AsyncSession, bot: Bot | None =
             try:
                 await bot.send_message(
                     sub.user_telegram_id,
-                    f"⏳ <b>یادآوری پایان اشتراک</b>\nکمتر از ۲۴ ساعت تا پایان اشتراک <b>{plan.name_fa}</b> باقی مانده است.",
+                    f"⏳ <b>یادآوری پایان اشتراک</b>\nکمتر از 24 ساعت تا پایان اشتراک <b>{plan.name_fa}</b> باقی مانده است.",
                     parse_mode="HTML",
                 )
             except Exception:

@@ -424,7 +424,7 @@ async def _ensure_provider_allowed(
         if not store.adult_enabled:
             return 403, "این بخش غیرفعال است."
         if not user.is_age_verified:
-            return 403, "ابتدا تایید سن ۱۸+ را در تنظیمات انجام دهید."
+            return 403, "ابتدا تایید سن 18+ را در تنظیمات انجام دهید."
     cfg = await SessionPoolRepository(session).get_provider(provider.platform_id)
     if cfg is not None and not cfg.is_enabled:
         return 403, "این سرویس موقتاً غیرفعال است."
@@ -1744,7 +1744,7 @@ async def handle_create_topup(request: web.Request) -> web.Response:
                 )
         wallet_repo = WalletRepository(session)
         if await wallet_repo.count_pending_topups(tg_id) >= 3:
-            return web.json_response({"ok": False, "error": "حداکثر ۳ فیش در انتظار مجاز است."}, status=400)
+            return web.json_response({"ok": False, "error": "حداکثر 3 فیش در انتظار مجاز است."}, status=400)
         topup = await wallet_repo.create_topup(
             telegram_id=tg_id,
             amount=amount,
@@ -2477,7 +2477,7 @@ async def handle_studio_cover(request: web.Request) -> web.Response:
         elif part.name == "subtitle":
             subtitle = (await part.text()).strip()
     if not img_bytes:
-        return web.json_response({"ok": False, "error": "تصویر معتبر (حداکثر ۱۰MB) ارسال کنید."}, status=400)
+        return web.json_response({"ok": False, "error": "تصویر معتبر (حداکثر 10MB) ارسال کنید."}, status=400)
 
     work_dir = get_settings().temp_dir_path / f"cover_{uuid.uuid4().hex[:8]}"
     work_dir.mkdir(parents=True, exist_ok=True)

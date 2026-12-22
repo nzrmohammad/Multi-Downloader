@@ -259,6 +259,10 @@ async def acquire_healthy_proxy(
         store.outbound_proxy_url.strip(),
         store.opera_proxy_url.strip(),
         store.psiphon_proxy_url.strip(),
+        store.windscribe_proxy_url.strip(),
+        store.nordvpn_proxy_url.strip(),
+        store.hideme_proxy_url.strip(),
+        store.hideme2_proxy_url.strip(),
     ):
         if fallback_url and fallback_url not in excluded:
             return fallback_url
@@ -423,9 +427,39 @@ NATIVE_TUNNEL_DEFAULTS: dict[str, tuple[str, str]] = {
     "warp": ("Cloudflare WARP", "socks5://warp:1080"),
     "opera": ("Opera Proxy", "http://opera-proxy:18080"),
     "psiphon": ("Psiphon Tunnel", "socks5://psiphon:1080"),
+    "windscribe": ("Windscribe VPN", "http://windscribe:8888"),
+    "nordvpn": ("NordVPN", "http://nordvpn:8888"),
+    "hideme": ("Hide.me VPN 1", "socks5://hideme:1080"),
+    "hideme2": ("Hide.me VPN 2", "socks5://hideme-2:1080"),
     "gluetun": ("Gluetun VPN (Proton/1)", "http://gluetun:8888"),
     "gluetun2": ("Gluetun VPN 2", "http://gluetun-2:8888"),
 }
+
+_NATIVE_TUNNEL_MARKERS: dict[str, str] = {
+    "warp": "warp:",
+    "opera": "opera-proxy:",
+    "psiphon": "psiphon:",
+    "windscribe": "windscribe:",
+    "nordvpn": "nordvpn:",
+    "hideme": "hideme:",
+    "hideme2": "hideme-2:",
+    "gluetun": "gluetun:",
+    "gluetun2": "gluetun-2:",
+}
+
+
+def _store_tunnel_urls(store) -> dict[str, str]:
+    return {
+        "warp": store.warp_proxy_url.strip(),
+        "opera": store.opera_proxy_url.strip(),
+        "psiphon": store.psiphon_proxy_url.strip(),
+        "windscribe": store.windscribe_proxy_url.strip(),
+        "nordvpn": store.nordvpn_proxy_url.strip(),
+        "hideme": store.hideme_proxy_url.strip(),
+        "hideme2": store.hideme2_proxy_url.strip(),
+        "gluetun": store.outbound_proxy_url.strip(),
+        "gluetun2": "",
+    }
 
 
 async def _probe_native_tunnel(tunnel_id: str, label: str, url: str, default_url: str) -> dict:
@@ -485,12 +519,10 @@ async def check_native_tunnels_status(
     def _find_pool_url(host_marker: str) -> str:
         return next((u for u in pool_urls if host_marker in u.lower()), "")
 
+    env_urls = _store_tunnel_urls(store)
     configured_map = {
-        "warp": store.warp_proxy_url.strip() or _find_pool_url("warp:"),
-        "opera": store.opera_proxy_url.strip() or _find_pool_url("opera-proxy:"),
-        "psiphon": store.psiphon_proxy_url.strip() or _find_pool_url("psiphon:"),
-        "gluetun": store.outbound_proxy_url.strip() or _find_pool_url("gluetun:"),
-        "gluetun2": _find_pool_url("gluetun-2:"),
+        tid: env_urls[tid] or _find_pool_url(_NATIVE_TUNNEL_MARKERS[tid])
+        for tid in NATIVE_TUNNEL_DEFAULTS
     }
     tasks = []
     for tid, (label, default_url) in NATIVE_TUNNEL_DEFAULTS.items():
@@ -500,19 +532,13 @@ async def check_native_tunnels_status(
 
 
 async def quick_register_native_tunnel(session: AsyncSession, tunnel_id: str, custom_url: str = "") -> dict:
-    """Register a native sidecar proxy (WARP / Opera / Psiphon / Gluetun) into the rotating pool."""
+    """Register a native sidecar proxy (WARP / Opera / Psiphon / Windscribe / NordVPN / Gluetun) into the pool."""
     tid = (tunnel_id or "").strip().lower()
     if tid not in NATIVE_TUNNEL_DEFAULTS:
         raise ValueError("شناسه تونل معتبر نیست.")
     label, default_url = NATIVE_TUNNEL_DEFAULTS[tid]
     store = await get_store_settings(session)
-    env_url = {
-        "warp": store.warp_proxy_url.strip(),
-        "opera": store.opera_proxy_url.strip(),
-        "psiphon": store.psiphon_proxy_url.strip(),
-        "gluetun": store.outbound_proxy_url.strip(),
-        "gluetun2": "",
-    }[tid]
+    env_url = _store_tunnel_urls(store)[tid]
     target_url = (custom_url or env_url or default_url).strip()
 
     proxies = await list_proxies(session)

@@ -226,7 +226,7 @@ async def cmd_webcode(message: Message, bot: Bot, session: AsyncSession) -> None
     msg = (
         f"🌐 <b>کد ورود به نسخه وب (PWA):</b>\n\n"
         f"<code>{code}</code>\n\n"
-        f"⏳ اعتبار: ۵ دقیقه · لینک وب: {get_settings().WEB_APP_URL or 'پنل وب'}"
+        f"⏳ اعتبار: 5 دقیقه · لینک وب: {get_settings().WEB_APP_URL or 'پنل وب'}"
         if lang == "fa"
         else f"🌐 <b>Web / PWA Login Code:</b>\n\n<code>{code}</code>\n\n⏳ Valid for 5 minutes."
     )
@@ -420,7 +420,7 @@ async def cmd_my_stats(message: Message, session: AsyncSession) -> None:
         await message.answer_photo(
             FSInputFile(str(out_png)),
             caption=(
-                f"📊 <b>گزارش عملکرد ۳۰ روزه شما</b>\n"
+                f"📊 <b>گزارش عملکرد 30 روزه شما</b>\n"
                 f"⬇️ کل دانلودهای موفق: <b>{report['completed_downloads']}</b>\n"
                 f"💾 ترافیک مصرفی: <b>{fmt_bytes(report['total_bytes'])}</b>\n"
                 f"🔥 بهترین زنجیره روزانه: <b>{report['streak_best']} روز</b>\n"

@@ -1078,6 +1078,10 @@ export interface AdminStoreSettings {
   outbound_proxy_url: string;
   opera_proxy_url: string;
   psiphon_proxy_url: string;
+  windscribe_proxy_url: string;
+  nordvpn_proxy_url: string;
+  hideme_proxy_url: string;
+  hideme2_proxy_url: string;
   cobalt_api_url: string;
   piped_api_url: string;
   ytdlp_sleep_requests: number;

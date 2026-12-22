@@ -350,7 +350,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                 let monthLbl = "";
                 try {
                   monthLbl = new Intl.DateTimeFormat(
-                    lang === "en" ? "en-US" : "fa-IR-u-ca-persian",
+                    lang === "en" ? "en-US" : "fa-IR-u-ca-persian-nu-latn",
                     { year: "numeric", month: "long" },
                   ).format(new Date(item.created_at));
                 } catch {

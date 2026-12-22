@@ -767,7 +767,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
 
               {!txResult.found_in_db && !txResult.onchain_verified && !txResult.onchain_error && (
                 <div class="text-[11px] text-[var(--text-secondary)]">
-                  این شناسه تراکنش در فاکتورهای سیستم و ۲۵ تراکنش اخیر کیف پول فروشگاه یافت نشد.
+                  این شناسه تراکنش در فاکتورهای سیستم و 25 تراکنش اخیر کیف پول فروشگاه یافت نشد.
                 </div>
               )}
             </div>

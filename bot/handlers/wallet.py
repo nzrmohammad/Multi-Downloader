@@ -83,7 +83,7 @@ async def start_card_topup(call: CallbackQuery, bot: Bot, session: AsyncSession,
         return
     pending_count = await wallet_repo.count_pending_topups(user.telegram_id)
     if pending_count >= MAX_PENDING_TOPUPS:
-        await call.answer("حداکثر ۳ درخواست شارژ در انتظار بررسی مجاز است.", show_alert=True)
+        await call.answer("حداکثر 3 درخواست شارژ در انتظار بررسی مجاز است.", show_alert=True)
         return
 
     await state.set_state(TopupStates.waiting_amount)
@@ -223,7 +223,7 @@ async def submit_topup_receipt(message: Message, bot: Bot, session: AsyncSession
     user = await user_repo.get_or_create(message.from_user.id, message.from_user.username)
     if await wallet_repo.count_pending_topups(user.telegram_id) >= MAX_PENDING_TOPUPS:
         await state.clear()
-        await render_menu(bot, user, user_repo, "⚠️ حداکثر ۳ درخواست شارژ در انتظار بررسی مجاز است.")
+        await render_menu(bot, user, user_repo, "⚠️ حداکثر 3 درخواست شارژ در انتظار بررسی مجاز است.")
         return
 
     receipt_file_id = None

@@ -705,7 +705,7 @@ export function AccountSection({
           subtitle={
             lang === "en"
               ? "Auto-renew active plan 24h before expiry if balance allows"
-              : "تمدید خودکار اشتراک ۲۴ ساعت قبل از انقضا در صورت کافی بودن موجودی"
+              : "تمدید خودکار اشتراک 24 ساعت قبل از انقضا در صورت کافی بودن موجودی"
           }
           checked={Boolean(me.user.presets?.auto_renew_wallet)}
           onToggle={async () => {
@@ -730,7 +730,7 @@ export function AccountSection({
               me.user.presets?.quiet_hours?.enabled
                 ? lang === "en"
                   ? `Muted ${me.user.presets.quiet_hours.start_hour}:00–${me.user.presets.quiet_hours.end_hour}:00`
-                  : `بی‌صدا از ${me.user.presets.quiet_hours.start_hour}:۰۰ تا ${me.user.presets.quiet_hours.end_hour}:۰۰`
+                  : `بی‌صدا از ${me.user.presets.quiet_hours.start_hour}:00 تا ${me.user.presets.quiet_hours.end_hour}:00`
                 : lang === "en"
                   ? "Silence digest & bot alerts overnight"
                   : "عدم ارسال خلاصه هفتگی و اعلان‌های غیراضطراری در شب"

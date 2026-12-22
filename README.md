@@ -210,18 +210,22 @@ docker compose --profile warp --profile gluetun up -d --build
 
 ## 🛡 Anti-Ban, Gluetun, WARP, Opera Proxy & Psiphon Isolation
 
-Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429 Too Many Requests`, `"Sign in to confirm you're not a bot"`) by **YouTube**, **Instagram**, **Reddit**, **Adult/18+ sites**, and **X/Twitter**. MediaPulse never downloads blocked streams directly from your host IP when proxies are configured and supports **five isolated VPN/proxy sidecars** that run side-by-side:
+Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429 Too Many Requests`, `"Sign in to confirm you're not a bot"`) by **YouTube**, **Instagram**, **Reddit**, **Adult/18+ sites**, and **X/Twitter**. MediaPulse never downloads blocked streams directly from your host IP when proxies are configured and supports **nine isolated VPN/proxy sidecars** that run side-by-side:
 
 | Sidecar Service | Profile | Internal Proxy Endpoint | Notes |
 | :--- | :--- | :--- | :--- |
 | **`warp`** | `warp` | `socks5://warp:1080` | Cloudflare WARP WireGuard tunnel |
+| **`windscribe`** | `windscribe` | `http://windscribe:8888` | Dedicated Windscribe sidecar via Gluetun (WireGuard or OpenVPN) |
+| **`nordvpn`** | `nordvpn` | `http://nordvpn:8888` | Dedicated NordVPN sidecar via Gluetun (WireGuard/NordLynx or OpenVPN) |
+| **`hideme`** | `hideme` | `socks5://hideme:1080` | Native `eventure/hide.client.linux` + `microsocks` (WireGuard, unlimited free data) |
+| **`hideme-2`** | `hideme2` | `socks5://hideme-2:1080` | Optional 2nd isolated Hide.me account/location |
 | **`gluetun`** | `gluetun` | `http://gluetun:8888` | ProtonVPN / 30+ VPN providers (WireGuard or OpenVPN) |
-| **`gluetun-2`** | `gluetun2` | `http://gluetun-2:8888` | Optional 2nd isolated VPN account (e.g. Windscribe / 2nd Proton) |
+| **`gluetun-2`** | `gluetun2` | `http://gluetun-2:8888` | Optional 2nd isolated VPN account (e.g. 2nd Proton or custom provider) |
 | **`opera-proxy`** | `opera` | `http://opera-proxy:18080` | Unlimited data native `opera-proxy` build (`-country EU/US/AS`) |
 | **`psiphon`** | `psiphon` | `socks5://psiphon:1080` | Native `psiphon-tunnel-core` build (`http://psiphon:8080` also exposed); best as censorship/analysis fallback (~2 Mbps free speed cap) |
 
 ### Host Isolation Guarantee (Co-Hosting Safe)
-All sidecars (`warp`, `gluetun`, `gluetun-2`, `opera-proxy`, `psiphon`) in [`docker-compose.yml`](docker-compose.yml):
+All sidecars (`warp`, `windscribe`, `nordvpn`, `hideme`, `hideme-2`, `gluetun`, `gluetun-2`, `opera-proxy`, `psiphon`) in [`docker-compose.yml`](docker-compose.yml):
 - Run strictly inside the private `mediapulse` Docker bridge network.
 - Do **NOT** use `network_mode: host` and do **NOT** expose proxy ports on your VPS public IP.
 - Leave SSH, Nginx, PostgreSQL, and co-hosted projects (such as **Remnawave** or **3x-ui**) **100% untouched**.
@@ -254,6 +258,58 @@ All sidecars (`warp`, `gluetun`, `gluetun-2`, `opera-proxy`, `psiphon`) in [`doc
    # Cloudflare WARP exit IP inside worker:
    docker compose exec worker curl -s --socks5-hostname warp:1080 https://ifconfig.me; echo
    ```
+
+### Setup Guide: Dedicated Windscribe & NordVPN Sidecars (`--profile windscribe` / `--profile nordvpn`)
+Both **Windscribe** and **NordVPN** run on `qmcgaw/gluetun:latest` inside the isolated Docker bridge network with separate volumes (`windscribe_data`, `nordvpn_data`):
+
+```dotenv
+# Windscribe (http://windscribe:8888) — requires WireGuard or OpenVPN credentials (typically Pro/Build-a-Plan)
+WINDSCRIBE_VPN_TYPE=wireguard
+WINDSCRIBE_WG_PRIVATE_KEY=YOUR_WINDSCRIBE_WG_PRIVATE_KEY
+WINDSCRIBE_WG_ADDRESSES=10.x.x.x/32
+WINDSCRIBE_WG_PRESHARED_KEY=
+WINDSCRIBE_SERVER_REGIONS=Netherlands
+
+# NordVPN (http://nordvpn:8888) — WireGuard/NordLynx private key or OpenVPN service credentials
+NORDVPN_VPN_TYPE=wireguard
+NORDVPN_WG_PRIVATE_KEY=YOUR_NORDVPN_WG_PRIVATE_KEY
+NORDVPN_SERVER_COUNTRIES=Netherlands
+```
+
+*(For OpenVPN, set `*_VPN_TYPE=openvpn` and fill `*_OPENVPN_USER` / `*_OPENVPN_PASSWORD`.)*
+
+```bash
+docker compose --profile windscribe --profile nordvpn up -d
+```
+
+Then register them in **Admin -> Pools -> Native Sidecars** (1-click) or set fallback URLs (`windscribe_proxy_url`, `nordvpn_proxy_url`) under **Admin -> Settings -> General -> Anti-Ban & AI**.
+
+### Setup Guide: Hide.me Sidecars (`--profile hideme` / `--profile hideme2`)
+`docker/hideme/` compiles the official **`eventure/hide.client.linux`** WireGuard CLI (with pinned `CA.pem`) and pairs it with **`microsocks`** inside the isolated Docker bridge network (no `ip netns` needed on the host, automatic reconnect, and `microsocks` stops immediately whenever the tunnel drops).
+
+```dotenv
+# Primary Hide.me sidecar (socks5://hideme:1080)
+HIDEME_SERVER=free-nl
+HIDEME_TOKEN=                # Preferred: pre-generated access token
+HIDEME_USERNAME=             # Or provide username + password to fetch token on first boot
+HIDEME_PASSWORD=
+
+# Optional 2nd Hide.me sidecar (socks5://hideme-2:1080 — separate account or Pro plan)
+HIDEME2_SERVER=free-us
+HIDEME2_TOKEN=
+HIDEME2_USERNAME=
+HIDEME2_PASSWORD=
+```
+
+```bash
+docker compose --profile hideme up -d --build
+# Or both side-by-side:
+docker compose --profile hideme --profile hideme2 up -d --build
+```
+
+Then register `Hide.me 1` / `Hide.me 2` with 1 click under **Admin -> Pools -> Native Sidecars**, or configure fallback URLs (`hideme_proxy_url`, `hideme2_proxy_url`) under **Admin -> Settings -> General -> Anti-Ban & AI**.
+
+*(Free Hide.me accounts have unlimited bandwidth with 1 simultaneous connection per account; Pro supports up to 10 simultaneous connections.)*
 
 ### Running All 4 Tunnels Together (WARP + Gluetun + Opera + Psiphon)
 1. In `.env`, only enter VPN credentials/region options needed by the containers themselves (`PROTON_WG_PRIVATE_KEY`, optional `OPERA_PROXY_COUNTRY`, `PSIPHON_REGION`).

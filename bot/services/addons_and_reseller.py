@@ -19,7 +19,7 @@ def hash_api_key(raw_key: str) -> str:
 _DEFAULT_ADDON_PACKS = (
     {
         "slug": "pack-20",
-        "name_fa": "بسته ۲۰ دانلود اضافه",
+        "name_fa": "بسته 20 دانلود اضافه",
         "name_en": "20 Extra Downloads",
         "downloads_count": 20,
         "price_toman": 39_000,
@@ -27,7 +27,7 @@ _DEFAULT_ADDON_PACKS = (
     },
     {
         "slug": "pack-100",
-        "name_fa": "بسته ۱۰۰ دانلود اضافه",
+        "name_fa": "بسته 100 دانلود اضافه",
         "name_en": "100 Extra Downloads",
         "downloads_count": 100,
         "price_toman": 149_000,
@@ -35,7 +35,7 @@ _DEFAULT_ADDON_PACKS = (
     },
     {
         "slug": "micro-audio-50",
-        "name_fa": "میکروپک صوتی بدون انقضا (۵۰ دانلود)",
+        "name_fa": "میکروپک صوتی بدون انقضا (50 دانلود)",
         "name_en": "Audio Micro-Pack (50, No Expiry)",
         "downloads_count": 50,
         "price_toman": 49_000,
@@ -43,7 +43,7 @@ _DEFAULT_ADDON_PACKS = (
     },
     {
         "slug": "micro-4k-15",
-        "name_fa": "میکروپک کیفیت ۴K بدون انقضا (۱۵ دانلود)",
+        "name_fa": "میکروپک کیفیت 4K بدون انقضا (15 دانلود)",
         "name_en": "4K Micro-Pack (15, No Expiry)",
         "downloads_count": 15,
         "price_toman": 59_000,

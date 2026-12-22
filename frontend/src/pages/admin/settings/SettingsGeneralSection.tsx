@@ -614,7 +614,7 @@ export function SettingsGeneralSection({
               </div>
               <div class="col-span-2">
                 <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">
-                  تعداد نگهداری بکاپ چرخشی در تلگرام (۱ تا ۲۰)
+                  تعداد نگهداری بکاپ چرخشی در تلگرام (1 تا 20)
                 </label>
                 <input
                   type="number"
@@ -906,7 +906,7 @@ export function SettingsGeneralSection({
       )}
 
       {/* 6. Anti-Ban Tunnels, Fallback Engines & Pro AI Keys */}
-      {matchesSearch("پروکسی warp opera psiphon gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (
+      {matchesSearch("پروکسی warp opera psiphon windscribe nordvpn hideme hide.me gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (
         <AccordionGroup
           title="تونل‌های ضدتحریم و کلیدهای هوش مصنوعی"
           subtitle="پراکسی Fallback، موتورهای کمکی دانلود، هشدار Canary و کلیدهای AI"
@@ -961,6 +961,54 @@ export function SettingsGeneralSection({
                       value={settings.psiphon_proxy_url}
                       onInput={(e) => onPatch({ psiphon_proxy_url: (e.target as HTMLInputElement).value })}
                       placeholder="socks5://psiphon:1080"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Windscribe Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.windscribe_proxy_url}
+                      onInput={(e) => onPatch({ windscribe_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="http://windscribe:8888"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">NordVPN Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.nordvpn_proxy_url}
+                      onInput={(e) => onPatch({ nordvpn_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="http://nordvpn:8888"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Hide.me 1 Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.hideme_proxy_url}
+                      onInput={(e) => onPatch({ hideme_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="socks5://hideme:1080"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Hide.me 2 Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.hideme2_proxy_url}
+                      onInput={(e) => onPatch({ hideme2_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="socks5://hideme-2:1080"
                       class="input-base py-1.5 text-[11px] font-mono text-start"
                     />
                   </div>
