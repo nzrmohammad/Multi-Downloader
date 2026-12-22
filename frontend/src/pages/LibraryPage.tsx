@@ -1,13 +1,19 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   AlertTriangle,
+  AtSign,
   BarChart3,
   CalendarClock,
+  Check,
+  Clock,
+  CloudUpload,
   Copy,
+  ExternalLink,
   FolderHeart,
   LayoutGrid,
   LayoutList,
   ListMusic,
+  Loader2,
   Play,
   RefreshCw,
   Rows3,
@@ -116,6 +122,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [colBusy, setColBusy] = useState(false);
   const [confirmDeleteCol, setConfirmDeleteCol] = useState<LibraryCollectionItem | null>(null);
   const [confirmTryMp3Job, setConfirmTryMp3Job] = useState<DownloadJobItem | null>(null);
+  const [cloudModalJob, setCloudModalJob] = useState<DownloadJobItem | null>(null);
+  const [cloudLinkUrl, setCloudLinkUrl] = useState<string>("");
+  const [cloudBusy, setCloudBusy] = useState(false);
 
   const [schedulingUid, setSchedulingUid] = useState<string | null>(null);
   const [targetChannel, setTargetChannel] = useState("");
@@ -287,16 +296,21 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   }
 
   async function exportCloud(jobUid: string) {
+    setCloudBusy(true);
     hapticImpact("light");
     try {
       const res = await api.post<{ download_url: string }>(`/api/user/jobs/${jobUid}/export`);
       if (res.download_url) {
+        setCloudLinkUrl(res.download_url);
         await navigator.clipboard.writeText(res.download_url).catch(() => {});
       }
       hapticNotify("success");
       onNotify(t("export_copied"));
     } catch (err) {
+      hapticNotify("error");
       onNotify((err as Error).message, true);
+    } finally {
+      setCloudBusy(false);
     }
   }
 
@@ -479,32 +493,91 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
 
       {/* Scheduled Channel Publisher Box */}
       {schedulingUid && (
-        <div class="glass-card rounded-3xl p-4 space-y-2.5 border border-[var(--accent)] anim-pop">
-          <div class="flex items-center justify-between text-xs font-bold">
-            <span>{t("schedule_title")}</span>
-            <button type="button" onClick={() => setSchedulingUid(null)} aria-label={t("analyze_err_close_btn")} class="p-1 rounded-lg badge-muted">
+        <div class="glass-card rounded-3xl p-4 space-y-3 border border-[var(--accent)] anim-pop">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <IosTile color="amber" icon={CalendarClock} size={14} compact solid />
+              <span class="font-extrabold text-xs truncate">{t("schedule_title")}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSchedulingUid(null)}
+              aria-label={t("analyze_err_close_btn")}
+              class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+            >
               <X size={13} />
             </button>
           </div>
-          <div class="flex gap-2">
-            <input
-              type="text"
-              dir="ltr"
-              value={targetChannel}
-              onInput={(e) => setTargetChannel((e.target as HTMLInputElement).value)}
-              placeholder={t("schedule_chat_ph")}
-              class="input-base flex-1"
-            />
-            <input
-              type="number"
-              min={1}
-              value={delayMin}
-              onInput={(e) => setDelayMin((e.target as HTMLInputElement).value)}
-              class="input-base w-20 text-center"
-            />
+
+          <div class="space-y-1.5">
+            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
+              <AtSign size={11} class="shrink-0" />
+              <span>{lang === "en" ? "Target Channel" : "کانال مقصد"}</span>
+            </label>
+            <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
+              <Send size={14} class="text-[var(--accent)] shrink-0" />
+              <input
+                type="text"
+                dir="ltr"
+                value={targetChannel}
+                onInput={(e) => setTargetChannel((e.target as HTMLInputElement).value)}
+                placeholder="@mychannel"
+                class="flex-1 min-w-0 bg-transparent text-xs text-left text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
+              />
+            </div>
           </div>
-          <button type="button" disabled={schedBusy || !targetChannel.trim()} onClick={submitSchedule} class="btn-primary py-2 disabled:opacity-50">
-            {schedBusy ? t("loading") : t("schedule_submit")}
+
+          <div class="space-y-1.5">
+            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
+              <Clock size={11} class="shrink-0" />
+              <span>{lang === "en" ? "Send Delay (minutes)" : "تاخیر ارسال (دقیقه)"}</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <div class="grid grid-cols-4 gap-1 flex-1">
+                {(
+                  [
+                    ["15", lang === "en" ? "15m" : "۱۵د"],
+                    ["30", lang === "en" ? "30m" : "۳۰د"],
+                    ["60", lang === "en" ? "1h" : "۱س"],
+                    ["180", lang === "en" ? "3h" : "۳س"],
+                  ] as const
+                ).map(([mins, lbl]) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      setDelayMin(mins);
+                    }}
+                    class={`py-2 rounded-xl text-[10.5px] font-bold transition ${
+                      delayMin === mins
+                        ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
+                        : "inset-box text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                min={1}
+                dir="ltr"
+                value={delayMin}
+                onInput={(e) => setDelayMin((e.target as HTMLInputElement).value)}
+                class="input-base w-16 text-center text-xs font-bold tabular-nums py-2"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={schedBusy || !targetChannel.trim()}
+            onClick={submitSchedule}
+            class="btn-teal-action w-full py-2.5 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
+          >
+            {schedBusy ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
+            <span>{schedBusy ? t("loading") : t("schedule_submit")}</span>
           </button>
         </div>
       )}
@@ -692,31 +765,39 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             </div>
 
             {filtersOpen && (
-              <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)] anim-pop">
-                <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="space-y-2.5 pt-2.5 border-t border-[var(--border-subtle)] anim-pop">
+                {/* Media Type Row */}
+                <div class="grid grid-cols-5 gap-1">
                   {(
                     [
                       ["all", t("lib_type_all")],
                       ["video", t("lib_type_video")],
-                      ["audio", t("lib_type_audio")],
-                      ["image", t("lib_type_image")],
-                      ["failed", lang === "en" ? "Failed" : "ناموفق‌ها"],
+                      ["audio", lang === "en" ? "Audio" : "صدا"],
+                      ["image", lang === "en" ? "Image" : "عکس"],
+                      ["failed", lang === "en" ? "Failed" : "ناموفق"],
                     ] as const
                   ).map(([mId, mLabel]) => (
                     <button
                       key={mId}
                       type="button"
-                      onClick={() => setMediaFilter(mId)}
-                      class={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
-                        mediaFilter === mId ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                      onClick={() => {
+                        hapticImpact("light");
+                        setMediaFilter(mId);
+                      }}
+                      class={`py-1.5 px-1 rounded-xl text-[10.5px] font-bold text-center truncate transition ${
+                        mediaFilter === mId
+                          ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
+                          : "inset-box text-[var(--text-secondary)]"
                       }`}
                     >
                       {mLabel}
                     </button>
                   ))}
                 </div>
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                  <div class="flex items-center gap-1.5">
+
+                {/* Actions + Sort Bar */}
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] flex-wrap">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     {jobs.some((j) => j.status === "failed") && (
                       <button
                         type="button"
@@ -740,10 +821,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                             setRetryingFailed(false);
                           }
                         }}
-                        class="badge-danger px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
+                        class="badge-danger px-2.5 py-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
                       >
                         <RefreshCw size={10} class={retryingFailed ? "animate-spin" : ""} />
-                        <span>{lang === "en" ? "Retry failed" : "تلاش مجدد ناموفق‌ها"}</span>
+                        <span>{lang === "en" ? "Retry failed" : "تلاش مجدد"}</span>
                       </button>
                     )}
                     {visible.some((j) => isPlayableMedia(j)) && (
@@ -757,7 +838,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                             setPlayingJob(playable[0]);
                           }
                         }}
-                        class="badge-music px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
+                        class="badge-music px-2.5 py-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
                       >
                         <Play size={10} />
                         <span>{lang === "en" ? "Play all" : "پخش همه"}</span>
@@ -771,15 +852,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                           setSelectMode((v) => !v);
                           setSelectedUids(new Set());
                         }}
-                        class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${
+                        class={`px-2.5 py-1.5 rounded-full text-[10.5px] font-bold transition ${
                           selectMode ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
                         }`}
                       >
-                        {selectMode ? (lang === "en" ? "Done" : "بستن") : (lang === "en" ? "Select" : "انتخاب چندتایی")}
+                        {selectMode ? (lang === "en" ? "Done" : "بستن") : (lang === "en" ? "Select" : "انتخاب")}
                       </button>
                     )}
                   </div>
-                  <div class="flex items-center gap-1 shrink-0 inset-box p-0.5 rounded-full">
+                  <div class="ios-segment-track p-0.5 flex items-center gap-0.5 shrink-0">
                     {(
                       [
                         ["recent", t("lib_sort_recent")],
@@ -790,8 +871,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                         key={sId}
                         type="button"
                         onClick={() => setSortBy(sId)}
-                        class={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold transition ${
-                          sortBy === sId ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "text-[var(--text-secondary)]"
+                        class={`px-3 py-1 rounded-full text-[10.5px] font-bold transition ${
+                          sortBy === sId ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)]"
                         }`}
                       >
                         {sLbl}
@@ -1041,7 +1122,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                     }
                   }}
                   onSchedule={() => setSchedulingUid(job.job_uid)}
-                  onExportCloud={() => exportCloud(job.job_uid)}
+                  onExportCloud={() => {
+                    setCloudLinkUrl("");
+                    setCloudModalJob(job);
+                  }}
                   onReconvert={async (targetFormat) => {
                     hapticImpact("light");
                     try {
@@ -1207,6 +1291,86 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           setConfirmTryMp3Job(null);
         }}
       />
+
+      {/* Cloud Export Guide & Direct Link Modal */}
+      <SheetModal
+        open={Boolean(cloudModalJob)}
+        onClose={() => {
+          if (!cloudBusy) {
+            setCloudModalJob(null);
+            setCloudLinkUrl("");
+          }
+        }}
+        title={lang === "en" ? "Cloud Link & Export" : "لینک مستقیم و فضای ابری"}
+        subtitle={cloudModalJob ? cleanMediaTitle(cloudModalJob.title) : undefined}
+        icon={CloudUpload}
+        iconColor="blue"
+        busy={cloudBusy}
+      >
+        <div class="space-y-3 text-xs">
+          <div class="inset-box rounded-2xl p-3 space-y-2 leading-relaxed text-[var(--text-secondary)]">
+            <p>
+              {lang === "en"
+                ? "This creates a temporary direct download link for your file and copies it to your clipboard so you can save it in a browser, download manager, or share it."
+                : "این گزینه یک لینک دانلود مستقیم و موقت از فایل می‌سازد و در کلیپ‌بورد کپی می‌کند تا بتوانید آن را در مرورگر، دانلود منیجر یا دستگاه دیگر ذخیره کنید."}
+            </p>
+            <p class="text-[11px] pt-1 border-t border-[var(--border-subtle)]">
+              {lang === "en"
+                ? "Tip: For automatic uploads to your own S3 or WebDAV storage, set your URL in Account → Automation → Cloud & Webhook."
+                : "نکته: برای آپلود خودکار در فضای ابری شخصی (S3 / WebDAV)، لینک خود را در مسیر «حساب من ← خودکار ← اتصال به فضای ابری و وب‌هوک» ثبت کنید."}
+            </p>
+          </div>
+
+          {cloudLinkUrl && (
+            <div dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2">
+              <code class="text-[11px] truncate text-[var(--accent)] flex-1 min-w-0 text-left">
+                {cloudLinkUrl}
+              </code>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(cloudLinkUrl).catch(() => {});
+                  hapticNotify("success");
+                  onNotify(t("copied_toast"));
+                }}
+                aria-label={t("copied_toast")}
+                class="p-1.5 rounded-lg badge-accent shrink-0"
+              >
+                <Copy size={13} />
+              </button>
+              <a
+                href={cloudLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="p-1.5 rounded-lg badge-success shrink-0"
+                aria-label="Open"
+              >
+                <ExternalLink size={13} />
+              </a>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={cloudBusy || !cloudModalJob}
+            onClick={() => {
+              if (cloudModalJob) return exportCloud(cloudModalJob.job_uid);
+            }}
+            class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            {cloudBusy ? <Loader2 size={14} class="animate-spin" /> : <CloudUpload size={14} />}
+            <span>
+              {cloudLinkUrl
+                ? lang === "en"
+                  ? "Regenerate & Copy Link"
+                  : "ساخت مجدد و کپی لینک"
+                : lang === "en"
+                  ? "Generate & Copy Link"
+                  : "ساخت و کپی لینک دانلود"}
+            </span>
+          </button>
+        </div>
+      </SheetModal>
     </div>
   );
 }

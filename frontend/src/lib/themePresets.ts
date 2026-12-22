@@ -160,7 +160,7 @@ export const SKIN_SURFACE_HEX: Record<"dark" | "light", Record<SkinId, string>> 
     midnight: "#070b14",
   },
   light: {
-    default: "#e2eaf5",
+    default: "#cfdcf0",
     aurora: "#dde5f4",
     amoled: "#e8edf4",
     sunset: "#efe2d7",

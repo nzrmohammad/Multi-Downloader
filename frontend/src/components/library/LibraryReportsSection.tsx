@@ -321,9 +321,9 @@ function MetricRow({
   valueClass?: string;
 }) {
   return (
-    <div class="flex items-center justify-between gap-2 text-xs">
-      <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold min-w-0">
-        <IosTile color={color} icon={Icon} size={11} compact />
+    <div class="flex items-center justify-between gap-2 text-[12.5px] py-0.5">
+      <span class="flex items-center gap-2.5 text-[var(--text-secondary)] font-semibold min-w-0">
+        <IosTile color={color} icon={Icon} size={13} compact solid />
         <span class="truncate">{label}</span>
       </span>
       <span dir="ltr" class={`font-extrabold tabular-nums shrink-0 ${valueClass}`}>
@@ -401,7 +401,7 @@ export function LibraryReportsSection({
   return (
     <div class="space-y-3 anim-fade-up">
       {/* Top 5-Tab Remna-Hub-Style Icon Segmented Bar + Actions */}
-      <div class="glass-card rounded-3xl p-2 space-y-2">
+      <div class="glass-card rounded-3xl p-1.5 space-y-2">
         <div class="grid grid-cols-5 gap-1">
           {tabs.map((item) => {
             const active = hubTab === item.id;
@@ -414,20 +414,20 @@ export function LibraryReportsSection({
                   setSelectedKey(null);
                   setHubTab(item.id);
                 }}
-                class={`rounded-2xl py-2 px-0.5 flex flex-col items-center gap-1 transition text-[9.5px] font-bold ${
+                class={`rounded-2xl py-2 px-0.5 flex flex-col items-center gap-1.5 transition text-[10px] font-bold ${
                   active
-                    ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
-                    : "text-[var(--text-secondary)]"
+                    ? "ios-segment-active text-[var(--text-primary)]"
+                    : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
                 }`}
               >
-                <IosTile color={item.color} icon={item.icon} size={12} compact />
+                <IosTile color={item.color} icon={item.icon} size={13} compact solid />
                 <span class="truncate max-w-full">{item.label}</span>
               </button>
             );
           })}
         </div>
 
-        <div class="flex items-center justify-between gap-2 px-1.5 pt-1 border-t border-[var(--border-subtle)]">
+        <div class="flex items-center justify-between gap-2 px-2 pb-1 pt-1.5 border-t border-[var(--border-subtle)]">
           <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">
             {t("report_title")}
           </span>
@@ -489,8 +489,10 @@ export function LibraryReportsSection({
                   color={hubTab === "today" ? "amber" : "indigo"}
                   icon={hubTab === "today" ? Sun : Moon}
                   size={14}
+                  compact
+                  solid
                 />
-                <span class="font-extrabold text-xs truncate">
+                <span class="font-extrabold text-[13px] truncate">
                   {hubTab === "today"
                     ? (lang === "en" ? "Daily Report (Today)" : "گزارش روزانه (امروز)")
                     : (lang === "en" ? "Nightly Report (Yesterday)" : "گزارش شبانه (دیروز)")}
@@ -545,7 +547,7 @@ export function LibraryReportsSection({
                 providers={providers}
                 lang={lang}
                 angledLabels
-                barWidthClass="w-3"
+                barWidthClass="w-3.5"
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 onViewDayInArchive={onViewDayInArchive}
@@ -581,7 +583,7 @@ export function LibraryReportsSection({
           <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <IosTile color="blue" icon={BarChart3} size={14} />
+                <IosTile color="blue" icon={BarChart3} size={14} compact solid />
                 <span class="font-extrabold text-xs truncate">
                   {lang === "en" ? "Weekly Report (Last 7 Days)" : "گزارش جامع 7 روز گذشته"}
                 </span>
@@ -655,7 +657,7 @@ export function LibraryReportsSection({
           <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <IosTile color="cyan" icon={Calendar} size={14} />
+                <IosTile color="cyan" icon={Calendar} size={14} compact solid />
                 <span class="font-extrabold text-xs truncate">
                   {lang === "en"
                     ? `Monthly Report · ${mo.month_label_en}`

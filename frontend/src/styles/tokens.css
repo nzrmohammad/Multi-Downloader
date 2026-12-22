@@ -99,12 +99,18 @@
   --text-body: 0.75rem;
   --text-meta: 0.6875rem;
   --text-badge: 0.625rem;
-  --glass-highlight: rgba(255, 255, 255, 0.20);
+  --glass-highlight: rgba(255, 255, 255, 0.22);
   --glass-sheen: rgba(255, 255, 255, 0.07);
   --glass-shadow-edge: rgba(0, 0, 0, 0.28);
   --glass-border-top: rgba(255, 255, 255, 0.22);
-  --glass-card-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.42);
-  --glass-pill-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45);
+  --glass-inset-border: rgba(255, 255, 255, 0.095);
+  --glass-specular-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 36%, rgba(255, 255, 255, 0.02) 66%, rgba(255, 255, 255, 0.22) 100%);
+  --glass-card-bg: linear-gradient(155deg, var(--glass-sheen) 0%, transparent 46%, color-mix(in srgb, var(--accent) 2.5%, transparent) 100%), var(--bg-card);
+  --glass-card-blur: 18px;
+  --glass-pill-bg: linear-gradient(160deg, var(--glass-sheen) 0%, transparent 55%), var(--bg-elevated);
+  --glass-pill-blur: 16px;
+  --glass-card-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --glass-pill-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.60), 0 4px 12px rgba(0, 0, 0, 0.30);
   --gauge-track: rgba(148, 163, 184, 0.22);
   --tg-viewport-stable-height: 100dvh;
 }
@@ -114,15 +120,15 @@ html[dir="ltr"] {
 }
 
 html.light {
-  --bg-surface: #e3ecf8;
+  --bg-surface: #cfdcf0;
   --card-rgb: 255, 255, 255;
-  --card-alpha: 0.54;
-  --elevated-rgb: 255, 255, 255;
-  --elevated-alpha: 0.72;
-  --bg-modal: rgba(244, 248, 254, 0.88);
-  --inset-rgb: 235, 243, 253;
-  --inset-alpha: 0.46;
-  --border-subtle: rgba(30, 58, 108, 0.14);
+  --card-alpha: 0.52;
+  --elevated-rgb: 236, 244, 255;
+  --elevated-alpha: 0.64;
+  --bg-modal: rgba(246, 250, 255, 0.82);
+  --inset-rgb: 214, 228, 248;
+  --inset-alpha: 0.52;
+  --border-subtle: rgba(15, 23, 42, 0.12);
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
@@ -142,21 +148,28 @@ html.light {
   --status-danger-soft: rgba(190, 18, 60, 0.08);
   --status-info: #1d4ed8;
   --status-info-soft: rgba(29, 78, 216, 0.08);
-  --glass-highlight: rgba(255, 255, 255, 0.78);
+  --glass-highlight: rgba(255, 255, 255, 0.96);
   --glass-sheen: rgba(255, 255, 255, 0.36);
-  --glass-shadow-edge: rgba(30, 64, 120, 0.06);
-  --glass-border-top: rgba(255, 255, 255, 0.88);
-  --glass-card-shadow: 0 10px 28px -12px rgba(30, 64, 120, 0.12);
-  --glass-pill-shadow: 0 12px 30px -10px rgba(30, 64, 120, 0.14);
-  --gauge-track: rgba(15, 23, 42, 0.08);
+  --glass-shadow-edge: rgba(30, 58, 138, 0.08);
+  --glass-border-top: rgba(255, 255, 255, 0.86);
+  --glass-inset-border: rgba(15, 23, 42, 0.13);
+  --glass-specular-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.38) 38%, rgba(100, 116, 139, 0.18) 65%, rgba(255, 255, 255, 0.92) 100%);
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.60) 0%, rgba(240, 247, 255, 0.42) 55%, rgba(255, 255, 255, 0.52) 100%);
+  --glass-card-blur: 18px;
+  --glass-pill-bg: linear-gradient(180deg, rgba(236, 244, 255, 0.58) 0%, rgba(220, 233, 250, 0.48) 100%);
+  --glass-pill-blur: 16px;
+  --glass-card-shadow: 0 10px 26px -8px rgba(30, 58, 138, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+  --glass-pill-shadow: 0 14px 36px -6px rgba(15, 23, 42, 0.16), 0 3px 10px rgba(15, 23, 42, 0.07), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  --gauge-track: rgba(15, 23, 42, 0.10);
 }
 
 html.light body {
   background-image:
-    radial-gradient(ellipse 92% 48% at 14% -6%, color-mix(in srgb, var(--ambient-tint, var(--status-info)) 24%, transparent) 0%, transparent 64%),
-    radial-gradient(ellipse 80% 46% at 90% 16%, color-mix(in srgb, var(--tile-violet) 19%, transparent) 0%, transparent 60%),
-    radial-gradient(ellipse 76% 48% at 50% 98%, color-mix(in srgb, var(--accent) 20%, transparent) 0%, transparent 62%),
-    linear-gradient(160deg, rgba(219, 234, 254, 0.55) 0%, rgba(233, 240, 252, 0.35) 52%, rgba(224, 231, 255, 0.45) 100%);
+    radial-gradient(ellipse 92% 48% at 12% 8%, rgba(125, 190, 255, 0.56) 0%, transparent 56%),
+    radial-gradient(ellipse 84% 46% at 88% 26%, rgba(167, 178, 255, 0.52) 0%, transparent 54%),
+    radial-gradient(ellipse 82% 46% at 18% 68%, rgba(125, 211, 252, 0.40) 0%, transparent 54%),
+    radial-gradient(ellipse 86% 44% at 82% 92%, var(--accent-border) 0%, transparent 58%),
+    linear-gradient(175deg, #cfdcf0 0%, #dde6f5 48%, #cfdcf0 100%);
   background-attachment: fixed;
 }
 
@@ -324,42 +337,40 @@ html.light.skin-midnight {
 }
 
 /* --- Liquid Glass Transparency Levels (alpha-only so skins keep their colors) --- */
-html.glass-clear:not(.card-solid) .glass-card {
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-}
-
-html.glass-clear:not(.light):not(.card-solid) .glass-card {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-}
-
 html.glass-clear:not(.card-solid) {
-  --card-alpha: 0.34;
+  --card-alpha: 0.30;
   --inset-alpha: 0.24;
-  --elevated-alpha: 0.56;
+  --elevated-alpha: 0.52;
+  --glass-card-blur: 20px;
+  --glass-pill-blur: 18px;
 }
 
 html.light.glass-clear:not(.card-solid) {
-  --card-alpha: 0.34;
-  --inset-alpha: 0.24;
-  --elevated-alpha: 0.56;
-}
-
-html.glass-frosted:not(.card-solid) .glass-card {
-  backdrop-filter: blur(34px) saturate(145%);
-  -webkit-backdrop-filter: blur(34px) saturate(145%);
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.40) 0%, rgba(238, 246, 255, 0.22) 55%, rgba(255, 255, 255, 0.34) 100%);
+  --glass-card-blur: 22px;
+  --glass-pill-bg: linear-gradient(180deg, rgba(240, 247, 255, 0.38) 0%, rgba(224, 236, 252, 0.28) 100%);
+  --glass-pill-blur: 18px;
+  --inset-rgb: 214, 228, 248;
+  --inset-alpha: 0.36;
+  --bg-modal: rgba(246, 250, 255, 0.72);
 }
 
 html.glass-frosted:not(.card-solid) {
   --card-alpha: 0.78;
   --inset-alpha: 0.68;
   --elevated-alpha: 0.88;
+  --glass-card-blur: 10px;
+  --glass-pill-blur: 14px;
 }
 
 html.light.glass-frosted:not(.card-solid) {
-  --card-alpha: 0.78;
-  --inset-alpha: 0.66;
-  --elevated-alpha: 0.88;
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 251, 255, 0.84) 100%);
+  --glass-card-blur: 10px;
+  --glass-pill-bg: linear-gradient(180deg, rgba(250, 252, 255, 0.88) 0%, rgba(241, 246, 253, 0.82) 100%);
+  --glass-pill-blur: 14px;
+  --inset-rgb: 232, 240, 250;
+  --inset-alpha: 0.84;
+  --bg-modal: rgba(255, 255, 255, 0.94);
 }
 
 /* --- Classic Surface Overrides --- */
@@ -658,22 +669,20 @@ html:not(.card-solid) body::before {
 @layer components {
   .glass-card {
     position: relative;
-    background:
-      linear-gradient(155deg, var(--glass-sheen) 0%, transparent 46%, color-mix(in srgb, var(--accent) 2.5%, transparent) 100%),
-      var(--bg-card);
-    backdrop-filter: blur(24px) saturate(155%);
-    -webkit-backdrop-filter: blur(24px) saturate(155%);
+    background: var(--glass-card-bg);
+    backdrop-filter: blur(var(--glass-card-blur));
+    -webkit-backdrop-filter: blur(var(--glass-card-blur));
     border: 1px solid var(--border-subtle);
     border-top-color: var(--glass-border-top);
     box-shadow:
       inset 0 1px 0 var(--glass-highlight),
       inset 0 -1px 0 var(--glass-shadow-edge),
       var(--glass-card-shadow);
-    transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease, filter 0.16s ease;
+    transition: transform 0.16s ease, border-color 0.2s ease, filter 0.16s ease;
   }
 
   html:not(.card-solid) button.glass-card:active {
-    filter: brightness(1.08);
+    filter: brightness(1.06);
   }
 
   /* Directional 1px specular hairline border via mask-composite */
@@ -684,13 +693,7 @@ html:not(.card-solid) body::before {
     border-radius: inherit;
     padding: 1px;
     pointer-events: none;
-    background: linear-gradient(
-      140deg,
-      var(--glass-highlight) 0%,
-      transparent 38%,
-      transparent 70%,
-      color-mix(in srgb, var(--accent) 22%, transparent) 100%
-    );
+    background: var(--glass-specular-rim);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -705,11 +708,9 @@ html:not(.card-solid) body::before {
   }
 
   .ios-glass-pill {
-    background:
-      linear-gradient(160deg, var(--glass-sheen) 0%, transparent 55%),
-      var(--bg-elevated);
-    backdrop-filter: blur(26px) saturate(160%);
-    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    background: var(--glass-pill-bg);
+    backdrop-filter: blur(var(--glass-pill-blur));
+    -webkit-backdrop-filter: blur(var(--glass-pill-blur));
     border: 1px solid var(--border-subtle);
     border-top-color: var(--glass-border-top);
     box-shadow:
@@ -717,7 +718,7 @@ html:not(.card-solid) body::before {
       inset 0 -1px 0 var(--glass-shadow-edge),
       var(--glass-pill-shadow);
     border-radius: 9999px;
-    transition: transform 0.16s ease, box-shadow 0.2s ease;
+    transition: transform 0.16s ease;
   }
 
   .ios-glass-pill:active {
@@ -822,9 +823,17 @@ html:not(.card-solid) body::before {
   html.light .ios-tile-amber { background: color-mix(in srgb, var(--tile-amber) 14%, transparent); color: var(--status-warning); }
   html.light .ios-tile-violet { background: color-mix(in srgb, var(--tile-violet) 14%, transparent); color: var(--tile-violet); }
 
+  .ios-tile-solid-green { background: linear-gradient(135deg, var(--tile-green), var(--emerald-action)); color: var(--text-on-accent); border: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--tile-green) 55%, transparent); }
+  .ios-tile-solid-blue { background: linear-gradient(135deg, var(--tile-blue), var(--status-info)); color: var(--text-on-accent); border: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--tile-blue) 55%, transparent); }
+  .ios-tile-solid-pink { background: linear-gradient(135deg, var(--tile-pink), var(--gift-accent-end)); color: var(--text-on-accent); border: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--tile-pink) 55%, transparent); }
+  .ios-tile-solid-cyan { background: linear-gradient(135deg, var(--tile-cyan), var(--accent-solid)); color: var(--text-on-accent); border: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--tile-cyan) 55%, transparent); }
+  .ios-tile-solid-indigo { background: linear-gradient(135deg, var(--tile-indigo), var(--tile-violet)); color: var(--text-on-accent); border: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--tile-indigo) 55%, transparent); }
+  .ios-tile-solid-amber { background: linear-gradient(135deg, var(--tile-amber), var(--status-warning)); color: var(--text-on-accent); border: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--tile-amber) 55%, transparent); }
+  .ios-tile-solid-violet { background: linear-gradient(135deg, var(--tile-violet), var(--tile-indigo)); color: var(--text-on-accent); border: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--tile-violet) 55%, transparent); }
+
   .inset-box {
     background: var(--bg-inset);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--glass-inset-border);
     border-radius: var(--radius-control);
     box-shadow: inset 0 1px 2px var(--glass-shadow-edge);
   }
@@ -832,7 +841,7 @@ html:not(.card-solid) body::before {
   .input-base {
     width: 100%;
     background: var(--bg-inset);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--glass-inset-border);
     border-radius: var(--radius-control);
     padding: 0.625rem 0.75rem;
     font-size: 0.75rem;
@@ -848,7 +857,7 @@ html:not(.card-solid) body::before {
 
   .input-shell {
     background: var(--bg-inset);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--glass-inset-border);
     border-radius: var(--radius-control);
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
@@ -860,14 +869,14 @@ html:not(.card-solid) body::before {
 
   html.light .input-base,
   html.light .input-shell {
-    background: color-mix(in srgb, var(--bg-inset) 82%, rgba(148, 163, 184, 0.16));
-    border-color: rgba(30, 58, 108, 0.15);
-    box-shadow: inset 0 1px 2px rgba(30, 64, 120, 0.05);
+    background: var(--bg-inset);
+    border-color: var(--glass-inset-border);
+    box-shadow: inset 0 1px 2px rgba(30, 58, 138, 0.05);
   }
 
   html.light .input-base:focus,
   html.light .input-shell:focus-within {
-    background: color-mix(in srgb, var(--bg-card) 75%, var(--bg-inset));
+    background: color-mix(in srgb, var(--bg-inset) 65%, rgba(255, 255, 255, 0.6));
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
@@ -1615,8 +1624,8 @@ html:not(.card-solid) .app-header-sticky {
     color-mix(in srgb, var(--bg-surface) 78%, transparent) 62%,
     transparent 100%
   );
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(var(--glass-pill-blur));
+  -webkit-backdrop-filter: blur(var(--glass-pill-blur));
 }
 
 html.card-solid .app-header-sticky {

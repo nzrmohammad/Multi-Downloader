@@ -617,8 +617,8 @@ export function ArchiveJobCard({
           </div>
 
           {menuOpen && job.has_file_id && (
-            <div class="space-y-1.5 anim-pop">
-              <div class="grid grid-cols-3 gap-1.5">
+            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2 anim-pop">
+              <div class={`grid gap-1.5 ${canQuickAddCol ? "grid-cols-3" : "grid-cols-2"}`}>
                 {canQuickAddCol && (
                   <button
                     type="button"
@@ -627,9 +627,9 @@ export function ArchiveJobCard({
                       setMenuOpen(false);
                       onQuickAddCol();
                     }}
-                    class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-[var(--accent)]"
+                    class="rounded-2xl py-2 px-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 badge-accent transition active:scale-[0.97]"
                   >
-                    <FolderPlus size={12} />
+                    <FolderPlus size={13} class="shrink-0" />
                     <span class="truncate">{lang === "en" ? "Playlist" : "پلی‌لیست"}</span>
                   </button>
                 )}
@@ -639,9 +639,9 @@ export function ArchiveJobCard({
                     setMenuOpen(false);
                     onSchedule();
                   }}
-                  class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-status-warning"
+                  class="rounded-2xl py-2 px-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 badge-warning transition active:scale-[0.97]"
                 >
-                  <CalendarClock size={12} />
+                  <CalendarClock size={13} class="shrink-0" />
                   <span class="truncate">{lang === "en" ? "Schedule" : "زمان‌بندی"}</span>
                 </button>
                 <button
@@ -650,34 +650,39 @@ export function ArchiveJobCard({
                     setMenuOpen(false);
                     onExportCloud();
                   }}
-                  class="inset-box rounded-xl py-1.5 px-2 text-[10px] font-bold flex items-center justify-center gap-1 text-status-info"
+                  class="rounded-2xl py-2 px-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 badge-info transition active:scale-[0.97]"
                 >
-                  <CloudUpload size={12} />
-                  <span class="truncate">{lang === "en" ? "Cloud" : "ابری"}</span>
+                  <CloudUpload size={13} class="shrink-0" />
+                  <span class="truncate">{lang === "en" ? "Cloud Link" : "فضای ابری"}</span>
                 </button>
               </div>
               {onReconvert && (
-                <div class="grid grid-cols-4 gap-1">
-                  {(
-                    [
-                      ["mp3", "MP3"],
-                      ["gif", "GIF"],
-                      ["ringtone", lang === "en" ? "30s" : "رینگتون"],
-                      ["vertical_9_16", "9:16"],
-                    ] as const
-                  ).map(([fmtId, fmtLbl]) => (
-                    <button
-                      key={fmtId}
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onReconvert(fmtId);
-                      }}
-                      class="badge-muted rounded-lg py-1 text-[10px] font-bold text-center truncate"
-                    >
-                      {fmtLbl}
-                    </button>
-                  ))}
+                <div class="space-y-1">
+                  <div class="text-[9.5px] font-bold text-[var(--text-secondary)] px-0.5">
+                    {lang === "en" ? "Quick Convert" : "تبدیل سریع"}
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        ["mp3", "MP3"],
+                        ["gif", "GIF"],
+                        ["ringtone", lang === "en" ? "30s" : "رینگتون"],
+                        ["vertical_9_16", "9:16"],
+                      ] as const
+                    ).map(([fmtId, fmtLbl]) => (
+                      <button
+                        key={fmtId}
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onReconvert(fmtId);
+                        }}
+                        class="inset-box rounded-xl py-1.5 text-[10.5px] font-bold text-center truncate text-[var(--text-primary)] hover:border-[var(--accent)] transition active:scale-[0.96]"
+                      >
+                        {fmtLbl}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
