@@ -338,6 +338,14 @@ export function SettingsFinanceSection({
                   آدرس اختصاصی وب‌هوک در سرور:
                 </label>
                 <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="کپی آدرس وب‌هوک"
+                    onClick={() => copyText(webhookUrl, "آدرس وب‌هوک")}
+                    class="w-9 h-9 rounded-xl inset-box flex items-center justify-center shrink-0 text-[var(--accent)]"
+                  >
+                    <Copy size={14} />
+                  </button>
                   <input
                     type="text"
                     readOnly
@@ -345,13 +353,6 @@ export function SettingsFinanceSection({
                     value={webhookUrl}
                     class="input-base flex-1 font-mono text-[10.5px] text-start"
                   />
-                  <button
-                    type="button"
-                    onClick={() => copyText(webhookUrl, "آدرس وب‌هوک")}
-                    class="w-9 h-9 rounded-xl inset-box flex items-center justify-center shrink-0 text-[var(--accent)]"
-                  >
-                    <Copy size={14} />
-                  </button>
                 </div>
               </div>
 
@@ -370,6 +371,16 @@ export function SettingsFinanceSection({
                   </button>
                 </div>
                 <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="کپی کلید امنیتی"
+                    onClick={() =>
+                      settings.sms_webhook_secret && copyText(settings.sms_webhook_secret, "کلید امنیتی")
+                    }
+                    class="w-9 h-9 rounded-xl inset-box flex items-center justify-center shrink-0 text-[var(--accent)]"
+                  >
+                    <Copy size={14} />
+                  </button>
                   <input
                     type="text"
                     dir="ltr"
@@ -378,15 +389,6 @@ export function SettingsFinanceSection({
                     placeholder="Secret token..."
                     class="input-base flex-1 font-mono text-xs text-start"
                   />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      settings.sms_webhook_secret && copyText(settings.sms_webhook_secret, "کلید امنیتی")
-                    }
-                    class="w-9 h-9 rounded-xl inset-box flex items-center justify-center shrink-0 text-[var(--accent)]"
-                  >
-                    <Copy size={14} />
-                  </button>
                 </div>
               </div>
 

@@ -173,7 +173,7 @@ export function SettingsSalesSection({
               }
             />
 
-            <div class="inset-box p-3 space-y-2.5">
+            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
               <IosToggleRow
                 flat
                 title="سیستم پورسانت پلکانی همکاران"
@@ -385,9 +385,9 @@ export function SettingsSalesSection({
               onToggle={() => onPatch({ loyalty_enabled: !settings.loyalty_enabled })}
             />
 
-            <div class="space-y-2">
+            <div class="pt-1 border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
               {(settings.loyalty_tiers || []).map((tier, idx) => (
-                <div key={tier.id} class="inset-box p-2.5 space-y-2">
+                <div key={tier.id} class="py-2.5 last:pb-0 space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-bold text-xs">{tier.label_fa}</span>
                     <span class="badge-warning px-2 py-0.5 rounded-lg text-[10px] font-bold" dir="ltr">

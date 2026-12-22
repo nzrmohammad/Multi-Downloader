@@ -7,7 +7,7 @@ interface Props {
   title: string;
   subtitle?: string;
   badge?: string;
-  badgeTone?: "muted" | "accent" | "success" | "warning";
+  badgeTone?: "muted" | "accent" | "success" | "warning" | "danger";
   color: IosTileColor;
   icon: LucideIcon;
   open: boolean;
@@ -20,6 +20,7 @@ const BADGE_CLASS: Record<NonNullable<Props["badgeTone"]>, string> = {
   accent: "badge-accent",
   success: "badge-success",
   warning: "badge-warning",
+  danger: "badge-danger",
 };
 
 export function AccordionGroup({
