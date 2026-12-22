@@ -14,7 +14,7 @@ async def list_collections(session: AsyncSession, user_telegram_id: int) -> list
     res = await session.execute(
         select(LibraryCollection)
         .where(LibraryCollection.user_telegram_id == user_telegram_id)
-        .order_by(LibraryCollection.created_at.desc())
+        .order_by(LibraryCollection.created_at.asc(), LibraryCollection.id.asc())
     )
     return list(res.scalars().all())
 

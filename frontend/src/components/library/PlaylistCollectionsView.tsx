@@ -169,7 +169,7 @@ export function PlaylistCollectionsView({
   const t = createT(lang);
   const [moodMap, setMoodMap] = useState<Record<string, MoodId>>(() => readMoodMap());
   const [orderMap, setOrderMap] = useState<Record<string, string[]>>(() => readOrderMap());
-  const [selectedMood, setSelectedMood] = useState<MoodId>("music");
+  const [selectedMood, setSelectedMood] = useState<"all" | MoodId>("all");
   const [confirmRemoveTrack, setConfirmRemoveTrack] = useState<{ colId: number; job: DownloadJobItem } | null>(null);
 
   function setMoodForId(id: number, mood: MoodId) {
@@ -297,6 +297,28 @@ export function PlaylistCollectionsView({
                     })}
                   </div>
                 )}
+                <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-1">
+                  {MOOD_OPTIONS.map((m) => {
+                    const Icon = m.icon;
+                    const active = mood === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          hapticImpact("light");
+                          setMoodForId(activeCol.id, m.id);
+                        }}
+                        class={`shrink-0 px-2 py-0.5 rounded-full text-[9.5px] font-bold inline-flex items-center gap-1 transition ${
+                          active ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <Icon size={10} />
+                        <span>{lang === "en" ? m.labelEn : m.labelFa}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -503,13 +525,24 @@ export function PlaylistCollectionsView({
   }
 
   // Collections Grid View with Spotify-style 2x2 Collage Covers
+  const createMood: MoodId = selectedMood === "all" ? "music" : selectedMood;
+  const filteredCollections =
+    selectedMood === "all"
+      ? collections
+      : collections.filter((col) => (moodMap[String(col.id)] || "music") === selectedMood);
+
   return (
     <div class="space-y-3 anim-fade-up">
-      {/* Create New Playlist with Mood/Theme Selector */}
+      {/* Create New Playlist with Mood/Theme Filter & Selector */}
       <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
-        <div class="flex items-center gap-2 text-xs font-bold">
-          <IosTile color="violet" icon={ListMusic} size={13} />
-          <span>{t("collections_title")}</span>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-bold">
+            <IosTile color="violet" icon={ListMusic} size={13} />
+            <span>{t("collections_title")}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
+            {filteredCollections.length}
+          </span>
         </div>
         <div class="flex gap-2">
           <input
@@ -518,7 +551,7 @@ export function PlaylistCollectionsView({
             onInput={(e) => onNewColNameChange((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && newColName.trim()) {
-                onCreateCollection((id) => setMoodForId(id, selectedMood));
+                onCreateCollection((id) => setMoodForId(id, createMood));
               }
             }}
             placeholder={t("collection_new_ph")}
@@ -527,7 +560,7 @@ export function PlaylistCollectionsView({
           <button
             type="button"
             disabled={colBusy || !newColName.trim()}
-            onClick={() => onCreateCollection((id) => setMoodForId(id, selectedMood))}
+            onClick={() => onCreateCollection((id) => setMoodForId(id, createMood))}
             class="btn-teal-action rounded-2xl px-3.5 py-2 font-bold text-xs shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
           >
             <Plus size={14} />
@@ -535,9 +568,22 @@ export function PlaylistCollectionsView({
           </button>
         </div>
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setSelectedMood("all");
+            }}
+            class={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 transition ${
+              selectedMood === "all" ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+            }`}
+          >
+            <span>{lang === "en" ? "All" : "همه"}</span>
+          </button>
           {MOOD_OPTIONS.map((m) => {
             const Icon = m.icon;
             const active = selectedMood === m.id;
+            const count = collections.filter((c) => (moodMap[String(c.id)] || "music") === m.id).length;
             return (
               <button
                 key={m.id}
@@ -552,6 +598,7 @@ export function PlaylistCollectionsView({
               >
                 <Icon size={11} />
                 <span>{lang === "en" ? m.labelEn : m.labelFa}</span>
+                {count > 0 && <span class="opacity-70 text-[9.5px] tabular-nums">({count})</span>}
               </button>
             );
           })}
@@ -559,30 +606,38 @@ export function PlaylistCollectionsView({
       </div>
 
       {/* 2-Column Spotify-Style Collage Cards */}
-      {collections.length === 0 ? (
+      {filteredCollections.length === 0 ? (
         <div class="glass-card rounded-3xl p-4">
           <div class="empty-state-dashed py-7 px-4 text-center space-y-2">
             <div class="flex justify-center">
               <IosTile color="violet" icon={ListMusic} size={20} />
             </div>
             <div class="font-bold text-xs">
-              {lang === "en" ? "No playlists yet" : "هنوز پلی‌لیستی نساخته‌اید"}
+              {collections.length === 0
+                ? (lang === "en" ? "No playlists yet" : "هنوز پلی‌لیستی نساخته‌اید")
+                : (lang === "en" ? "No playlists in this category" : "پلی‌لیستی در این دسته وجود ندارد")}
             </div>
             <div class="text-[11px] text-[var(--text-secondary)]">
-              {lang === "en"
-                ? "Create your first playlist above to organize tracks and videos."
-                : "بالا نام و سبک را انتخاب کنید تا اولین پلی‌لیست شما ساخته شود."}
+              {collections.length === 0
+                ? (lang === "en"
+                    ? "Create your first playlist above to organize tracks and videos."
+                    : "بالا نام و سبک را انتخاب کنید تا اولین پلی‌لیست شما ساخته شود.")
+                : (lang === "en"
+                    ? "Create one above with this type selected, or pick All."
+                    : "یک پلی‌لیست با همین دسته بالا بسازید یا «همه» را انتخاب کنید.")}
             </div>
           </div>
         </div>
       ) : (
         <div class="grid grid-cols-2 gap-2.5">
-          {collections.map((col) => {
+          {filteredCollections.map((col) => {
             const colJobs = jobs.filter((j) => col.job_uids.includes(j.job_uid));
             const playable = colJobs.filter((j) => isPlayableMedia(j));
             const totalBytes = colJobs.reduce((acc, j) => acc + (j.file_size_bytes || 0), 0);
             const mood = moodMap[String(col.id)] || "music";
-            const uniquePlats = Array.from(new Set(colJobs.map((j) => j.platform))).slice(0, 3);
+            const allPlats = Array.from(new Set(colJobs.map((j) => j.platform)));
+            const visiblePlats = allPlats.slice(0, 3);
+            const extraPlats = Math.max(0, allPlats.length - visiblePlats.length);
             return (
               <div
                 key={col.id}
@@ -608,6 +663,36 @@ export function PlaylistCollectionsView({
                       <Play size={13} />
                     </button>
                   )}
+                  {visiblePlats.length > 0 && (
+                    <div
+                      dir="ltr"
+                      class="absolute bottom-2 left-2 flex items-center px-1 py-0.5 rounded-full backdrop-blur-md shadow-sm"
+                      style={{ backgroundColor: "rgba(15, 23, 42, 0.58)" }}
+                    >
+                      {visiblePlats.map((pid, idx) => {
+                        const prov = providers.find((p) => p.platform_id === pid);
+                        return (
+                          <span
+                            key={pid}
+                            class={`${idx > 0 ? "-ms-1.5" : ""} ring-1 ring-white/40 rounded-full inline-flex shrink-0`}
+                          >
+                            <PlatformBrandTile
+                              platform={pid}
+                              accentColor={prov?.accent_color}
+                              sizeClass="w-4 h-4"
+                              radiusClass="rounded-full"
+                              iconSize={9}
+                            />
+                          </span>
+                        );
+                      })}
+                      {extraPlats > 0 && (
+                        <span class="ms-1 pe-0.5 text-[9px] font-bold text-white tabular-nums">
+                          +{extraPlats}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {col.is_public && (
                     <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full badge-accent text-[9px] font-bold">
                       🌐 {col.upvotes || 0}
@@ -618,30 +703,13 @@ export function PlaylistCollectionsView({
                   <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-xs font-extrabold truncate">
                     {col.name}
                   </div>
-                  <div dir="ltr" class="flex items-center justify-between gap-1 text-[10px] text-[var(--text-secondary)] tabular-nums">
-                    <span class="truncate">
-                      {colJobs.length}×{totalBytes > 0 ? ` - ${fmtBytes(totalBytes)}` : ""}
-                    </span>
-                    {uniquePlats.length > 0 && (
-                      <span class="flex items-center shrink-0">
-                        {uniquePlats.map((pid, idx) => {
-                          const prov = providers.find((p) => p.platform_id === pid);
-                          return (
-                            <span
-                              key={pid}
-                              class={`${idx > 0 ? "-ms-1" : ""} ring-1 ring-[var(--bg-card)] rounded-full inline-flex`}
-                            >
-                              <PlatformBrandTile
-                                platform={pid}
-                                accentColor={prov?.accent_color}
-                                sizeClass="w-3.5 h-3.5"
-                                radiusClass="rounded-full"
-                                iconSize={8}
-                              />
-                            </span>
-                          );
-                        })}
-                      </span>
+                  <div dir="ltr" class="flex items-center gap-1 text-[10.5px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+                    <span>×{colJobs.length}</span>
+                    {totalBytes > 0 && (
+                      <>
+                        <span>-</span>
+                        <span>{fmtBytes(totalBytes)}</span>
+                      </>
                     )}
                   </div>
                 </div>

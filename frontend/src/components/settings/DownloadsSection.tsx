@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Film, Sliders, Sparkles, Tag, Zap } from "lucide-preact";
+import { Check, FileText, Film, Link2, Scissors, Sliders, Sparkles, Tag, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { PlatformBrandTile } from "../PlatformThumb";
 import { api } from "../../lib/api";
@@ -216,6 +216,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
       {/* 3. Smart Caption Template & Auto-Split */}
       <AccordionGroup
         title={t("caption_engine_title")}
+        subtitle={lang === "en" ? "Template, link cleanup & auto-split" : "قالب کپشن، پاکسازی لینک و تقسیم فایل"}
         badge={captionTpl.trim() ? t("on") : t("off")}
         badgeTone={captionTpl.trim() ? "success" : "muted"}
         color="indigo"
@@ -223,53 +224,91 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
         open={openGroup === "caption"}
         onToggle={() => onToggleGroup("caption")}
       >
-        <textarea
-          rows={2}
-          value={captionTpl}
-          onInput={(e) => setCaptionTpl((e.target as HTMLTextAreaElement).value)}
-          placeholder={t("caption_template_ph")}
-          class="input-base rounded-2xl"
-        />
-        <div class="divide-y divide-[var(--border-subtle)]">
-          <IosToggleRow
-            flat
-            title={t("strip_links_label")}
-            checked={stripLinks}
-            onToggle={() => setStripLinks((v) => !v)}
-          />
-          <IosToggleRow
-            flat
-            title={t("auto_split_preset_label")}
-            checked={autoSplitPreset}
-            onToggle={() => setAutoSplitPreset((v) => !v)}
-          />
+        <div class="space-y-3">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold flex items-center gap-1.5 text-[var(--text-primary)]">
+                <FileText size={13} class="text-[var(--accent)]" />
+                <span>{lang === "en" ? "Default caption template" : "قالب کپشن پیش‌فرض"}</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">
+                {lang === "en" ? "Optional" : "اختیاری"}
+              </span>
+            </div>
+            <textarea
+              rows={3}
+              value={captionTpl}
+              onInput={(e) => setCaptionTpl((e.target as HTMLTextAreaElement).value)}
+              placeholder={t("caption_template_ph")}
+              class="input-base rounded-2xl p-3 text-xs leading-relaxed resize-none"
+            />
+            <div class="flex items-center flex-wrap gap-1.5">
+              {["{title}", "{platform}", "{quality}", "{size}"].map((tok) => (
+                <button
+                  key={tok}
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setCaptionTpl((prev) => (prev ? `${prev} ${tok}` : tok));
+                  }}
+                  dir="ltr"
+                  class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-mono font-bold transition active:scale-95"
+                >
+                  {tok}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] pt-1">
+            <IosToggleRow
+              flat
+              icon={Link2}
+              color="amber"
+              title={lang === "en" ? "Strip source links" : "حذف لینک و منشن منبع"}
+              subtitle={lang === "en" ? "Remove URLs & @usernames from captions" : "پاکسازی لینک‌ها و آیدی‌های منبع از کپشن"}
+              checked={stripLinks}
+              onToggle={() => setStripLinks((v) => !v)}
+            />
+            <IosToggleRow
+              flat
+              icon={Scissors}
+              color="violet"
+              title={lang === "en" ? "Auto-split large files" : "تقسیم خودکار فایل بزرگ"}
+              subtitle={lang === "en" ? "Split files exceeding upload limit" : "برش فایل‌های بیش از سقف حجم به چند بخش"}
+              checked={autoSplitPreset}
+              onToggle={() => setAutoSplitPreset((v) => !v)}
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await api.post("/api/user/settings", {
+                  presets: {
+                    caption_template: captionTpl.trim(),
+                    strip_source_links: stripLinks,
+                    auto_split: autoSplitPreset,
+                  },
+                });
+                hapticNotify("success");
+                onNotify(t("saved_toast"));
+                onReloadMe();
+              } catch (err) {
+                onNotify((err as Error).message, true);
+              } finally {
+                setSaving(false);
+              }
+            }}
+            class="btn-teal-action w-full py-2.5 rounded-2xl font-bold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            <Check size={14} />
+            <span>{t("save_btn")}</span>
+          </button>
         </div>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={async () => {
-            setSaving(true);
-            try {
-              await api.post("/api/user/settings", {
-                presets: {
-                  caption_template: captionTpl.trim(),
-                  strip_source_links: stripLinks,
-                  auto_split: autoSplitPreset,
-                },
-              });
-              hapticNotify("success");
-              onNotify(t("saved_toast"));
-              onReloadMe();
-            } catch (err) {
-              onNotify((err as Error).message, true);
-            } finally {
-              setSaving(false);
-            }
-          }}
-          class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs"
-        >
-          {t("save_btn")}
-        </button>
       </AccordionGroup>
     </div>
   );

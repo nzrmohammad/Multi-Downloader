@@ -757,96 +757,141 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
       )}
 
       {tab === "addons" && (
-        <div class="space-y-3">
-          {/* Remnabot Remaining Extra Downloads Hero Card */}
-          <div class="remna-plan-featured rounded-3xl p-4 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
+        <div class="space-y-3 anim-fade-up">
+          {/* Modern Extra Downloads Balance Hero Card */}
+          <div class="remna-plan-featured rounded-3xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2.5">
               <div class="flex items-center gap-2.5 min-w-0">
-                <IosTile color="amber" icon={Zap} size={16} />
-                <div class="min-w-0">
-                  <div class="font-bold text-[13px] truncate">{t("addon_hero_title")}</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{t("addon_hero_sub")}</div>
+                <IosTile color="amber" icon={Zap} size={17} solid />
+                <div class="min-w-0 space-y-0.5">
+                  <div class="font-extrabold text-[13.5px] leading-snug">{t("addon_hero_title")}</div>
+                  <div class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">{t("addon_hero_sub")}</div>
                 </div>
               </div>
               <span class="px-2.5 py-0.5 rounded-full badge-success text-[10px] font-bold shrink-0">
-                {t("addon_no_expiry")} ♾
+                {t("addon_no_expiry")} ∞
               </span>
             </div>
-            <div class="inset-box rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <span class="text-xs text-[var(--text-secondary)] font-medium">{t("addons_title")}</span>
+
+            <div class="inset-box rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
               <div class="flex items-baseline gap-1.5 tabular-nums">
-                <span class="text-xl font-bold text-[var(--accent)]">
+                <span class="text-2xl font-black text-[var(--accent)]">
                   {fmtToman(me.entitlements.extra_quota_balance || 0, lang)}
                 </span>
-                <span class="text-[11px] font-semibold text-[var(--text-secondary)]">
+                <span class="text-[11px] font-bold text-[var(--text-secondary)]">
                   {t("addon_remaining_unit")}
                 </span>
               </div>
+              <span class="px-2.5 py-1 rounded-full badge-muted text-[10px] font-bold shrink-0">
+                {lang === "en" ? "Lifetime Credit" : "اعتبار دائمی"}
+              </span>
             </div>
           </div>
 
           {!me.addon_packs?.length ? (
             <div class="glass-card rounded-3xl p-6 text-xs text-[var(--text-secondary)] text-center">—</div>
-          ) : (
-            <div class="space-y-2.5">
-              {me.addon_packs.map((pack, idx) => {
-                const perDl =
-                  pack.price_toman > 0
-                    ? Math.max(1, Math.round(pack.price_toman / Math.max(1, pack.downloads_count)))
-                    : 0;
-                const packTitle = lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa;
-                const isBest = idx === (me.addon_packs?.length || 1) - 1;
-                return (
-                  <div
-                    key={pack.id}
-                    class={`relative overflow-hidden rounded-3xl ${isBest ? "remna-plan-featured" : "remna-plan-card"}`}
-                  >
-                    <div class="remna-plan-header px-4 py-3 flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-2 min-w-0">
-                        <IosTile color={isBest ? "amber" : "cyan"} icon={Zap} size={14} compact />
-                        <div class="min-w-0">
-                          <div class="font-bold text-[13px] truncate">{packTitle}</div>
-                          <div class="flex items-center gap-1.5 mt-0.5">
-                            <span dir="ltr" class="px-2 py-0.5 rounded-full badge-info text-[10px] font-bold tabular-nums">
-                              +{pack.downloads_count} DL
-                            </span>
-                            <span class="px-2 py-0.5 rounded-full badge-success text-[10px] font-bold">
-                              {t("addon_no_expiry")}
-                            </span>
+          ) : (() => {
+            const packs = me.addon_packs;
+            const unitCosts = packs.map((pk) =>
+              pk.price_toman > 0 ? pk.price_toman / Math.max(1, pk.downloads_count) : Number.POSITIVE_INFINITY,
+            );
+            const maxUnitCost = Math.max(...unitCosts.filter((c) => Number.isFinite(c)), 0);
+            const minUnitCost = Math.min(...unitCosts.filter((c) => Number.isFinite(c)), Number.POSITIVE_INFINITY);
+            const bestIdx = packs.length > 1 ? unitCosts.indexOf(minUnitCost) : 0;
+
+            return (
+              <div class="space-y-2.5">
+                {packs.map((pack, idx) => {
+                  const perDl =
+                    pack.price_toman > 0
+                      ? Math.max(1, Math.round(pack.price_toman / Math.max(1, pack.downloads_count)))
+                      : 0;
+                  const savePct =
+                    maxUnitCost > 0 && perDl > 0 && perDl < maxUnitCost
+                      ? Math.round(((maxUnitCost - perDl) / maxUnitCost) * 100)
+                      : 0;
+                  const packTitle = lang === "en" ? pack.name_en || pack.name_fa : pack.name_fa;
+                  const isBest = idx === bestIdx;
+
+                  return (
+                    <div
+                      key={pack.id}
+                      class={`rounded-3xl p-4 space-y-3 transition ${
+                        isBest ? "remna-plan-featured" : "glass-card"
+                      }`}
+                    >
+                      <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                          <IosTile
+                            color={isBest ? "amber" : idx % 2 === 0 ? "cyan" : "violet"}
+                            icon={isBest ? Crown : Zap}
+                            size={15}
+                            solid={isBest}
+                          />
+                          <div class="min-w-0 flex-1 space-y-1.5">
+                            <div class="flex items-start justify-between gap-2">
+                              <div class="font-extrabold text-[13px] leading-snug">{packTitle}</div>
+                              {isBest && (
+                                <span class="px-2 py-0.5 rounded-full badge-warning text-[9.5px] font-extrabold shrink-0">
+                                  {lang === "en" ? "Best Value" : "به‌صرفه‌ترین"}
+                                </span>
+                              )}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                              <span class="px-2.5 py-0.5 rounded-full badge-info text-[10px] font-bold inline-flex items-center gap-1 tabular-nums">
+                                <span dir="ltr">+{pack.downloads_count}</span>
+                                <span>{lang === "en" ? "DL" : "دانلود"}</span>
+                              </span>
+                              <span class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold">
+                                {t("addon_no_expiry")}
+                              </span>
+                              {savePct >= 5 && (
+                                <span class="px-2 py-0.5 rounded-full badge-success text-[10px] font-bold tabular-nums">
+                                  {lang === "en" ? `${savePct}% off` : `${savePct}% صرفه‌جویی`}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
-                      <div class="shrink-0 text-end">
-                        <div class="flex items-baseline justify-end gap-1">
-                          <span class="font-bold text-base text-[var(--accent)] tabular-nums">
-                            {fmtToman(pack.price_toman, lang)}
-                          </span>
-                          <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
+
+                      <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-[var(--border-subtle)]">
+                        <div class="min-w-0">
+                          <div class="flex items-baseline gap-1 tabular-nums">
+                            <span class="text-base font-black text-[var(--text-primary)]">
+                              {fmtToman(pack.price_toman, lang)}
+                            </span>
+                            <span class="text-[10.5px] font-semibold text-[var(--text-secondary)]">
+                              {t("toman")}
+                            </span>
+                          </div>
+                          {perDl > 0 && (
+                            <div class="text-[10px] text-[var(--text-secondary)] tabular-nums mt-0.5">
+                              {t("addon_per_dl", { price: fmtToman(perDl, lang) })}
+                            </div>
+                          )}
                         </div>
-                        <div class="text-[10px] text-[var(--text-secondary)] tabular-nums mt-0.5">
-                          {t("addon_per_dl", { price: fmtToman(perDl, lang) })}
-                        </div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            hapticImpact("light");
+                            setConfirmAddon(pack);
+                          }}
+                          class={`${
+                            isBest ? "btn-emerald-instant" : "btn-teal-action"
+                          } px-4 py-2 rounded-2xl font-bold text-xs inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50`}
+                        >
+                          <Zap size={13} />
+                          <span>{lang === "en" ? "Buy Pack" : "خرید بسته"}</span>
+                        </button>
                       </div>
                     </div>
-                    <div class="p-3.5 pt-2.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          hapticImpact("light");
-                          setConfirmAddon(pack);
-                        }}
-                        class={`${isBest ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full w-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50`}
-                      >
-                        <Zap size={13} />
-                        <span>{t("addon_buy_btn")}</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
 

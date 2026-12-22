@@ -885,9 +885,9 @@ export function HomePage({
               </button>
 
               {!hint && !preview && (
-                <div dir="ltr" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5 opacity-90">
+                <div dir="ltr" class="flex items-center justify-between gap-1 py-1 px-0.5 opacity-95">
                   {(() => {
-                    const PRIORITY = [
+                    const FAMOUS_PRIORITY = [
                       "youtube",
                       "instagram",
                       "tiktok",
@@ -896,24 +896,11 @@ export function HomePage({
                       "soundcloud",
                       "telegram",
                       "facebook",
-                      "pinterest",
-                      "threads",
-                      "reddit",
-                      "twitch",
-                      "apple_music",
-                      "ytmusic",
-                      "aparat",
-                      "podcasts",
-                      "radiojavan",
-                      "clubhouse",
                     ];
-                    const enabled = me.providers.filter((p) => p.is_enabled);
-                    const sorted = [...enabled].sort((a, b) => {
-                      const ia = PRIORITY.indexOf(a.platform_id);
-                      const ib = PRIORITY.indexOf(b.platform_id);
-                      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-                    });
-                    return sorted.map((item) => (
+                    const famous = FAMOUS_PRIORITY
+                      .map((id) => me.providers.find((p) => p.is_enabled && p.platform_id === id))
+                      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+                    return famous.map((item) => (
                       <button
                         key={item.platform_id}
                         type="button"
