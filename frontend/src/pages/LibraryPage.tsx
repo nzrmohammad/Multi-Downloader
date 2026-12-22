@@ -491,97 +491,6 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         )
       )}
 
-      {/* Scheduled Channel Publisher Box */}
-      {schedulingUid && (
-        <div class="glass-card rounded-3xl p-4 space-y-3 border border-[var(--accent)] anim-pop">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <IosTile color="amber" icon={CalendarClock} size={14} compact solid />
-              <span class="font-extrabold text-xs truncate">{t("schedule_title")}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSchedulingUid(null)}
-              aria-label={t("analyze_err_close_btn")}
-              class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
-            >
-              <X size={13} />
-            </button>
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
-              <AtSign size={11} class="shrink-0" />
-              <span>{lang === "en" ? "Target Channel" : "کانال مقصد"}</span>
-            </label>
-            <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
-              <Send size={14} class="text-[var(--accent)] shrink-0" />
-              <input
-                type="text"
-                dir="ltr"
-                value={targetChannel}
-                onInput={(e) => setTargetChannel((e.target as HTMLInputElement).value)}
-                placeholder="@mychannel"
-                class="flex-1 min-w-0 bg-transparent text-xs text-left text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
-              />
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
-              <Clock size={11} class="shrink-0" />
-              <span>{lang === "en" ? "Send Delay (minutes)" : "تاخیر ارسال (دقیقه)"}</span>
-            </label>
-            <div class="flex items-center gap-2">
-              <div class="grid grid-cols-4 gap-1 flex-1">
-                {(
-                  [
-                    ["15", lang === "en" ? "15m" : "۱۵د"],
-                    ["30", lang === "en" ? "30m" : "۳۰د"],
-                    ["60", lang === "en" ? "1h" : "۱س"],
-                    ["180", lang === "en" ? "3h" : "۳س"],
-                  ] as const
-                ).map(([mins, lbl]) => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => {
-                      hapticImpact("light");
-                      setDelayMin(mins);
-                    }}
-                    class={`py-2 rounded-xl text-[10.5px] font-bold transition ${
-                      delayMin === mins
-                        ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
-                        : "inset-box text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="number"
-                min={1}
-                dir="ltr"
-                value={delayMin}
-                onInput={(e) => setDelayMin((e.target as HTMLInputElement).value)}
-                class="input-base w-16 text-center text-xs font-bold tabular-nums py-2"
-              />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={schedBusy || !targetChannel.trim()}
-            onClick={submitSchedule}
-            class="btn-teal-action w-full py-2.5 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
-          >
-            {schedBusy ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
-            <span>{schedBusy ? t("loading") : t("schedule_submit")}</span>
-          </button>
-        </div>
-      )}
-
       {section === "scheduled" && (
         <div class="glass-card rounded-3xl p-3 space-y-2">
           <div class="flex items-center justify-between">
@@ -1292,6 +1201,94 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         }}
       />
 
+      {/* Scheduled Channel Publisher Modal */}
+      <SheetModal
+        open={Boolean(schedulingUid)}
+        onClose={() => {
+          if (!schedBusy) setSchedulingUid(null);
+        }}
+        title={t("schedule_title")}
+        icon={CalendarClock}
+        iconColor="amber"
+        busy={schedBusy}
+      >
+        <div class="space-y-3 text-xs">
+          <div class="space-y-1.5">
+            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
+              <AtSign size={11} class="shrink-0" />
+              <span>{lang === "en" ? "Target Channel" : "کانال مقصد"}</span>
+            </label>
+            <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
+              <Send size={14} class="text-[var(--accent)] shrink-0" />
+              <input
+                type="text"
+                dir="ltr"
+                value={targetChannel}
+                onInput={(e) => setTargetChannel((e.target as HTMLInputElement).value)}
+                placeholder="@mychannel"
+                class="flex-1 min-w-0 bg-transparent text-xs text-left text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
+              <Clock size={11} class="shrink-0" />
+              <span>{lang === "en" ? "Send Delay (minutes)" : "تاخیر ارسال (دقیقه)"}</span>
+            </label>
+            <div class="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  ["15", lang === "en" ? "15 min" : "15 دقیقه"],
+                  ["30", lang === "en" ? "30 min" : "30 دقیقه"],
+                  ["60", lang === "en" ? "60 min" : "60 دقیقه"],
+                  ["180", lang === "en" ? "180 min" : "180 دقیقه"],
+                ] as const
+              ).map(([mins, lbl]) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => {
+                    hapticImpact("light");
+                    setDelayMin(mins);
+                  }}
+                  class={`py-2 rounded-2xl text-[11px] font-bold transition tabular-nums ${
+                    delayMin === mins
+                      ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
+                      : "inset-box text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <span class="text-[10.5px] font-semibold text-[var(--text-secondary)] shrink-0">
+                {lang === "en" ? "Custom minutes:" : "زمان دلخواه (دقیقه):"}
+              </span>
+              <input
+                type="number"
+                min={1}
+                dir="ltr"
+                value={delayMin}
+                onInput={(e) => setDelayMin((e.target as HTMLInputElement).value)}
+                class="input-base flex-1 text-center text-xs font-bold tabular-nums py-2"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={schedBusy || !targetChannel.trim()}
+            onClick={submitSchedule}
+            class="btn-teal-action w-full py-2.5 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
+          >
+            {schedBusy ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
+            <span>{schedBusy ? t("loading") : t("schedule_submit")}</span>
+          </button>
+        </div>
+      </SheetModal>
+
       {/* Cloud Export Guide & Direct Link Modal */}
       <SheetModal
         open={Boolean(cloudModalJob)}
@@ -1309,15 +1306,23 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       >
         <div class="space-y-3 text-xs">
           <div class="inset-box rounded-2xl p-3 space-y-2 leading-relaxed text-[var(--text-secondary)]">
+            <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
+              <span class="text-[11px] font-bold text-[var(--text-primary)]">
+                {lang === "en" ? "Temporary Direct Link" : "لینک مستقیم و موقت"}
+              </span>
+              <span class="px-2 py-0.5 rounded-full badge-warning text-[10px] font-bold shrink-0">
+                {lang === "en" ? "Valid for 1 hour" : "اعتبار: ۱ ساعت"}
+              </span>
+            </div>
             <p>
               {lang === "en"
-                ? "This creates a temporary direct download link for your file and copies it to your clipboard so you can save it in a browser, download manager, or share it."
-                : "این گزینه یک لینک دانلود مستقیم و موقت از فایل می‌سازد و در کلیپ‌بورد کپی می‌کند تا بتوانید آن را در مرورگر، دانلود منیجر یا دستگاه دیگر ذخیره کنید."}
+                ? "This creates a temporary direct download link (valid for 1 hour) and copies it to your clipboard so you can save it in a browser, download manager, or another device."
+                : "این گزینه یک لینک دانلود مستقیم (با اعتبار ۱ ساعت) می‌سازد و در کلیپ‌بورد کپی می‌کند تا بتوانید فایل را در مرورگر، دانلود منیجر یا دستگاه دیگر ذخیره کنید."}
             </p>
             <p class="text-[11px] pt-1 border-t border-[var(--border-subtle)]">
               {lang === "en"
-                ? "Tip: For automatic uploads to your own S3 or WebDAV storage, set your URL in Account → Automation → Cloud & Webhook."
-                : "نکته: برای آپلود خودکار در فضای ابری شخصی (S3 / WebDAV)، لینک خود را در مسیر «حساب من ← خودکار ← اتصال به فضای ابری و وب‌هوک» ثبت کنید."}
+                ? "Note: Links are not stored permanently; regenerate anytime from this modal. For automatic webhooks, set your URL in Account → Automation."
+                : "نکته: لینک‌ها دائمی ذخیره نمی‌شوند و هر زمان از همین بخش می‌توانید لینک جدید بسازید. اگر وب‌هوک را در «حساب من ← خودکار» ثبت کرده باشید، به‌صورت خودکار ارسال می‌شود."}
             </p>
           </div>
 

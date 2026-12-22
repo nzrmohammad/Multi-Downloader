@@ -92,7 +92,9 @@ export function PlatformLogoBarChart({
       ? String(Math.round(maxVal / 2))
       : "";
   const bottomPadClass = angledLabels ? "pb-10" : "pb-7";
-  const selectedBar = bars.find((b) => b.key === selectedKey) || null;
+  const selectedIdx = bars.findIndex((b) => b.key === selectedKey);
+  const selectedBar = selectedIdx >= 0 ? bars[selectedIdx] : null;
+  const tooltipOnRight = selectedIdx >= 0 && selectedIdx < bars.length / 2;
   const provColor = (pid: string | null) =>
     pid ? providers.find((p) => p.platform_id === pid)?.accent_color : undefined;
   const provName = (pid: string | null) => {
@@ -132,6 +134,67 @@ export function PlatformLogoBarChart({
             )}
           </div>
 
+          {selectedBar && (
+            <div
+              dir={lang === "en" ? "ltr" : "rtl"}
+              class={`absolute top-2 z-20 min-w-[148px] max-w-[195px] rounded-2xl glass-card px-3 py-2 text-[10.5px] leading-relaxed shadow-lg anim-pop ${
+                tooltipOnRight ? "right-1" : "left-1"
+              }`}
+              style={{ background: "var(--bg-modal)" }}
+              onClick={() => onSelect(null)}
+            >
+              <div class="font-bold text-[var(--text-primary)] flex items-center justify-between gap-2">
+                <span class="truncate">
+                  {lang === "en" ? "Slot" : "بازه"}:{" "}
+                  <span dir="ltr" class="tabular-nums">{selectedBar.label}</span>
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+                <span>{lang === "en" ? "Downloads:" : "تعداد:"}</span>
+                <span class="font-extrabold text-[var(--accent)] tabular-nums">
+                  {selectedBar.count} {lang === "en" ? "DL" : "دانلود"}
+                </span>
+              </div>
+              {selectedBar.bytes > 0 && (
+                <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+                  <span>{lang === "en" ? "Volume:" : "حجم:"}</span>
+                  <span dir="ltr" class="font-extrabold text-status-info tabular-nums">
+                    {fmtBytes(selectedBar.bytes)}
+                  </span>
+                </div>
+              )}
+              {selectedBar.topPlatform && (
+                <div class="flex items-center justify-between gap-2 pt-0.5 text-[var(--text-secondary)]">
+                  <span>{lang === "en" ? "Top:" : "سرویس غالب:"}</span>
+                  <span class="inline-flex items-center gap-1 font-bold text-[var(--text-primary)] min-w-0">
+                    <PlatformBrandTile
+                      platform={selectedBar.topPlatform}
+                      accentColor={provColor(selectedBar.topPlatform)}
+                      sizeClass="w-3.5 h-3.5"
+                      radiusClass="rounded-[4px]"
+                      iconSize={8}
+                    />
+                    <span class="truncate max-w-[80px]">{provName(selectedBar.topPlatform)}</span>
+                  </span>
+                </div>
+              )}
+              {selectedBar.isoDate && selectedBar.count > 0 && onViewDayInArchive && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    hapticImpact("light");
+                    onViewDayInArchive(selectedBar.isoDate!);
+                  }}
+                  class="mt-1.5 w-full badge-accent py-1 rounded-xl text-[9.5px] font-bold inline-flex items-center justify-center gap-1"
+                >
+                  <span>{lang === "en" ? "View in Archive" : "مشاهده در آرشیو"}</span>
+                  <ExternalLink size={9} />
+                </button>
+              )}
+            </div>
+          )}
+
           <div class={`relative flex items-end ${angledLabels ? "gap-1 h-48" : "gap-1.5 h-44"} pt-6`}>
             {bars.map((bar) => {
               const metric = useBytes ? bar.bytes : bar.count;
@@ -167,7 +230,7 @@ export function PlatformLogoBarChart({
                         metric === 0 && !isSelected
                           ? "opacity-25 bg-[var(--text-secondary)]"
                           : isSelected
-                            ? "ring-2 ring-offset-1 ring-offset-[var(--bg-card)] ring-[var(--status-warning)]"
+                            ? "ring-2 ring-[var(--accent)] ring-offset-1 ring-offset-[var(--bg-card)] shadow-md"
                             : ""
                       }`}
                       style={{
@@ -176,9 +239,7 @@ export function PlatformLogoBarChart({
                         background:
                           metric === 0
                             ? undefined
-                            : isSelected
-                              ? "var(--status-warning)"
-                              : "linear-gradient(180deg, var(--accent) 0%, var(--status-info) 100%)",
+                            : "linear-gradient(180deg, var(--accent) 0%, var(--status-info) 100%)",
                       }}
                     />
                   </div>
@@ -199,44 +260,6 @@ export function PlatformLogoBarChart({
           </div>
         </div>
       </div>
-
-      {selectedBar && (
-        <div class="inset-box rounded-2xl p-2.5 flex items-center justify-between gap-2 text-[11px] anim-pop">
-          <div class="min-w-0 flex items-center gap-2.5">
-            {selectedBar.topPlatform && (
-              <PlatformBrandTile
-                platform={selectedBar.topPlatform}
-                accentColor={provColor(selectedBar.topPlatform)}
-                sizeClass="w-6 h-6"
-                radiusClass="rounded-lg"
-                iconSize={13}
-              />
-            )}
-            <div class="min-w-0">
-              <div class="font-bold text-[var(--text-primary)] truncate">{selectedBar.fullLabel}</div>
-              <div class="flex items-center gap-2 text-[10px] text-[var(--text-secondary)] tabular-nums">
-                <span class="font-bold text-[var(--accent)]">
-                  {selectedBar.count} {lang === "en" ? "DL" : "دانلود"}
-                </span>
-                {selectedBar.bytes > 0 && <span dir="ltr">{fmtBytes(selectedBar.bytes)}</span>}
-              </div>
-            </div>
-          </div>
-          {selectedBar.isoDate && selectedBar.count > 0 && onViewDayInArchive && (
-            <button
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                onViewDayInArchive(selectedBar.isoDate!);
-              }}
-              class="badge-accent px-2.5 py-1.5 rounded-xl text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
-            >
-              <span>{lang === "en" ? "View" : "مشاهده"}</span>
-              <ExternalLink size={10} />
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
