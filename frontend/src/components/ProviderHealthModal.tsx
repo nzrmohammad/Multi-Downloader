@@ -135,9 +135,12 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                 <span dir="ltr" class="font-bold truncate">{cleanProviderName(p.display_name)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${badgeClass}`}>
-                  {isOk ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
-                  <span>{statusLabel}</span>
+                <span
+                  title={statusLabel}
+                  aria-label={statusLabel}
+                  class={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 ${badgeClass}`}
+                >
+                  {isOk ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
                 </span>
                 <button
                   type="button"

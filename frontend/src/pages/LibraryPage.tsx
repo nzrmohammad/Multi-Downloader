@@ -607,6 +607,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             }
           }}
           onResendJob={resend}
+          onNotify={onNotify}
         />
       )}
 
@@ -913,8 +914,11 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             }}
             class="w-full glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start anim-fade-up active:scale-[0.98]"
           >
-            <span class="badge-accent px-3 py-1 rounded-full text-[10.5px] font-bold shrink-0">
-              {lang === "en" ? "Resume" : "پخش"}
+            <span
+              aria-label={lang === "en" ? "Resume" : "پخش"}
+              class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
+            >
+              <Play size={13} />
             </span>
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="min-w-0 text-end">

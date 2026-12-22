@@ -758,36 +758,6 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
 
       {tab === "addons" && (
         <div class="space-y-3 anim-fade-up">
-          {/* Modern Extra Downloads Balance Hero Card */}
-          <div class="remna-plan-featured rounded-3xl p-4 space-y-3">
-            <div class="flex items-start justify-between gap-2.5">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <IosTile color="amber" icon={Zap} size={17} solid />
-                <div class="min-w-0 space-y-0.5">
-                  <div class="font-extrabold text-[13.5px] leading-snug">{t("addon_hero_title")}</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">{t("addon_hero_sub")}</div>
-                </div>
-              </div>
-              <span class="px-2.5 py-0.5 rounded-full badge-success text-[10px] font-bold shrink-0">
-                {t("addon_no_expiry")} ∞
-              </span>
-            </div>
-
-            <div class="inset-box rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
-              <div class="flex items-baseline gap-1.5 tabular-nums">
-                <span class="text-2xl font-black text-[var(--accent)]">
-                  {fmtToman(me.entitlements.extra_quota_balance || 0, lang)}
-                </span>
-                <span class="text-[11px] font-bold text-[var(--text-secondary)]">
-                  {t("addon_remaining_unit")}
-                </span>
-              </div>
-              <span class="px-2.5 py-1 rounded-full badge-muted text-[10px] font-bold shrink-0">
-                {lang === "en" ? "Lifetime Credit" : "اعتبار دائمی"}
-              </span>
-            </div>
-          </div>
-
           {!me.addon_packs?.length ? (
             <div class="glass-card rounded-3xl p-6 text-xs text-[var(--text-secondary)] text-center">—</div>
           ) : (() => {

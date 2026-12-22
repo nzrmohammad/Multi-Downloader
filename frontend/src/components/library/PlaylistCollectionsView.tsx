@@ -143,6 +143,7 @@ interface Props {
   onToggleSinglePlay: (job: DownloadJobItem) => void;
   onRemoveTrack?: (colId: number, jobUid: string) => void;
   onResendJob: (jobUid: string) => void;
+  onNotify?: (msg: string, isError?: boolean) => void;
 }
 
 export function PlaylistCollectionsView({
@@ -165,12 +166,14 @@ export function PlaylistCollectionsView({
   onToggleSinglePlay,
   onRemoveTrack,
   onResendJob,
+  onNotify,
 }: Props) {
   const t = createT(lang);
   const [moodMap, setMoodMap] = useState<Record<string, MoodId>>(() => readMoodMap());
   const [orderMap, setOrderMap] = useState<Record<string, string[]>>(() => readOrderMap());
   const [selectedMood, setSelectedMood] = useState<"all" | MoodId>("all");
   const [confirmRemoveTrack, setConfirmRemoveTrack] = useState<{ colId: number; job: DownloadJobItem } | null>(null);
+  const [zipBusy, setZipBusy] = useState(false);
 
   function setMoodForId(id: number, mood: MoodId) {
     const next = { ...moodMap, [String(id)]: mood };
@@ -254,16 +257,8 @@ export function PlaylistCollectionsView({
             </div>
 
             <div dir={lang === "en" ? "ltr" : "rtl"} class="flex items-center gap-3.5">
-              <div class="w-20 h-20 shrink-0 shadow-lg rounded-2xl">
-                <PlaylistCollageCover
-                  items={colJobs}
-                  mood={mood}
-                  providers={providers}
-                  sizeClass="w-20 h-20"
-                />
-              </div>
               <div class="min-w-0 flex-1 space-y-2 text-start">
-                <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base leading-snug truncate">
+                <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base leading-snug line-clamp-2">
                   {activeCol.name}
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -297,29 +292,41 @@ export function PlaylistCollectionsView({
                     })}
                   </div>
                 )}
-                <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-1">
-                  {MOOD_OPTIONS.map((m) => {
-                    const Icon = m.icon;
-                    const active = mood === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => {
-                          hapticImpact("light");
-                          setMoodForId(activeCol.id, m.id);
-                        }}
-                        class={`shrink-0 px-2 py-0.5 rounded-full text-[9.5px] font-bold inline-flex items-center gap-1 transition ${
-                          active ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        <Icon size={10} />
-                        <span>{lang === "en" ? m.labelEn : m.labelFa}</span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
+              <div class="w-24 h-24 shrink-0 shadow-lg rounded-2xl overflow-hidden ring-1 ring-[var(--border-subtle)]">
+                <PlaylistCollageCover
+                  items={colJobs}
+                  mood={mood}
+                  providers={providers}
+                  sizeClass="w-24 h-24"
+                />
+              </div>
+            </div>
+
+            {/* Clean Full-Width Playlist Type Picker */}
+            <div class="grid grid-cols-5 gap-1 p-1 rounded-2xl inset-box">
+              {MOOD_OPTIONS.map((m) => {
+                const Icon = m.icon;
+                const active = mood === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      setMoodForId(activeCol.id, m.id);
+                    }}
+                    class={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-[9.5px] font-bold transition ${
+                      active
+                        ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
+                        : "text-[var(--text-secondary)] hover:opacity-100"
+                    }`}
+                  >
+                    <Icon size={13} />
+                    <span class="truncate max-w-full">{lang === "en" ? m.labelEn : m.labelFa}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {playable.length > 0 && (
@@ -351,29 +358,57 @@ export function PlaylistCollectionsView({
             {colJobs.some((j) => Boolean(j.source_url)) && (
               <button
                 type="button"
+                disabled={zipBusy}
                 onClick={async () => {
+                  if (zipBusy) return;
                   const items = colJobs
                     .filter((j) => Boolean(j.source_url))
                     .slice(0, 15)
                     .map((j) => ({ url: j.source_url, title: j.title }));
                   if (items.length === 0) return;
+                  setZipBusy(true);
                   hapticImpact("medium");
                   try {
-                    await api.post("/api/user/download-batch", {
+                    const res = await api.post<{ count?: number }>("/api/user/download-batch", {
                       items,
                       quality: "best",
                       target_format: "original",
                       pack_zip: true,
                     });
                     hapticNotify("success");
-                  } catch {
+                    if ((res.count || 0) > 0) {
+                      onNotify?.(
+                        lang === "en"
+                          ? "ZIP download queued. It will be sent in Telegram."
+                          : "درخواست دانلود فایل ZIP ثبت شد و در تلگرام ارسال می‌شود.",
+                      );
+                    } else {
+                      onNotify?.(
+                        lang === "en"
+                          ? "No supported URLs found for ZIP export."
+                          : "لینک پشتیبانی‌شده‌ای برای ساخت فایل ZIP یافت نشد.",
+                        true,
+                      );
+                    }
+                  } catch (err) {
                     hapticNotify("error");
+                    onNotify?.(
+                      (err as Error).message ||
+                        (lang === "en" ? "Failed to queue ZIP download." : "خطا در ثبت درخواست دانلود ZIP."),
+                      true,
+                    );
+                  } finally {
+                    setZipBusy(false);
                   }
                 }}
-                class="w-full py-2 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 text-[var(--accent)]"
+                class="w-full py-2.5 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 text-[var(--accent)] disabled:opacity-50"
               >
                 <Download size={13} />
-                <span>{lang === "en" ? "Download Playlist as ZIP" : "دانلود همه به‌صورت فایل ZIP"}</span>
+                <span>
+                  {zipBusy
+                    ? (lang === "en" ? "Queuing ZIP..." : "در حال ثبت درخواست ZIP...")
+                    : (lang === "en" ? "Download Playlist as ZIP" : "دانلود همه به‌صورت فایل ZIP")}
+                </span>
               </button>
             )}
           </div>
