@@ -237,6 +237,10 @@ export function applyDocumentTheme(opts: {
   lang: "fa" | "en";
 }): void {
   const root = document.documentElement;
+  const themeChanged = !root.classList.contains(opts.theme);
+  if (themeChanged) {
+    root.classList.add("theme-switching");
+  }
   root.dir = opts.lang === "en" ? "ltr" : "rtl";
   root.lang = opts.lang;
   root.classList.remove(...MANAGED_CLASSES);
@@ -270,5 +274,12 @@ export function applyDocumentTheme(opts: {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute("content", surfaceHex);
+  }
+  if (themeChanged) {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        root.classList.remove("theme-switching");
+      });
+    });
   }
 }

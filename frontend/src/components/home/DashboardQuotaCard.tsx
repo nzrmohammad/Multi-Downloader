@@ -102,11 +102,9 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
                 {remaining === null ? t("unlimited") : <AnimatedNumber value={displayPct} format={(n) => `${n}%`} />}
               </span>
               {(me.entitlements.extra_quota_balance || 0) > 0 && (
-                <span
-                  dir="ltr"
-                  class="px-2 py-0.5 rounded-full badge-accent text-[10.5px] font-bold tabular-nums"
-                >
-                  +{me.entitlements.extra_quota_balance} {t("extra_suffix")}
+                <span class="px-2 py-0.5 rounded-full badge-accent text-[10.5px] font-bold tabular-nums inline-flex items-center gap-1">
+                  <span dir="ltr">+{me.entitlements.extra_quota_balance}</span>
+                  <span>{t("extra_suffix")}</span>
                 </span>
               )}
             </div>

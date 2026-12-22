@@ -403,6 +403,7 @@ export interface MePayload {
   birthday?: BirthdayInfo;
   flash_sale?: FlashSaleBanner;
   wallet_bonus?: WalletBonusBanner;
+  ai_summarize_enabled?: boolean;
   tutorial_channel_url?: string;
   visual_tutorials?: VisualTutorialItem[];
   telegram_proxies?: TelegramProxyItem[];

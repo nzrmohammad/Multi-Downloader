@@ -24,7 +24,6 @@ import { AccordionGroup } from "../AccordionGroup";
 import { BadgeCard } from "../BadgeCard";
 import { IosTile } from "../IosTile";
 import { SheetModal } from "../SheetModal";
-import { StoryCardModal } from "../StoryCardModal";
 import { api } from "../../lib/api";
 import { daysSinceIso, fmtJalaliShortDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
@@ -58,7 +57,6 @@ export function AccountSection({
   onNotify,
 }: Props) {
   const t = createT(lang);
-  const [storyOpen, setStoryOpen] = useState(false);
   const [guidesOpen, setGuidesOpen] = useState(false);
   const [proxiesOpen, setProxiesOpen] = useState(false);
   const [copiedProxyId, setCopiedProxyId] = useState<string | null>(null);
@@ -494,26 +492,39 @@ export function AccountSection({
           </div>
 
           {/* Referral description */}
-          <div class="text-xs font-bold pt-0.5 leading-relaxed">
+          <div class="text-xs font-bold pt-0.5 leading-relaxed text-justify">
             {t("referral_desc", { bonus: referral.bonus_downloads_per_invite, pct: referral.commission_percent })}
           </div>
 
-          {/* Copyable Referral URL (URL left-to-right, Copy icon on right) */}
+          {/* Copyable Referral URL (URL left-to-right, QR + Copy icons on right) */}
           <div dir="ltr" class="inset-box px-3 py-2 flex items-center justify-between gap-2 rounded-2xl">
             <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)] text-left flex-1 min-w-0">
               {referral.invite_link}
             </code>
-            <button
-              type="button"
-              aria-label={t("referral_copy")}
-              onClick={() => copyText(referral.invite_link, t("referral_copied"))}
-              class="shrink-0 p-1.5 rounded-lg badge-accent"
-            >
-              <Copy size={13} />
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label={t("ref_qr_show")}
+                onClick={() => {
+                  hapticImpact("light");
+                  setShowQr(true);
+                }}
+                class="p-1.5 rounded-lg inset-box text-[var(--accent)] transition active:scale-90"
+              >
+                <QrCode size={13} />
+              </button>
+              <button
+                type="button"
+                aria-label={t("referral_copy")}
+                onClick={() => copyText(referral.invite_link, t("referral_copied"))}
+                class="p-1.5 rounded-lg badge-accent transition active:scale-90"
+              >
+                <Copy size={13} />
+              </button>
+            </div>
           </div>
 
-          {/* Action Pair + Story Card */}
+          {/* Action Pair */}
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -530,30 +541,6 @@ export function AccountSection({
             >
               <Share2 size={12} class="shrink-0" />
               <span class="truncate">{t("referral_share")}</span>
-            </button>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                setStoryOpen(true);
-              }}
-              class="py-2 px-3 rounded-full badge-accent text-[11px] font-bold flex items-center justify-center gap-1.5"
-            >
-              <Award size={13} />
-              <span>{t("story_card_title")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                setShowQr(true);
-              }}
-              class="py-2 px-3 rounded-full inset-box text-[11px] font-bold flex items-center justify-center gap-1.5"
-            >
-              <QrCode size={13} class="text-[var(--accent)]" />
-              <span>{t("ref_qr_show")}</span>
             </button>
           </div>
 
@@ -918,14 +905,6 @@ export function AccountSection({
         </div>
       </SheetModal>
 
-      <StoryCardModal
-        open={storyOpen}
-        me={me}
-        report={userReport}
-        lang={lang}
-        onClose={() => setStoryOpen(false)}
-        onNotify={onNotify}
-      />
     </div>
   );
 }

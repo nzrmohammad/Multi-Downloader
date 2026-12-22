@@ -243,11 +243,11 @@ export function AppearanceSection(props: Props) {
         </div>
       </AccordionGroup>
 
-      {/* 3. Typography, Accessibility & 3D Wallet Card */}
+      {/* 3. Typography & Accessibility */}
       <AccordionGroup
         title={t("appear_grp_typo")}
         subtitle={t("appear_grp_typo_sub")}
-        color="pink"
+        color="indigo"
         icon={Type}
         open={openGroup === "typography"}
         onToggle={() => onToggleGroup("typography")}
@@ -258,21 +258,31 @@ export function AppearanceSection(props: Props) {
             <SegmentedBar value={font} onChange={onChangeFont} options={labelOf(FONT_OPTIONS)} />
           </div>
 
-          <div class="py-1">
+          <div class="pt-1">
             <IosToggleRow flat title={t("reduce_motion_label")} checked={reduceMotion} onToggle={onToggleReduceMotion} />
           </div>
+        </div>
+      </AccordionGroup>
 
-          <div class="py-1">
-            <IosToggleRow
-              flat
-              title={t("wallet_card_3d_title")}
-              subtitle={t("wallet_card_3d_desc")}
-              checked={walletCard3d}
-              onToggle={onToggleWalletCard3d}
-              icon={CreditCard}
-              color="pink"
-            />
-          </div>
+      {/* 4. 3D Metallic Wallet Card (Dedicated Tab) */}
+      <AccordionGroup
+        title={lang === "en" ? "3D Wallet Card" : "کارت کیف پول سه‌بعدی"}
+        subtitle={lang === "en" ? "Metallic card display & color" : "نمایش و انتخاب رنگ کارت در کیف پول"}
+        color="pink"
+        icon={CreditCard}
+        open={openGroup === "wallet_card"}
+        onToggle={() => onToggleGroup("wallet_card")}
+      >
+        <div class="divide-y divide-[var(--border-subtle)]">
+          <IosToggleRow
+            flat
+            title={t("wallet_card_3d_title")}
+            subtitle={t("wallet_card_3d_desc")}
+            checked={walletCard3d}
+            onToggle={onToggleWalletCard3d}
+            icon={CreditCard}
+            color="pink"
+          />
 
           {walletCard3d && (
             <div class="pt-3 space-y-2">

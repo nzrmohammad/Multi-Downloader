@@ -71,7 +71,7 @@ export function AccordionGroup({
         </div>
       </button>
       {open && (
-        <div class="px-3 pb-3 pt-2 border-t border-[var(--border-subtle)] space-y-2 anim-pop">
+        <div class="px-4 pb-3.5 pt-2.5 border-t border-[var(--border-subtle)] space-y-2 anim-pop">
           {children}
         </div>
       )}

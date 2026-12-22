@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, CheckCircle2, ChevronDown, Crown, Download, Maximize2, Search, Shield, Sparkles, User, Workflow, X, Zap } from "lucide-preact";
-import { AnimatedNumber } from "../components/AnimatedNumber";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
 import { AccountSection } from "../components/settings/AccountSection";
@@ -285,28 +284,6 @@ export function SettingsPage(props: Props) {
             )}
             <span>{me.user.phone_verified ? t("account_verified_badge") : me.entitlements.plan_name}</span>
           </span>
-        </div>
-
-        {/* Minimal 3-Column Profile KPI Strip */}
-        <div class="grid grid-cols-3 gap-2 pt-2">
-          <div class="inset-box rounded-2xl py-2 px-1.5 text-center">
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? "Plan" : "اشتراک"}</div>
-            <div class="text-xs font-extrabold text-[var(--accent)] truncate mt-0.5">
-              {me.entitlements.plan_name}
-            </div>
-          </div>
-          <div class="inset-box rounded-2xl py-2 px-1.5 text-center">
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? "Loyalty" : "امتیاز"}</div>
-            <div dir="ltr" class="text-xs font-extrabold text-status-warning tabular-nums mt-0.5">
-              <AnimatedNumber value={me.loyalty?.points || 0} />
-            </div>
-          </div>
-          <div class="inset-box rounded-2xl py-2 px-1.5 text-center">
-            <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? "Invites" : "دعوت‌ها"}</div>
-            <div dir="ltr" class="text-xs font-extrabold text-status-success tabular-nums mt-0.5">
-              <AnimatedNumber value={referral?.invited_count ?? me.referral?.invited_count ?? 0} />
-            </div>
-          </div>
         </div>
 
         {/* Compact Collapsible Profile Completion Row */}

@@ -491,7 +491,7 @@ export function HomePage({
         onNotify(
           lang === "en"
             ? "Queued for the next free Happy Hour window!"
-            : "دانلود برای شروع بازه رایگان (Happy Hour) رزرو شد!",
+            : "دانلود برای شروع بازه رایگان رزرو شد!",
         );
       } else {
         setTrackingJob({
@@ -885,11 +885,35 @@ export function HomePage({
               </button>
 
               {!hint && !preview && (
-                <div dir="ltr" class="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1 opacity-75">
-                  {["youtube", "instagram", "tiktok", "twitter", "spotify", "soundcloud"]
-                    .map((pid) => me.providers.find((p) => p.platform_id === pid && p.is_enabled))
-                    .filter((item): item is NonNullable<typeof item> => Boolean(item))
-                    .map((item) => (
+                <div dir="ltr" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5 opacity-90">
+                  {(() => {
+                    const PRIORITY = [
+                      "youtube",
+                      "instagram",
+                      "tiktok",
+                      "twitter",
+                      "spotify",
+                      "soundcloud",
+                      "telegram",
+                      "facebook",
+                      "pinterest",
+                      "threads",
+                      "reddit",
+                      "twitch",
+                      "apple_music",
+                      "ytmusic",
+                      "aparat",
+                      "podcasts",
+                      "radiojavan",
+                      "clubhouse",
+                    ];
+                    const enabled = me.providers.filter((p) => p.is_enabled);
+                    const sorted = [...enabled].sort((a, b) => {
+                      const ia = PRIORITY.indexOf(a.platform_id);
+                      const ib = PRIORITY.indexOf(b.platform_id);
+                      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+                    });
+                    return sorted.map((item) => (
                       <button
                         key={item.platform_id}
                         type="button"
@@ -898,17 +922,18 @@ export function HomePage({
                           hapticImpact("light");
                           urlInputRef.current?.focus();
                         }}
-                        class="w-7 h-7 rounded-xl inset-box flex items-center justify-center shrink-0 transition active:scale-90 hover:opacity-100"
+                        class="w-8 h-8 rounded-xl inset-box flex items-center justify-center shrink-0 transition active:scale-90 hover:opacity-100"
                       >
                         <PlatformBrandTile
                           platform={item.platform_id}
                           accentColor={item.accent_color || "var(--accent)"}
-                          sizeClass="w-5 h-5"
+                          sizeClass="w-6 h-6"
                           radiusClass="rounded-lg"
-                          iconSize={11}
+                          iconSize={12}
                         />
                       </button>
-                    ))}
+                    ));
+                  })()}
                 </div>
               )}
             </>
@@ -1452,27 +1477,29 @@ export function HomePage({
               </div>
             )}
 
-            <div class="space-y-1.5">
-              <button
-                type="button"
-                disabled={summaryLoading}
-                onClick={requestAiSummary}
-                class="w-full py-2 px-3 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60"
-              >
-                {summaryLoading ? <Loader2 size={13} class="animate-spin text-[var(--accent)]" /> : <Sparkles size={13} class="text-[var(--accent)]" />}
-                <span>{lang === "en" ? "AI 5-Line Summary" : "خلاصه هوشمند 5 خطی"}</span>
-              </button>
-              {summaryError && (
-                <div class="notice-warning-box px-3 py-2 text-[11px] text-status-warning leading-relaxed">
-                  {summaryError}
-                </div>
-              )}
-              {summaryText && (
-                <div class="inset-box rounded-2xl p-3 text-[11.5px] leading-relaxed whitespace-pre-line text-[var(--text-primary)]">
-                  {summaryText}
-                </div>
-              )}
-            </div>
+            {me.ai_summarize_enabled && (
+              <div class="space-y-1.5">
+                <button
+                  type="button"
+                  disabled={summaryLoading}
+                  onClick={requestAiSummary}
+                  class="w-full py-2 px-3 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60"
+                >
+                  {summaryLoading ? <Loader2 size={13} class="animate-spin text-[var(--accent)]" /> : <Sparkles size={13} class="text-[var(--accent)]" />}
+                  <span>{lang === "en" ? "AI 5-Line Summary" : "خلاصه هوشمند 5 خطی"}</span>
+                </button>
+                {summaryError && (
+                  <div class="notice-warning-box px-3 py-2 text-[11px] text-status-warning leading-relaxed">
+                    {summaryError}
+                  </div>
+                )}
+                {summaryText && (
+                  <div class="inset-box rounded-2xl p-3 text-[11.5px] leading-relaxed whitespace-pre-line text-[var(--text-primary)]">
+                    {summaryText}
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* Playlist Track Selector */}
           {preview.entries && preview.entries.length > 0 && (() => {
@@ -1562,14 +1589,15 @@ export function HomePage({
                     } ${!q.allowed ? "opacity-45 cursor-not-allowed" : ""}`}
                   >
                     <span dir="ltr" class={singleRow ? "line-clamp-1 w-full" : "truncate"}>{cleanLabel}</span>
-                    {(q.filesize_mb || !q.allowed) && (
+                    {(!q.allowed || (q.allowed && maxFileMb > 0 && q.filesize_mb && q.filesize_mb > maxFileMb)) && (
                       <span dir="ltr" class="text-[10px] opacity-85 shrink-0 tabular-nums inline-flex items-center gap-0.5">
-                        {!q.allowed && <Lock size={10} />}
-                        {q.filesize_mb
-                          ? `${q.is_exact_size ? "" : "~"}${fmtSizeMb(q.filesize_mb, true)}`
-                          : !q.allowed ? "VIP" : ""}
-                        {q.allowed && maxFileMb > 0 && q.filesize_mb && q.filesize_mb > maxFileMb && (
-                          <AlertTriangle size={9} class="text-status-warning ms-0.5" />
+                        {!q.allowed ? (
+                          <>
+                            <Lock size={10} />
+                            <span>VIP</span>
+                          </>
+                        ) : (
+                          <AlertTriangle size={10} class="text-status-warning" />
                         )}
                       </span>
                     )}
@@ -1592,9 +1620,18 @@ export function HomePage({
                 <div class="font-bold text-status-warning leading-snug flex items-start gap-1.5">
                   <AlertTriangle size={13} class="shrink-0 mt-0.5" />
                   <span>
-                    {lang === "en"
-                      ? `Estimated size (${fmtSizeMb(selectedSize.mb!, true)}) exceeds your ${maxFileMb} MB plan limit. Select a lower quality, MP3, or compress below ${maxFileMb} MB to start.`
-                      : `حجم تخمینی (${fmtSizeMb(selectedSize.mb!, true)}) از سقف ${maxFileMb} MB پلن شما بیشتر است. برای شروع دانلود، کیفیت پایین‌تر، MP3 یا فشرده‌سازی زیر ${maxFileMb} MB را انتخاب کنید.`}
+                    {lang === "en" ? (
+                      <>
+                        Estimated size (<span dir="ltr">{fmtSizeMb(selectedSize.mb!, false)}</span>) exceeds your{" "}
+                        <span dir="ltr">{maxFileMb} MB</span> package limit. Choose lower quality, MP3, or compress below{" "}
+                        <span dir="ltr">{maxFileMb} MB</span> to start.
+                      </>
+                    ) : (
+                      <>
+                        حجم تخمینی (<span dir="ltr">{fmtSizeMb(selectedSize.mb!, false)}</span>) از سقف{" "}
+                        <span dir="ltr">{maxFileMb} MB</span> بسته شما بیشتر است. برای شروع دانلود، کیفیت پایین‌تر، MP3 یا فشرده‌سازی زیر سقف را انتخاب کنید.
+                      </>
+                    )}
                   </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -1613,7 +1650,7 @@ export function HomePage({
                     }}
                     class="px-2.5 py-1 rounded-full badge-warning font-extrabold whitespace-nowrap"
                   >
-                    {lang === "en" ? `Compress < ${maxFileMb}MB` : `فشرده‌سازی زیر ${maxFileMb}MB`}
+                    {lang === "en" ? "Compress under limit" : "فشرده‌سازی زیر سقف"}
                   </button>
                   {canSwitchToMp3 && (
                     <button
@@ -1731,8 +1768,8 @@ export function HomePage({
                 <span>
                   {blockedBySizeLimit
                     ? lang === "en"
-                      ? `Exceeds plan limit (${maxFileMb} MB)`
-                      : `حجم بیشتر از سقف پلن (${maxFileMb} MB)`
+                      ? "Exceeds package limit"
+                      : "حجم بیشتر از سقف بسته"
                     : t("download_start_btn")}
                 </span>
               </button>
@@ -1744,7 +1781,7 @@ export function HomePage({
                   class="w-full py-2.5 rounded-2xl inset-box text-xs font-bold flex items-center justify-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-[0.98] disabled:opacity-50"
                 >
                   <Clock size={14} class="text-[var(--accent)]" />
-                  <span>{lang === "en" ? "Defer to Free Happy Hour" : "موکول به ساعت رایگان (Happy Hour)"}</span>
+                  <span>{lang === "en" ? "Defer to Free Hours" : "موکول به ساعت رایگان"}</span>
                 </button>
               )}
             </div>

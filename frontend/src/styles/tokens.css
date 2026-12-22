@@ -636,7 +636,12 @@ body {
   color: var(--text-primary);
   padding-bottom: env(safe-area-inset-bottom);
   overflow-x: hidden;
-  transition: background-color 0.25s ease;
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none;
 }
 
 /* Subtle frosted grain texture to eliminate gradient banding */
@@ -855,13 +860,14 @@ html:not(.card-solid) body::before {
 
   html.light .input-base,
   html.light .input-shell {
-    background: var(--bg-elevated);
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+    background: color-mix(in srgb, var(--bg-inset) 82%, rgba(148, 163, 184, 0.16));
+    border-color: color-mix(in srgb, var(--text-primary) 9%, transparent);
+    box-shadow: inset 0 1px 2px rgba(30, 64, 120, 0.05);
   }
 
   html.light .input-base:focus,
   html.light .input-shell:focus-within {
-    background: var(--bg-elevated);
+    background: color-mix(in srgb, var(--bg-card) 75%, var(--bg-inset));
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }

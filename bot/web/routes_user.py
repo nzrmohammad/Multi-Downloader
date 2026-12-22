@@ -377,6 +377,7 @@ async def handle_me(request: web.Request) -> web.Response:
             "birthday": birthday_info,
             "flash_sale": get_active_flash_sale(store),
             "wallet_bonus": get_active_wallet_bonus(store),
+            "ai_summarize_enabled": bool(store.llm_api_key.strip() or store.whisper_api_key.strip()),
             "tutorial_channel_url": store.tutorial_channel_url,
             "visual_tutorials": store.visual_tutorials,
             "telegram_proxies": store.telegram_proxies,
