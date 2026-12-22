@@ -195,7 +195,7 @@ export function AdminPoolsTab({
 
   return (
     <div class="space-y-3">
-      {/* 1. 2x2 Infrastructure Health Bento Grid (Remna Hub Style, Icons on Right) */}
+      {/* 1. 2x2 Infrastructure Health Bento Grid (Solid Jewel Tiles) */}
       <div class="grid grid-cols-2 gap-2.5">
         <button
           type="button"
@@ -203,19 +203,19 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("network");
           }}
-          class={`glass-card rounded-3xl p-3 space-y-1 text-start transition ${
-            subtab === "network" ? "border-[var(--accent)]" : ""
+          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
+            subtab === "network" ? "ring-1 ring-[var(--accent)]" : ""
           }`}
         >
-          <div class="flex items-center gap-1.5 min-w-0">
-            <IosTile color="cyan" icon={Globe} size={13} compact />
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">پروکسی‌های شبکه</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <IosTile color="cyan" icon={Globe} size={13} compact solid />
+            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">پروکسی‌های شبکه</span>
           </div>
-          <div class="font-extrabold text-base tabular-nums" dir="ltr">
+          <div class="font-black text-lg tabular-nums text-start" dir="ltr">
             {healthyProxies}/{proxies.length}
           </div>
-          <div class="text-[10px] text-[var(--text-secondary)] tabular-nums truncate">
-            {avgLatencyMs > 0 ? `میانگین پینگ ${avgLatencyMs}ms` : autoProxyEnabled ? "چرخش خودکار فعال" : "چرخش دستی"}
+          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+            {avgLatencyMs > 0 ? `پینگ: ${avgLatencyMs}ms` : autoProxyEnabled ? "چرخش خودکار" : "چرخش دستی"}
           </div>
         </button>
 
@@ -226,19 +226,19 @@ export function AdminPoolsTab({
             setSubtab("sessions");
             setSessionFilter("ig");
           }}
-          class={`glass-card rounded-3xl p-3 space-y-1 text-start transition ${
-            subtab === "sessions" && sessionFilter !== "tg" ? "border-[var(--accent)]" : ""
+          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
+            subtab === "sessions" && sessionFilter !== "tg" ? "ring-1 ring-[var(--accent)]" : ""
           }`}
         >
-          <div class="flex items-center gap-1.5 min-w-0">
-            <IosTile color="pink" icon={Camera} size={13} compact />
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">سشن اینستاگرام</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <IosTile color="pink" icon={Camera} size={13} compact solid />
+            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">سشن اینستاگرام</span>
           </div>
-          <div class="font-extrabold text-base tabular-nums" dir="ltr">
+          <div class="font-black text-lg tabular-nums text-start" dir="ltr">
             {healthyIg}/{data.ig_sessions.length}
           </div>
-          <div class="text-[10px] text-[var(--text-secondary)] tabular-nums truncate">
-            {totalIgRequests} درخواست ثبت‌شده
+          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+            {totalIgRequests} درخواست
           </div>
         </button>
 
@@ -249,16 +249,16 @@ export function AdminPoolsTab({
             setSubtab("sessions");
             setSessionFilter("tg");
           }}
-          class={`glass-card rounded-3xl p-3 space-y-1 text-start transition ${
-            subtab === "sessions" && sessionFilter === "tg" ? "border-[var(--accent)]" : ""
+          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
+            subtab === "sessions" && sessionFilter === "tg" ? "ring-1 ring-[var(--accent)]" : ""
           }`}
         >
-          <div class="flex items-center gap-1.5 min-w-0">
-            <IosTile color="blue" icon={Bot} size={13} compact />
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">یوزربات MTProto</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <IosTile color="blue" icon={Bot} size={13} compact solid />
+            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">یوزربات MTProto</span>
           </div>
-          <div class="font-extrabold text-base tabular-nums">{data.tg_userbots.length} سشن</div>
-          <div class="text-[10px] text-[var(--text-secondary)] truncate">کانال و لینک‌های خصوصی</div>
+          <div class="font-black text-lg tabular-nums">{data.tg_userbots.length} سشن</div>
+          <div class="text-[10px] font-semibold text-[var(--text-secondary)] truncate">لینک‌های خصوصی</div>
         </button>
 
         <button
@@ -267,37 +267,39 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("providers");
           }}
-          class={`glass-card rounded-3xl p-3 space-y-1 text-start transition ${
-            subtab === "providers" ? "border-[var(--accent)]" : ""
+          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
+            subtab === "providers" ? "ring-1 ring-[var(--accent)]" : ""
           }`}
         >
-          <div class="flex items-center gap-1.5 min-w-0">
-            <IosTile color="violet" icon={Power} size={13} compact />
-            <span class="text-[11px] text-[var(--text-secondary)] truncate">پلتفرم‌های دانلود</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <IosTile color="violet" icon={Power} size={13} compact solid />
+            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">پلتفرم‌های دانلود</span>
           </div>
-          <div class="font-extrabold text-base tabular-nums text-status-success" dir="ltr">
+          <div class="font-black text-lg tabular-nums text-status-success text-start" dir="ltr">
             {healthyProviders}/{data.providers.length}
           </div>
-          <div class="text-[10px] text-[var(--text-secondary)] tabular-nums truncate">
+          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
             {enabledProviders} سرویس روشن
           </div>
         </button>
       </div>
 
-      {/* 2. Top 3-Segment Navigation Switcher */}
-      <div class="ios-segment-track">
+      {/* 2. Modern 3-Tab Icon Switcher (Matches Admin Overview, Finance & Plans) */}
+      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-3 gap-1">
         <button
           type="button"
           onClick={() => {
             hapticImpact("light");
             setSubtab("network");
           }}
-          class={`ios-segment-btn flex items-center justify-center gap-1 ${
-            subtab === "network" ? "ios-segment-active" : ""
+          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+            subtab === "network"
+              ? "ios-segment-active text-[var(--text-primary)]"
+              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
           }`}
         >
-          <Globe size={12} class="text-status-info" />
-          <span>پروکسی و WARP</span>
+          <IosTile color="cyan" icon={Globe} size={13} compact solid />
+          <span class="truncate max-w-full">پروکسی</span>
         </button>
         <button
           type="button"
@@ -305,12 +307,14 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("sessions");
           }}
-          class={`ios-segment-btn flex items-center justify-center gap-1 ${
-            subtab === "sessions" ? "ios-segment-active" : ""
+          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+            subtab === "sessions"
+              ? "ios-segment-active text-[var(--text-primary)]"
+              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
           }`}
         >
-          <Camera size={12} class="text-brand-ig" />
-          <span>سشن و یوزربات</span>
+          <IosTile color="pink" icon={Camera} size={13} compact solid />
+          <span class="truncate max-w-full">سشن‌ها</span>
         </button>
         <button
           type="button"
@@ -318,12 +322,14 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("providers");
           }}
-          class={`ios-segment-btn flex items-center justify-center gap-1 ${
-            subtab === "providers" ? "ios-segment-active" : ""
+          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+            subtab === "providers"
+              ? "ios-segment-active text-[var(--text-primary)]"
+              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
           }`}
         >
-          <Power size={12} class="text-status-success" />
-          <span>پلتفرم‌ها</span>
+          <IosTile color="violet" icon={Power} size={13} compact solid />
+          <span class="truncate max-w-full">پلتفرم‌ها</span>
         </button>
       </div>
 
@@ -333,9 +339,9 @@ export function AdminPoolsTab({
       {subtab === "network" && (
         <div class="space-y-2.5">
           {/* Header Row + Primary CTA */}
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
-              <IosTile color="cyan" icon={Globe} size={14} compact />
+              <IosTile color="cyan" icon={Globe} size={13} compact solid />
               <span class="font-extrabold text-xs">استخر پروکسی و WARP</span>
             </div>
             <button
@@ -344,7 +350,7 @@ export function AdminPoolsTab({
                 hapticImpact("light");
                 setAddProxyOpen(true);
               }}
-              class="btn-primary w-auto px-3.5 py-1.5 rounded-full text-[11px] flex items-center gap-1"
+              class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1"
             >
               <Plus size={13} />
               <span>پروکسی جدید</span>
@@ -652,7 +658,7 @@ export function AdminPoolsTab({
                             setTestingProxyId(null);
                           }
                         }}
-                        class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-info"
+                        class="badge-info py-1.5 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                       >
                         <Zap size={11} class={isTesting ? "animate-spin" : ""} />
                         <span>{isTesting ? "در حال تست..." : "تست اتصال"}</span>
@@ -663,7 +669,7 @@ export function AdminPoolsTab({
                           hapticImpact("light");
                           setConfirmDeleteProxy(px);
                         }}
-                        class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-danger"
+                        class="badge-danger py-1.5 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                       >
                         <Trash2 size={11} />
                         <span>حذف</span>
@@ -683,9 +689,9 @@ export function AdminPoolsTab({
       {subtab === "sessions" && (
         <div class="space-y-2.5">
           {/* Header Row */}
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
-              <IosTile color="pink" icon={Camera} size={14} compact />
+              <IosTile color="pink" icon={Camera} size={13} compact solid />
               <span class="font-extrabold text-xs">سشن‌ها و یوزربات‌ها</span>
             </div>
             <button
@@ -695,26 +701,28 @@ export function AdminPoolsTab({
                 setAddAccountKind(sessionFilter === "tg" ? "tg" : "ig");
                 setAddAccountOpen(true);
               }}
-              class="btn-primary w-auto px-3.5 py-1.5 rounded-full text-[11px] flex items-center gap-1"
+              class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1"
             >
               <Plus size={13} />
               <span>افزودن اکانت</span>
             </button>
           </div>
 
-          {/* Filter Pills */}
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {/* Filter Segmented Control */}
+          <div class="ios-segment-track p-0.5 grid grid-cols-3 gap-0.5">
             {[
               { id: "all" as const, label: `همه (${data.ig_sessions.length + data.tg_userbots.length})` },
-              { id: "ig" as const, label: `اینستاگرام (${data.ig_sessions.length})` },
-              { id: "tg" as const, label: `یوزربات تلگرام (${data.tg_userbots.length})` },
+              { id: "ig" as const, label: `اینستا (${data.ig_sessions.length})` },
+              { id: "tg" as const, label: `تلگرام (${data.tg_userbots.length})` },
             ].map((pill) => (
               <button
                 key={pill.id}
                 type="button"
                 onClick={() => setSessionFilter(pill.id)}
-                class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${
-                  sessionFilter === pill.id ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+                class={`py-1.5 px-1 rounded-full text-[10px] font-bold truncate transition ${
+                  sessionFilter === pill.id
+                    ? "ios-segment-active text-[var(--text-primary)]"
+                    : "text-[var(--text-secondary)]"
                 }`}
               >
                 {pill.label}
@@ -856,9 +864,9 @@ export function AdminPoolsTab({
       {subtab === "providers" && (
         <div class="space-y-2.5">
           {/* Header Row + Canary Test Button */}
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
-              <IosTile color="violet" icon={Power} size={14} compact />
+              <IosTile color="violet" icon={Power} size={13} compact solid />
               <span class="font-extrabold text-xs">پلتفرم‌های دانلود</span>
             </div>
             <button
@@ -895,22 +903,24 @@ export function AdminPoolsTab({
             surface="glass"
           />
 
-          {/* Filter Pills */}
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {/* Filter Segmented Control */}
+          <div class="ios-segment-track p-0.5 grid grid-cols-3 gap-0.5">
             {[
               { id: "all" as const, label: `همه (${data.providers.length})` },
               { id: "active" as const, label: `روشن (${enabledProviders})` },
               {
                 id: "issues" as const,
-                label: `خاموش / خطادار (${data.providers.filter((p) => !p.is_enabled || (p.health_status && p.health_status !== "healthy")).length})`,
+                label: `خطا/خاموش (${data.providers.filter((p) => !p.is_enabled || (p.health_status && p.health_status !== "healthy")).length})`,
               },
             ].map((pill) => (
               <button
                 key={pill.id}
                 type="button"
                 onClick={() => setProviderFilter(pill.id)}
-                class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${
-                  providerFilter === pill.id ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+                class={`py-1.5 px-1 rounded-full text-[10px] font-bold truncate transition ${
+                  providerFilter === pill.id
+                    ? "ios-segment-active text-[var(--text-primary)]"
+                    : "text-[var(--text-secondary)]"
                 }`}
               >
                 {pill.label}

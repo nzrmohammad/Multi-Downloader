@@ -167,20 +167,22 @@ export function AdminPlansTab({
 
   return (
     <div class="space-y-3">
-      {/* Top 2-Tab Subswitcher */}
-      <div class="ios-segment-track">
+      {/* Top Modern 2-Tab Icon Switcher (Matches Admin Overview & Finance) */}
+      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-2 gap-1">
         <button
           type="button"
           onClick={() => {
             hapticImpact("light");
             setSubtab("plans");
           }}
-          class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
-            subtab === "plans" ? "ios-segment-active" : ""
+          class={`rounded-2xl py-2 px-1.5 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+            subtab === "plans"
+              ? "ios-segment-active text-[var(--text-primary)]"
+              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
           }`}
         >
-          <Package size={13} class="text-status-warning" />
-          <span>سرویس‌ها و تعرفه‌ها</span>
+          <IosTile color="amber" icon={Package} size={13} compact solid />
+          <span class="truncate max-w-full">بسته‌ها و تعرفه‌ها</span>
         </button>
         <button
           type="button"
@@ -188,12 +190,14 @@ export function AdminPlansTab({
             hapticImpact("light");
             setSubtab("promos");
           }}
-          class={`ios-segment-btn flex items-center justify-center gap-1.5 ${
-            subtab === "promos" ? "ios-segment-active" : ""
+          class={`rounded-2xl py-2 px-1.5 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+            subtab === "promos"
+              ? "ios-segment-active text-[var(--text-primary)]"
+              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
           }`}
         >
-          <TicketPercent size={13} class="text-brand-ig" />
-          <span>کدهای تخفیف و هدیه</span>
+          <IosTile color="pink" icon={TicketPercent} size={13} compact solid />
+          <span class="truncate max-w-full">تخفیف و هدیه</span>
         </button>
       </div>
 
@@ -203,9 +207,9 @@ export function AdminPlansTab({
       {subtab === "plans" && (
         <div class="space-y-2.5">
           {/* Header Row */}
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
-              <IosTile color="amber" icon={Package} size={14} compact />
+              <IosTile color="amber" icon={Package} size={13} compact solid />
               <span class="font-extrabold text-xs">تعرفه‌های فروش</span>
             </div>
             <button
@@ -216,33 +220,36 @@ export function AdminPlansTab({
                 setEditAddon(null);
                 setEditorOpen(true);
               }}
-              class="btn-primary w-auto px-3.5 py-1.5 rounded-full text-[11px] flex items-center gap-1"
+              class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1"
             >
               <Plus size={13} />
-              <span>سرویس جدید</span>
+              <span>بسته جدید</span>
             </button>
           </div>
 
-          {/* Category Filter Pills */}
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {/* Category Segmented Toggle */}
+          <div class="ios-segment-track p-0.5 grid grid-cols-2 gap-0.5">
             <button
               type="button"
               onClick={() => setCatalogKind("plans")}
-              class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap inline-flex items-center gap-1 ${
-                catalogKind === "plans" ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+              class={`py-1.5 px-2 rounded-full text-[10.5px] font-bold truncate transition ${
+                catalogKind === "plans"
+                  ? "ios-segment-active text-[var(--text-primary)]"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
-              <span>💎 دوره کامل ({plans.length})</span>
+              دوره کامل ({plans.length})
             </button>
             <button
               type="button"
               onClick={() => setCatalogKind("addons")}
-              class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap inline-flex items-center gap-1 ${
-                catalogKind === "addons" ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+              class={`py-1.5 px-2 rounded-full text-[10.5px] font-bold truncate transition ${
+                catalogKind === "addons"
+                  ? "ios-segment-active text-[var(--text-primary)]"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
-              <Zap size={11} class="text-status-warning" />
-              <span>بسته دانلود اضافه ({addons.length})</span>
+              بسته دانلود اضافه ({addons.length})
             </button>
           </div>
 
@@ -277,20 +284,20 @@ export function AdminPlansTab({
           {catalogKind === "plans" && (
             <div class="space-y-2.5">
               {plans.map((p, idx) => (
-                <div key={p.id} class="glass-card rounded-3xl p-3 space-y-2.5">
-                  {/* Card Header: Price on RIGHT, Plan Name + Icon on LEFT */}
+                <div key={p.id} class="glass-card rounded-3xl p-3.5 space-y-2.5">
+                  {/* Card Header: Icon + Name on RIGHT, Price Pill on LEFT */}
                   <div class="flex items-center justify-between gap-2">
-                    <div class="font-extrabold text-xs text-status-success tabular-nums shrink-0">
-                      {fmtToman(p.price_toman, lang)} تومان
-                    </div>
-
-                    <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
-                      <div class="flex items-center gap-1 shrink-0">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                      <IosTile color={p.is_active ? "amber" : "indigo"} icon={Package} size={13} compact solid />
+                      <span dir="auto" class="font-extrabold text-[12.5px] truncate">
+                        {p.name_fa}
+                      </span>
+                      <div class="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
                           disabled={idx === 0}
                           onClick={() => movePlan(idx, -1)}
-                          class="inset-box w-6 h-6 rounded-lg flex items-center justify-center disabled:opacity-35"
+                          class="badge-muted w-6 h-6 rounded-lg flex items-center justify-center disabled:opacity-30"
                           title="بالا"
                         >
                           <ChevronUp size={12} />
@@ -299,60 +306,59 @@ export function AdminPlansTab({
                           type="button"
                           disabled={idx === plans.length - 1}
                           onClick={() => movePlan(idx, 1)}
-                          class="inset-box w-6 h-6 rounded-lg flex items-center justify-center disabled:opacity-35"
+                          class="badge-muted w-6 h-6 rounded-lg flex items-center justify-center disabled:opacity-30"
                           title="پایین"
                         >
                           <ChevronDown size={12} />
                         </button>
                       </div>
-                      <span dir="auto" class="font-extrabold text-xs truncate text-start">
-                        {p.name_fa}
-                      </span>
-                      <IosTile color={p.is_active ? "amber" : "indigo"} icon={Package} size={13} compact />
                     </div>
+
+                    <span class="px-2.5 py-1 rounded-full badge-success font-extrabold text-[11px] tabular-nums shrink-0">
+                      {fmtToman(p.price_toman, lang)} ت
+                    </span>
                   </div>
 
                   {/* Badges Row */}
                   <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
-                    <span class="badge-info px-2 py-0.5 rounded-lg font-bold">💎 دوره کامل</span>
                     {p.badge_text && (
-                      <span class="badge-warning px-2 py-0.5 rounded-lg font-bold">⭐ {p.badge_text}</span>
+                      <span class="badge-warning px-2 py-0.5 rounded-full font-bold">{p.badge_text}</span>
                     )}
-                    <span class="badge-accent px-2 py-0.5 rounded-lg font-bold uppercase" dir="ltr">
+                    <span class="badge-accent px-2 py-0.5 rounded-full font-bold uppercase" dir="ltr">
                       {p.max_quality}
                     </span>
                     {p.max_purchases != null && (
-                      <span class="badge-muted px-2 py-0.5 rounded-lg font-bold tabular-nums">
+                      <span class="badge-muted px-2 py-0.5 rounded-full font-bold tabular-nums">
                         فروش: {p.purchases_count || 0}/{p.max_purchases}
                       </span>
                     )}
                     {!p.is_active && (
-                      <span class="badge-danger px-2 py-0.5 rounded-lg font-bold">غیرفعال</span>
+                      <span class="badge-danger px-2 py-0.5 rounded-full font-bold">غیرفعال</span>
                     )}
                   </div>
 
-                  {/* 3-Column Metrics Box */}
-                  <div class="inset-box p-2.5 grid grid-cols-3 gap-2 text-center">
+                  {/* Flat 3-Column Metrics Strip */}
+                  <div class="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-2 text-center">
                     <div>
                       <div class="text-[9.5px] text-[var(--text-secondary)]">سهمیه روزانه</div>
-                      <div class="font-bold text-[11px] mt-0.5 tabular-nums">
+                      <div class="font-extrabold text-[11px] mt-0.5 tabular-nums">
                         {p.daily_quota === 0 ? "نامحدود" : `${p.daily_quota} دانلود`}
                       </div>
                     </div>
                     <div>
                       <div class="text-[9.5px] text-[var(--text-secondary)]">مدت زمان</div>
-                      <div class="font-bold text-[11px] mt-0.5 tabular-nums">{p.duration_days} روز</div>
+                      <div class="font-extrabold text-[11px] mt-0.5 tabular-nums">{p.duration_days} روز</div>
                     </div>
                     <div>
                       <div class="text-[9.5px] text-[var(--text-secondary)]">سقف فایل</div>
-                      <div dir="ltr" class="font-bold text-[11px] mt-0.5 tabular-nums">
+                      <div dir="ltr" class="font-extrabold text-[11px] mt-0.5 tabular-nums">
                         {p.max_file_mb || 500} MB
                       </div>
                     </div>
                   </div>
 
-                  {/* 4-Button Action Row */}
-                  <div class="grid grid-cols-4 gap-1.5 text-[10.5px] font-bold">
+                  {/* Color-Coded 4-Button Action Row */}
+                  <div class="grid grid-cols-4 gap-1.5 text-[10px] font-bold">
                     <button
                       type="button"
                       onClick={() => {
@@ -360,7 +366,7 @@ export function AdminPlansTab({
                         setEditPlan(p);
                         setEditorOpen(true);
                       }}
-                      class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-info"
+                      class="badge-info py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Pencil size={11} />
                       <span>ویرایش</span>
@@ -370,7 +376,7 @@ export function AdminPlansTab({
                       type="button"
                       disabled={busyKey === `clone_${p.id}`}
                       onClick={() => clonePlan(p)}
-                      class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1"
+                      class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Copy size={11} />
                       <span>تکثیر</span>
@@ -385,19 +391,19 @@ export function AdminPlansTab({
                           await onReload();
                         })
                       }
-                      class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
-                        p.is_active ? "text-status-warning" : "text-status-success"
-                      }`}
+                      class={`${
+                        p.is_active ? "badge-warning" : "badge-success"
+                      } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
                     >
                       <Power size={11} />
-                      <span>{p.is_active ? "غیرفعال" : "فعال"}</span>
+                      <span>{p.is_active ? "توقف" : "فعال"}</span>
                     </button>
 
                     <button
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => setConfirmDelete({ kind: "plan", id: p.id, label: p.name_fa })}
-                      class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
+                      class="badge-danger py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Trash2 size={11} />
                       <span>حذف</span>
@@ -417,36 +423,36 @@ export function AdminPlansTab({
                 </div>
               ) : (
                 addons.map((a) => (
-                  <div key={a.id} class="glass-card rounded-3xl p-3 space-y-2.5">
+                  <div key={a.id} class="glass-card rounded-3xl p-3.5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                      <div class="font-extrabold text-xs text-status-success tabular-nums shrink-0">
-                        {fmtToman(a.price_toman, lang)} تومان
-                      </div>
-                      <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
+                      <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <IosTile color="amber" icon={Zap} size={13} compact solid />
+                        <span dir="auto" class="font-extrabold text-[12.5px] truncate">
+                          {a.name_fa}
+                        </span>
                         {!a.is_active && (
-                          <span class="badge-danger px-2 py-0.5 rounded-lg text-[9.5px] font-bold shrink-0">
+                          <span class="badge-danger px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0">
                             غیرفعال
                           </span>
                         )}
-                        <span dir="auto" class="font-extrabold text-xs truncate text-start">
-                          {a.name_fa}
-                        </span>
-                        <IosTile color="amber" icon={Zap} size={13} compact />
                       </div>
+                      <span class="px-2.5 py-1 rounded-full badge-success font-extrabold text-[11px] tabular-nums shrink-0">
+                        {fmtToman(a.price_toman, lang)} ت
+                      </span>
                     </div>
 
-                    <div class="inset-box p-2.5 grid grid-cols-2 gap-2 text-center">
+                    <div class="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-2 gap-2 text-center">
                       <div>
                         <div class="text-[9.5px] text-[var(--text-secondary)]">سهمیه اضافه</div>
-                        <div class="font-bold text-[11px] mt-0.5 tabular-nums">{a.downloads_count} دانلود</div>
+                        <div class="font-extrabold text-[11px] mt-0.5 tabular-nums">{a.downloads_count} دانلود</div>
                       </div>
                       <div>
                         <div class="text-[9.5px] text-[var(--text-secondary)]">اعتبار</div>
-                        <div class="font-bold text-[11px] mt-0.5">بدون محدودیت</div>
+                        <div class="font-extrabold text-[11px] mt-0.5">بدون انقضا</div>
                       </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-1.5 text-[10.5px] font-bold">
+                    <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
                       <button
                         type="button"
                         onClick={() => {
@@ -454,7 +460,7 @@ export function AdminPlansTab({
                           setEditAddon(a);
                           setEditorOpen(true);
                         }}
-                        class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-info"
+                        class="badge-info py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                       >
                         <Pencil size={11} />
                         <span>ویرایش</span>
@@ -468,18 +474,18 @@ export function AdminPlansTab({
                             await onReload();
                           })
                         }
-                        class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
-                          a.is_active ? "text-status-warning" : "text-status-success"
-                        }`}
+                        class={`${
+                          a.is_active ? "badge-warning" : "badge-success"
+                        } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
                       >
                         <Power size={11} />
-                        <span>{a.is_active ? "غیرفعال" : "فعال"}</span>
+                        <span>{a.is_active ? "توقف" : "فعال"}</span>
                       </button>
                       <button
                         type="button"
                         disabled={busyKey !== null}
                         onClick={() => setConfirmDelete({ kind: "addon", id: a.id, label: a.name_fa })}
-                        class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
+                        class="badge-danger py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                       >
                         <Trash2 size={11} />
                         <span>حذف</span>
@@ -501,7 +507,7 @@ export function AdminPlansTab({
           {/* Header Row */}
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
-              <IosTile color="pink" icon={TicketPercent} size={14} compact />
+              <IosTile color="pink" icon={TicketPercent} size={13} compact solid />
               <span class="font-extrabold text-xs">کدهای تخفیف و هدیه</span>
             </div>
             <div class="flex items-center gap-1.5">
@@ -550,7 +556,7 @@ export function AdminPlansTab({
                     </div>
                   </div>
 
-                  <div class="inset-box p-2.5 grid grid-cols-3 gap-2 text-center">
+                  <div class="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-2 text-center">
                     <div>
                       <div class="text-[9.5px] text-[var(--text-secondary)]">دفعات استفاده</div>
                       <div dir="ltr" class="font-bold text-[11px] mt-0.5 tabular-nums">
@@ -569,11 +575,11 @@ export function AdminPlansTab({
                     </div>
                   </div>
 
-                  <div class="grid grid-cols-3 gap-1.5 text-[10.5px] font-bold">
+                  <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
                     <button
                       type="button"
                       onClick={() => copyCode(c.code)}
-                      class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1"
+                      class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Copy size={11} />
                       <span>{copiedCode === c.code ? "کپی شد" : "کپی کد"}</span>
@@ -587,18 +593,18 @@ export function AdminPlansTab({
                           await onReload();
                         })
                       }
-                      class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
-                        c.is_active ? "text-status-warning" : "text-status-success"
-                      }`}
+                      class={`${
+                        c.is_active ? "badge-warning" : "badge-success"
+                      } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
                     >
                       <Power size={11} />
-                      <span>{c.is_active ? "غیرفعال" : "فعال"}</span>
+                      <span>{c.is_active ? "توقف" : "فعال"}</span>
                     </button>
                     <button
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => setConfirmDelete({ kind: "coupon", id: c.id, label: c.code })}
-                      class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
+                      class="badge-danger py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Trash2 size={11} />
                       <span>حذف</span>
@@ -627,7 +633,7 @@ export function AdminPlansTab({
                     </div>
                   </div>
 
-                  <div class="inset-box p-2.5 grid grid-cols-3 gap-2 text-center">
+                  <div class="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-2 text-center">
                     <div>
                       <div class="text-[9.5px] text-[var(--text-secondary)]">دفعات استفاده</div>
                       <div dir="ltr" class="font-bold text-[11px] mt-0.5 tabular-nums">
@@ -646,11 +652,11 @@ export function AdminPlansTab({
                     </div>
                   </div>
 
-                  <div class="grid grid-cols-3 gap-1.5 text-[10.5px] font-bold">
+                  <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
                     <button
                       type="button"
                       onClick={() => copyCode(g.code)}
-                      class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1"
+                      class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Copy size={11} />
                       <span>{copiedCode === g.code ? "کپی شد" : "کپی کد"}</span>
@@ -664,18 +670,18 @@ export function AdminPlansTab({
                           await onReload();
                         })
                       }
-                      class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
-                        g.is_active ? "text-status-warning" : "text-status-success"
-                      }`}
+                      class={`${
+                        g.is_active ? "badge-warning" : "badge-success"
+                      } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
                     >
                       <Power size={11} />
-                      <span>{g.is_active ? "غیرفعال" : "فعال"}</span>
+                      <span>{g.is_active ? "توقف" : "فعال"}</span>
                     </button>
                     <button
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => setConfirmDelete({ kind: "gift", id: g.id, label: g.code })}
-                      class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
+                      class="badge-danger py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Trash2 size={11} />
                       <span>حذف</span>

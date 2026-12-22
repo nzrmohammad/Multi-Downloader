@@ -155,9 +155,18 @@ export function AdminApp() {
         dir={lang === "en" ? "ltr" : "rtl"}
         class="app-header app-header-sticky flex items-center justify-between mb-3.5 px-0.5 gap-2"
       >
-        <div class="app-header-profile ios-glass-pill px-2.5 py-1 flex items-center gap-2 min-w-0">
-          <IosTile color="amber" icon={ShieldCheck} size={14} />
+        <div class="app-header-profile ios-glass-pill px-2 py-1 flex items-center gap-2 min-w-0">
+          <IosTile color="amber" icon={ShieldCheck} size={13} compact solid />
           <h1 class="font-extrabold text-xs tracking-tight truncate">{t("admin_title")}</h1>
+          {effectiveAdminRole && (
+            <span class="px-2 py-0.5 rounded-full badge-warning text-[9.5px] font-bold shrink-0">
+              {effectiveAdminRole === "superadmin"
+                ? (lang === "en" ? "Super" : "مدیرکل")
+                : effectiveAdminRole === "finance"
+                  ? (lang === "en" ? "Finance" : "مالی")
+                  : (lang === "en" ? "Support" : "پشتیبانی")}
+            </span>
+          )}
         </div>
 
         <div class="app-header-actions flex items-center gap-1.5 shrink-0">
@@ -167,7 +176,7 @@ export function AdminApp() {
               onClick={openAuditLogsModal}
               title={lang === "en" ? "Admin Audit Logs" : "لاگ ممیزی عملیات ادمین"}
               aria-label={lang === "en" ? "Admin Audit Logs" : "لاگ ممیزی عملیات ادمین"}
-              class="glass-card w-9 h-9 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition text-[var(--accent)]"
+              class="glass-card w-9 h-9 rounded-full inline-flex items-center justify-center hover:opacity-85 transition text-[var(--accent)]"
             >
               <ClipboardList size={15} />
             </button>
@@ -184,7 +193,7 @@ export function AdminApp() {
                 notify((err as Error).message, true);
               });
             }}
-            class="glass-card w-9 h-9 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition text-[var(--text-secondary)]"
+            class="glass-card w-9 h-9 rounded-full inline-flex items-center justify-center hover:opacity-85 transition text-[var(--text-secondary)]"
           >
             {theme === "dark" ? <Sun size={15} class="text-status-warning" /> : <Moon size={15} class="text-[var(--accent)]" />}
           </button>
@@ -193,7 +202,7 @@ export function AdminApp() {
             onClick={toggleLang}
             title={lang === "fa" ? "فارسی / English" : "English / فارسی"}
             aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
-            class="glass-card h-9 px-2.5 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition"
+            class="glass-card w-9 h-9 rounded-full inline-flex items-center justify-center hover:opacity-85 transition"
           >
             <LanguageFlag lang={lang} />
           </button>
@@ -250,31 +259,36 @@ export function AdminApp() {
               icon={ClipboardList}
               iconColor="pink"
             >
-              <div class="space-y-1.5 max-h-80 overflow-y-auto no-scrollbar text-xs">
+              <div class="max-h-80 overflow-y-auto no-scrollbar text-xs">
                 {auditLoading ? (
                   <div class="py-6 text-center text-[var(--text-secondary)]">
                     {lang === "en" ? "Loading..." : "در حال بارگذاری..."}
                   </div>
                 ) : auditLogs.length === 0 ? (
-                  <div class="inset-box p-4 text-center text-[var(--text-secondary)]">
+                  <div class="empty-state-dashed p-5 text-center text-[var(--text-secondary)]">
                     {lang === "en" ? "No audit logs recorded yet." : "هنوز لاگی ثبت نشده است."}
                   </div>
                 ) : (
-                  auditLogs.slice(0, 30).map((log) => (
-                    <div key={log.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                      <div class="min-w-0">
-                        <div class="font-bold truncate">
-                          {log.action} {log.target ? `· ${log.target}` : ""}
+                  <div class="divide-y divide-[var(--border-subtle)]">
+                    {auditLogs.slice(0, 30).map((log) => (
+                      <div key={log.id} class="py-2.5 flex items-center justify-between gap-2.5 text-[11px]">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <IosTile color="pink" icon={ClipboardList} size={11} compact solid />
+                          <div class="min-w-0">
+                            <div class="font-bold truncate">
+                              {log.action} {log.target ? `· ${log.target}` : ""}
+                            </div>
+                            <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-start tabular-nums mt-0.5">
+                              {fmtJalaliShortDate(log.created_at, lang)}
+                            </div>
+                          </div>
                         </div>
-                        <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-start tabular-nums">
-                          {fmtJalaliShortDate(log.created_at, lang)}
-                        </div>
+                        <span dir="ltr" class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-mono font-bold shrink-0 tabular-nums">
+                          #{log.admin_telegram_id}
+                        </span>
                       </div>
-                      <span dir="ltr" class="text-[10px] text-[var(--text-secondary)] shrink-0 tabular-nums">
-                        #{log.admin_telegram_id}
-                      </span>
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
               </div>
             </SheetModal>

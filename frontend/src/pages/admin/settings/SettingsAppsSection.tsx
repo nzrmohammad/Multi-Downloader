@@ -175,7 +175,7 @@ export function SettingsAppsSection({
               <button
                 type="button"
                 onClick={addTutorial}
-                class="btn-primary w-auto px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"
+                class="btn-teal-action px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <Plus size={14} />
                 <span>آموزش جدید</span>

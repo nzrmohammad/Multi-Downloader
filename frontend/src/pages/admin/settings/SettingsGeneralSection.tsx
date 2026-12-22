@@ -664,7 +664,7 @@ export function SettingsGeneralSection({
                   این تصویر در بالای فاکتورها، رسیدهای دیجیتال تلگرام و مینی‌اپ نمایش داده می‌شود.
                 </p>
                 <div class="flex items-center gap-2">
-                  <label class="btn-primary w-auto px-3 py-1.5 rounded-xl text-[11px] cursor-pointer inline-flex items-center gap-1.5">
+                  <label class="btn-teal-action px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5">
                     <Upload size={13} />
                     <span>{uploadingLogo ? "در حال آپلود..." : "آپلود فایل لوگو"}</span>
                     <input
@@ -1446,7 +1446,7 @@ export function SettingsGeneralSection({
               class="input-base rounded-2xl"
             />
           </div>
-          <button type="button" onClick={() => setBannerModalOpen(false)} class="btn-primary rounded-2xl">
+          <button type="button" onClick={() => setBannerModalOpen(false)} class="btn-teal-action w-full py-2.5 rounded-2xl font-bold text-xs">
             تایید
           </button>
         </div>

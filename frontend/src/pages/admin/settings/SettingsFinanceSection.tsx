@@ -596,7 +596,7 @@ export function SettingsFinanceSection({
             <button
               type="button"
               onClick={openOnlineRates}
-              class="btn-primary rounded-2xl py-2.5 flex items-center justify-center gap-1.5 text-xs"
+              class="btn-teal-action w-full rounded-2xl py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold"
             >
               <RefreshCw size={14} />
               <span>استعلام آنلاین</span>
@@ -710,7 +710,7 @@ export function SettingsFinanceSection({
                   <div class="text-[10px] text-[var(--text-secondary)]">بر مبنای $0.015</div>
                 </div>
               </div>
-              <button type="button" onClick={applyLiveRates} class="btn-primary rounded-2xl py-2.5 text-xs">
+              <button type="button" onClick={applyLiveRates} class="btn-teal-action w-full rounded-2xl py-2.5 text-xs font-bold">
                 اعمال نرخ‌های بازار در فیلدها
               </button>
             </>

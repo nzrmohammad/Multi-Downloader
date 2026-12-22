@@ -32,5 +32,5 @@ export function AdminBottomNav({ active, lang, adminRole, pendingTopupsCount = 0
     ] satisfies NavPillItem<AdminSubTab>[]
   ).filter((item) => allowed.has(item.id));
 
-  return <NavPillBar items={items} active={active} onSelect={onSelect} iconSize={15} />;
+  return <NavPillBar items={items} active={active} onSelect={onSelect} iconSize={14} />;
 }

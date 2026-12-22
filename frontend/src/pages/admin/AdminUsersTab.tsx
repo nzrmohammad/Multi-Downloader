@@ -150,9 +150,9 @@ export function AdminUsersTab({
         <button
           type="button"
           onClick={openBulkAction}
-          class="glass-card rounded-full py-2 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1"
+          class="glass-card rounded-2xl py-2.5 px-3 text-[11px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
         >
-          <Zap size={13} class="text-status-warning" />
+          <IosTile color="amber" icon={Zap} size={11} compact solid />
           <span>عملیات گروهی</span>
         </button>
 
@@ -165,12 +165,12 @@ export function AdminUsersTab({
               return !v;
             });
           }}
-          class={`rounded-full py-2 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1 ${
-            selectMode ? "badge-success" : "glass-card"
+          class={`rounded-2xl py-2.5 px-3 text-[11px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+            selectMode ? "badge-success shadow-sm" : "glass-card"
           }`}
         >
-          <CheckCircle2 size={13} />
-          <span>{selectMode ? `انتخاب (${selectedIds.length})` : "انتخاب"}</span>
+          <IosTile color={selectMode ? "green" : "blue"} icon={CheckCircle2} size={11} compact solid />
+          <span>{selectMode ? `انتخاب (${selectedIds.length})` : "انتخاب چندتایی"}</span>
         </button>
       </div>
 
@@ -191,8 +191,10 @@ export function AdminUsersTab({
               setStatusFilter(item.id as StatusFilter);
               setPage(1);
             }}
-            class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
-              statusFilter === item.id ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+            class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition ${
+              statusFilter === item.id
+                ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
+                : "glass-card text-[var(--text-secondary)]"
             }`}
           >
             {item.dot && <span class={`w-1.5 h-1.5 rounded-full ${item.dot}`} />}
@@ -201,13 +203,13 @@ export function AdminUsersTab({
         ))}
       </div>
 
-      {/* 4. Sort Filter Strip */}
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      {/* 4. Sort Segmented Control */}
+      <div class="ios-segment-track p-0.5 grid grid-cols-4 gap-0.5">
         {[
           { id: "default", label: "پیش‌فرض" },
-          { id: "most_used", label: "بیشترین مصرف" },
-          { id: "nearest_expiry", label: "نزدیک‌ترین انقضا" },
-          { id: "highest_balance", label: "بیشترین موجودی" },
+          { id: "most_used", label: "پرمصرف" },
+          { id: "nearest_expiry", label: "انقضا" },
+          { id: "highest_balance", label: "موجودی" },
         ].map((item) => (
           <button
             key={item.id}
@@ -217,8 +219,8 @@ export function AdminUsersTab({
               setSortMode(item.id as SortMode);
               setPage(1);
             }}
-            class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 ${
-              sortMode === item.id ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+            class={`py-1.5 px-1 rounded-full text-[10px] font-bold truncate transition ${
+              sortMode === item.id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
             {item.label}
@@ -234,11 +236,11 @@ export function AdminUsersTab({
             setPlanFilter("all");
             setPage(1);
           }}
-          class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 ${
-            planFilter === "all" ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+          class={`px-3 py-1 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 transition ${
+            planFilter === "all" ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
           }`}
         >
-          همه پلن‌ها ({users.length})
+          همه بسته‌ها ({users.length})
         </button>
         {plans.map((pl) => (
           <button
@@ -248,12 +250,12 @@ export function AdminUsersTab({
               setPlanFilter(pl.slug);
               setPage(1);
             }}
-            class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
-              planFilter === pl.slug ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+            class={`px-3 py-1 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition ${
+              planFilter === pl.slug ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
             }`}
           >
             <span>{pl.name_fa}</span>
-            <span class="opacity-80 tabular-nums">{planCounts[pl.slug] || 0}</span>
+            <span class="opacity-75 tabular-nums">({planCounts[pl.slug] || 0})</span>
           </button>
         ))}
         <button
@@ -262,12 +264,12 @@ export function AdminUsersTab({
             setPlanFilter("free");
             setPage(1);
           }}
-          class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
-            planFilter === "free" ? "btn-primary w-auto" : "glass-card text-[var(--text-secondary)]"
+          class={`px-3 py-1 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition ${
+            planFilter === "free" ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
           }`}
         >
           <span>رایگان</span>
-          <span class="opacity-80 tabular-nums">{planCounts.free || 0}</span>
+          <span class="opacity-75 tabular-nums">({planCounts.free || 0})</span>
         </button>
       </div>
 
@@ -318,59 +320,20 @@ export function AdminUsersTab({
                   isSelected ? "border-[var(--accent)]" : ""
                 }`}
               >
-                {/* Header: Balance on RIGHT, Name + Avatar on LEFT */}
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 shrink-0">
+                {/* Header: Avatar + Name on RIGHT, Balance Pill on LEFT */}
+                <div class="flex items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
                     {selectMode && (
                       <button
                         type="button"
                         onClick={() => toggleSelected(u.telegram_id)}
-                        class={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
-                          isSelected ? "btn-primary p-0" : "inset-box"
+                        class={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition ${
+                          isSelected ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box"
                         }`}
                       >
                         {isSelected && <Check size={12} />}
                       </button>
                     )}
-
-                    <div class="text-start tabular-nums">
-                      <div class="font-extrabold text-xs text-status-success">{fmtToman(u.balance, lang)}</div>
-                      <div class="text-[9.5px] text-[var(--text-secondary)]">تومان</div>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-end gap-2.5 min-w-0 flex-1">
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center justify-end gap-1.5 flex-wrap">
-                        {(u.commission_percent || 0) > 0 && (u.invited_count || 0) > 0 && (
-                          <span class="badge-info px-1.5 py-0.5 rounded-md text-[9.5px] font-bold inline-flex items-center gap-0.5">
-                            <Handshake size={10} />
-                            <span>معرف {u.commission_percent}%</span>
-                          </span>
-                        )}
-
-                        {u.is_paid && (
-                          <span class="badge-success px-1.5 py-0.5 rounded-md text-[9.5px] font-bold">
-                            {u.plan_name}
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            hapticImpact("light");
-                            setDossierUser(u);
-                          }}
-                          dir="auto"
-                          class="font-bold text-xs truncate hover:text-[var(--accent)] text-start"
-                        >
-                          {u.full_name || u.username || `#${u.telegram_id}`}
-                        </button>
-                      </div>
-                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-left mt-0.5">
-                        {u.username ? `@${u.username} · ` : ""}#{u.telegram_id}
-                      </div>
-                    </div>
 
                     <button
                       type="button"
@@ -382,111 +345,149 @@ export function AdminUsersTab({
                     >
                       <UserAvatar tgId={u.telegram_id} name={u.full_name || u.username} dotClass={dotClass} />
                     </button>
+
+                    <div class="min-w-0 flex-1 text-start">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticImpact("light");
+                            setDossierUser(u);
+                          }}
+                          dir="auto"
+                          class="font-extrabold text-[12.5px] truncate hover:text-[var(--accent)]"
+                        >
+                          {u.full_name || u.username || `#${u.telegram_id}`}
+                        </button>
+                        {u.is_paid && (
+                          <span class="badge-success px-1.5 py-0.5 rounded-full text-[9px] font-bold">
+                            {u.plan_name}
+                          </span>
+                        )}
+                        {(u.commission_percent || 0) > 0 && (u.invited_count || 0) > 0 && (
+                          <span class="badge-info px-1.5 py-0.5 rounded-full text-[9px] font-bold inline-flex items-center gap-0.5">
+                            <Handshake size={9} />
+                            <span>{u.commission_percent}%</span>
+                          </span>
+                        )}
+                      </div>
+                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-end mt-0.5 tabular-nums">
+                        {u.username ? `@${u.username} · ` : ""}#{u.telegram_id}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="px-2.5 py-1 rounded-2xl badge-success text-center shrink-0 tabular-nums">
+                    <div class="font-black text-[11.5px] leading-tight">{fmtToman(u.balance, lang)}</div>
+                    <div class="text-[9px] opacity-80 leading-tight">تومان</div>
                   </div>
                 </div>
 
-                {/* Quota / Subscription Box */}
+                {/* Quota / Subscription Strip (Clean flat divider, zero triple nesting) */}
                 {u.is_paid ? (
-                  <div class="inset-box p-2.5 space-y-2">
+                  <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
                     <div class="flex items-center justify-between gap-2 text-[10.5px]">
-                      <span class={`px-2 py-0.5 rounded-md font-bold tabular-nums ${pctTone}`}>{pct}%</span>
-                      <span class="text-[var(--text-secondary)] tabular-nums">
+                      <span class="text-[var(--text-secondary)] font-semibold tabular-nums">
                         امروز: {used} از {(u.daily_quota || 0) === 0 ? "نامحدود" : u.daily_quota} ·{" "}
-                        {fmtBytes(u.total_bytes || 0)}
+                        <span dir="ltr">{fmtBytes(u.total_bytes || 0)}</span>
                       </span>
+                      <span class={`px-2 py-0.5 rounded-full font-bold tabular-nums text-[10px] ${pctTone}`}>{pct}%</span>
                     </div>
 
                     <div class="h-1.5 rounded-full bg-[var(--gauge-track)] overflow-hidden">
                       <div class="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: fillColor }} />
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2">
-                      <div class="glass-card rounded-xl p-2 flex items-center justify-between gap-1.5">
+                    <div class="grid grid-cols-2 gap-2 pt-0.5">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <IosTile color="amber" icon={Zap} size={11} compact solid />
                         <div class="min-w-0">
                           <div class="text-[9.5px] text-[var(--text-secondary)]">سهمیه باقی‌مانده</div>
-                          <div class="text-[10.5px] font-bold text-[var(--accent)] tabular-nums truncate">
+                          <div class="text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums truncate">
                             {(u.daily_quota || 0) === 0
                               ? "نامحدود"
                               : `${Math.max(0, (u.daily_quota || 0) - used) + (u.extra_quota_balance || 0)} دانلود`}
                           </div>
                         </div>
-                        <IosTile color="amber" icon={Zap} size={11} compact />
                       </div>
 
-                      <div class="glass-card rounded-xl p-2 flex items-center justify-between gap-1.5">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <IosTile color="cyan" icon={Clock} size={11} compact solid />
                         <div class="min-w-0">
-                          <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-end tabular-nums">
+                          <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] text-end tabular-nums truncate">
                             {u.expires_at ? `تا ${fmtJalaliShortDate(u.expires_at, lang)}` : "نامحدود"}
                           </div>
-                          <div class="text-[10.5px] font-bold text-status-success tabular-nums truncate">
+                          <div class="text-[10.5px] font-extrabold text-status-success tabular-nums truncate">
                             {u.days_left != null ? `${u.days_left} روز اعتبار` : "دائمی"}
                           </div>
                         </div>
-                        <IosTile color="cyan" icon={Clock} size={11} compact />
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div class="empty-state-dashed py-2 px-3 text-center text-[10.5px] text-[var(--text-secondary)]">
-                    • حساب رایگان ({u.total_downloads || 0} دانلود · {fmtBytes(u.total_bytes || 0)})
+                  <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-secondary)]">
+                    <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">رایگان</span>
+                    <span dir="ltr" class="tabular-nums font-semibold">
+                      {u.total_downloads || 0} DL · {fmtBytes(u.total_bytes || 0)}
+                    </span>
                   </div>
                 )}
 
-                {/* 2x3 Action Grid */}
-                <div class="grid grid-cols-3 gap-1.5 text-[10.5px] font-bold">
+                {/* Modern Color-Coded 2x3 Action Grid */}
+                <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold pt-0.5">
                   <button
                     type="button"
                     onClick={() => setQuotaUser(u)}
-                    class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1"
+                    class="badge-accent py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                   >
-                    <SlidersHorizontal size={12} class="text-[var(--accent)]" />
-                    <span class="truncate">سهمیه و تمدید</span>
+                    <SlidersHorizontal size={11} />
+                    <span class="truncate">سهمیه</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setWalletUser(u)}
-                    class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-success"
+                    class="badge-success py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                   >
-                    <Wallet size={12} />
+                    <Wallet size={11} />
                     <span>موجودی</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setDownloadsUser(u)}
-                    class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-[var(--accent)]"
+                    class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                   >
-                    <Activity size={12} />
+                    <Activity size={11} />
                     <span class="truncate">دانلودها</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setMsgUser(u)}
-                    class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-info"
+                    class="badge-info py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                   >
-                    <Send size={12} />
-                    <span>ارسال پیام</span>
+                    <Send size={11} />
+                    <span>پیام</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setBanUser(u)}
-                    class={`inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 ${
-                      u.is_banned ? "text-status-success" : "text-status-warning"
-                    }`}
+                    class={`${
+                      u.is_banned ? "badge-success" : "badge-warning"
+                    } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
                   >
-                    <Ban size={12} />
+                    <Ban size={11} />
                     <span>{u.is_banned ? "رفع مسدودی" : "مسدود"}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setDeleteUser(u)}
-                    class="inset-box py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 text-status-danger"
+                    class="badge-danger py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={11} />
                     <span>حذف</span>
                   </button>
                 </div>
@@ -503,19 +504,19 @@ export function AdminUsersTab({
             type="button"
             disabled={safePage <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            class="glass-card w-9 h-9 rounded-xl flex items-center justify-center disabled:opacity-40"
+            class="glass-card w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-40 transition active:scale-95"
             aria-label="Prev"
           >
             <ChevronRight size={15} />
           </button>
-          <span class="text-[11px] text-[var(--text-secondary)] font-bold tabular-nums">
+          <span class="px-3 py-1 rounded-full glass-card text-[11px] text-[var(--text-secondary)] font-bold tabular-nums">
             صفحه {safePage} از {totalPages} ({filteredUsers.length} کاربر)
           </span>
           <button
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            class="glass-card w-9 h-9 rounded-xl flex items-center justify-center disabled:opacity-40"
+            class="glass-card w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-40 transition active:scale-95"
             aria-label="Next"
           >
             <ChevronLeft size={15} />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BookOpen, Check, Coins, Gift, Save, Settings } from "lucide-preact";
+import { IosTile, type IosTileColor } from "../../components/IosTile";
 import { SearchPillInput } from "../../components/SearchPillInput";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
@@ -20,11 +21,11 @@ import { SettingsSalesSection, type SalesBoxId } from "./settings/SettingsSalesS
 
 type SettingsSubtab = "general" | "finance" | "sales" | "apps";
 
-const SUBTABS: { id: SettingsSubtab; label: string; icon: typeof Settings }[] = [
-  { id: "general", label: "عمومی", icon: Settings },
-  { id: "finance", label: "مالی", icon: Coins },
-  { id: "sales", label: "فروش", icon: Gift },
-  { id: "apps", label: "اپ و آموزش", icon: BookOpen },
+const SUBTABS: { id: SettingsSubtab; label: string; icon: typeof Settings; color: IosTileColor }[] = [
+  { id: "general", label: "عمومی", icon: Settings, color: "blue" },
+  { id: "finance", label: "مالی", icon: Coins, color: "green" },
+  { id: "sales", label: "فروش", icon: Gift, color: "amber" },
+  { id: "apps", label: "آموزش", icon: BookOpen, color: "violet" },
 ];
 
 interface Props {
@@ -162,23 +163,22 @@ export function AdminSettingsTab({
   return (
     <div class={`space-y-3 ${dirty ? "pb-20" : "pb-4"}`}>
       {/* Header + Dirty Indicator */}
-      <div class="flex items-center justify-between gap-2 px-1">
+      <div class="flex items-center justify-between gap-2 px-0.5">
         <div class="flex items-center gap-2">
-          <Settings size={14} class="text-[var(--accent)]" />
+          <IosTile color="blue" icon={Settings} size={13} compact solid />
           <h2 class="font-extrabold text-[13px]">تنظیمات سامانه</h2>
         </div>
         {dirty && (
-          <span class="px-2.5 py-1 rounded-full badge-warning text-[10.5px] font-bold inline-flex items-center gap-1.5">
+          <span class="px-2.5 py-1 rounded-full badge-warning text-[10px] font-bold inline-flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-status-warning animate-pulse" />
-            <span>تغییرات ذخیره‌نشده</span>
+            <span>ذخیره‌نشده</span>
           </span>
         )}
       </div>
 
-      {/* Category Subtabs */}
-      <div class="ios-segment-track flex items-center gap-1 overflow-x-auto no-scrollbar">
+      {/* Modern 4-Tab Icon Segmented Bar (Matches All Admin & User Panel Tabs) */}
+      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-4 gap-1">
         {SUBTABS.map((tab) => {
-          const Icon = tab.icon;
           const active = subtab === tab.id;
           return (
             <button
@@ -188,12 +188,14 @@ export function AdminSettingsTab({
                 hapticImpact("light");
                 setSubtab(tab.id);
               }}
-              class={`ios-segment-btn flex items-center justify-center gap-1 whitespace-nowrap px-2 ${
-                active ? "ios-segment-active" : ""
+              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+                active
+                  ? "ios-segment-active text-[var(--text-primary)]"
+                  : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
               }`}
             >
-              <Icon size={13} />
-              <span>{tab.label}</span>
+              <IosTile color={tab.color} icon={tab.icon} size={13} compact solid />
+              <span class="truncate max-w-full">{tab.label}</span>
             </button>
           );
         })}
@@ -268,7 +270,7 @@ export function AdminSettingsTab({
         type="button"
         disabled={saving}
         onClick={saveAll}
-        class="btn-primary rounded-2xl py-3 flex items-center justify-center gap-2 text-xs shadow-sm"
+        class="btn-teal-action w-full rounded-2xl py-3 flex items-center justify-center gap-2 text-xs font-bold shadow-sm disabled:opacity-50"
       >
         <Check size={15} />
         <span>{saving ? "در حال ذخیره..." : "ذخیره تنظیمات"}</span>
@@ -277,15 +279,16 @@ export function AdminSettingsTab({
       {/* Floating Sticky Save Bar when dirty */}
       {dirty && (
         <div class="fixed bottom-20 inset-x-3 z-30 max-w-lg mx-auto">
-          <div class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border border-status-warning/40">
-            <span class="text-[11px] font-bold text-status-warning truncate">
-              تغییرات ذخیره‌نشده دارید
+          <div class="glass-card rounded-full px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg">
+            <span class="text-[11px] font-bold text-status-warning truncate inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-status-warning animate-pulse shrink-0" />
+              <span>تغییرات ذخیره‌نشده دارید</span>
             </span>
             <button
               type="button"
               disabled={saving}
               onClick={saveAll}
-              class="px-3.5 py-1.5 rounded-xl bg-[var(--accent-solid)] text-[var(--text-on-accent)] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+              class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
             >
               <Save size={13} />
               <span>ذخیره فوری</span>
