@@ -121,21 +121,21 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
         open={openGroup === "defaults"}
         onToggle={() => onToggleGroup("defaults")}
       >
-        <div class="space-y-2">
+        <div class="divide-y divide-[var(--border-subtle)]">
           {dynamicPlatformOptions.map((plat) => {
             const current = localDefaults[plat.id] || plat.formats[0];
             return (
               <div
                 key={plat.id}
                 dir="ltr"
-                class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-xs rounded-2xl"
+                class="px-0 py-2.5 flex items-center justify-between gap-2 text-xs"
               >
                 <div class="flex items-center gap-2.5 min-w-0">
                   <PlatformBrandTile
                     platform={plat.id}
                     accentColor={plat.accentColor}
-                    sizeClass="w-7 h-7"
-                    radiusClass="rounded-xl"
+                    sizeClass="w-8 h-8"
+                    radiusClass="rounded-[10px]"
                     iconSize={15}
                   />
                   <span class="font-bold truncate">{plat.label}</span>
@@ -149,7 +149,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                         type="button"
                         disabled={savingPlatformId !== null}
                         onClick={() => savePlatformDefault(plat.id, fmt)}
-                        class={`min-w-[44px] py-1 px-2 rounded-full text-[10.5px] font-bold uppercase text-center transition disabled:opacity-60 ${
+                        class={`min-w-[42px] py-1 px-2 rounded-full text-[10px] font-bold uppercase text-center transition disabled:opacity-60 ${
                           active
                             ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
                             : "badge-muted"

@@ -409,25 +409,27 @@ export function SettingsPage(props: Props) {
       )}
 
       {/* Horizontal Scrollable Tab Bar */}
-      <div class="glass-card rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth snap-x">
-        {tabs.map(({ id, label, icon: Icon, tileClass }) => (
-          <button
-            key={id}
-            ref={(el) => {
-              tabBtnRefs.current[id] = el;
-            }}
-            type="button"
-            onClick={() => switchTab(id)}
-            class={`shrink-0 flex-1 min-w-fit snap-center rounded-xl py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap transition ${
-              section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
-            }`}
-          >
-            <span class={`w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0 ${tileClass}`}>
-              <Icon size={12} />
-            </span>
-            <span>{label}</span>
-          </button>
-        ))}
+      <div class="glass-card rounded-2xl p-1.5 overflow-hidden">
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth snap-x">
+          {tabs.map(({ id, label, icon: Icon, tileClass }) => (
+            <button
+              key={id}
+              ref={(el) => {
+                tabBtnRefs.current[id] = el;
+              }}
+              type="button"
+              onClick={() => switchTab(id)}
+              class={`shrink-0 flex-1 min-w-fit snap-center rounded-xl py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap transition ${
+                section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+              }`}
+            >
+              <span class={`w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0 ${tileClass}`}>
+                <Icon size={12} />
+              </span>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {section === "account" && (

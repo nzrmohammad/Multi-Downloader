@@ -1033,7 +1033,6 @@ async def handle_retry_failed_jobs(request: web.Request) -> web.Response:
                     strip_caption=False,
                     options_json={"source": "retry_failed"},
                     priority=ent.priority_queue,
-                    arq_pool=request.app.get("arq_pool"),
                 )
                 retried_uids.append(uid)
             except Exception:
@@ -1073,7 +1072,6 @@ async def handle_reconvert_job(request: web.Request) -> web.Response:
             strip_caption=False,
             options_json={"source": "reconvert", "parent_uid": src.job_uid},
             priority=ent.priority_queue,
-            arq_pool=request.app.get("arq_pool"),
         )
         await session.commit()
     return web.json_response({"ok": True, "job_uid": new_uid})

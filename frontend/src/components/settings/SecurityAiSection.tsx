@@ -1,10 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
-import { Copy, Download, Film, Image, Key, KeyRound, Loader2, Mic, Scissors, Sparkles, Trash2, Zap } from "lucide-preact";
+import { Check, CheckCircle2, Copy, Download, Film, Image, Key, KeyRound, Loader2, Mic, Plus, Scissors, ShieldCheck, Sparkles, Trash2, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { api } from "../../lib/api";
 import { triggerBlobDownload } from "../../lib/download";
 import { createT, type Lang } from "../../lib/i18n";
-import { hapticImpact, hapticNotify, getWebSessionToken, setWebSessionToken } from "../../lib/telegram";
+import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { MePayload } from "../../types";
 
 interface Props {
@@ -358,10 +358,11 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
         )}
       </AccordionGroup>
 
-      {/* 4. Private Instagram Cookie & 18+ Verification (Screenshot 2 action button look) */}
+      {/* 4. Private Instagram Cookie & 18+ Verification */}
       {(me.entitlements.allow_private_ig || me.adult_enabled) && (
         <AccordionGroup
           title={`${t("ig_cookie_title")}${me.adult_enabled ? ` · ${t("age_verify_title")}` : ""}`}
+          subtitle={lang === "en" ? "Private IG access & age gate" : "دسترسی پیج خصوصی و تایید سن"}
           badge={me.user.is_age_verified ? t("age_verified") : t("security_badge")}
           badgeTone={me.user.is_age_verified ? "success" : "muted"}
           color="pink"
@@ -369,178 +370,215 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           open={openGroup === "privacy"}
           onToggle={() => onToggleGroup("privacy")}
         >
-          {me.entitlements.allow_private_ig && (
-            <div class="space-y-2">
-              <p class="text-[11px] text-[var(--text-secondary)]">{t("ig_cookie_desc")}</p>
-              <textarea
-                rows={3}
-                dir="ltr"
-                value={igCookie}
-                onInput={(e) => setIgCookie((e.target as HTMLTextAreaElement).value)}
-                placeholder={t("ig_cookie_ph")}
-                class="input-base rounded-2xl"
-              />
-              <button
-                type="button"
-                disabled={saving}
-                onClick={savePersonalCookie}
-                class="w-full py-2.5 rounded-full btn-gift-pink font-bold text-xs"
-              >
-                {t("ig_cookie_save")}
-              </button>
-            </div>
-          )}
-
-          {me.adult_enabled && (
-            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-              <div class="flex items-center justify-between">
-                <div class="font-bold text-xs">{t("age_verify_title")}</div>
-                <span class={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ${me.user.is_age_verified ? "badge-success" : "badge-warning"}`}>
-                  {me.user.is_age_verified ? t("age_verified") : t("age_unverified")}
-                </span>
-              </div>
-              {!me.user.is_age_verified && (
-                <div class="flex gap-2">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={birthDate}
-                    onInput={(e) => setBirthDate((e.target as HTMLInputElement).value)}
-                    placeholder="1380/04/15"
-                    class="input-base rounded-2xl flex-1"
-                  />
-                  <button
-                    type="button"
-                    disabled={saving || !birthDate.trim()}
-                    onClick={async () => {
-                      if (!birthDate.trim()) return;
-                      setSaving(true);
-                      hapticImpact("medium");
-                      try {
-                        const res = await api.post<{ message: string }>("/api/user/verify-age", { birth_date: birthDate.trim() });
-                        setBirthDate("");
-                        hapticNotify("success");
-                        onNotify(`✅ ${res.message}`);
-                        onReloadMe();
-                      } catch (err) {
-                        hapticNotify("error");
-                        onNotify((err as Error).message, true);
-                      } finally {
-                        setSaving(false);
-                      }
-                    }}
-                    class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0 disabled:opacity-50"
-                  >
-                    {t("submit_btn")}
-                  </button>
+          <div class="divide-y divide-[var(--border-subtle)]">
+            {me.entitlements.allow_private_ig && (
+              <div class="pb-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold flex items-center gap-1.5">
+                    <KeyRound size={13} class="text-[var(--accent)] shrink-0" />
+                    <span>{t("ig_cookie_title")}</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">
+                    {lang === "en" ? "Optional" : "اختیاری"}
+                  </span>
                 </div>
-              )}
-            </div>
-          )}
+                <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("ig_cookie_desc")}</p>
+                <textarea
+                  rows={3}
+                  dir="ltr"
+                  value={igCookie}
+                  onInput={(e) => setIgCookie((e.target as HTMLTextAreaElement).value)}
+                  placeholder={t("ig_cookie_ph")}
+                  class="input-base rounded-2xl text-xs resize-none"
+                />
+                <button
+                  type="button"
+                  disabled={saving || !igCookie.trim()}
+                  onClick={savePersonalCookie}
+                  class="w-full py-2.5 rounded-full btn-gift-pink font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45"
+                >
+                  {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={14} />}
+                  <span>{t("ig_cookie_save")}</span>
+                </button>
+              </div>
+            )}
+
+            {me.adult_enabled && (
+              <div class={`${me.entitlements.allow_private_ig ? "pt-3" : ""} space-y-2.5`}>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <ShieldCheck
+                      size={16}
+                      class={me.user.is_age_verified ? "text-status-success shrink-0" : "text-status-warning shrink-0"}
+                    />
+                    <div class="min-w-0">
+                      <div class="font-bold text-xs truncate">{t("age_verify_title")}</div>
+                      <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                        {me.user.is_age_verified
+                          ? lang === "en"
+                            ? "18+ services are unlocked on your account."
+                            : "دسترسی سرویس‌های +18 برای حساب شما فعال است."
+                          : lang === "en"
+                            ? "Enter your Jalali birth date to unlock."
+                            : "برای فعال‌سازی، تاریخ تولد شمسی را ثبت کنید."}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    class={`text-[10.5px] px-2.5 py-1 rounded-full font-bold shrink-0 inline-flex items-center gap-1 ${
+                      me.user.is_age_verified ? "badge-success" : "badge-warning"
+                    }`}
+                  >
+                    {me.user.is_age_verified && <CheckCircle2 size={11} />}
+                    <span>{me.user.is_age_verified ? t("age_verified") : t("age_unverified")}</span>
+                  </span>
+                </div>
+                {!me.user.is_age_verified && (
+                  <div class="flex gap-2">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={birthDate}
+                      onInput={(e) => setBirthDate((e.target as HTMLInputElement).value)}
+                      placeholder="1380/04/15"
+                      class="input-base rounded-2xl flex-1 text-xs font-mono tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      disabled={saving || !birthDate.trim()}
+                      onClick={async () => {
+                        if (!birthDate.trim()) return;
+                        setSaving(true);
+                        hapticImpact("medium");
+                        try {
+                          const res = await api.post<{ message: string }>("/api/user/verify-age", { birth_date: birthDate.trim() });
+                          setBirthDate("");
+                          hapticNotify("success");
+                          onNotify(`✅ ${res.message}`);
+                          onReloadMe();
+                        } catch (err) {
+                          hapticNotify("error");
+                          onNotify((err as Error).message, true);
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                      class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0 disabled:opacity-50"
+                    >
+                      {t("submit_btn")}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </AccordionGroup>
       )}
 
-      {/* 5. Reseller API Keys (Screenshot 1 clean inline save row) */}
+      {/* 5. Reseller API Keys */}
       <AccordionGroup
         title={t("reseller_title")}
+        subtitle={lang === "en" ? "Connect external bots & apps" : "اتصال ربات‌ها و ابزارهای بیرونی"}
         badge={`${(me.reseller_keys || []).length} ${lang === "en" ? "keys" : "کلید"}`}
+        badgeTone={(me.reseller_keys || []).length > 0 ? "success" : "muted"}
         color="indigo"
         icon={Key}
         open={openGroup === "reseller"}
         onToggle={() => onToggleGroup("reseller")}
       >
-        {newApiKey && (
-          <div class="inset-box p-3 rounded-2xl space-y-1">
-            <div class="text-[11px] text-status-success font-bold">{t("reseller_new_key")}</div>
-            <div class="flex items-center justify-between gap-2">
-              <code dir="ltr" class="text-[11px] break-all">{newApiKey}</code>
-              <button
-                type="button"
-                aria-label={t("copied_toast")}
-                onClick={async () => {
-                  await navigator.clipboard.writeText(newApiKey).catch(() => {});
-                  onNotify(t("copied_toast"));
-                }}
-                class="p-1.5 rounded-full badge-accent"
-              >
-                <Copy size={13} />
-              </button>
-            </div>
-          </div>
-        )}
-        <div class="flex gap-2">
-          <input
-            type="text"
-            value={keyName}
-            onInput={(e) => setKeyName((e.target as HTMLInputElement).value)}
-            placeholder={t("reseller_name_ph")}
-            class="input-base rounded-2xl flex-1"
-          />
-          <button
-            type="button"
-            disabled={saving}
-            onClick={generateKey}
-            class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0"
-          >
-            {t("reseller_create")}
-          </button>
-        </div>
-        {me.reseller_keys && me.reseller_keys.length > 0 && (
-          <div class="space-y-1.5">
-            {me.reseller_keys.map((k) => (
-              <div key={k.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between text-xs">
-                <div>
-                  <span class="font-bold">{k.name}</span> · <code dir="ltr">{k.key_prefix}...</code> (
-                  {k.requests_count} {lang === "en" ? "req" : "درخواست"})
-                </div>
+        <div class="space-y-3">
+          <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            {lang === "en"
+              ? "Generate an API key to call MediaPulse downloads programmatically from your own bot, site, or automation scripts."
+              : "برای اتصال ربات، سایت یا اسکریپت‌های خودتان به سرویس دانلودر، یک کلید API اختصاصی بسازید."}
+          </p>
+
+          {newApiKey && (
+            <div class="inset-box p-3 rounded-2xl space-y-1.5 border border-[var(--status-success)]">
+              <div class="text-[11px] text-status-success font-bold flex items-center gap-1">
+                <CheckCircle2 size={13} />
+                <span>{t("reseller_new_key")}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <code dir="ltr" class="text-[11px] break-all flex-1 text-left">
+                  {newApiKey}
+                </code>
                 <button
                   type="button"
-                  aria-label={lang === "en" ? "Revoke API key" : "حذف کلید API"}
+                  aria-label={t("copied_toast")}
                   onClick={async () => {
-                    try {
-                      await api.del(`/api/user/reseller-keys/${k.id}`);
-                      onReloadMe();
-                    } catch (err) {
-                      onNotify((err as Error).message, true);
-                    }
+                    await navigator.clipboard.writeText(newApiKey).catch(() => {});
+                    hapticNotify("success");
+                    onNotify(t("copied_toast"));
                   }}
-                  class="p-1.5 rounded-full badge-danger"
+                  class="p-1.5 rounded-lg badge-accent shrink-0"
                 >
-                  <Trash2 size={12} />
+                  <Copy size={13} />
                 </button>
               </div>
-            ))}
-          </div>
-        )}
-      </AccordionGroup>
+            </div>
+          )}
 
-      {/* Active Session & Web Login Accordion */}
-      <AccordionGroup
-        title={lang === "en" ? "Active Session" : "دستگاه و سشن فعال"}
-        subtitle={getWebSessionToken() ? (lang === "en" ? "Browser web session" : "نسخه وب مرورگر") : "Telegram Mini App"}
-        badge={lang === "en" ? "Active" : "فعال"}
-        badgeTone="success"
-        color="cyan"
-        icon={KeyRound}
-        open={openGroup === "session"}
-        onToggle={() => onToggleGroup("session")}
-      >
-        <div class="space-y-2.5">
-          <div class="inset-box rounded-2xl px-3 py-2.5 text-[10.5px] text-[var(--text-secondary)] truncate" dir="ltr">
-            {typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 72) : "Client"}
-          </div>
-          {getWebSessionToken() && (
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <label class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+                {lang === "en" ? "Key Name" : "نام سرویس / کلید"}
+              </label>
+              <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
+                {lang === "en" ? "Optional" : "اختیاری"}
+              </span>
+            </div>
+            <input
+              type="text"
+              value={keyName}
+              onInput={(e) => setKeyName((e.target as HTMLInputElement).value)}
+              placeholder={t("reseller_name_ph")}
+              class="input-base rounded-2xl text-xs"
+            />
             <button
               type="button"
-              onClick={() => {
-                setWebSessionToken("");
-                hapticNotify("success");
-                onNotify(lang === "en" ? "Web session cleared." : "سشن وب با موفقیت بسته شد.");
-              }}
-              class="w-full py-2.5 rounded-full badge-danger text-xs font-bold"
+              disabled={saving}
+              onClick={generateKey}
+              class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              {lang === "en" ? "Log out web session" : "خروج از سشن وب"}
+              {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.5} />}
+              <span>{t("reseller_create")}</span>
             </button>
+          </div>
+
+          {me.reseller_keys && me.reseller_keys.length > 0 && (
+            <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+              {me.reseller_keys.map((k) => (
+                <div key={k.id} class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-bold truncate">{k.name}</div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+                      <code dir="ltr">{k.key_prefix}...</code>
+                      <span>·</span>
+                      <span class="tabular-nums">
+                        {k.requests_count} {lang === "en" ? "req" : "درخواست"}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={lang === "en" ? "Revoke API key" : "حذف کلید API"}
+                    onClick={async () => {
+                      try {
+                        await api.del(`/api/user/reseller-keys/${k.id}`);
+                        hapticNotify("success");
+                        onReloadMe();
+                      } catch (err) {
+                        onNotify((err as Error).message, true);
+                      }
+                    }}
+                    class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </AccordionGroup>
