@@ -360,13 +360,16 @@ export function BridgeGroupsPanel({
             </div>
           </div>
 
-          <IosToggleRow
-            title={lang === "en" ? "VIP members only in this group" : "فقط اعضای VIP اجازه دانلود در گروه داشته باشند"}
-            checked={grpVipOnly}
-            onToggle={() => setGrpVipOnly((v) => !v)}
-            icon={Crown}
-            color="amber"
-          />
+          <div class="border-t border-[var(--border-subtle)] pt-1">
+            <IosToggleRow
+              flat
+              title={lang === "en" ? "VIP members only in this group" : "فقط اعضای VIP اجازه دانلود در گروه داشته باشند"}
+              checked={grpVipOnly}
+              onToggle={() => setGrpVipOnly((v) => !v)}
+              icon={Crown}
+              color="amber"
+            />
+          </div>
 
           <button
             type="button"

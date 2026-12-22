@@ -177,34 +177,40 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
         open={openGroup === "presets"}
         onToggle={() => onToggleGroup("presets")}
       >
-        <IosToggleRow
-          title={t("preset_auto_best")}
-          checked={Boolean(me.user.presets?.auto_best)}
-          onToggle={() => togglePreset("auto_best")}
-          icon={Zap}
-          color="green"
-        />
-        <IosToggleRow
-          title={t("preset_strip_caption")}
-          checked={Boolean(me.user.presets?.strip_caption)}
-          onToggle={() => togglePreset("strip_caption")}
-          icon={Sliders}
-          color="amber"
-        />
-        <IosToggleRow
-          title={t("preset_privacy_clean")}
-          checked={Boolean(me.user.presets?.privacy_clean)}
-          onToggle={() => togglePreset("privacy_clean")}
-          icon={Sparkles}
-          color="violet"
-        />
-        <IosToggleRow
-          title={lang === "en" ? "Data Saver Mode (720p / MP3)" : "حالت صرفه‌جویی دیتا (720p / MP3)"}
-          checked={Boolean(me.user.presets?.data_saver)}
-          onToggle={() => togglePreset("data_saver")}
-          icon={Zap}
-          color="cyan"
-        />
+        <div class="divide-y divide-[var(--border-subtle)]">
+          <IosToggleRow
+            flat
+            title={t("preset_auto_best")}
+            checked={Boolean(me.user.presets?.auto_best)}
+            onToggle={() => togglePreset("auto_best")}
+            icon={Zap}
+            color="green"
+          />
+          <IosToggleRow
+            flat
+            title={t("preset_strip_caption")}
+            checked={Boolean(me.user.presets?.strip_caption)}
+            onToggle={() => togglePreset("strip_caption")}
+            icon={Sliders}
+            color="amber"
+          />
+          <IosToggleRow
+            flat
+            title={t("preset_privacy_clean")}
+            checked={Boolean(me.user.presets?.privacy_clean)}
+            onToggle={() => togglePreset("privacy_clean")}
+            icon={Sparkles}
+            color="violet"
+          />
+          <IosToggleRow
+            flat
+            title={lang === "en" ? "Data Saver Mode (720p / MP3)" : "حالت صرفه‌جویی دیتا (720p / MP3)"}
+            checked={Boolean(me.user.presets?.data_saver)}
+            onToggle={() => togglePreset("data_saver")}
+            icon={Zap}
+            color="cyan"
+          />
+        </div>
       </AccordionGroup>
 
       {/* 3. Smart Caption Template & Auto-Split */}
@@ -224,16 +230,20 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
           placeholder={t("caption_template_ph")}
           class="input-base rounded-2xl"
         />
-        <IosToggleRow
-          title={t("strip_links_label")}
-          checked={stripLinks}
-          onToggle={() => setStripLinks((v) => !v)}
-        />
-        <IosToggleRow
-          title={t("auto_split_preset_label")}
-          checked={autoSplitPreset}
-          onToggle={() => setAutoSplitPreset((v) => !v)}
-        />
+        <div class="divide-y divide-[var(--border-subtle)]">
+          <IosToggleRow
+            flat
+            title={t("strip_links_label")}
+            checked={stripLinks}
+            onToggle={() => setStripLinks((v) => !v)}
+          />
+          <IosToggleRow
+            flat
+            title={t("auto_split_preset_label")}
+            checked={autoSplitPreset}
+            onToggle={() => setAutoSplitPreset((v) => !v)}
+          />
+        </div>
         <button
           type="button"
           disabled={saving}

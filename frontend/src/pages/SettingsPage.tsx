@@ -1,5 +1,5 @@
-import { useEffect, useState } from "preact/hooks";
-import { Check, CheckCircle2, ChevronDown, Crown, Download, Maximize2, Search, Shield, Sliders, Sparkles, User, X, Zap } from "lucide-preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { Check, CheckCircle2, ChevronDown, Crown, Download, Maximize2, Search, Shield, Sparkles, User, Workflow, X, Zap } from "lucide-preact";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
@@ -126,6 +126,16 @@ export function SettingsPage(props: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [profileCheckOpen, setProfileCheckOpen] = useState(false);
+  const tabBtnRefs = useRef<Partial<Record<SettingsSection, HTMLButtonElement | null>>>({});
+
+  useEffect(() => {
+    const el = tabBtnRefs.current[section];
+    if (el) {
+      window.requestAnimationFrame(() => {
+        el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      });
+    }
+  }, [section]);
 
   useEffect(() => {
     setSection(initialSection);
@@ -179,7 +189,7 @@ export function SettingsPage(props: Props) {
     { id: "account", label: t("account_tab_profile"), icon: User, tileClass: "ios-tile-blue" },
     { id: "appearance", label: t("account_tab_appearance"), icon: Sparkles, tileClass: "ios-tile-violet" },
     { id: "downloads", label: t("account_tab_downloads"), icon: Download, tileClass: "ios-tile-cyan" },
-    { id: "automation", label: t("account_tab_automation"), icon: Sliders, tileClass: "ios-tile-amber" },
+    { id: "automation", label: t("account_tab_automation"), icon: Workflow, tileClass: "ios-tile-amber" },
     { id: "security", label: t("account_tab_security"), icon: Shield, tileClass: "ios-tile-green" },
   ];
 
@@ -426,12 +436,12 @@ export function SettingsPage(props: Props) {
         {tabs.map(({ id, label, icon: Icon, tileClass }) => (
           <button
             key={id}
-            type="button"
-            onClick={(e) => {
-              switchTab(id);
-              e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+            ref={(el) => {
+              tabBtnRefs.current[id] = el;
             }}
-            class={`shrink-0 flex-1 min-w-fit snap-start rounded-xl py-2.5 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap transition ${
+            type="button"
+            onClick={() => switchTab(id)}
+            class={`shrink-0 flex-1 min-w-fit snap-center rounded-xl py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap transition ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >

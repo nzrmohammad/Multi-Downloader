@@ -417,7 +417,7 @@ export function WatchersPanel({
               </div>
 
               {/* Notify Only + Custom Alert Message */}
-              <div class="inset-box overflow-hidden">
+              <div class="border-t border-[var(--border-subtle)] pt-1 space-y-2">
                 <IosToggleRow
                   flat
                   title={t("watcher_notify_only")}
@@ -426,7 +426,7 @@ export function WatchersPanel({
                   icon={BellRing}
                   color="amber"
                 />
-                <div class="px-2.5 pb-2.5 pt-1 border-t border-[var(--border-subtle)] space-y-1.5">
+                <div class="px-0.5 space-y-1.5">
                   <div class="flex items-center justify-between gap-2 px-0.5">
                     <label class="text-[10px] font-bold text-[var(--text-secondary)]">
                       {lang === "en" ? "Custom Alert Text" : "متن اعلان اختصاصی"}

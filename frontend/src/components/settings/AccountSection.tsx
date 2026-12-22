@@ -207,7 +207,7 @@ export function AccountSection({
         open={openGroup === "identity"}
         onToggle={() => onToggleGroup("identity")}
       >
-        <div class="inset-box divide-y divide-[var(--border-subtle)] rounded-2xl overflow-hidden">
+        <div class="divide-y divide-[var(--border-subtle)]">
           <InfoValueRow
             label={t("setting_telegram_id")}
             value={String(me.user.telegram_id)}
@@ -392,33 +392,19 @@ export function AccountSection({
           )}
         </div>
 
-        {me.streak && (
-          <div class="space-y-2 pt-1">
-            <div class="grid grid-cols-3 gap-2">
-              {me.streak.milestones.map((m) => (
-                <div key={m.days} class={`inset-box p-2 text-center ${m.reached ? "border border-[var(--accent)]" : ""}`}>
-                  <div class="text-[11px] font-bold">
-                    {m.days} {lang === "en" ? "d" : "روز"}
-                  </div>
-                  <div class={`text-[10.5px] font-bold ${m.reached ? "text-status-success" : "text-[var(--text-secondary)]"}`}>
-                    +{m.downloads} {m.coupon_percent > 0 ? `+ ${m.coupon_percent}%` : ""}
-                  </div>
-                </div>
-              ))}
+        {me.streak?.latest_coupon && (
+          <div class="pt-1">
+            <div class="flex items-center justify-between text-xs px-1">
+              <span class="text-[var(--text-secondary)]">{t("streak_coupon_label")}</span>
+              <button
+                type="button"
+                onClick={() => copyText(me.streak!.latest_coupon!)}
+                class="font-bold text-status-success flex items-center gap-1"
+              >
+                <code>{me.streak.latest_coupon}</code>
+                <Copy size={12} />
+              </button>
             </div>
-            {me.streak.latest_coupon && (
-              <div class="inset-box px-3 py-2 flex items-center justify-between text-xs">
-                <span class="text-[var(--text-secondary)]">{t("streak_coupon_label")}</span>
-                <button
-                  type="button"
-                  onClick={() => copyText(me.streak!.latest_coupon!)}
-                  class="font-bold text-status-success flex items-center gap-1"
-                >
-                  <code>{me.streak.latest_coupon}</code>
-                  <Copy size={12} />
-                </button>
-              </div>
-            )}
           </div>
         )}
       </AccordionGroup>
@@ -709,48 +695,20 @@ export function AccountSection({
         open={openGroup === "preferences"}
         onToggle={() => onToggleGroup("preferences")}
       >
-        <IosToggleRow
-          title={lang === "en" ? "Wallet Auto-Renew" : "تمدید خودکار از کیف پول"}
-          subtitle={
-            lang === "en"
-              ? "Auto-renew active plan 24h before expiry if balance allows"
-              : "تمدید خودکار اشتراک 24 ساعت قبل از انقضا در صورت کافی بودن موجودی"
-          }
-          checked={Boolean(me.user.presets?.auto_renew_wallet)}
-          onToggle={async () => {
-            const nextVal = !me.user.presets?.auto_renew_wallet;
-            try {
-              await api.post("/api/user/settings", { presets: { auto_renew_wallet: nextVal } });
-              hapticNotify("success");
-              onReloadMe();
-            } catch (err) {
-              hapticNotify("error");
-              onNotify((err as Error).message, true);
-            }
-          }}
-          icon={Zap}
-          color="green"
-        />
-        <div class="inset-box overflow-hidden">
+        <div class="divide-y divide-[var(--border-subtle)]">
           <IosToggleRow
             flat
-            title={lang === "en" ? "Quiet Hours" : "ساعت سکوت اعلان‌ها"}
+            title={lang === "en" ? "Wallet Auto-Renew" : "تمدید خودکار از کیف پول"}
             subtitle={
-              me.user.presets?.quiet_hours?.enabled
-                ? lang === "en"
-                  ? `Muted ${me.user.presets.quiet_hours.start_hour}:00–${me.user.presets.quiet_hours.end_hour}:00`
-                  : `بی‌صدا از ${me.user.presets.quiet_hours.start_hour}:00 تا ${me.user.presets.quiet_hours.end_hour}:00`
-                : lang === "en"
-                  ? "Silence digest & bot alerts overnight"
-                  : "عدم ارسال خلاصه هفتگی و اعلان‌های غیراضطراری در شب"
+              lang === "en"
+                ? "Auto-renew active plan 24h before expiry if balance allows"
+                : "تمدید خودکار اشتراک 24 ساعت قبل از انقضا در صورت کافی بودن موجودی"
             }
-            checked={Boolean(me.user.presets?.quiet_hours?.enabled)}
+            checked={Boolean(me.user.presets?.auto_renew_wallet)}
             onToggle={async () => {
-              const curr = me.user.presets?.quiet_hours || { enabled: false, start_hour: 0, end_hour: 8 };
+              const nextVal = !me.user.presets?.auto_renew_wallet;
               try {
-                await api.post("/api/user/settings", {
-                  presets: { quiet_hours: { ...curr, enabled: !curr.enabled } },
-                });
+                await api.post("/api/user/settings", { presets: { auto_renew_wallet: nextVal } });
                 hapticNotify("success");
                 onReloadMe();
               } catch (err) {
@@ -758,46 +716,77 @@ export function AccountSection({
                 onNotify((err as Error).message, true);
               }
             }}
-            icon={Clock}
-            color="indigo"
+            icon={Zap}
+            color="green"
           />
-          {me.user.presets?.quiet_hours?.enabled && (
-            <div dir="ltr" class="flex items-center justify-center gap-2 pb-2.5 pt-1 text-[11px]">
-              <select
-                value={me.user.presets.quiet_hours.start_hour}
-                onChange={async (e) => {
-                  const h = Number((e.currentTarget as HTMLSelectElement).value);
-                  const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
+          <div>
+            <IosToggleRow
+              flat
+              title={lang === "en" ? "Quiet Hours" : "ساعت سکوت اعلان‌ها"}
+              subtitle={
+                me.user.presets?.quiet_hours?.enabled
+                  ? lang === "en"
+                    ? `Muted ${me.user.presets.quiet_hours.start_hour}:00–${me.user.presets.quiet_hours.end_hour}:00`
+                    : `بی‌صدا از ${me.user.presets.quiet_hours.start_hour}:00 تا ${me.user.presets.quiet_hours.end_hour}:00`
+                  : lang === "en"
+                    ? "Silence digest & bot alerts overnight"
+                    : "عدم ارسال خلاصه هفتگی و اعلان‌های غیراضطراری در شب"
+              }
+              checked={Boolean(me.user.presets?.quiet_hours?.enabled)}
+              onToggle={async () => {
+                const curr = me.user.presets?.quiet_hours || { enabled: false, start_hour: 0, end_hour: 8 };
+                try {
                   await api.post("/api/user/settings", {
-                    presets: { quiet_hours: { ...curr, start_hour: h } },
+                    presets: { quiet_hours: { ...curr, enabled: !curr.enabled } },
                   });
+                  hapticNotify("success");
                   onReloadMe();
-                }}
-                class="input-base py-1 px-2 text-xs tabular-nums"
-              >
-                {Array.from({ length: 24 }, (_, h) => (
-                  <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
-                ))}
-              </select>
-              <span class="text-[var(--text-secondary)]">→</span>
-              <select
-                value={me.user.presets.quiet_hours.end_hour}
-                onChange={async (e) => {
-                  const h = Number((e.currentTarget as HTMLSelectElement).value);
-                  const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
-                  await api.post("/api/user/settings", {
-                    presets: { quiet_hours: { ...curr, end_hour: h } },
-                  });
-                  onReloadMe();
-                }}
-                class="input-base py-1 px-2 text-xs tabular-nums"
-              >
-                {Array.from({ length: 24 }, (_, h) => (
-                  <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
-                ))}
-              </select>
-            </div>
-          )}
+                } catch (err) {
+                  hapticNotify("error");
+                  onNotify((err as Error).message, true);
+                }
+              }}
+              icon={Clock}
+              color="indigo"
+            />
+            {me.user.presets?.quiet_hours?.enabled && (
+              <div dir="ltr" class="flex items-center justify-center gap-2 pb-2 pt-1 text-[11px]">
+                <select
+                  value={me.user.presets.quiet_hours.start_hour}
+                  onChange={async (e) => {
+                    const h = Number((e.currentTarget as HTMLSelectElement).value);
+                    const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
+                    await api.post("/api/user/settings", {
+                      presets: { quiet_hours: { ...curr, start_hour: h } },
+                    });
+                    onReloadMe();
+                  }}
+                  class="input-base py-1 px-2 text-xs tabular-nums"
+                >
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
+                  ))}
+                </select>
+                <span class="text-[var(--text-secondary)]">→</span>
+                <select
+                  value={me.user.presets.quiet_hours.end_hour}
+                  onChange={async (e) => {
+                    const h = Number((e.currentTarget as HTMLSelectElement).value);
+                    const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
+                    await api.post("/api/user/settings", {
+                      presets: { quiet_hours: { ...curr, end_hour: h } },
+                    });
+                    onReloadMe();
+                  }}
+                  class="input-base py-1 px-2 text-xs tabular-nums"
+                >
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
         </div>
       </AccordionGroup>
 
