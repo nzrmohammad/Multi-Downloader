@@ -1,3 +1,4 @@
+import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { Award, Cake, Check, Copy, Crown, Download, Flame, HardDrive, Sparkles, Users, X, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
@@ -57,13 +58,15 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
     window.setTimeout(() => setCopiedId(false), 1600);
   }
 
-  return (
+  const modal = (
     <div
-      class="fixed inset-0 z-50 avatar-lightbox-backdrop flex items-center justify-center p-4 overflow-y-auto anim-pop"
+      role="dialog"
+      aria-modal="true"
+      class="fixed inset-0 z-[70] avatar-lightbox-backdrop flex items-center justify-center p-4 overflow-y-auto anim-pop"
       onClick={onClose}
     >
       <div
-        class="avatar-card-sheen avatar-lightbox-card relative w-full max-w-[368px] rounded-[2rem] p-5 text-center space-y-3.5 overflow-hidden select-text my-auto"
+        class="avatar-card-sheen avatar-lightbox-card relative w-full max-w-[368px] max-h-[90dvh] overflow-y-auto rounded-[2rem] p-5 text-center space-y-3.5 select-text my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -157,52 +160,54 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <div class="glass-card rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="blue" icon={Download} size={12} compact />
-                <span class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">
                   {lang === "fa" ? "دانلود موفق" : "Downloads"}
                 </span>
               </div>
-              <span class="font-bold text-xs tabular-nums shrink-0">
+              <span class="font-extrabold text-sm tabular-nums">
                 {totalDownloads !== null ? totalDownloads : "—"}
               </span>
             </div>
 
-            <div class="glass-card rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="green" icon={HardDrive} size={12} compact />
-                <span class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">
                   {lang === "fa" ? "ترافیک کل" : "Traffic"}
                 </span>
               </div>
-              <span dir="ltr" class="font-bold text-xs text-status-success tabular-nums shrink-0">
+              <span dir="ltr" class="font-extrabold text-sm text-status-success tabular-nums">
                 {totalBytes !== null ? fmtBytes(totalBytes) : "—"}
               </span>
             </div>
 
-            <div class="glass-card rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="amber" icon={Award} size={12} compact />
-                <span class="text-[10.5px] text-[var(--text-secondary)] truncate">{loyaltyLabel}</span>
+                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">{loyaltyLabel}</span>
               </div>
-              <span class="font-bold text-xs text-status-warning tabular-nums shrink-0">
+              <span class="font-extrabold text-sm text-status-warning tabular-nums">
                 {me.loyalty?.points ?? 0}
               </span>
             </div>
 
-            <div class="glass-card rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="violet" icon={Users} size={12} compact />
-                <span class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">
                   {lang === "fa" ? "دعوت‌ها" : "Invites"}
                 </span>
               </div>
-              <span class="font-bold text-xs tabular-nums shrink-0">{invitedCount}</span>
+              <span class="font-extrabold text-sm tabular-nums">{invitedCount}</span>
             </div>
           </div>
         </div>
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }

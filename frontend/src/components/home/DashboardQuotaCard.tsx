@@ -152,7 +152,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
   const ringOffset = ringCircumference * (1 - displayPct / 100);
 
   return (
-    <div class="relative overflow-hidden glass-card rounded-3xl p-4 space-y-3.5">
+    <div class="relative overflow-hidden glass-card rounded-3xl px-3.5 pt-3 pb-3 flex flex-col gap-2.5">
       <div
         class="quota-top-strip"
         style={{
@@ -171,8 +171,8 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
         {headerBadges}
       </div>
 
-      <div class="flex justify-center py-0.5">
-        <div class="relative w-[138px] h-[138px] flex items-center justify-center">
+      <div class="flex justify-center">
+        <div class="relative w-[124px] h-[124px] flex items-center justify-center">
           <svg class="w-full h-full -rotate-90" viewBox="0 0 124 124">
             <defs>
               <linearGradient id="quotaRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -208,8 +208,8 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5">
-        <div class="inset-box px-3 py-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+      <div class="grid grid-cols-2 gap-2">
+        <div class="inset-box px-3 py-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-center">
           <div class="flex items-center gap-1.5 min-w-0">
             <IosTile color="green" icon={BarChart3} size={13} compact />
             <span class="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
@@ -219,7 +219,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
           <span class="font-extrabold text-sm text-[var(--accent)] tabular-nums">{used}</span>
         </div>
 
-        <div class="inset-box px-3 py-3 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+        <div class="inset-box px-3 py-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-center">
           <div class="flex items-center gap-1.5 min-w-0">
             <IosTile
               color={me.entitlements.expires_at ? "amber" : "indigo"}

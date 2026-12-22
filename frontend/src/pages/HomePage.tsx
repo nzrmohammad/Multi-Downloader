@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   CheckSquare,
-  ClipboardPaste,
   Clock,
   Copy,
   Download,
@@ -41,7 +40,7 @@ import { IosToggleRow } from "../components/settings/SettingControls";
 import { api, ApiRequestError } from "../lib/api";
 import { cleanMediaTitle, cleanProviderName, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, fmtSizeMb, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { hapticImpact, hapticNotify, readTelegramClipboardText } from "../lib/telegram";
+import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { QuotaModeId, QuotaStyleId } from "../lib/themePresets";
 import type {
   AnalyzedMedia,
@@ -294,18 +293,6 @@ export function HomePage({
     } finally {
       setClaimingBday(false);
     }
-  }
-
-  async function handlePaste() {
-    hapticImpact("light");
-    const text = await readTelegramClipboardText();
-    if (text) {
-      setUrl(text);
-      await analyzeUrl(text);
-      return;
-    }
-    urlInputRef.current?.focus();
-    onNotify(t("paste_hint"));
   }
 
   async function analyzeUrl(targetUrl = url) {
@@ -777,8 +764,8 @@ export function HomePage({
                   }}
                   placeholder={
                     lang === "en"
-                      ? "Paste link or @username..."
-                      : "لینک یا @آیدی را وارد کنید..."
+                      ? "Paste link or username..."
+                      : "لینک یا آیدی را وارد کنید..."
                   }
                   class="flex-1 bg-transparent px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none min-w-0"
                 />
@@ -798,19 +785,10 @@ export function HomePage({
                     <X size={13} />
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={handlePaste}
-                  title={t("paste_title")}
-                  aria-label={t("paste_title")}
-                  class="w-8 h-8 rounded-xl badge-accent flex items-center justify-center hover:opacity-85 transition shrink-0"
-                >
-                  <ClipboardPaste size={15} />
-                </button>
               </div>
 
               {!hint && !preview && (
-                <div dir="ltr" class="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar py-0.5 px-1">
+                <div dir="ltr" class="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1 opacity-75">
                   {["youtube", "instagram", "tiktok", "twitter", "spotify", "soundcloud"]
                     .map((pid) => me.providers.find((p) => p.platform_id === pid && p.is_enabled))
                     .filter((item): item is NonNullable<typeof item> => Boolean(item))
@@ -823,7 +801,7 @@ export function HomePage({
                           hapticImpact("light");
                           urlInputRef.current?.focus();
                         }}
-                        class="w-7 h-7 rounded-xl inset-box flex items-center justify-center shrink-0 transition active:scale-90 hover:opacity-90"
+                        class="w-7 h-7 rounded-xl inset-box flex items-center justify-center shrink-0 transition active:scale-90 hover:opacity-100"
                       >
                         <PlatformBrandTile
                           platform={item.platform_id}
@@ -887,14 +865,14 @@ export function HomePage({
                 onClick={() => analyzeUrl()}
                 class={`w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                   !url.trim()
-                    ? "badge-accent opacity-75 cursor-not-allowed"
-                    : "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-lg"
+                    ? "inset-box text-[var(--text-secondary)] border border-[var(--border-subtle)] cursor-not-allowed"
+                    : "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-lg ring-1 ring-[var(--accent)]"
                 }`}
               >
                 {analyzing ? (
                   <Loader2 size={18} class="animate-spin" />
                 ) : (
-                  <Zap size={17} class={!url.trim() ? "text-[var(--accent)]" : ""} />
+                  <Zap size={17} class={!url.trim() ? "text-[var(--accent)] opacity-80" : ""} />
                 )}
                 <span>{analyzing ? t("analyzing_btn") : t("analyze_btn")}</span>
               </button>

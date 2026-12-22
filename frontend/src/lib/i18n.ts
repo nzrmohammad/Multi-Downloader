@@ -265,7 +265,7 @@ const FA = {
   account_tab_profile: "حساب",
   account_tab_appearance: "ظاهر",
   account_tab_downloads: "دانلود",
-  account_tab_automation: "اتوماسیون",
+  account_tab_automation: "خودکار",
   account_tab_security: "امنیت",
   account_badges_title: "مدال‌ها و دستاوردها",
   account_identity_title: "مشخصات حساب کاربری",

@@ -591,12 +591,17 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   {/* 4 Key Plan Specs in 1 Single Horizontal Remnabot Line (No /روز) */}
                   {!isCurrent && (p.daily_quota === 0 && me.entitlements.daily_quota > 0 || p.daily_quota > me.entitlements.daily_quota) && (
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="badge-success px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums">
-                        {p.daily_quota === 0
-                          ? (lang === "en" ? "Unlimited daily quota" : "سهمیه روزانه نامحدود")
-                          : (lang === "en"
-                            ? `+${p.daily_quota - me.entitlements.daily_quota} DL / day vs current`
-                            : `+${p.daily_quota - me.entitlements.daily_quota} دانلود بیشتر در روز`)}
+                      <span class="badge-success px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums inline-flex items-center gap-1">
+                        {p.daily_quota === 0 ? (
+                          <span>{lang === "en" ? "Unlimited daily quota" : "سهمیه روزانه نامحدود"}</span>
+                        ) : lang === "en" ? (
+                          <span>+{p.daily_quota - me.entitlements.daily_quota} DL / day vs current</span>
+                        ) : (
+                          <>
+                            <span dir="ltr">+{p.daily_quota - me.entitlements.daily_quota}</span>
+                            <span>دانلود بیشتر در روز</span>
+                          </>
+                        )}
                       </span>
                       {p.max_file_mb > me.entitlements.max_file_mb && (
                         <span class="badge-info px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums">
@@ -608,37 +613,37 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                     </div>
                   )}
                   <div class="soft-grid-4">
-                    <div class="min-w-0">
-                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
-                        <Zap size={10} class="text-[var(--accent)] shrink-0" />
+                    <div class="min-w-0 px-0.5">
+                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <Zap size={9} class="text-[var(--accent)] shrink-0" />
                         <span class="truncate">{t("shop_spec_quota")}</span>
                       </div>
-                      <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                      <div class="font-bold text-[10.5px] mt-0.5 truncate tabular-nums">
                         {p.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: p.daily_quota })}
                       </div>
                     </div>
-                    <div class="min-w-0">
-                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
-                        <Clock size={10} class="text-status-info shrink-0" />
+                    <div class="min-w-0 px-0.5">
+                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <Clock size={9} class="text-status-info shrink-0" />
                         <span class="truncate">{t("shop_spec_days")}</span>
                       </div>
-                      <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                      <div class="font-bold text-[10.5px] mt-0.5 truncate tabular-nums">
                         {p.duration_days} {lang === "en" ? "d" : "روز"}
                       </div>
                     </div>
-                    <div class="min-w-0">
-                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
-                        <Sparkles size={10} class="text-status-warning shrink-0" />
+                    <div class="min-w-0 px-0.5">
+                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <Sparkles size={9} class="text-status-warning shrink-0" />
                         <span class="truncate">{t("shop_spec_quality")}</span>
                       </div>
-                      <div class="font-bold text-[11px] mt-0.5 truncate">{p.max_quality}</div>
+                      <div class="font-bold text-[10.5px] mt-0.5 truncate">{p.max_quality}</div>
                     </div>
-                    <div class="min-w-0">
-                      <div class="text-[9.5px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
-                        <HardDrive size={10} class="text-status-success shrink-0" />
+                    <div class="min-w-0 px-0.5">
+                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                        <HardDrive size={9} class="text-status-success shrink-0" />
                         <span class="truncate">{t("shop_spec_size")}</span>
                       </div>
-                      <div dir="ltr" class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
+                      <div dir="ltr" class="font-bold text-[10.5px] mt-0.5 truncate tabular-nums">
                         {fmtMbLimit(p.max_file_mb)}
                       </div>
                     </div>
@@ -652,10 +657,13 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         hapticImpact("light");
                         setDetailPlan(p);
                       }}
-                      class="px-3.5 py-2.5 rounded-full inset-box text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition active:scale-[0.98]"
+                      class="px-3.5 py-2.5 rounded-full inset-box text-xs font-bold flex items-center justify-center gap-1 shrink-0 transition active:scale-[0.98]"
                     >
-                      <ListChecks size={14} class="text-[var(--accent)]" />
                       <span>{t("shop_features_btn")}</span>
+                      <ChevronDown
+                        size={13}
+                        class={`text-[var(--accent)] transition-transform ${detailPlan?.id === p.id ? "rotate-180" : ""}`}
+                      />
                     </button>
                     <button
                       type="button"

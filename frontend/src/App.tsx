@@ -496,24 +496,24 @@ export function App() {
             hapticImpact("light");
             setProfileQuickOpen(true);
           }}
-          class="app-header-profile ios-glass-pill px-2 py-0.5 flex items-center gap-2.5 min-w-0 transition active:scale-[0.98]"
+          class="app-header-profile glass-card h-9 rounded-xl ps-1 pe-2 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
         >
           {photoUrl ? (
             <img
               src={photoUrl}
               alt={displayName}
-              class="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-[var(--accent-soft)]"
+              class="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-[var(--accent-soft)]"
             />
           ) : (
-            <div class="w-9 h-9 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center text-sm font-bold shrink-0 ring-2 ring-[var(--accent-soft)]">
+            <div class="w-7 h-7 rounded-lg bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center text-xs font-bold shrink-0">
               {displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <div class="min-w-0 flex items-center gap-1 pt-1">
-            <span dir="auto" class="font-extrabold text-[13px] leading-none truncate max-w-[135px]">
+          <div class="min-w-0 flex items-center gap-1">
+            <span dir="auto" class="font-extrabold text-[12px] leading-none truncate max-w-[135px]">
               {displayName}
             </span>
-            <ChevronDown size={13} class="text-[var(--text-secondary)] shrink-0 mt-0.5" />
+            <ChevronDown size={12} class="text-[var(--text-secondary)] shrink-0" />
           </div>
         </button>
 

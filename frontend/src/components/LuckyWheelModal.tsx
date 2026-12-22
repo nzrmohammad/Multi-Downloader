@@ -1,3 +1,4 @@
+import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CheckCircle2, Clock, Flame, Lock, Sparkles, X } from "lucide-preact";
 import { api } from "../lib/api";
@@ -224,11 +225,11 @@ export function LuckyWheelModal({
     }
   }
 
-  return (
+  const modal = (
     <div
       role="dialog"
       aria-modal="true"
-      class="fixed inset-0 z-50 modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto anim-pop transition-opacity duration-150"
+      class="fixed inset-0 z-[70] modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto anim-pop transition-opacity duration-150"
       style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget && !spinning) onClose();
@@ -486,4 +487,6 @@ export function LuckyWheelModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }

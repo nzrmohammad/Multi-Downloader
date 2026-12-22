@@ -1066,6 +1066,10 @@ html:not(.card-solid) body::before {
     background: linear-gradient(135deg, var(--amber-action), var(--amber-action-end));
   }
 
+  .shop-ribbon-ephemeral {
+    background: linear-gradient(135deg, var(--tile-indigo), var(--tile-violet));
+  }
+
   .shop-ribbon-left::after,
   .shop-ribbon-right::after {
     content: "";

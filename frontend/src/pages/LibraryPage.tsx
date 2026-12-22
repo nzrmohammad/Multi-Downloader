@@ -96,6 +96,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [visibleLimit, setVisibleLimit] = useState(pageSize);
   const [sendingUid, setSendingUid] = useState<string | null>(null);
   const [downloadingUid, setDownloadingUid] = useState<string | null>(null);
+  const [retryingUid, setRetryingUid] = useState<string | null>(null);
   const [playingJob, setPlayingJob] = useState<DownloadJobItem | null>(null);
   const [queueUids, setQueueUids] = useState<string[]>([]);
   const [selectMode, setSelectMode] = useState(false);
@@ -821,41 +822,6 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           )}
 
       {(() => {
-        const tagCounts = new Map<string, number>();
-        for (const j of jobs) {
-          for (const tg of j.tags || []) {
-            if (tg.startsWith("#")) tagCounts.set(tg, (tagCounts.get(tg) || 0) + 1);
-          }
-        }
-        const topTags = Array.from(tagCounts.entries())
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 8);
-        if (topTags.length === 0) return null;
-        return (
-          <div dir="ltr" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {topTags.map(([tg, cnt]) => {
-              const active = searchQuery.trim().toLowerCase() === tg.toLowerCase();
-              return (
-                <button
-                  key={tg}
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setSearchQuery(active ? "" : tg);
-                  }}
-                  class={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-bold transition tabular-nums ${
-                    active ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "inset-box text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {tg.replace(/^#+/, "")} ({cnt})
-                </button>
-              );
-            })}
-          </div>
-        );
-      })()}
-
-      {(() => {
         const platformCounts = new Map<string, number>();
         for (const j of jobs) {
           platformCounts.set(j.platform, (platformCounts.get(j.platform) || 0) + 1);
@@ -958,10 +924,35 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   playable={playable}
                   sendingUid={sendingUid}
                   downloadingUid={downloadingUid}
+                  retryingUid={retryingUid}
                   selectMode={selectMode}
                   isSelected={selectedUids.has(job.job_uid)}
                   canQuickAddCol={Boolean(activeCol || collections[0])}
                   colBusy={colBusy}
+                  onRetry={
+                    job.status === "failed" && job.source_url
+                      ? async () => {
+                          setRetryingUid(job.job_uid);
+                          try {
+                            await api.post("/api/user/download", {
+                              url: job.source_url,
+                              quality: job.quality || "best",
+                              target_format: job.target_format || "original",
+                              title: job.title,
+                              thumbnail_url: job.thumbnail_url,
+                            });
+                            hapticNotify("success");
+                            onNotify(lang === "en" ? "Queued for retry!" : "مجدداً در صف دانلود قرار گرفت.");
+                            onRefresh();
+                          } catch (err) {
+                            hapticNotify("error");
+                            onNotify((err as Error).message, true);
+                          } finally {
+                            setRetryingUid(null);
+                          }
+                        }
+                      : undefined
+                  }
                   onToggleSelect={() => {
                     setSelectedUids((prev) => {
                       const next = new Set(prev);

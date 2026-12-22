@@ -84,6 +84,7 @@ export function PlatformLogoBarChart({
   onViewDayInArchive?: (isoDate: string) => void;
 }) {
   const useBytes = bars.some((b) => b.bytes > 0);
+  const hasAnyData = bars.some((b) => (useBytes ? b.bytes : b.count) > 0);
   const maxVal = Math.max(1, ...bars.map((b) => (useBytes ? b.bytes : b.count)));
   const midLabel = useBytes
     ? fmtBytes(Math.round(maxVal / 2))
@@ -122,6 +123,13 @@ export function PlatformLogoBarChart({
             <div class="border-t border-dashed border-[var(--border-subtle)]" />
             <div class="border-t border-dashed border-[var(--border-subtle)]" />
             <div class="border-t border-[var(--border-subtle)]" />
+            {!hasAnyData && (
+              <div class="absolute inset-0 flex items-center justify-center">
+                <span class="px-3 py-1 rounded-full inset-box text-[10px] font-semibold text-[var(--text-secondary)]">
+                  {lang === "en" ? "No downloads in this period yet" : "هنوز دانلودی در این بازه ثبت نشده"}
+                </span>
+              </div>
+            )}
           </div>
 
           <div class={`relative flex items-end ${angledLabels ? "gap-1 h-48" : "gap-1.5 h-44"} pt-6`}>

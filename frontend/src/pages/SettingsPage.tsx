@@ -422,48 +422,22 @@ export function SettingsPage(props: Props) {
       )}
 
       {/* Compact Single-Row Horizontal Tab Bar */}
-      <div class="glass-card rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <div class="glass-card rounded-2xl p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar">
         {tabs.map(({ id, label, icon: Icon, tileClass }) => (
           <button
             key={id}
             type="button"
             onClick={() => switchTab(id)}
-            class={`shrink-0 flex-1 min-w-fit rounded-xl py-2 px-2.5 inline-flex items-center justify-center gap-1.5 text-[11px] font-bold whitespace-nowrap transition ${
+            class={`shrink-0 flex-1 min-w-fit rounded-xl py-2 px-1.5 inline-flex items-center justify-center gap-1 text-[10px] font-bold whitespace-nowrap transition ${
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
-            <span class={`mini-tab-icon shrink-0 ${tileClass}`}>
-              <Icon size={11} />
+            <span class={`w-4 h-4 rounded-[5px] inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0 ${tileClass}`}>
+              <Icon size={10} />
             </span>
             <span>{label}</span>
           </button>
         ))}
-      </div>
-
-      {/* Live Current-Configuration Summary Strip */}
-      <div class="flex items-center justify-center gap-1.5 flex-wrap px-1 text-[10.5px]">
-        <span class="inset-box px-2.5 py-1 rounded-full font-semibold text-[var(--text-secondary)]">
-          {props.theme === "dark" ? (lang === "en" ? "Dark" : "تاریک") : (lang === "en" ? "Light" : "روشن")}
-          {" - "}
-          {lang === "en"
-            ? (ACCENT_SWATCHES.find((s) => s.hex === props.accent) || ACCENT_SWATCHES[0]).label_en
-            : (ACCENT_SWATCHES.find((s) => s.hex === props.accent) || ACCENT_SWATCHES[0]).label_fa}
-        </span>
-        {me.user.presets?.data_saver && (
-          <span class="badge-info px-2.5 py-1 rounded-full font-bold">
-            {lang === "en" ? "Data Saver" : "ذخیره حجم"}
-          </span>
-        )}
-        {me.user.presets?.auto_renew_wallet && (
-          <span class="badge-success px-2.5 py-1 rounded-full font-bold">
-            {lang === "en" ? "Auto-Renew" : "تمدید خودکار"}
-          </span>
-        )}
-        {me.user.presets?.quiet_hours?.enabled && (
-          <span dir="ltr" class="badge-muted px-2.5 py-1 rounded-full font-bold tabular-nums">
-            🔕 {String(me.user.presets.quiet_hours.start_hour).padStart(2, "0")}-{String(me.user.presets.quiet_hours.end_hour).padStart(2, "0")}
-          </span>
-        )}
       </div>
 
       {section === "account" && (

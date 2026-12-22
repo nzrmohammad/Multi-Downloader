@@ -9,7 +9,9 @@ import {
   MoreHorizontal,
   Pause,
   Play,
+  RefreshCw,
   Send,
+  Trash2,
 } from "lucide-preact";
 import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
 import { cleanMediaTitle, cleanProviderName, fmtBytes, fmtDuration, fmtJalaliDate } from "../../lib/format";
@@ -66,6 +68,7 @@ interface Props {
   playable: boolean;
   sendingUid: string | null;
   downloadingUid: string | null;
+  retryingUid?: string | null;
   selectMode: boolean;
   isSelected: boolean;
   canQuickAddCol: boolean;
@@ -74,6 +77,7 @@ interface Props {
   onTogglePlay: () => void;
   onResend: () => void;
   onDownload: () => void;
+  onRetry?: () => void;
   onQuickAddCol: () => void;
   onSchedule: () => void;
   onExportCloud: () => void;
@@ -91,6 +95,7 @@ export function ArchiveJobCard({
   playable,
   sendingUid,
   downloadingUid,
+  retryingUid = null,
   selectMode,
   isSelected,
   canQuickAddCol,
@@ -99,6 +104,7 @@ export function ArchiveJobCard({
   onTogglePlay,
   onResend,
   onDownload,
+  onRetry,
   onQuickAddCol,
   onSchedule,
   onExportCloud,
@@ -115,6 +121,7 @@ export function ArchiveJobCard({
   const typeLabel = resolveMediaTypeLabel(job, lang, formatLabels);
   const isFailed = job.status === "failed";
   const isCancelled = job.status === "cancelled";
+  const isAutoDeleted = job.status === "done" && job.platform === "adult_18" && !job.has_file_id;
   const hasMoreActions = job.has_file_id;
   const savedPct =
     job.original_size_bytes && job.file_size_bytes > 0 && job.original_size_bytes > job.file_size_bytes
@@ -189,6 +196,13 @@ export function ArchiveJobCard({
               class="absolute top-2 right-2 w-6 h-6 rounded-full badge-warning flex items-center justify-center"
             >
               <Ban size={11} />
+            </span>
+          ) : isAutoDeleted ? (
+            <span
+              aria-label="Auto-Deleted"
+              class="absolute top-2 right-2 w-6 h-6 rounded-full badge-info flex items-center justify-center"
+            >
+              <Trash2 size={11} />
             </span>
           ) : null}
 
@@ -328,6 +342,11 @@ export function ArchiveJobCard({
             <Ban size={10} class="shrink-0" />
             <span>Cancelled</span>
           </span>
+        ) : isAutoDeleted ? (
+          <span class="px-2 py-1 rounded-full badge-info text-[9.5px] font-bold shrink-0 inline-flex items-center gap-1">
+            <Trash2 size={10} class="shrink-0" />
+            <span>Auto-Deleted</span>
+          </span>
         ) : job.has_file_id ? (
           <button
             type="button"
@@ -351,28 +370,51 @@ export function ArchiveJobCard({
     <div
       class={`archive-spine-card glass-card rounded-3xl ps-4 pe-3.5 py-3 space-y-2.5 transition ${
         isPlayingThis ? "archive-playing-ring" : ""
-      } ${isFailed || isCancelled ? "pb-8" : ""}`}
+      } ${isFailed || isCancelled || isAutoDeleted ? "pb-8" : ""}`}
     >
       <span class="archive-accent-spine" style={{ backgroundColor: platformColor }} aria-hidden="true" />
 
       {isFailed && (
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            onOpenError();
-          }}
-          dir="auto"
-          class="shop-ribbon-bottom-left shop-ribbon-danger z-10 shadow-sm transition active:scale-[0.97]"
-        >
-          <AlertTriangle size={10} class="shrink-0" />
-          <span>{job.error_message || "Error"}</span>
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              onOpenError();
+            }}
+            dir="auto"
+            class="shop-ribbon-bottom-left shop-ribbon-danger z-10 shadow-sm transition active:scale-[0.97]"
+          >
+            <AlertTriangle size={10} class="shrink-0" />
+            <span>{job.error_message || "Error"}</span>
+          </button>
+          {onRetry && job.source_url && (
+            <button
+              type="button"
+              disabled={retryingUid === job.job_uid}
+              onClick={() => {
+                hapticImpact("light");
+                onRetry();
+              }}
+              dir="ltr"
+              class="absolute bottom-1.5 right-3 z-10 px-2.5 py-0.5 rounded-full badge-accent text-[9.5px] font-bold inline-flex items-center gap-1 transition active:scale-[0.97] disabled:opacity-50"
+            >
+              <RefreshCw size={9.5} class={retryingUid === job.job_uid ? "animate-spin" : ""} />
+              <span>Retry</span>
+            </button>
+          )}
+        </>
       )}
       {isCancelled && (
         <span dir="ltr" class="shop-ribbon-bottom-left shop-ribbon-warning z-10 shadow-sm">
           <Ban size={10} class="shrink-0" />
           <span>Cancelled</span>
+        </span>
+      )}
+      {isAutoDeleted && (
+        <span dir="ltr" class="shop-ribbon-bottom-left shop-ribbon-ephemeral z-10 shadow-sm">
+          <Trash2 size={10} class="shrink-0" />
+          <span>Auto-Deleted</span>
         </span>
       )}
 
