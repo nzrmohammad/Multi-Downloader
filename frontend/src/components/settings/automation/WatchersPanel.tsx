@@ -12,7 +12,6 @@ import {
   Link2,
   Loader2,
   Newspaper,
-  Package,
   Plus,
   Radio,
   Send,
@@ -32,7 +31,6 @@ import { createT, type Lang } from "../../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type {
   AccessInviteItem,
-  ChannelBundleItem,
   PendingModerationItem,
   WatchSubscriptionItem,
 } from "../../../types";
@@ -43,7 +41,6 @@ interface Props {
   open: boolean;
   onToggle: () => void;
   watchers: WatchSubscriptionItem[];
-  bundles: ChannelBundleItem[];
   modItems: PendingModerationItem[];
   myInvites: AccessInviteItem[];
   onReloadWatchers: () => void;
@@ -64,7 +61,6 @@ export function WatchersPanel({
   open,
   onToggle,
   watchers,
-  bundles,
   modItems,
   myInvites,
   onReloadWatchers,
@@ -254,9 +250,14 @@ export function WatchersPanel({
 
         {/* Optional Title */}
         <div class="space-y-1.5">
-          <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 block">
-            {lang === "en" ? "Custom Title (optional)" : "عنوان دلخواه (اختیاری)"}
-          </label>
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <label class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+              {lang === "en" ? "Custom Title" : "عنوان دلخواه"}
+            </label>
+            <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
+              {lang === "en" ? "Optional" : "اختیاری"}
+            </span>
+          </div>
           <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
             <Tag size={14} class="text-[var(--text-secondary)] shrink-0" />
             <input
@@ -366,10 +367,15 @@ export function WatchersPanel({
             <div class="space-y-2.5 pt-2 anim-pop">
               {/* Target Channel */}
               <div class="space-y-1">
-                <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
-                  <Send size={11} class="shrink-0" />
-                  <span>{lang === "en" ? "Target Channel (optional)" : "کانال مقصد (اختیاری)"}</span>
-                </label>
+                <div class="flex items-center justify-between gap-2 px-0.5">
+                  <label class="text-[10.5px] font-bold text-[var(--text-secondary)] flex items-center gap-1">
+                    <Send size={11} class="shrink-0" />
+                    <span>{lang === "en" ? "Target Channel" : "کانال مقصد"}</span>
+                  </label>
+                  <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
+                    {lang === "en" ? "Optional" : "اختیاری"}
+                  </span>
+                </div>
                 <input
                   type="text"
                   dir="ltr"
@@ -420,15 +426,20 @@ export function WatchersPanel({
                   icon={BellRing}
                   color="amber"
                 />
-                <div class="px-2.5 pb-2.5 pt-1 border-t border-[var(--border-subtle)] space-y-1">
-                  <label class="text-[10px] font-bold text-[var(--text-secondary)] px-0.5 block">
-                    {lang === "en" ? "Custom Alert Text (optional)" : "متن اعلان اختصاصی (اختیاری)"}
-                  </label>
+                <div class="px-2.5 pb-2.5 pt-1 border-t border-[var(--border-subtle)] space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 px-0.5">
+                    <label class="text-[10px] font-bold text-[var(--text-secondary)]">
+                      {lang === "en" ? "Custom Alert Text" : "متن اعلان اختصاصی"}
+                    </label>
+                    <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
+                      {lang === "en" ? "Optional" : "اختیاری"}
+                    </span>
+                  </div>
                   <input
                     type="text"
                     value={watchCustomAlert}
                     onInput={(e) => setWatchCustomAlert((e.target as HTMLInputElement).value)}
-                    placeholder={t("watcher_custom_alert_ph")}
+                    placeholder={lang === "en" ? "Custom alert header..." : "متن اعلان دلخواه..."}
                     class="input-base rounded-xl text-xs"
                   />
                 </div>
@@ -448,53 +459,6 @@ export function WatchersPanel({
           <span>{t("watchers_add_btn")}</span>
         </button>
       </div>
-
-      {/* Ready Channel Bundles */}
-      {bundles.length > 0 && (
-        <div class="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-          <div class="flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)] px-0.5">
-            <Package size={13} class="text-[var(--accent)] shrink-0" />
-            <span>{lang === "en" ? "Ready Channel Bundles (1-Click)" : "پکیج‌های آماده اتصال به کانال (1 کلیک)"}</span>
-          </div>
-          {bundles.map((bn) => (
-            <div key={bn.id} class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-[11px]">
-              <div class="min-w-0">
-                <div class="font-bold truncate">{lang === "en" ? bn.title_en : bn.title_fa}</div>
-                <div class="text-[10px] text-[var(--text-secondary)] truncate">{lang === "en" ? bn.title_en : bn.desc_fa}</div>
-              </div>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={async () => {
-                  if (saving) return;
-                  setSaving(true);
-                  try {
-                    const r = await api.post<{ installed_count: number }>(`/api/user/watchers/bundles/${bn.id}/install`, {
-                      target_chat_id: watchTargetChat.trim(),
-                      auto_translate: watchTranslate,
-                      require_moderation: watchModeration,
-                      digest_mode: watchDigest,
-                    });
-                    onNotify(
-                      lang === "en"
-                        ? `✅ Installed ${r.installed_count} feeds!`
-                        : `✅ ${r.installed_count} فید از پکیج نصب شد!`,
-                    );
-                    onReloadWatchers();
-                  } catch (err) {
-                    onNotify((err as Error).message, true);
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
-                class="badge-accent px-3 py-1 rounded-full font-bold text-[10px] shrink-0 disabled:opacity-50"
-              >
-                {lang === "en" ? "+ Install" : "+ نصب"}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* Pending Moderation Queue */}
       {modItems.length > 0 && (

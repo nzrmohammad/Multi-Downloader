@@ -6,13 +6,10 @@ import {
   ACCENT_SWATCHES,
   BADGE_SIDES,
   CARD_STYLES,
-  DENSITY_OPTIONS,
   FONT_OPTIONS,
   GLASS_LEVELS,
   QUOTA_MODES,
   QUOTA_STYLES,
-  TEXT_SCALES,
-  THEME_SKINS,
   WALLET_CARD_COLORS,
   type BadgeSideId,
   type CardStyleId,
@@ -75,11 +72,8 @@ export function AppearanceSection(props: Props) {
     theme,
     accent,
     font,
-    density,
-    skin,
     cardStyle,
     glassLevel,
-    textScale,
     reduceMotion,
     walletCard3d,
     walletCardColor,
@@ -196,7 +190,7 @@ export function AppearanceSection(props: Props) {
           </div>
 
           {/* Dark / Light Mode */}
-          <div class="py-1">
+          <div class="pt-1">
             <IosToggleRow
               flat
               title={t("dark_light_label")}
@@ -206,43 +200,6 @@ export function AppearanceSection(props: Props) {
               icon={theme === "dark" ? Moon : Sun}
               color="indigo"
             />
-          </div>
-
-          {/* Background Skin Swatch Picker */}
-          <div class="pt-3 space-y-2">
-            <div class="text-xs font-bold">{t("skin_label")}</div>
-            <div class="grid grid-cols-3 gap-2">
-              {THEME_SKINS.map((s) => {
-                const active = skin === s.id;
-                const swatchCls = `skin-swatch-${s.id}`;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      hapticImpact("light");
-                      onChangeSkin(s.id);
-                    }}
-                    class={`rounded-2xl p-1 space-y-1 text-center transition border ${
-                      active
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-                        : "border-[var(--border-subtle)] opacity-85 hover:opacity-100"
-                    }`}
-                  >
-                    <div class={`h-8 w-full rounded-xl ${swatchCls} border border-[var(--border-subtle)] flex items-end justify-end p-1`}>
-                      {active && (
-                        <span class="w-4 h-4 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center">
-                          <Check size={10} strokeWidth={3} />
-                        </span>
-                      )}
-                    </div>
-                    <div class="text-[10.5px] font-bold truncate px-0.5">
-                      {lang === "en" ? s.label_en : s.label_fa}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         </div>
       </AccordionGroup>
@@ -283,11 +240,6 @@ export function AppearanceSection(props: Props) {
             <div class="text-xs font-bold">{t("badge_side_label")}</div>
             <SegmentedBar value={badgeSide} onChange={onChangeBadgeSide} options={labelOf(BADGE_SIDES)} />
           </div>
-
-          <div class="pt-3 space-y-2">
-            <div class="text-xs font-bold">{t("density_label")}</div>
-            <SegmentedBar value={density} onChange={onChangeDensity} options={labelOf(DENSITY_OPTIONS)} />
-          </div>
         </div>
       </AccordionGroup>
 
@@ -304,11 +256,6 @@ export function AppearanceSection(props: Props) {
           <div class="pb-3 space-y-2">
             <div class="text-xs font-bold">{t("font_label")}</div>
             <SegmentedBar value={font} onChange={onChangeFont} options={labelOf(FONT_OPTIONS)} />
-          </div>
-
-          <div class="py-3 space-y-2">
-            <div class="text-xs font-bold">{t("text_scale_label")}</div>
-            <SegmentedBar compact value={textScale} onChange={onChangeTextScale} options={labelOf(TEXT_SCALES)} />
           </div>
 
           <div class="py-1">

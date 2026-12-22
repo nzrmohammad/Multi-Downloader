@@ -191,9 +191,9 @@ export const CARD_STYLES: readonly PresetOption<CardStyleId>[] = [
 ];
 
 export const GLASS_LEVELS: readonly PresetOption<GlassLevelId>[] = [
-  { id: "clear", className: "glass-clear", label_fa: "شفاف", label_en: "Clear" },
+  { id: "clear", className: "glass-clear", label_fa: "کریستالی", label_en: "Crystal" },
   { id: "balanced", label_fa: "متعادل", label_en: "Balanced" },
-  { id: "frosted", className: "glass-frosted", label_fa: "مات خوانا", label_en: "Frosted" },
+  { id: "frosted", className: "glass-frosted", label_fa: "مات", label_en: "Frosted" },
 ];
 
 export const FONT_OPTIONS: readonly PresetOption<FontId>[] = [

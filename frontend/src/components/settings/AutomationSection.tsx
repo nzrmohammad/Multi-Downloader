@@ -44,7 +44,6 @@ export function AutomationSection(props: Props) {
         open={props.openGroup === "watchers"}
         onToggle={() => props.onToggleGroup("watchers")}
         watchers={props.watchers}
-        bundles={props.bundles}
         modItems={props.modItems}
         myInvites={props.myInvites}
         onReloadWatchers={props.onReloadWatchers}
