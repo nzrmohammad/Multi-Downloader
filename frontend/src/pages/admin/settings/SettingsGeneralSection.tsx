@@ -48,6 +48,7 @@ import type {
 export type GeneralBoxId = "general" | "topics" | "branding" | "banner" | "rbac" | "infra_ai";
 
 interface Props {
+  mode?: "all" | "general" | "infra";
   settings: AdminStoreSettings;
   onPatch: (patch: Partial<AdminStoreSettings>) => void;
   onSyncField?: (patch: Partial<AdminStoreSettings>) => void;
@@ -115,6 +116,7 @@ function randomSecretToken(len = 24): string {
 }
 
 export function SettingsGeneralSection({
+  mode = "all",
   settings,
   onPatch,
   onSyncField,
@@ -258,7 +260,7 @@ export function SettingsGeneralSection({
   return (
     <div class="space-y-3">
       {/* 1. General & Access Control */}
-      {matchesSearch("عمومی دسترسی تعمیرات زمان timezone تاریخچه پشتیبانی عضویت اجباری کانال رایگان سهمیه کیفیت گروه") && (
+      {(mode === "all" || mode === "general") && matchesSearch("عمومی دسترسی تعمیرات زمان timezone تاریخچه پشتیبانی عضویت اجباری کانال رایگان سهمیه کیفیت گروه") && (
         <AccordionGroup
           title="تنظیمات عمومی و کنترل دسترسی"
           subtitle="دسترسی ربات، عضویت اجباری، پشتیبانی و منطقه زمانی"
@@ -549,7 +551,7 @@ export function SettingsGeneralSection({
       )}
 
       {/* 2. Telegram Forum Topics & Backups */}
-      {matchesSearch("تاپیک topic سوپرگروه فیش سفارش پشتیبانی هشدار بکاپ گزارش کریپتو خطا پیامک آرشیو") && (
+      {(mode === "all" || mode === "general") && matchesSearch("تاپیک topic سوپرگروه فیش سفارش پشتیبانی هشدار بکاپ گزارش کریپتو خطا پیامک آرشیو") && (
         <AccordionGroup
           title="شناسه تاپیک‌های تلگرام"
           subtitle="تفکیک فیش، سفارشات، تیکت، هشدار و خطا (همراه تست آنی)"
@@ -659,7 +661,7 @@ export function SettingsGeneralSection({
       )}
 
       {/* 3. Logo & Brand Identity */}
-      {matchesSearch("لوگو logo برند فروشگاه فاکتور شرکت نام app_name") && (
+      {(mode === "all" || mode === "general") && matchesSearch("لوگو logo برند فروشگاه فاکتور شرکت نام app_name") && (
         <AccordionGroup
           title="لوگو و هویت برند فروشگاه"
           subtitle="آپلود لوگوی باکیفیت برای نمایش در مینی‌اپ و رسیدهای رسمی"
@@ -751,7 +753,7 @@ export function SettingsGeneralSection({
       )}
 
       {/* 4. Smart Maintenance & Service Status Banner */}
-      {matchesSearch("بنر نگهداری اختلال سرویس پلتفرم banner maintenance") && (
+      {(mode === "all" || mode === "general") && matchesSearch("بنر نگهداری اختلال سرویس پلتفرم banner maintenance") && (
         <AccordionGroup
           title="بنر هوشمند نگهداری سرویس‌ها"
           subtitle="نمایش اعلان اختلال یا نگهداری فقط برای سرویس‌ها یا کل کاربران"
@@ -798,7 +800,7 @@ export function SettingsGeneralSection({
       )}
 
       {/* 5. Admin Team RBAC, Prometheus Metrics & Backup Restore */}
-      {matchesSearch("ادمین دسترسی نقش rbac متریک prometheus metrics لاگ بکاپ restore") && (
+      {(mode === "all" || mode === "infra") && matchesSearch("ادمین دسترسی نقش rbac متریک prometheus metrics لاگ بکاپ restore") && (
         <AccordionGroup
           title="تیم ادمین‌ها، متریک و بازیابی بکاپ"
           subtitle="تفکیک دسترسی مالی/پشتیبانی، توکن /metrics و بازیابی امن دیتابیس"
@@ -924,7 +926,7 @@ export function SettingsGeneralSection({
       )}
 
       {/* 6. Anti-Ban Tunnels, Fallback Engines & Pro AI Keys */}
-      {matchesSearch("پروکسی warp opera psiphon windscribe nordvpn hideme hide.me gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (
+      {(mode === "all" || mode === "infra") && matchesSearch("پروکسی warp opera psiphon windscribe nordvpn hideme hide.me gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (
         <AccordionGroup
           title="تونل‌های ضدتحریم و کلیدهای هوش مصنوعی"
           subtitle="پراکسی Fallback، موتورهای کمکی دانلود، هشدار Canary و کلیدهای AI"

@@ -533,8 +533,12 @@ async def handle_list_plans(request: web.Request) -> web.Response:
                     "daily_quota": p.daily_quota,
                     "max_quality": p.max_quality,
                     "max_file_mb": p.max_file_mb,
+                    "allow_playlist": p.allow_playlist,
+                    "allow_format_convert": p.allow_format_convert,
                     "allow_private_ig": p.allow_private_ig,
+                    "allow_ai_tools": p.allow_ai_tools,
                     "priority_queue": p.priority_queue,
+                    "remove_watermark_footer": p.remove_watermark_footer,
                     "is_active": p.is_active,
                     "sort_order": p.sort_order,
                     "max_purchases": p.max_purchases,
@@ -581,6 +585,7 @@ async def handle_create_plan(request: web.Request) -> web.Response:
             allow_playlist=bool(body.get("allow_playlist", True)),
             allow_format_convert=bool(body.get("allow_format_convert", True)),
             allow_private_ig=bool(body.get("allow_private_ig", False)),
+            allow_ai_tools=bool(body.get("allow_ai_tools", False)),
             priority_queue=bool(body.get("priority_queue", False)),
             remove_watermark_footer=bool(body.get("remove_watermark_footer", True)),
             is_active=bool(body.get("is_active", True)),
@@ -643,10 +648,18 @@ async def handle_update_plan(request: web.Request) -> web.Response:
             plan.max_file_mb = max(10, int(body["max_file_mb"] or 500))
         if "max_quality" in body and str(body["max_quality"]).strip():
             plan.max_quality = str(body["max_quality"]).strip()[:16]
+        if "allow_playlist" in body:
+            plan.allow_playlist = bool(body["allow_playlist"])
+        if "allow_format_convert" in body:
+            plan.allow_format_convert = bool(body["allow_format_convert"])
         if "allow_private_ig" in body:
             plan.allow_private_ig = bool(body["allow_private_ig"])
+        if "allow_ai_tools" in body:
+            plan.allow_ai_tools = bool(body["allow_ai_tools"])
         if "priority_queue" in body:
             plan.priority_queue = bool(body["priority_queue"])
+        if "remove_watermark_footer" in body:
+            plan.remove_watermark_footer = bool(body["remove_watermark_footer"])
         if "is_active" in body:
             plan.is_active = bool(body["is_active"])
         if "original_price_toman" in body:

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, Copy, Package, TicketPercent, Zap } from "lucide-preact";
+import { Check, Copy, ListMusic, Lock, Package, Repeat, Sparkles, TicketPercent, Wand2, Zap } from "lucide-preact";
+import { IosTile } from "../IosTile";
 import { IosToggleRow } from "../settings/SettingControls";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
@@ -35,14 +36,19 @@ export function ServiceEditorModal({
   const [slug, setSlug] = useState("");
   const [descFa, setDescFa] = useState("");
   const [price, setPrice] = useState("95000");
+  const [originalPrice, setOriginalPrice] = useState("");
   const [dailyQuota, setDailyQuota] = useState("50");
   const [durationDays, setDurationDays] = useState("30");
   const [maxFileMb, setMaxFileMb] = useState("2000");
   const [maxQuality, setMaxQuality] = useState("4k");
   const [maxPurchases, setMaxPurchases] = useState("");
   const [badgeText, setBadgeText] = useState("");
+  const [allowPlaylist, setAllowPlaylist] = useState(true);
+  const [allowFormatConvert, setAllowFormatConvert] = useState(true);
   const [allowPrivateIg, setAllowPrivateIg] = useState(true);
+  const [allowAiTools, setAllowAiTools] = useState(false);
   const [priorityQueue, setPriorityQueue] = useState(true);
+  const [removeWatermark, setRemoveWatermark] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [addonDownloads, setAddonDownloads] = useState("25");
   const [busy, setBusy] = useState(false);
@@ -55,14 +61,19 @@ export function ServiceEditorModal({
       setSlug(editPlan.slug);
       setDescFa(editPlan.description_fa || "");
       setPrice(String(editPlan.price_toman));
+      setOriginalPrice(editPlan.original_price_toman ? String(editPlan.original_price_toman) : "");
       setDailyQuota(String(editPlan.daily_quota));
       setDurationDays(String(editPlan.duration_days));
       setMaxFileMb(String(editPlan.max_file_mb || 500));
       setMaxQuality(editPlan.max_quality || "1080p");
       setMaxPurchases(editPlan.max_purchases ? String(editPlan.max_purchases) : "");
       setBadgeText(editPlan.badge_text || "");
+      setAllowPlaylist(editPlan.allow_playlist ?? true);
+      setAllowFormatConvert(editPlan.allow_format_convert ?? true);
       setAllowPrivateIg(Boolean(editPlan.allow_private_ig));
+      setAllowAiTools(Boolean(editPlan.allow_ai_tools));
       setPriorityQueue(Boolean(editPlan.priority_queue));
+      setRemoveWatermark(editPlan.remove_watermark_footer ?? true);
       setIsActive(editPlan.is_active);
     } else if (editAddon) {
       setKind("addon");
@@ -77,14 +88,19 @@ export function ServiceEditorModal({
       setSlug("");
       setDescFa("");
       setPrice("95000");
+      setOriginalPrice("");
       setDailyQuota("50");
       setDurationDays("30");
       setMaxFileMb("2000");
       setMaxQuality("4k");
       setMaxPurchases("");
       setBadgeText("");
+      setAllowPlaylist(true);
+      setAllowFormatConvert(true);
       setAllowPrivateIg(true);
+      setAllowAiTools(false);
       setPriorityQueue(true);
+      setRemoveWatermark(true);
       setIsActive(true);
       setAddonDownloads("25");
     }
@@ -104,14 +120,19 @@ export function ServiceEditorModal({
           name_fa: nameFa.trim(),
           description_fa: descFa.trim(),
           price_toman: Math.max(0, Number(price || 0)),
+          original_price_toman: originalPrice.trim() ? Math.max(0, Number(originalPrice)) : null,
           daily_quota: Math.max(0, Number(dailyQuota || 0)),
           duration_days: Math.max(1, Number(durationDays || 30)),
           max_file_mb: Math.max(10, Number(maxFileMb || 500)),
           max_quality: maxQuality,
           max_purchases: maxPurchases.trim() ? Number(maxPurchases) : null,
           badge_text: badgeText.trim() || null,
+          allow_playlist: allowPlaylist,
+          allow_format_convert: allowFormatConvert,
           allow_private_ig: allowPrivateIg,
+          allow_ai_tools: allowAiTools,
           priority_queue: priorityQueue,
+          remove_watermark_footer: removeWatermark,
           is_active: isActive,
         };
         if (editPlan) {
@@ -163,7 +184,7 @@ export function ServiceEditorModal({
             type="button"
             disabled={busy || !nameFa.trim()}
             onClick={save}
-            class="btn-primary flex-1 rounded-2xl text-xs flex items-center justify-center gap-1.5"
+            class="btn-teal-action flex-1 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <Check size={14} />
             <span>{busy ? "در حال ذخیره..." : "ذخیره تعرفه"}</span>
@@ -335,63 +356,125 @@ export function ServiceEditorModal({
           )}
         </div>
 
-        <div class="inset-box p-3 space-y-2.5">
-          {kind === "plan" && (
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حداکثر کیفیت:</label>
-                <select
-                  dir="ltr"
-                  value={maxQuality}
-                  onChange={(e) => setMaxQuality((e.target as HTMLSelectElement).value)}
-                  class="input-base font-mono"
-                >
-                  <option value="720p">720p HD</option>
-                  <option value="1080p">1080p FHD</option>
-                  <option value="4k">4K UHD</option>
-                </select>
-              </div>
-              <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">نشان بازاریابی:</label>
-                <select
-                  value={badgeText}
-                  onChange={(e) => setBadgeText((e.target as HTMLSelectElement).value)}
-                  class="input-base"
-                >
-                  <option value="">بدون نشان</option>
-                  <option value="اقتصادی">اقتصادی</option>
-                  <option value="پرطرفدار">پرطرفدار</option>
-                  <option value="پیشنهاد ویژه">پیشنهاد ویژه</option>
-                  <option value="حرفه‌ای">حرفه‌ای</option>
-                </select>
-              </div>
-            </div>
-          )}
-
+        <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
           {kind === "plan" && (
             <>
-              <IosToggleRow
-                flat
-                title="دانلود پیج‌های خصوصی اینستاگرام"
-                checked={allowPrivateIg}
-                onToggle={() => setAllowPrivateIg((v) => !v)}
-              />
-              <IosToggleRow
-                flat
-                title="صف اولویت پردازش سریع"
-                checked={priorityQueue}
-                onToggle={() => setPriorityQueue((v) => !v)}
-              />
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[10.5px] text-[var(--text-secondary)]">قیمت اصلی قبل از تخفیف (تومان):</label>
+                  <span class="badge-muted px-1.5 py-0.5 rounded-full text-[9.5px] font-bold">اختیاری</span>
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  dir="ltr"
+                  value={originalPrice}
+                  onInput={(e) => setOriginalPrice((e.target as HTMLInputElement).value)}
+                  placeholder="مثلاً: 149000"
+                  class="input-base font-mono"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حداکثر کیفیت:</label>
+                  <select
+                    dir="ltr"
+                    value={maxQuality}
+                    onChange={(e) => setMaxQuality((e.target as HTMLSelectElement).value)}
+                    class="input-base font-mono"
+                  >
+                    <option value="720p">720p HD</option>
+                    <option value="1080p">1080p FHD</option>
+                    <option value="4k">4K UHD</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">نشان بازاریابی:</label>
+                  <select
+                    value={badgeText}
+                    onChange={(e) => setBadgeText((e.target as HTMLSelectElement).value)}
+                    class="input-base"
+                  >
+                    <option value="">بدون نشان</option>
+                    <option value="اقتصادی">اقتصادی</option>
+                    <option value="پرطرفدار">پرطرفدار</option>
+                    <option value="پیشنهاد ویژه">پیشنهاد ویژه</option>
+                    <option value="حرفه‌ای">حرفه‌ای</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-[var(--border-subtle)] space-y-0.5">
+                <div class="flex items-center gap-2 pb-1 text-[11px] font-extrabold text-[var(--accent)]">
+                  <IosTile color="violet" icon={Sparkles} size={11} compact solid />
+                  <span>امکانات و دسترسی‌های بسته</span>
+                </div>
+                <div class="divide-y divide-[var(--border-subtle)]">
+                  <IosToggleRow
+                    flat
+                    icon={ListMusic}
+                    color="indigo"
+                    title="دانلود پلی‌لیست و فایل ZIP"
+                    checked={allowPlaylist}
+                    onToggle={() => setAllowPlaylist((v) => !v)}
+                  />
+                  <IosToggleRow
+                    flat
+                    icon={Repeat}
+                    color="cyan"
+                    title="تبدیل فرمت (MP3 / GIF / 9:16)"
+                    checked={allowFormatConvert}
+                    onToggle={() => setAllowFormatConvert((v) => !v)}
+                  />
+                  <IosToggleRow
+                    flat
+                    icon={Lock}
+                    color="pink"
+                    title="دانلود پیج‌های خصوصی اینستاگرام"
+                    checked={allowPrivateIg}
+                    onToggle={() => setAllowPrivateIg((v) => !v)}
+                  />
+                  <IosToggleRow
+                    flat
+                    icon={Wand2}
+                    color="violet"
+                    title="ابزارهای هوشمند AI"
+                    checked={allowAiTools}
+                    onToggle={() => setAllowAiTools((v) => !v)}
+                  />
+                  <IosToggleRow
+                    flat
+                    icon={Zap}
+                    color="amber"
+                    title="صف اولویت پردازش سریع"
+                    checked={priorityQueue}
+                    onToggle={() => setPriorityQueue((v) => !v)}
+                  />
+                  <IosToggleRow
+                    flat
+                    icon={Check}
+                    color="green"
+                    title="حذف فوتر / واترمارک تبلیغاتی"
+                    checked={removeWatermark}
+                    onToggle={() => setRemoveWatermark((v) => !v)}
+                  />
+                </div>
+              </div>
             </>
           )}
 
-          <IosToggleRow
-            flat
-            title="وضعیت فعال برای خرید"
-            subtitle="نمایش و امکان خرید توسط کاربران در فروشگاه"
-            checked={isActive}
-            onToggle={() => setIsActive((v) => !v)}
-          />
+          <div class="pt-1 border-t border-[var(--border-subtle)]">
+            <IosToggleRow
+              flat
+              icon={Package}
+              color="green"
+              title="وضعیت فعال برای خرید"
+              subtitle="نمایش و امکان خرید توسط کاربران در فروشگاه"
+              checked={isActive}
+              onToggle={() => setIsActive((v) => !v)}
+            />
+          </div>
         </div>
       </div>
     </SheetModal>

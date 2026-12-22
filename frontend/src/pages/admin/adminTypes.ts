@@ -9,8 +9,12 @@ export interface AdminPlan {
   daily_quota: number;
   max_quality: string;
   max_file_mb?: number;
+  allow_playlist?: boolean;
+  allow_format_convert?: boolean;
   allow_private_ig?: boolean;
+  allow_ai_tools?: boolean;
   priority_queue?: boolean;
+  remove_watermark_footer?: boolean;
   is_active: boolean;
   sort_order?: number;
   max_purchases?: number | null;

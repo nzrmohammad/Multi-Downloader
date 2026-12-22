@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BookOpen, Check, Coins, Gift, Save, Settings } from "lucide-preact";
+import { Check, Coins, Gift, Save, Settings, Shield } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
 import { SearchPillInput } from "../../components/SearchPillInput";
 import { api } from "../../lib/api";
@@ -14,18 +14,17 @@ import type {
   SystemAccessPolicy,
   WaitlistEntry,
 } from "../../types";
-import { SettingsAppsSection, type AppsBoxId } from "./settings/SettingsAppsSection";
 import { SettingsFinanceSection, type FinanceBoxId } from "./settings/SettingsFinanceSection";
 import { SettingsGeneralSection, type GeneralBoxId } from "./settings/SettingsGeneralSection";
 import { SettingsSalesSection, type SalesBoxId } from "./settings/SettingsSalesSection";
 
-type SettingsSubtab = "general" | "finance" | "sales" | "apps";
+type SettingsSubtab = "general" | "finance" | "sales" | "infra";
 
 const SUBTABS: { id: SettingsSubtab; label: string; icon: typeof Settings; color: IosTileColor }[] = [
   { id: "general", label: "عمومی", icon: Settings, color: "blue" },
   { id: "finance", label: "مالی", icon: Coins, color: "green" },
   { id: "sales", label: "فروش", icon: Gift, color: "amber" },
-  { id: "apps", label: "آموزش", icon: BookOpen, color: "violet" },
+  { id: "infra", label: "زیرساخت", icon: Shield, color: "violet" },
 ];
 
 interface Props {
@@ -68,7 +67,6 @@ export function AdminSettingsTab({
   const [openGeneralBox, setOpenGeneralBox] = useState<GeneralBoxId | null>(null);
   const [openFinanceBox, setOpenFinanceBox] = useState<FinanceBoxId | null>(null);
   const [openSalesBox, setOpenSalesBox] = useState<SalesBoxId | null>(null);
-  const [openAppsBox, setOpenAppsBox] = useState<AppsBoxId | null>(null);
 
   useEffect(() => {
     if (!dirtyRef.current) {
@@ -205,12 +203,13 @@ export function AdminSettingsTab({
         value={query}
         onInput={setQuery}
         placeholder="جستجو در تنظیمات (مثلاً: بلوبانک، رفرال، حراج، پروکسی...)"
-        surface="glass"
+        surface="inset"
       />
 
-      {/* When searching, show matching boxes from both tabs; otherwise show active subtab */}
-      {(subtab === "general" || q !== "") && (
+      {/* When searching, show matching boxes across tabs; otherwise show active subtab */}
+      {(subtab === "general" || subtab === "infra" || q !== "") && (
         <SettingsGeneralSection
+          mode={q !== "" ? "all" : subtab === "infra" ? "infra" : "general"}
           settings={storeSettings}
           onPatch={patchSettings}
           onSyncField={syncSettingsField}
@@ -251,17 +250,6 @@ export function AdminSettingsTab({
           openBox={openSalesBox}
           onToggleBox={(id) => setOpenSalesBox((prev) => (prev === id ? null : id))}
           matchesSearch={matchesSearch}
-        />
-      )}
-
-      {(subtab === "apps" || q !== "") && (
-        <SettingsAppsSection
-          settings={storeSettings}
-          onPatch={patchSettings}
-          openBox={openAppsBox}
-          onToggleBox={(id) => setOpenAppsBox((prev) => (prev === id ? null : id))}
-          matchesSearch={matchesSearch}
-          onNotify={onNotify}
         />
       )}
 

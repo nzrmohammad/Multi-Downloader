@@ -900,7 +900,7 @@ export function AdminPoolsTab({
             value={providerQuery}
             onInput={setProviderQuery}
             placeholder="جستجوی پلتفرم (YouTube, Instagram, Spotify...)"
-            surface="glass"
+            surface="inset"
           />
 
           {/* Filter Segmented Control */}
@@ -941,20 +941,19 @@ export function AdminPoolsTab({
                   class="glass-card rounded-2xl p-2.5 flex flex-col justify-center gap-1.5"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <PlatformBrandTile
-                        platform={p.platform_id}
-                        accentColor={p.accent_color}
-                        sizeClass="w-7 h-7"
-                        radiusClass="rounded-xl"
-                        iconSize={14}
-                      />
-                      <span class="text-[11px] font-extrabold leading-tight break-words text-start min-w-0">
-                        <bdi dir="ltr">{p.display_name}</bdi>
-                      </span>
-                    </div>
-
                     <div class="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={actionBusyKey === `provider_${p.platform_id}`}
+                        onClick={() => toggleProvider(p.platform_id)}
+                        title={p.is_enabled ? "فعال (کلیک برای غیرفعال کردن)" : "غیرفعال (کلیک برای فعال کردن)"}
+                        aria-label={p.is_enabled ? `${p.display_name}: فعال` : `${p.display_name}: غیرفعال`}
+                        class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
+                          p.is_enabled ? "badge-success" : "badge-danger"
+                        }`}
+                      >
+                        <Power size={13} />
+                      </button>
                       {p.health_status && p.health_status !== "healthy" && (
                         <button
                           type="button"
@@ -978,18 +977,19 @@ export function AdminPoolsTab({
                           <RotateCcw size={11} />
                         </button>
                       )}
-                      <button
-                        type="button"
-                        disabled={actionBusyKey === `provider_${p.platform_id}`}
-                        onClick={() => toggleProvider(p.platform_id)}
-                        title={p.is_enabled ? "فعال (کلیک برای غیرفعال کردن)" : "غیرفعال (کلیک برای فعال کردن)"}
-                        aria-label={p.is_enabled ? `${p.display_name}: فعال` : `${p.display_name}: غیرفعال`}
-                        class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
-                          p.is_enabled ? "badge-success" : "badge-danger"
-                        }`}
-                      >
-                        <Power size={13} />
-                      </button>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
+                      <span class="text-[11px] font-extrabold leading-tight break-words text-end min-w-0">
+                        <bdi dir="ltr">{p.display_name}</bdi>
+                      </span>
+                      <PlatformBrandTile
+                        platform={p.platform_id}
+                        accentColor={p.accent_color}
+                        sizeClass="w-7 h-7"
+                        radiusClass="rounded-xl"
+                        iconSize={14}
+                      />
                     </div>
                   </div>
 
