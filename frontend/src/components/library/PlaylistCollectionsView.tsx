@@ -19,6 +19,7 @@ import {
   Trash2,
   X,
 } from "lucide-preact";
+import { ConfirmActionModal } from "../ConfirmActionModal";
 import { IosTile, type IosTileColor } from "../IosTile";
 import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
 import { EqualizerBars } from "./ArchiveJobCard";
@@ -169,6 +170,7 @@ export function PlaylistCollectionsView({
   const [moodMap, setMoodMap] = useState<Record<string, MoodId>>(() => readMoodMap());
   const [orderMap, setOrderMap] = useState<Record<string, string[]>>(() => readOrderMap());
   const [selectedMood, setSelectedMood] = useState<MoodId>("music");
+  const [confirmRemoveTrack, setConfirmRemoveTrack] = useState<{ colId: number; job: DownloadJobItem } | null>(null);
 
   function setMoodForId(id: number, mood: MoodId) {
     const next = { ...moodMap, [String(id)]: mood };
@@ -251,7 +253,7 @@ export function PlaylistCollectionsView({
               </div>
             </div>
 
-            <div dir="ltr" class="flex items-center gap-3.5">
+            <div dir={lang === "en" ? "ltr" : "rtl"} class="flex items-center gap-3.5">
               <div class="w-20 h-20 shrink-0 shadow-lg rounded-2xl">
                 <PlaylistCollageCover
                   items={colJobs}
@@ -260,29 +262,35 @@ export function PlaylistCollectionsView({
                   sizeClass="w-20 h-20"
                 />
               </div>
-              <div class="min-w-0 flex-1 space-y-1 text-left">
-                <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base truncate">
+              <div class="min-w-0 flex-1 space-y-2 text-start">
+                <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base leading-snug truncate">
                   {activeCol.name}
                 </div>
-                <div class="text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
-                  {colJobs.length} {lang === "en" ? "items" : "فایل"}
-                  {totalBytes > 0 ? ` - ${fmtBytes(totalBytes)}` : ""}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full badge-muted text-[10.5px] font-bold tabular-nums">
+                    {colJobs.length} {lang === "en" ? "items" : "فایل"}
+                  </span>
+                  {totalBytes > 0 && (
+                    <span dir="ltr" class="px-2.5 py-0.5 rounded-full badge-info text-[10.5px] font-bold tabular-nums">
+                      {fmtBytes(totalBytes)}
+                    </span>
+                  )}
                 </div>
                 {uniquePlats.length > 0 && (
-                  <div class="flex items-center pt-0.5">
-                    {uniquePlats.map((pid, idx) => {
+                  <div class="flex items-center gap-1 pt-0.5">
+                    {uniquePlats.map((pid) => {
                       const prov = providers.find((p) => p.platform_id === pid);
                       return (
                         <span
                           key={pid}
-                          class={`${idx > 0 ? "-ms-1.5" : ""} ring-2 ring-[var(--bg-card)] rounded-full inline-flex`}
+                          class="ring-1 ring-[var(--border-subtle)] rounded-md inline-flex"
                         >
                           <PlatformBrandTile
                             platform={pid}
                             accentColor={prov?.accent_color}
-                            sizeClass="w-4 h-4"
-                            radiusClass="rounded-full"
-                            iconSize={9}
+                            sizeClass="w-5 h-5"
+                            radiusClass="rounded-md"
+                            iconSize={11}
                           />
                         </span>
                       );
@@ -453,9 +461,12 @@ export function PlaylistCollectionsView({
                       <button
                         type="button"
                         disabled={colBusy}
-                        onClick={() => onRemoveTrack(activeCol.id, job.job_uid)}
+                        onClick={() => {
+                          hapticImpact("light");
+                          setConfirmRemoveTrack({ colId: activeCol.id, job });
+                        }}
                         aria-label="Remove from playlist"
-                        class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0 text-[var(--text-secondary)]"
+                        class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
                       >
                         <X size={11} />
                       </button>
@@ -466,6 +477,27 @@ export function PlaylistCollectionsView({
             })}
           </div>
         )}
+
+        <ConfirmActionModal
+          open={Boolean(confirmRemoveTrack)}
+          title={lang === "en" ? "Remove from Playlist" : "حذف از پلی‌لیست"}
+          message={
+            lang === "en"
+              ? `Remove "${confirmRemoveTrack ? cleanMediaTitle(confirmRemoveTrack.job.title) : ""}" from "${activeCol.name}"?`
+              : `آیا «${confirmRemoveTrack ? cleanMediaTitle(confirmRemoveTrack.job.title) : ""}» از پلی‌لیست «${activeCol.name}» حذف شود؟`
+          }
+          confirmLabel={lang === "en" ? "Remove" : "بله، حذف شود"}
+          cancelLabel={t("invoice_cancel")}
+          busy={colBusy}
+          onCancel={() => {
+            if (!colBusy) setConfirmRemoveTrack(null);
+          }}
+          onConfirm={async () => {
+            if (!confirmRemoveTrack || !onRemoveTrack) return;
+            await onRemoveTrack(confirmRemoveTrack.colId, confirmRemoveTrack.job.job_uid);
+            setConfirmRemoveTrack(null);
+          }}
+        />
       </div>
     );
   }

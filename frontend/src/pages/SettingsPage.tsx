@@ -38,7 +38,7 @@ import type {
 
 export { ACCENT_SWATCHES };
 
-export type SettingsSection = "account" | "appearance" | "downloads" | "automation" | "security";
+export type SettingsSection = "account" | "appearance" | "downloads" | "automation" | "tools" | "security";
 
 const SETTINGS_QUICK_INDEX: {
   section: SettingsSection;
@@ -59,8 +59,9 @@ const SETTINGS_QUICK_INDEX: {
   { section: "automation", group: "watchers", fa: "دیده‌بان خودکار", en: "Auto Watcher", kw: "watch monitor rss دیده‌بان کانال" },
   { section: "automation", group: "cloud", fa: "اتصال ابری و وب‌هوک", en: "Cloud & Webhook", kw: "cloud webhook n8n ابر وب‌هوک" },
   { section: "automation", group: "brand", fa: "واترمارک و فایل برند", en: "Watermark & Brand", kw: "watermark logo intro outro واترمارک لوگو" },
-  { section: "security", group: "studio", fa: "استودیو خلاقیت", en: "Creative Studio", kw: "podcast cover reel پادکست کاور ریلز" },
-  { section: "security", group: "imagetools", fa: "ابزار سریع تصویر", en: "Quick Image Tools", kw: "ocr removebg ai متن حذف پس‌زمینه" },
+  { section: "tools", group: "studio", fa: "استودیو خلاقیت", en: "Creative Studio", kw: "podcast cover reel پادکست کاور ریلز" },
+  { section: "tools", group: "aiguide", fa: "ابزارهای هوشمند AI", en: "AI Bot Tools", kw: "ai shazam transcript summary هوش مصنوعی" },
+  { section: "tools", group: "imagetools", fa: "ابزار سریع تصویر", en: "Quick Image Tools", kw: "ocr removebg ai متن حذف پس‌زمینه" },
   { section: "security", group: "privacy", fa: "کوکی اینستاگرام", en: "IG Cookie & 18+", kw: "cookie ig age verification کوکی اینستا" },
   { section: "security", group: "reseller", fa: "کلیدهای API", en: "API Keys", kw: "api key token کلید" },
 ];
@@ -189,6 +190,7 @@ export function SettingsPage(props: Props) {
     { id: "appearance", label: t("account_tab_appearance"), icon: Sparkles, tileClass: "ios-tile-violet" },
     { id: "downloads", label: t("account_tab_downloads"), icon: Download, tileClass: "ios-tile-cyan" },
     { id: "automation", label: t("account_tab_automation"), icon: Workflow, tileClass: "ios-tile-amber" },
+    { id: "tools", label: lang === "en" ? "Tools" : "ابزارها", icon: Sparkles, tileClass: "ios-tile-violet" },
     { id: "security", label: t("account_tab_security"), icon: Shield, tileClass: "ios-tile-green" },
   ];
 
@@ -484,10 +486,23 @@ export function SettingsPage(props: Props) {
         />
       )}
 
+      {section === "tools" && (
+        <SecurityAiSection
+          me={me}
+          lang={lang}
+          mode="tools"
+          openGroup={openGroup}
+          onToggleGroup={toggleGroup}
+          onReloadMe={onReloadMe}
+          onNotify={onNotify}
+        />
+      )}
+
       {section === "security" && (
         <SecurityAiSection
           me={me}
           lang={lang}
+          mode="security"
           openGroup={openGroup}
           onToggleGroup={toggleGroup}
           onReloadMe={onReloadMe}

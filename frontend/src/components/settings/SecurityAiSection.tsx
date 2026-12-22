@@ -10,13 +10,16 @@ import type { MePayload } from "../../types";
 interface Props {
   me: MePayload;
   lang: Lang;
+  mode?: "all" | "tools" | "security";
   openGroup: string;
   onToggleGroup: (id: string) => void;
   onReloadMe: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReloadMe, onNotify }: Props) {
+export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleGroup, onReloadMe, onNotify }: Props) {
+  const showTools = mode === "all" || mode === "tools";
+  const showSecurity = mode === "all" || mode === "security";
   const t = createT(lang);
   const [studioTab, setStudioTab] = useState<"podcast" | "cover" | null>(null);
   const [podcastInput, setPodcastInput] = useState("");
@@ -97,6 +100,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
   return (
     <div class="space-y-2.5">
       {/* 1. Creative Studio */}
+      {showTools && (
       <AccordionGroup
         title={t("studio_title")}
         subtitle={`${t("studio_podcast_short")} · ${t("studio_cover_short")} · ${t("studio_reel_short")}`}
@@ -246,8 +250,10 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           </div>
         )}
       </AccordionGroup>
+      )}
 
       {/* 2. Pro AI Bot Commands */}
+      {showTools && (
       <AccordionGroup
         title={t("ai_tools_title")}
         badge={me.entitlements.allow_ai_tools ? t("ai_active") : "VIP Pro"}
@@ -275,8 +281,10 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           ))}
         </div>
       </AccordionGroup>
+      )}
 
       {/* 3. Smart Image Tools (PNG Cutout & OCR) */}
+      {showTools && (
       <AccordionGroup
         title={t("image_tools_title")}
         subtitle="PNG Cutout · OCR"
@@ -357,9 +365,10 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           </div>
         )}
       </AccordionGroup>
+      )}
 
       {/* 4. Private Instagram Cookie & 18+ Verification */}
-      {(me.entitlements.allow_private_ig || me.adult_enabled) && (
+      {showSecurity && (me.entitlements.allow_private_ig || me.adult_enabled) && (
         <AccordionGroup
           title={`${t("ig_cookie_title")}${me.adult_enabled ? ` · ${t("age_verify_title")}` : ""}`}
           subtitle={lang === "en" ? "Private IG access & age gate" : "دسترسی پیج خصوصی و تایید سن"}
@@ -476,6 +485,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
       )}
 
       {/* 5. Reseller API Keys */}
+      {showSecurity && (
       <AccordionGroup
         title={t("reseller_title")}
         subtitle={lang === "en" ? "Connect external bots & apps" : "اتصال ربات‌ها و ابزارهای بیرونی"}
@@ -582,6 +592,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
           )}
         </div>
       </AccordionGroup>
+      )}
     </div>
   );
 }

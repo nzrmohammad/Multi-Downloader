@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarClock,
   Check,
+  CheckCircle2,
   Clock,
   CloudUpload,
   Copy,
@@ -125,6 +126,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [cloudModalJob, setCloudModalJob] = useState<DownloadJobItem | null>(null);
   const [cloudLinkUrl, setCloudLinkUrl] = useState<string>("");
   const [cloudBusy, setCloudBusy] = useState(false);
+  const [playlistPickerJob, setPlaylistPickerJob] = useState<DownloadJobItem | null>(null);
 
   const [schedulingUid, setSchedulingUid] = useState<string | null>(null);
   const [targetChannel, setTargetChannel] = useState("");
@@ -911,11 +913,11 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             }}
             class="w-full glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start anim-fade-up active:scale-[0.98]"
           >
+            <span class="badge-accent px-3 py-1 rounded-full text-[10.5px] font-bold shrink-0">
+              {lang === "en" ? "Resume" : "پخش"}
+            </span>
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="ios-tile ios-tile-sm ios-tile-green shrink-0">
-                <Play size={12} />
-              </span>
-              <div class="min-w-0">
+              <div class="min-w-0 text-end">
                 <div class="text-[10px] font-bold text-[var(--text-secondary)]">
                   {lang === "en" ? "Continue listening" : "ادامه پخش"}
                 </div>
@@ -923,10 +925,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   {cleanMediaTitle(resumeJob.title)}
                 </div>
               </div>
+              <span class="ios-tile ios-tile-sm ios-tile-green shrink-0">
+                <Play size={12} />
+              </span>
             </div>
-            <span class="badge-accent px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0">
-              {lang === "en" ? "Resume" : "پخش"}
-            </span>
           </button>
         );
       })()}
@@ -1016,18 +1018,23 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   onDownload={() => downloadJobFile(job)}
                   onQuickAddCol={async () => {
                     if (colBusy) return;
-                    setColBusy(true);
-                    try {
-                      const targetCol = activeCol || collections[0];
-                      await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
-                      hapticNotify("success");
-                      onNotify(`${targetCol.name} ✓`);
-                      loadCollections();
-                    } catch (err) {
-                      hapticNotify("error");
-                      onNotify((err as Error).message, true);
-                    } finally {
-                      setColBusy(false);
+                    if (activeCol || collections.length === 1) {
+                      setColBusy(true);
+                      try {
+                        const targetCol = activeCol || collections[0];
+                        await api.post(`/api/user/collections/${targetCol.id}/toggle`, { job_uid: job.job_uid });
+                        hapticNotify("success");
+                        onNotify(`${targetCol.name} ✓`);
+                        loadCollections();
+                      } catch (err) {
+                        hapticNotify("error");
+                        onNotify((err as Error).message, true);
+                      } finally {
+                        setColBusy(false);
+                      }
+                    } else if (collections.length > 1) {
+                      hapticImpact("light");
+                      setPlaylistPickerJob(job);
                     }
                   }}
                   onSchedule={() => setSchedulingUid(job.job_uid)}
@@ -1286,6 +1293,79 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             {schedBusy ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{schedBusy ? t("loading") : t("schedule_submit")}</span>
           </button>
+        </div>
+      </SheetModal>
+
+      {/* Playlist Picker Modal (when user has 2+ playlists) */}
+      <SheetModal
+        open={Boolean(playlistPickerJob)}
+        onClose={() => {
+          if (!colBusy) setPlaylistPickerJob(null);
+        }}
+        title={lang === "en" ? "Save to Playlist" : "ذخیره در پلی‌لیست"}
+        subtitle={playlistPickerJob ? cleanMediaTitle(playlistPickerJob.title) : undefined}
+        icon={ListMusic}
+        iconColor="violet"
+        busy={colBusy}
+      >
+        <div class="divide-y divide-[var(--border-subtle)]">
+          {collections.map((col) => {
+            const inside = Boolean(playlistPickerJob && col.job_uids.includes(playlistPickerJob.job_uid));
+            return (
+              <button
+                key={col.id}
+                type="button"
+                disabled={colBusy}
+                onClick={async () => {
+                  if (!playlistPickerJob || colBusy) return;
+                  setColBusy(true);
+                  try {
+                    await api.post(`/api/user/collections/${col.id}/toggle`, {
+                      job_uid: playlistPickerJob.job_uid,
+                    });
+                    hapticNotify("success");
+                    onNotify(
+                      inside
+                        ? lang === "en"
+                          ? `Removed from "${col.name}"`
+                          : `از «${col.name}» حذف شد.`
+                        : lang === "en"
+                          ? `Saved to "${col.name}" ✓`
+                          : `در «${col.name}» ذخیره شد ✓`,
+                    );
+                    await loadCollections();
+                    setPlaylistPickerJob(null);
+                  } catch (err) {
+                    hapticNotify("error");
+                    onNotify((err as Error).message, true);
+                  } finally {
+                    setColBusy(false);
+                  }
+                }}
+                class="w-full py-2.5 flex items-center justify-between gap-2.5 text-xs transition active:scale-[0.99] disabled:opacity-50"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <IosTile color={inside ? "green" : "violet"} icon={ListMusic} size={14} compact solid={inside} />
+                  <div class="min-w-0 text-start">
+                    <div class="font-bold truncate">{col.name}</div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
+                      {col.job_uids.length} {lang === "en" ? "items" : "فایل"}
+                    </div>
+                  </div>
+                </div>
+                {inside ? (
+                  <span class="badge-success px-2.5 py-1 rounded-full text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
+                    <CheckCircle2 size={11} />
+                    <span>{lang === "en" ? "Saved" : "ذخیره‌شده"}</span>
+                  </span>
+                ) : (
+                  <span class="badge-accent px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0">
+                    {lang === "en" ? "+ Add" : "+ افزودن"}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </SheetModal>
 

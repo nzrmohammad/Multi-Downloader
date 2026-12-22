@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Film, Music2, Repeat, SkipBack, SkipForward } from "lucide-preact";
+import { Film, Music2, Repeat, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-preact";
 import { SheetModal } from "./SheetModal";
 import { cleanMediaTitle } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
@@ -32,6 +32,7 @@ export function FloatingAudioPlayer({
   const [mediaErr, setMediaErr] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const [looping, setLooping] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(1);
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const speed = SPEEDS[speedIdx];
@@ -45,8 +46,9 @@ export function FloatingAudioPlayer({
     if (mediaRef.current) {
       mediaRef.current.playbackRate = speed;
       mediaRef.current.loop = looping;
+      mediaRef.current.muted = muted;
     }
-  }, [speed, looping, job?.job_uid]);
+  }, [speed, looping, muted, job?.job_uid]);
 
   if (!job) return null;
   const t = createT(lang);
@@ -88,6 +90,7 @@ export function FloatingAudioPlayer({
               autoplay
               playsInline
               loop={looping}
+              muted={muted}
               onEnded={looping ? undefined : onNext}
               onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget)}
               onError={() => setMediaErr(true)}
@@ -118,6 +121,7 @@ export function FloatingAudioPlayer({
               controls
               autoplay
               loop={looping}
+              muted={muted}
               onEnded={looping ? undefined : onNext}
               onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget)}
               onError={() => setMediaErr(true)}
@@ -191,6 +195,19 @@ export function FloatingAudioPlayer({
               }`}
             >
               <Repeat size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setMuted((v) => !v);
+              }}
+              aria-label={muted ? "Unmute" : "Mute"}
+              class={`w-9 h-9 rounded-full flex items-center justify-center transition active:scale-90 ${
+                muted ? "badge-danger" : "inset-box text-[var(--text-secondary)]"
+              }`}
+            >
+              {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             </button>
           </div>
 
