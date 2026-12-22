@@ -30,6 +30,7 @@ import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
 import type { MePayload, ReferralLeaderboardItem, ReferralSummary, UserReportPayload } from "../../types";
 import { InfoValueRow, IosToggleRow } from "./SettingControls";
+import { BirthdayCountdownModal, MembershipJourneyModal } from "./AccountMilestoneModals";
 
 interface Props {
   me: MePayload;
@@ -58,6 +59,8 @@ export function AccountSection({
 }: Props) {
   const t = createT(lang);
   const [guidesOpen, setGuidesOpen] = useState(false);
+  const [journeyOpen, setJourneyOpen] = useState(false);
+  const [bdayModalOpen, setBdayModalOpen] = useState(false);
   const [proxiesOpen, setProxiesOpen] = useState(false);
   const [copiedProxyId, setCopiedProxyId] = useState<string | null>(null);
   const proxyCopyTimerRef = useRef<number | null>(null);
@@ -290,13 +293,18 @@ export function AccountSection({
                 const days = daysSinceIso(me.user.created_at);
                 if (days === null) return null;
                 return (
-                  <span
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticImpact("light");
+                      setJourneyOpen(true);
+                    }}
                     dir={lang === "fa" ? "rtl" : "ltr"}
-                    class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums"
+                    class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
                   >
                     <Clock size={11} class="text-[var(--text-secondary)] shrink-0" />
                     <span>{t("days_badge", { days })}</span>
-                  </span>
+                  </button>
                 );
               })()}
             />
@@ -314,17 +322,30 @@ export function AccountSection({
               badge={
                 bday?.birth_date ? (
                   bday.is_today ? (
-                    <span dir="auto" class="px-2 py-0.5 rounded-full badge-ig text-[10.5px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticImpact("light");
+                        setBdayModalOpen(true);
+                      }}
+                      dir="auto"
+                      class="px-2 py-0.5 rounded-full badge-ig text-[10.5px] font-bold transition active:scale-95"
+                    >
                       {t("bday_today_badge")}
-                    </span>
+                    </button>
                   ) : bday.days_until !== null ? (
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticImpact("light");
+                        setBdayModalOpen(true);
+                      }}
                       dir={lang === "fa" ? "rtl" : "ltr"}
-                      class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums"
+                      class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
                     >
                       <Clock size={11} class="text-[var(--text-secondary)] shrink-0" />
                       <span>{t("days_badge", { days: bday.days_until })}</span>
-                    </span>
+                    </button>
                   ) : null
                 ) : undefined
               }
@@ -904,6 +925,23 @@ export function AccountSection({
           ))}
         </div>
       </SheetModal>
+
+      <MembershipJourneyModal
+        open={journeyOpen}
+        me={me}
+        lang={lang}
+        onClose={() => setJourneyOpen(false)}
+      />
+
+      {bday?.birth_date && (
+        <BirthdayCountdownModal
+          open={bdayModalOpen}
+          birthDate={bday.birth_date}
+          daysUntil={bday.days_until ?? 0}
+          lang={lang}
+          onClose={() => setBdayModalOpen(false)}
+        />
+      )}
 
     </div>
   );

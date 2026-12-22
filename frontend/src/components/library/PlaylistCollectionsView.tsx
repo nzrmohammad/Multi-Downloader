@@ -256,12 +256,14 @@ export function PlaylistCollectionsView({
               </div>
             </div>
 
-            <div dir={lang === "en" ? "ltr" : "rtl"} class="flex items-center gap-3.5">
-              <div class="min-w-0 flex-1 space-y-2 text-start">
+            <div dir={lang === "en" ? "ltr" : "rtl"} class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1 pt-1 text-start">
                 <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base leading-snug line-clamp-2">
                   {activeCol.name}
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5">
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <div class="flex flex-col items-end gap-1.5">
                   <span class="px-2.5 py-0.5 rounded-full badge-muted text-[10.5px] font-bold tabular-nums">
                     {colJobs.length} {lang === "en" ? "items" : "فایل"}
                   </span>
@@ -270,36 +272,36 @@ export function PlaylistCollectionsView({
                       {fmtBytes(totalBytes)}
                     </span>
                   )}
+                  {uniquePlats.length > 0 && (
+                    <div class="flex items-center gap-1 pt-0.5">
+                      {uniquePlats.map((pid) => {
+                        const prov = providers.find((p) => p.platform_id === pid);
+                        return (
+                          <span
+                            key={pid}
+                            class="ring-1 ring-[var(--border-subtle)] rounded-md inline-flex"
+                          >
+                            <PlatformBrandTile
+                              platform={pid}
+                              accentColor={prov?.accent_color}
+                              sizeClass="w-5 h-5"
+                              radiusClass="rounded-md"
+                              iconSize={11}
+                            />
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                {uniquePlats.length > 0 && (
-                  <div class="flex items-center gap-1 pt-0.5">
-                    {uniquePlats.map((pid) => {
-                      const prov = providers.find((p) => p.platform_id === pid);
-                      return (
-                        <span
-                          key={pid}
-                          class="ring-1 ring-[var(--border-subtle)] rounded-md inline-flex"
-                        >
-                          <PlatformBrandTile
-                            platform={pid}
-                            accentColor={prov?.accent_color}
-                            sizeClass="w-5 h-5"
-                            radiusClass="rounded-md"
-                            iconSize={11}
-                          />
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              <div class="w-24 h-24 shrink-0 shadow-lg rounded-2xl overflow-hidden ring-1 ring-[var(--border-subtle)]">
-                <PlaylistCollageCover
-                  items={colJobs}
-                  mood={mood}
-                  providers={providers}
-                  sizeClass="w-24 h-24"
-                />
+                <div class="w-24 h-24 shrink-0 shadow-lg rounded-2xl overflow-hidden ring-1 ring-[var(--border-subtle)]">
+                  <PlaylistCollageCover
+                    items={colJobs}
+                    mood={mood}
+                    providers={providers}
+                    sizeClass="w-24 h-24"
+                  />
+                </div>
               </div>
             </div>
 

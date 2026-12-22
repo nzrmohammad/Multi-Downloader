@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import {
   ArrowDownLeft,
+  ArrowLeft,
   ArrowUpRight,
   CheckCircle2,
   Eye,
@@ -11,7 +12,6 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  Send,
   Ticket,
   Wallet as WalletIcon,
   Zap,
@@ -183,8 +183,8 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
         </div>
       )}
 
-      {/* 3 Remnabot Quick Action Tiles */}
-      <div class="grid grid-cols-3 gap-2.5">
+      {/* 3 Circular Minimal Quick Actions (Remna-style) */}
+      <div class="grid grid-cols-3 gap-2 py-1">
         <button
           type="button"
           onClick={() => {
@@ -194,22 +194,12 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
             setTopupPreset(Math.max(minT, Math.min(maxT, 100_000)));
             setTopupOpen(true);
           }}
-          class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
+          class="flex flex-col items-center gap-2 transition active:scale-95"
         >
-          <IosTile color="blue" icon={Plus} size={17} />
+          <span class="w-12 h-12 rounded-2xl ios-tile-solid-blue flex items-center justify-center shadow-md">
+            <Plus size={22} strokeWidth={2.4} />
+          </span>
           <span class="text-[11px] font-bold">{t("wallet_act_topup")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setGiftOpen(true);
-          }}
-          class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
-        >
-          <IosTile color="pink" icon={Gift} size={17} />
-          <span class="text-[11px] font-bold">{t("wallet_act_gift")}</span>
         </button>
 
         <button
@@ -218,10 +208,26 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
             hapticImpact("light");
             setTransferOpen(true);
           }}
-          class="glass-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 transition active:scale-[0.98]"
+          class="flex flex-col items-center gap-2 transition active:scale-95"
         >
-          <IosTile color="green" icon={Send} size={17} />
+          <span class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center text-[var(--text-primary)]">
+            <ArrowLeft size={20} strokeWidth={2.2} />
+          </span>
           <span class="text-[11px] font-bold">{t("wallet_act_transfer")}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            setGiftOpen(true);
+          }}
+          class="flex flex-col items-center gap-2 transition active:scale-95"
+        >
+          <span class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center">
+            <IosTile color="pink" icon={Gift} size={14} compact solid />
+          </span>
+          <span class="text-[11px] font-bold">{t("wallet_act_gift")}</span>
         </button>
       </div>
 

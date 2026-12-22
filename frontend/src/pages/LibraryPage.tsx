@@ -38,7 +38,7 @@ import { api } from "../lib/api";
 import { triggerBlobDownload } from "../lib/download";
 import { cleanMediaTitle, cleanProviderName, fmtChartDayLabel, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { getInitData, getWebSessionToken, hapticImpact, hapticNotify } from "../lib/telegram";
+import { downloadTelegramFile, getInitData, getWebSessionToken, hapticImpact, hapticNotify, isTelegramWebView, openExternalLink } from "../lib/telegram";
 import type { BadgeSideId } from "../lib/themePresets";
 import type {
   DownloadJobItem,
@@ -320,22 +320,51 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
     if (downloadingUid) return;
     setDownloadingUid(job.job_uid);
     hapticImpact("light");
+    const ext =
+      job.target_format && job.target_format !== "original"
+        ? job.target_format
+        : job.media_type === "audio" || job.media_type === "voice"
+          ? "mp3"
+          : job.media_type === "photo"
+            ? "jpg"
+            : "mp4";
+    const safeTitle = (cleanMediaTitle(job.title) || job.job_uid).replace(/[\\/:*?"<>|]/g, "_").slice(0, 60);
+    const filename = `${safeTitle}.${ext}`;
+
     try {
+      if (isTelegramWebView()) {
+        onNotify(lang === "en" ? "Preparing file for download..." : "در حال آماده‌سازی فایل برای ذخیره...");
+        const exp = await api.post<{ download_url: string }>(`/api/user/jobs/${job.job_uid}/export`);
+        if (!exp.download_url) {
+          throw new Error(lang === "en" ? "Could not generate download link." : "ساخت لینک دانلود انجام نشد.");
+        }
+        const mode = await downloadTelegramFile(exp.download_url, filename);
+        if (mode === "native") {
+          hapticNotify("success");
+          onNotify(lang === "en" ? "Download started in Telegram ✓" : "ذخیره فایل در تلگرام آغاز شد ✓");
+        } else if (mode === "open") {
+          hapticNotify("success");
+          onNotify(lang === "en" ? "Opened direct download link ✓" : "لینک مستقیم دانلود باز شد ✓");
+        } else {
+          openExternalLink(exp.download_url);
+          await navigator.clipboard.writeText(exp.download_url).catch(() => {});
+          hapticNotify("success");
+          onNotify(lang === "en" ? "Download link copied to clipboard." : "لینک مستقیم دانلود کپی شد.");
+        }
+        return;
+      }
+
       const blob = await api.downloadBlob(`/api/user/jobs/${job.job_uid}/stream`);
-      const ext =
-        job.target_format && job.target_format !== "original"
-          ? job.target_format
-          : job.media_type === "audio" || job.media_type === "voice"
-            ? "mp3"
-            : job.media_type === "photo"
-              ? "jpg"
-              : "mp4";
-      const safeTitle = (cleanMediaTitle(job.title) || job.job_uid).replace(/[\\/:*?"<>|]/g, "_").slice(0, 60);
-      triggerBlobDownload(blob, `${safeTitle}.${ext}`);
+      triggerBlobDownload(blob, filename);
       hapticNotify("success");
+      onNotify(lang === "en" ? "File saved to device ✓" : "فایل روی دستگاه ذخیره شد ✓");
     } catch (err) {
       hapticNotify("error");
-      onNotify((err as Error).message, true);
+      onNotify(
+        (err as Error).message ||
+          (lang === "en" ? "Failed to save file." : "خطا در ذخیره فایل."),
+        true,
+      );
     } finally {
       setDownloadingUid(null);
     }
@@ -494,34 +523,84 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       )}
 
       {section === "scheduled" && (
-        <div class="glass-card rounded-3xl p-3 space-y-2">
-          <div class="flex items-center justify-between">
-            <div class="text-xs font-bold text-[var(--accent)] flex items-center gap-1.5">
-              <CalendarClock size={14} />
-              <span>{t("scheduled_list_title")}</span>
+        <div class="glass-card rounded-3xl p-4 space-y-3 anim-fade-up">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <IosTile color="green" icon={CalendarClock} size={14} compact solid />
+              <span class="text-xs font-extrabold truncate">{t("scheduled_list_title")}</span>
             </div>
-            <button type="button" onClick={loadScheduled} aria-label="Refresh scheduled" class="p-1.5 rounded-lg badge-muted">
+            <button
+              type="button"
+              onClick={loadScheduled}
+              aria-label="Refresh scheduled"
+              class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0 transition active:scale-95"
+            >
               <RefreshCw size={12} />
             </button>
           </div>
           {scheduledPosts.length === 0 ? (
-            <div class="text-xs text-[var(--text-secondary)] text-center py-4">{t("library_empty")}</div>
+            <div class="empty-state-dashed py-6 px-4 text-center text-xs text-[var(--text-secondary)]">
+              {t("library_empty")}
+            </div>
           ) : (
-            scheduledPosts.map((sp) => (
-              <div key={sp.id} class="inset-box px-3 py-2 flex items-center justify-between text-xs">
-                <div class="min-w-0">
-                  <div class="font-bold truncate">{sp.target_chat_id}</div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">
-                    {sp.status} · {fmtJalaliDate(sp.publish_at, lang)}
+            <div class="space-y-2">
+              {scheduledPosts.map((sp) => {
+                const rawTarget = String(sp.target_chat_id || "").trim();
+                const displayTarget = /^-?\d+$/.test(rawTarget) ? rawTarget : `@${rawTarget.replace(/^@+/, "")}`;
+                const stLower = String(sp.status || "").toLowerCase();
+                const isPending = stLower === "pending";
+                const stLabel =
+                  stLower === "pending"
+                    ? (lang === "en" ? "Pending" : "در انتظار")
+                    : stLower === "sent" || stLower === "done"
+                      ? (lang === "en" ? "Sent" : "ارسال‌شده")
+                      : stLower === "failed"
+                        ? (lang === "en" ? "Failed" : "ناموفق")
+                        : sp.status;
+                const stBadge =
+                  stLower === "pending"
+                    ? "badge-warning"
+                    : stLower === "sent" || stLower === "done"
+                      ? "badge-success"
+                      : "badge-danger";
+                return (
+                  <div
+                    key={sp.id}
+                    dir={lang === "en" ? "ltr" : "rtl"}
+                    class="inset-box rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-xs"
+                  >
+                    {isPending ? (
+                      <button
+                        type="button"
+                        onClick={() => cancelSchedule(sp.id)}
+                        aria-label="Cancel schedule"
+                        class="w-8 h-8 rounded-full badge-danger flex items-center justify-center shrink-0 transition active:scale-95"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    ) : (
+                      <span class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 opacity-60">
+                        <CheckCircle2 size={13} />
+                      </span>
+                    )}
+                    <div class="min-w-0 flex-1 text-end space-y-1">
+                      <div class="flex items-center justify-end gap-2">
+                        <span class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${stBadge}`}>
+                          {stLabel}
+                        </span>
+                        <span dir="ltr" class="font-extrabold truncate text-[var(--text-primary)]">
+                          {displayTarget}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-end gap-1 text-[10.5px] text-[var(--text-secondary)] tabular-nums">
+                        <span dir="ltr">{fmtJalaliDate(sp.publish_at, lang)}</span>
+                        <Clock size={10} class="shrink-0 opacity-75" />
+                      </div>
+                    </div>
                   </div>
-                </div>
-                {sp.status === "pending" && (
-                  <button type="button" onClick={() => cancelSchedule(sp.id)} aria-label="Cancel schedule" class="p-1.5 rounded-lg badge-danger">
-                    <Trash2 size={12} />
-                  </button>
-                )}
-              </div>
-            ))
+                );
+              })}
+            </div>
           )}
         </div>
       )}

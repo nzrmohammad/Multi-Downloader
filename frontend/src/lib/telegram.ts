@@ -20,6 +20,8 @@ interface TgWebApp {
     offClick: (cb: () => void) => void;
   };
   openTelegramLink?: (url: string) => void;
+  openLink?: (url: string, opts?: { try_instant_view?: boolean }) => void;
+  downloadFile?: (params: { url: string; file_name: string }, cb?: (accepted: boolean) => void) => void;
   openInvoice?: (url: string, cb?: (status: string) => void) => void;
   isVersionAtLeast?: (version: string) => boolean;
   readTextFromClipboard?: (callback: (text: string) => void) => void;
@@ -147,6 +149,48 @@ export function setWebSessionToken(token: string): void {
   } catch {
     // ignore storage limits
   }
+}
+
+export function isTelegramWebView(): boolean {
+  return Boolean(getWebApp()?.initData);
+}
+
+export function downloadTelegramFile(url: string, filename: string): Promise<"native" | "open" | "unsupported"> {
+  const wa = getWebApp();
+  if (!wa) return Promise.resolve("unsupported");
+  if (typeof wa.downloadFile === "function" && wa.isVersionAtLeast?.("8.0")) {
+    return new Promise((resolve) => {
+      try {
+        wa.downloadFile!({ url, file_name: filename }, (accepted) => {
+          resolve(accepted ? "native" : "open");
+        });
+      } catch {
+        resolve("open");
+      }
+    });
+  }
+  if (typeof wa.openLink === "function") {
+    try {
+      wa.openLink(url);
+      return Promise.resolve("open");
+    } catch {
+      return Promise.resolve("unsupported");
+    }
+  }
+  return Promise.resolve("unsupported");
+}
+
+export function openExternalLink(url: string): boolean {
+  const wa = getWebApp();
+  if (wa?.openLink) {
+    try {
+      wa.openLink(url);
+      return true;
+    } catch {
+      // fall through
+    }
+  }
+  return false;
 }
 
 export function getInitData(): string {

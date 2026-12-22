@@ -312,11 +312,11 @@ export function AppearanceSection(props: Props) {
         </div>
       </AccordionGroup>
 
-      {/* 4. 3D Metallic Wallet Card (Dedicated Tab) */}
+      {/* 4. 3D Metallic Wallet Card Settings (Remna-style) */}
       <AccordionGroup
-        title={lang === "en" ? "3D Wallet Card" : "کارت کیف پول سه‌بعدی"}
-        subtitle={lang === "en" ? "Metallic card display & color" : "نمایش و انتخاب رنگ کارت در کیف پول"}
-        color="pink"
+        title={lang === "en" ? "Wallet Settings" : "تنظیمات کیف پول"}
+        subtitle={lang === "en" ? "Metallic 3D card, currency & color" : "کارت سه‌بعدی متالیک، واحد پول و رنگ کارت"}
+        color="green"
         icon={CreditCard}
         open={openGroup === "wallet_card"}
         onToggle={() => onToggleGroup("wallet_card")}
@@ -329,13 +329,40 @@ export function AppearanceSection(props: Props) {
             checked={walletCard3d}
             onToggle={onToggleWalletCard3d}
             icon={CreditCard}
-            color="pink"
+            color="green"
           />
 
+          <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-7 h-7 rounded-xl ios-tile-solid-amber inline-flex items-center justify-center shrink-0">
+                <Gauge size={13} />
+              </span>
+              <div class="min-w-0">
+                <div class="font-bold truncate">
+                  {lang === "en" ? "Display Currency" : "واحد پول نمایش کیف پول"}
+                </div>
+                <div class="text-[10.5px] text-[var(--text-secondary)]">
+                  {lang === "en" ? "Base unit: Toman (IRT)" : "واحد اصلی: تومان (IRT)"}
+                </div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full badge-muted text-[11px] font-bold shrink-0">
+              {t("toman")}
+            </span>
+          </div>
+
           {walletCard3d && (
-            <div class="pt-3 space-y-2">
-              <div class="text-xs font-bold">{t("wallet_card_color_title")}</div>
-              <div class="flex items-center justify-between gap-1.5">
+            <div class="pt-3 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold">{t("wallet_card_color_title")}</span>
+                <span class="text-[11px] font-bold text-[var(--accent)]">
+                  {(() => {
+                    const cur = WALLET_CARD_COLORS.find((c) => c.id === walletCardColor) || WALLET_CARD_COLORS[0];
+                    return lang === "en" ? cur.label_en : cur.label_fa;
+                  })()}
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
                 {WALLET_CARD_COLORS.map((c) => {
                   const selected = walletCardColor === c.id;
                   return (
@@ -347,10 +374,9 @@ export function AppearanceSection(props: Props) {
                         hapticImpact("light");
                         onChangeWalletCardColor(c.id);
                       }}
-                      class={`w-8 h-8 rounded-full transition flex items-center justify-center ${
-                        selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-80 hover:opacity-100"
+                      class={`w-8 h-8 rounded-full transition flex items-center justify-center ${c.className || ""} ${
+                        selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-90 hover:opacity-100"
                       }`}
-                      style={{ background: c.swatchVar }}
                     >
                       {selected && <Check size={13} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
                     </button>
