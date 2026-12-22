@@ -193,12 +193,12 @@ export function AppearanceSection(props: Props) {
                       hapticImpact("light");
                       onChangeAccent(s.hex);
                     }}
-                    class={`w-8 h-8 rounded-full transition flex items-center justify-center ${
+                    class={`w-6 h-6 rounded-full transition flex items-center justify-center ${
                       selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-85 hover:opacity-100"
                     }`}
                     style={{ backgroundColor: theme === "light" ? s.lightHex : s.darkHex }}
                   >
-                    {selected && <Check size={13} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
+                    {selected && <Check size={11} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
                   </button>
                 );
               })}

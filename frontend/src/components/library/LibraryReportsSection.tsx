@@ -104,7 +104,12 @@ export function PlatformLogoBarChart({
   };
 
   return (
-    <div class="space-y-2.5">
+    <div
+      class="space-y-2.5"
+      onClick={() => {
+        if (selectedKey !== null) onSelect(null);
+      }}
+    >
       <div dir="ltr" class="flex items-stretch gap-1.5">
         <div
           class={`flex flex-col justify-between text-[9px] leading-none font-medium text-[var(--text-secondary)] tabular-nums ${bottomPadClass} pt-6 shrink-0 text-right whitespace-nowrap ${
@@ -141,7 +146,10 @@ export function PlatformLogoBarChart({
                 tooltipOnRight ? "right-1" : "left-1"
               }`}
               style={{ background: "var(--bg-modal)" }}
-              onClick={() => onSelect(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(null);
+              }}
             >
               <div class="font-bold text-[var(--text-primary)] flex items-center justify-between gap-2">
                 <span class="truncate">
@@ -166,7 +174,7 @@ export function PlatformLogoBarChart({
               {selectedBar.topPlatform && (
                 <div class="flex items-center justify-between gap-2 pt-0.5 text-[var(--text-secondary)]">
                   <span>{lang === "en" ? "Top:" : "سرویس غالب:"}</span>
-                  <span class="inline-flex items-center gap-1 font-bold text-[var(--text-primary)] min-w-0">
+                  <span dir="ltr" class="inline-flex items-center gap-1 font-bold text-[var(--text-primary)] min-w-0">
                     <PlatformBrandTile
                       platform={selectedBar.topPlatform}
                       accentColor={provColor(selectedBar.topPlatform)}
@@ -199,16 +207,23 @@ export function PlatformLogoBarChart({
             {bars.map((bar) => {
               const metric = useBytes ? bar.bytes : bar.count;
               const hPct = metric > 0 ? Math.max(12, Math.round((metric / maxVal) * 100)) : 0;
-              const isSelected = selectedKey === bar.key;
+              const isSelected = metric > 0 && selectedKey === bar.key;
               return (
                 <button
                   key={bar.key}
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (metric === 0) {
+                      if (selectedKey !== null) onSelect(null);
+                      return;
+                    }
                     hapticImpact("light");
                     onSelect(isSelected ? null : bar.key);
                   }}
-                  class="flex-1 min-w-0 flex flex-col items-center justify-end h-full focus:outline-none"
+                  class={`flex-1 min-w-0 flex flex-col items-center justify-end h-full focus:outline-none ${
+                    metric === 0 ? "cursor-default" : "cursor-pointer"
+                  }`}
                 >
                   <div class="flex-1 w-full flex flex-col items-center justify-end gap-1.5">
                     {metric > 0 && bar.topPlatform && (
@@ -227,7 +242,7 @@ export function PlatformLogoBarChart({
                     )}
                     <div
                       class={`${barWidthClass} rounded-full transition-all ${
-                        metric === 0 && !isSelected
+                        metric === 0
                           ? "opacity-25 bg-[var(--text-secondary)]"
                           : isSelected
                             ? "ring-2 ring-[var(--accent)] ring-offset-1 ring-offset-[var(--bg-card)] shadow-md"
@@ -517,7 +532,7 @@ export function LibraryReportsSection({
                 />
                 <span class="font-extrabold text-[13px] truncate">
                   {hubTab === "today"
-                    ? (lang === "en" ? "Daily Report (Today)" : "گزارش روزانه (امروز)")
+                    ? (lang === "en" ? "Daily Report" : "گزارش روزانه")
                     : (lang === "en" ? "Nightly Report (Yesterday)" : "گزارش شبانه (دیروز)")}
                 </span>
               </div>

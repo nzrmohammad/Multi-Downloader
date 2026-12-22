@@ -771,7 +771,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                       </button>
                     )}
                   </div>
-                  <div class="ios-segment-track p-0.5 flex items-center gap-0.5 shrink-0">
+                  <div class="ios-segment-track p-0.5 w-full grid grid-cols-2 gap-0.5">
                     {(
                       [
                         ["recent", t("lib_sort_recent")],
@@ -782,7 +782,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                         key={sId}
                         type="button"
                         onClick={() => setSortBy(sId)}
-                        class={`px-3 py-1 rounded-full text-[10.5px] font-bold transition ${
+                        class={`py-1.5 px-2 rounded-full text-[10.5px] font-bold text-center transition ${
                           sortBy === sId ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)]"
                         }`}
                       >
@@ -1303,7 +1303,6 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           if (!colBusy) setPlaylistPickerJob(null);
         }}
         title={lang === "en" ? "Save to Playlist" : "ذخیره در پلی‌لیست"}
-        subtitle={playlistPickerJob ? cleanMediaTitle(playlistPickerJob.title) : undefined}
         icon={ListMusic}
         iconColor="violet"
         busy={colBusy}
@@ -1344,15 +1343,6 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                 }}
                 class="w-full py-2.5 flex items-center justify-between gap-2.5 text-xs transition active:scale-[0.99] disabled:opacity-50"
               >
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <IosTile color={inside ? "green" : "violet"} icon={ListMusic} size={14} compact solid={inside} />
-                  <div class="min-w-0 text-start">
-                    <div class="font-bold truncate">{col.name}</div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
-                      {col.job_uids.length} {lang === "en" ? "items" : "فایل"}
-                    </div>
-                  </div>
-                </div>
                 {inside ? (
                   <span class="badge-success px-2.5 py-1 rounded-full text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
                     <CheckCircle2 size={11} />
@@ -1363,6 +1353,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                     {lang === "en" ? "+ Add" : "+ افزودن"}
                   </span>
                 )}
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="min-w-0 text-end">
+                    <div class="font-bold truncate">{col.name}</div>
+                    <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
+                      {col.job_uids.length} {lang === "en" ? "items" : "فایل"}
+                    </div>
+                  </div>
+                  <IosTile color={inside ? "green" : "violet"} icon={ListMusic} size={14} compact solid={inside} />
+                </div>
               </button>
             );
           })}

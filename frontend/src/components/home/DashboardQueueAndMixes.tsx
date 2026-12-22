@@ -61,6 +61,7 @@ export function DashboardQueueAndMixes({
     gif: "GIF",
     pdf: "PDF",
     zip: "ZIP",
+    vertical_9_16: "9_16",
   };
 
   async function boostJobPriority(jobUid: string) {
@@ -287,7 +288,7 @@ export function DashboardQueueAndMixes({
                       {fmtChip && (
                         <>
                           <span>-</span>
-                          <span class="font-bold text-[var(--accent)]">{fmtChip}</span>
+                          <span class="font-bold text-[var(--accent)] whitespace-nowrap">{fmtChip}</span>
                         </>
                       )}
                       {!job.has_file_id && job.platform === "adult" && (

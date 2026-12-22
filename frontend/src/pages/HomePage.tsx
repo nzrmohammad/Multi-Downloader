@@ -612,18 +612,18 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-2xl px-3.5 py-3 min-h-[50px] flex items-center justify-between gap-2 min-w-0 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-2.5 py-3 min-h-[50px] flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-2 text-xs font-extrabold min-w-0">
-                <span class="w-6 h-6 rounded-lg ios-tile-violet inline-flex items-center justify-center shrink-0">
-                  <Sparkles size={13} />
+              <span class="flex items-center gap-1.5 text-[11px] font-extrabold min-w-0 whitespace-nowrap">
+                <span class="w-5 h-5 rounded-md ios-tile-violet inline-flex items-center justify-center shrink-0">
+                  <Sparkles size={11} />
                 </span>
                 <span class="truncate">{t("dash_wheel_card")}</span>
               </span>
               {wheelStatus?.can_spin ? (
                 <span class="status-dot-pulse status-dot-ok shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[10px] font-mono font-bold tabular-nums">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9.5px] font-mono font-bold tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -636,11 +636,11 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenHealth();
               }}
-              class="glass-card rounded-2xl px-3.5 py-3 min-h-[50px] flex items-center justify-between gap-2 min-w-0 transition active:scale-[0.98]"
+              class="glass-card rounded-2xl px-2.5 py-3 min-h-[50px] flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
             >
-              <span class="flex items-center gap-2 text-xs font-extrabold min-w-0">
-                <span class="w-6 h-6 rounded-lg ios-tile-blue inline-flex items-center justify-center shrink-0">
-                  <Activity size={13} />
+              <span class="flex items-center gap-1.5 text-[11px] font-extrabold min-w-0 whitespace-nowrap">
+                <span class="w-5 h-5 rounded-md ios-tile-blue inline-flex items-center justify-center shrink-0">
+                  <Activity size={11} />
                 </span>
                 <span class="truncate">{t("dash_services_short")}</span>
               </span>
@@ -1083,8 +1083,8 @@ export function HomePage({
                       <Flame size={13} />
                       <span>{t("trending_title")}</span>
                     </span>
-                    <span class="text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
-                      {trending.slice(0, 6).length}×
+                    <span dir="ltr" class="text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
+                      ×{trending.slice(0, 6).length}
                     </span>
                   </div>
                   <div
@@ -1119,7 +1119,7 @@ export function HomePage({
                             <div class="text-[10px] text-[var(--text-secondary)] uppercase tabular-nums flex items-center gap-1 mt-0.5">
                               <span class="truncate">{trProv ? cleanProviderName(trProv.display_name) : tr.platform}</span>
                               <span>-</span>
-                              <span class="text-[var(--accent)] font-bold">{tr.count}×</span>
+                              <span dir="ltr" class="text-[var(--accent)] font-bold">×{tr.count}</span>
                             </div>
                           </div>
                         </button>
