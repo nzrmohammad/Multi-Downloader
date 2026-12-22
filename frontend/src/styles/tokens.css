@@ -33,21 +33,21 @@
 
 :root {
   --nav-dir: -1;
-  --bg-surface: #0c1220;
-  --card-rgb: 22, 32, 52;
-  --card-alpha: 0.88;
+  --bg-surface: #070c17;
+  --card-rgb: 26, 36, 58;
+  --card-alpha: 0.56;
   --bg-card: rgba(var(--card-rgb), var(--card-alpha));
-  --elevated-rgb: 28, 39, 60;
-  --elevated-alpha: 0.94;
+  --elevated-rgb: 30, 42, 68;
+  --elevated-alpha: 0.78;
   --bg-elevated: rgba(var(--elevated-rgb), var(--elevated-alpha));
-  --bg-modal: rgba(24, 34, 54, 0.97);
-  --inset-rgb: 16, 24, 41;
-  --inset-alpha: 0.82;
+  --bg-modal: rgba(16, 24, 42, 0.90);
+  --inset-rgb: 10, 16, 30;
+  --inset-alpha: 0.50;
   --bg-inset: rgba(var(--inset-rgb), var(--inset-alpha));
-  --border-subtle: rgba(51, 65, 85, 0.72);
+  --border-subtle: rgba(186, 206, 235, 0.16);
 
   --text-primary: #e2e8f0;
-  --text-secondary: #94a3b8;
+  --text-secondary: #a3b3c9;
   --text-on-accent: #f8fafc;
   --text-on-warning: #0f172a;
 
@@ -92,10 +92,17 @@
 
   --radius-card: 1.5rem;
   --radius-control: 1rem;
-  --glass-highlight: rgba(255, 255, 255, 0.16);
-  --glass-sheen: rgba(255, 255, 255, 0.06);
-  --glass-shadow-edge: rgba(0, 0, 0, 0.28);
-  --glass-border-top: rgba(255, 255, 255, 0.16);
+  --radius-outer: 1.5rem;
+  --radius-inner: 0.875rem;
+  --text-display: 1.25rem;
+  --text-title: 0.8125rem;
+  --text-body: 0.75rem;
+  --text-meta: 0.6875rem;
+  --text-badge: 0.625rem;
+  --glass-highlight: rgba(255, 255, 255, 0.24);
+  --glass-sheen: rgba(255, 255, 255, 0.10);
+  --glass-shadow-edge: rgba(0, 0, 0, 0.34);
+  --glass-border-top: rgba(255, 255, 255, 0.26);
   --gauge-track: rgba(148, 163, 184, 0.22);
   --tg-viewport-stable-height: 100dvh;
 }
@@ -105,15 +112,15 @@ html[dir="ltr"] {
 }
 
 html.light {
-  --bg-surface: #e2eaf5;
-  --card-rgb: 245, 248, 253;
-  --card-alpha: 0.88;
-  --elevated-rgb: 248, 250, 254;
-  --elevated-alpha: 0.96;
-  --bg-modal: rgba(242, 246, 252, 0.98);
-  --inset-rgb: 227, 235, 246;
-  --inset-alpha: 0.88;
-  --border-subtle: rgba(15, 23, 42, 0.12);
+  --bg-surface: #edf2f9;
+  --card-rgb: 255, 255, 255;
+  --card-alpha: 0.74;
+  --elevated-rgb: 255, 255, 255;
+  --elevated-alpha: 0.88;
+  --bg-modal: rgba(248, 250, 254, 0.94);
+  --inset-rgb: 229, 237, 248;
+  --inset-alpha: 0.62;
+  --border-subtle: rgba(15, 23, 42, 0.09);
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
@@ -142,8 +149,9 @@ html.light {
 
 html.light body {
   background-image:
-    radial-gradient(ellipse 88% 42% at 50% -4%, var(--accent-soft) 0%, transparent 64%),
-    radial-gradient(ellipse 75% 38% at 88% 18%, var(--status-info-soft) 0%, transparent 56%);
+    radial-gradient(ellipse 88% 44% at 12% -4%, color-mix(in srgb, var(--ambient-tint, var(--accent)) 16%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 75% 40% at 92% 18%, color-mix(in srgb, var(--tile-violet) 12%, transparent) 0%, transparent 56%),
+    radial-gradient(ellipse 72% 42% at 52% 96%, color-mix(in srgb, var(--status-info) 11%, transparent) 0%, transparent 58%);
   background-attachment: fixed;
 }
 
@@ -218,7 +226,10 @@ html.skin-amoled {
 }
 
 html.skin-amoled body {
-  background-image: none;
+  background-image:
+    radial-gradient(circle at 82% 8%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 46%),
+    radial-gradient(circle at 16% 88%, color-mix(in srgb, var(--tile-violet) 8%, transparent), transparent 44%);
+  background-attachment: fixed;
 }
 
 html.light.skin-amoled {
@@ -236,6 +247,8 @@ html.skin-sunset {
   --elevated-rgb: 50, 26, 46;
   --bg-modal: rgba(30, 16, 28, 0.96);
   --inset-rgb: 18, 9, 18;
+  --text-primary: #f4e8f2;
+  --text-secondary: #be9fb8;
 }
 
 html.skin-sunset body {
@@ -261,12 +274,14 @@ html.light.skin-sunset body {
 }
 
 html.skin-paper {
-  --bg-surface: #171412;
-  --card-rgb: 34, 29, 25;
-  --elevated-rgb: 40, 34, 29;
-  --bg-modal: rgba(30, 25, 22, 0.96);
-  --inset-rgb: 21, 18, 15;
-  --border-subtle: rgba(214, 198, 180, 0.14);
+  --bg-surface: #110e0c;
+  --card-rgb: 32, 26, 22;
+  --elevated-rgb: 40, 33, 28;
+  --bg-modal: rgba(26, 21, 18, 0.96);
+  --inset-rgb: 18, 15, 12;
+  --border-subtle: rgba(214, 198, 180, 0.16);
+  --text-primary: #f2e9df;
+  --text-secondary: #b8a694;
 }
 
 html.skin-paper body {
@@ -305,37 +320,41 @@ html.light.skin-midnight {
 
 /* --- Liquid Glass Transparency Levels (alpha-only so skins keep their colors) --- */
 html.glass-clear:not(.card-solid) .glass-card {
-  backdrop-filter: blur(14px) saturate(185%);
-  -webkit-backdrop-filter: blur(14px) saturate(185%);
+  backdrop-filter: blur(16px) saturate(200%) brightness(1.06);
+  -webkit-backdrop-filter: blur(16px) saturate(200%) brightness(1.06);
+}
+
+html.glass-clear:not(.light):not(.card-solid) .glass-card {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
 }
 
 html.glass-clear:not(.card-solid) {
-  --card-alpha: 0.52;
-  --inset-alpha: 0.44;
-  --elevated-alpha: 0.80;
+  --card-alpha: 0.42;
+  --inset-alpha: 0.34;
+  --elevated-alpha: 0.68;
 }
 
 html.light.glass-clear:not(.card-solid) {
-  --card-alpha: 0.60;
-  --inset-alpha: 0.52;
-  --elevated-alpha: 0.82;
+  --card-alpha: 0.50;
+  --inset-alpha: 0.42;
+  --elevated-alpha: 0.74;
 }
 
 html.glass-frosted:not(.card-solid) .glass-card {
-  backdrop-filter: blur(30px) saturate(195%);
-  -webkit-backdrop-filter: blur(30px) saturate(195%);
+  backdrop-filter: blur(32px) saturate(210%) brightness(1.05);
+  -webkit-backdrop-filter: blur(32px) saturate(210%) brightness(1.05);
 }
 
 html.glass-frosted:not(.card-solid) {
-  --card-alpha: 0.86;
-  --inset-alpha: 0.82;
-  --elevated-alpha: 0.94;
+  --card-alpha: 0.78;
+  --inset-alpha: 0.70;
+  --elevated-alpha: 0.88;
 }
 
 html.light.glass-frosted:not(.card-solid) {
-  --card-alpha: 0.86;
-  --inset-alpha: 0.84;
-  --elevated-alpha: 0.94;
+  --card-alpha: 0.80;
+  --inset-alpha: 0.74;
+  --elevated-alpha: 0.90;
 }
 
 /* --- Classic Surface Overrides --- */
@@ -605,13 +624,14 @@ textarea::placeholder {
 body {
   background-color: var(--bg-surface);
   background-image:
-    radial-gradient(ellipse 75% 42% at 15% 0%, var(--accent-soft) 0%, transparent 62%),
-    radial-gradient(ellipse 68% 36% at 90% 22%, var(--status-info-soft) 0%, transparent 60%),
-    radial-gradient(ellipse 72% 40% at 78% 102%, var(--status-success-soft) 0%, transparent 56%);
+    radial-gradient(ellipse 82% 46% at 14% -2%, color-mix(in srgb, var(--ambient-tint, var(--accent)) 22%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 70% 42% at 92% 20%, color-mix(in srgb, var(--tile-violet) 16%, transparent) 0%, transparent 58%),
+    radial-gradient(ellipse 76% 42% at 72% 100%, color-mix(in srgb, var(--status-info) 15%, transparent) 0%, transparent 58%);
   background-attachment: fixed;
   color: var(--text-primary);
   padding-bottom: env(safe-area-inset-bottom);
   overflow-x: hidden;
+  transition: background-color 0.25s ease;
 }
 
 /* Subtle frosted grain texture to eliminate gradient banding */
@@ -631,15 +651,19 @@ html:not(.card-solid) body::before {
     background:
       linear-gradient(155deg, var(--glass-sheen) 0%, transparent 42%, color-mix(in srgb, var(--accent) 3%, transparent) 100%),
       var(--bg-card);
-    backdrop-filter: blur(20px) saturate(170%);
-    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
+    -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
     border: 1px solid var(--border-subtle);
     border-top-color: var(--glass-border-top);
     box-shadow:
       inset 0 1px 0 var(--glass-highlight),
       inset 0 -1px 0 var(--glass-shadow-edge),
-      0 10px 28px -14px rgba(15, 23, 42, 0.34);
-    transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      0 12px 32px -14px rgba(15, 23, 42, 0.38);
+    transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease, filter 0.16s ease;
+  }
+
+  html:not(.card-solid) button.glass-card:active {
+    filter: brightness(1.08);
   }
 
   /* Directional 1px specular hairline border via mask-composite */
@@ -674,8 +698,8 @@ html:not(.card-solid) body::before {
     background:
       linear-gradient(160deg, var(--glass-sheen) 0%, transparent 55%),
       var(--bg-elevated);
-    backdrop-filter: blur(28px) saturate(185%);
-    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    backdrop-filter: blur(28px) saturate(205%) brightness(1.06);
+    -webkit-backdrop-filter: blur(28px) saturate(205%) brightness(1.06);
     border: 1px solid var(--border-subtle);
     border-top-color: var(--glass-border-top);
     box-shadow:
@@ -731,6 +755,7 @@ html:not(.card-solid) body::before {
   .ios-segment-active {
     background: linear-gradient(135deg, var(--accent-soft), var(--bg-elevated));
     border: 1px solid var(--border-subtle);
+    border-top-color: var(--glass-highlight);
     color: var(--text-primary);
     box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 10px -2px rgba(0, 0, 0, 0.35);
   }
@@ -771,13 +796,21 @@ html:not(.card-solid) body::before {
     flex-shrink: 0;
   }
 
-  .ios-tile-green { background: var(--tile-green); }
-  .ios-tile-blue { background: var(--tile-blue); }
-  .ios-tile-pink { background: var(--tile-pink); }
-  .ios-tile-cyan { background: var(--tile-cyan); }
-  .ios-tile-indigo { background: var(--tile-indigo); }
-  .ios-tile-amber { background: var(--tile-amber); }
-  .ios-tile-violet { background: var(--tile-violet); }
+  .ios-tile-green { background: color-mix(in srgb, var(--tile-green) 18%, transparent); color: var(--tile-green); border: 1px solid color-mix(in srgb, var(--tile-green) 28%, transparent); }
+  .ios-tile-blue { background: color-mix(in srgb, var(--tile-blue) 18%, transparent); color: var(--tile-blue); border: 1px solid color-mix(in srgb, var(--tile-blue) 28%, transparent); }
+  .ios-tile-pink { background: color-mix(in srgb, var(--tile-pink) 18%, transparent); color: var(--tile-pink); border: 1px solid color-mix(in srgb, var(--tile-pink) 28%, transparent); }
+  .ios-tile-cyan { background: color-mix(in srgb, var(--tile-cyan) 18%, transparent); color: var(--tile-cyan); border: 1px solid color-mix(in srgb, var(--tile-cyan) 28%, transparent); }
+  .ios-tile-indigo { background: color-mix(in srgb, var(--tile-indigo) 18%, transparent); color: var(--tile-indigo); border: 1px solid color-mix(in srgb, var(--tile-indigo) 28%, transparent); }
+  .ios-tile-amber { background: color-mix(in srgb, var(--tile-amber) 18%, transparent); color: var(--tile-amber); border: 1px solid color-mix(in srgb, var(--tile-amber) 28%, transparent); }
+  .ios-tile-violet { background: color-mix(in srgb, var(--tile-violet) 18%, transparent); color: var(--tile-violet); border: 1px solid color-mix(in srgb, var(--tile-violet) 28%, transparent); }
+
+  html.light .ios-tile-green { background: color-mix(in srgb, var(--tile-green) 14%, transparent); color: var(--status-success); }
+  html.light .ios-tile-blue { background: color-mix(in srgb, var(--tile-blue) 14%, transparent); color: var(--status-info); }
+  html.light .ios-tile-pink { background: color-mix(in srgb, var(--tile-pink) 14%, transparent); color: var(--status-danger); }
+  html.light .ios-tile-cyan { background: color-mix(in srgb, var(--tile-cyan) 14%, transparent); color: var(--accent); }
+  html.light .ios-tile-indigo { background: color-mix(in srgb, var(--tile-indigo) 14%, transparent); color: var(--tile-indigo); }
+  html.light .ios-tile-amber { background: color-mix(in srgb, var(--tile-amber) 14%, transparent); color: var(--status-warning); }
+  html.light .ios-tile-violet { background: color-mix(in srgb, var(--tile-violet) 14%, transparent); color: var(--tile-violet); }
 
   .inset-box {
     background: var(--bg-inset);
@@ -1232,17 +1265,23 @@ html:not(.card-solid) body::before {
 
   .story-poster-card {
     background:
-      radial-gradient(circle at 88% 12%, var(--status-info-soft), transparent 46%),
-      radial-gradient(circle at 12% 90%, var(--accent-soft), transparent 48%),
-      linear-gradient(170deg, #131b2e 0%, #0d1322 55%, #090e1a 100%);
+      radial-gradient(circle at 88% 10%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 48%),
+      radial-gradient(circle at 12% 90%, color-mix(in srgb, var(--tile-violet) 22%, transparent), transparent 48%),
+      linear-gradient(165deg, #0d1528 0%, #09101f 55%, #060b16 100%);
     color: #f1f5f9;
-    border: 1px solid rgba(99, 102, 241, 0.34);
-    box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.65);
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, rgba(255, 255, 255, 0.14));
+    border-top-color: rgba(255, 255, 255, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.20),
+      0 22px 48px -14px rgba(0, 0, 0, 0.72);
   }
 
   .story-poster-inset {
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid rgba(186, 206, 235, 0.18);
+    border-top-color: rgba(255, 255, 255, 0.22);
     border-radius: 1rem;
   }
 
@@ -1587,6 +1626,77 @@ html.card-solid .app-header-sticky {
   );
   pointer-events: none;
   z-index: 35;
+}
+
+html.low-perf:not(.card-solid) .glass-card,
+html.low-perf:not(.card-solid) .ios-glass-pill {
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+}
+
+html.low-perf:not(.card-solid) .app-header-sticky {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.archive-spine-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+.live-activity-pill {
+  bottom: calc(5.15rem + env(safe-area-inset-bottom, 0px));
+  transition: bottom 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s ease;
+}
+
+html.has-mini-player .live-activity-pill {
+  bottom: calc(10.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Native iOS depth pullback when a modal/sheet is open */
+html:not(.reduce-motion) main,
+html:not(.reduce-motion) .app-header,
+html:not(.reduce-motion) .app-bottom-nav {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+}
+
+html.mp-modal-open:not(.reduce-motion) main {
+  transform: scale(0.975);
+  filter: blur(2px);
+}
+
+html.mp-modal-open:not(.reduce-motion) .app-header,
+html.mp-modal-open:not(.reduce-motion) .app-bottom-nav {
+  filter: blur(1.5px);
+}
+
+/* Subtle SVG checkmark draw micro-interaction */
+@keyframes mpCheckDraw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-draw path,
+.check-draw polyline {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: mpCheckDraw 0.3s ease-out forwards;
+}
+
+/* Crisp keyboard focus ring for desktop & accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {

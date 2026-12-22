@@ -162,7 +162,7 @@ export function UserDossierModal({
           {/* Identity Banner + Edit Toggle */}
           <div class="inset-box p-3 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="relative w-10 h-10 rounded-full ios-tile-indigo flex items-center justify-center font-extrabold text-sm text-[var(--text-on-accent)] shrink-0">
+              <div class="relative w-10 h-10 rounded-full ios-tile-indigo flex items-center justify-center font-extrabold text-sm shrink-0">
                 {(u.full_name || u.username || "U").slice(0, 1).toUpperCase()}
                 <span
                   class={`w-2.5 h-2.5 rounded-full absolute -bottom-0.5 -end-0.5 border border-[var(--bg-surface)] ${

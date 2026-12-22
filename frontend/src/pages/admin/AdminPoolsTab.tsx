@@ -451,11 +451,10 @@ export function AdminPoolsTab({
             </button>
           </div>
 
-          {/* Native Sidecars (WARP · Opera · Psiphon · Windscribe · NordVPN · Hide.me · Gluetun) */}
-          <div class="glass-card rounded-3xl p-3 space-y-2">
-            <div class="text-[11px] font-extrabold">تونل‌های بومی (WARP · Opera · Psiphon · Windscribe · NordVPN · Hide.me · Gluetun)</div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              {(
+          {/* Native Sidecars — symmetric 3×3 grid for all 9 tunnels */}
+          <div class="glass-card rounded-3xl p-3 space-y-2.5">
+            {(() => {
+              const items =
                 nativeTunnels.length > 0
                   ? nativeTunnels
                   : [
@@ -468,51 +467,69 @@ export function AdminPoolsTab({
                       { id: "hideme2", label: "Hide.me 2", configured: false, active: false, url: "", default_url: "socks5://hideme-2:1080" },
                       { id: "gluetun", label: "Gluetun 1", configured: false, active: false, url: "", default_url: "http://gluetun:8888" },
                       { id: "gluetun2", label: "Gluetun 2", configured: false, active: false, url: "", default_url: "http://gluetun-2:8888" },
-                    ]
-              ).map((tun) => {
-                const alreadyInPool = proxies.some(
-                  (px) => px.url === (tun.url || tun.default_url) || px.url === tun.default_url,
-                );
-                return (
-                  <button
-                    key={tun.id}
-                    type="button"
-                    disabled={actionBusyKey === `tunnel_${tun.id}`}
-                    onClick={async () => {
-                      if (actionBusyKey) return;
-                      setActionBusyKey(`tunnel_${tun.id}`);
-                      hapticImpact("light");
-                      try {
-                        await api.post("/api/admin/proxies/quick-add-tunnel", { tunnel_id: tun.id });
-                        hapticNotify("success");
-                        onNotify(`✅ ${tun.label} به استخر چرخشی اضافه و تست شد.`);
-                        await onReload();
-                      } catch (err) {
-                        onNotify((err as Error).message, true);
-                      } finally {
-                        setActionBusyKey(null);
-                      }
-                    }}
-                    class={`inset-box p-2 rounded-2xl text-center space-y-1 transition disabled:opacity-60 ${
-                      tun.active ? "border-[var(--status-success)]" : ""
-                    }`}
-                  >
-                    <div class="text-[10.5px] font-extrabold truncate">{tun.label}</div>
-                    <div class="text-[9.5px] font-bold">
-                      {tun.active ? (
-                        <span class="text-status-success tabular-nums" dir="ltr">
-                          {tun.latency_ms != null ? `${tun.latency_ms}ms` : "فعال"}
-                        </span>
-                      ) : alreadyInPool ? (
-                        <span class="text-[var(--accent)]">در استخر</span>
-                      ) : (
-                        <span class="text-[var(--text-secondary)]">+ افزودن</span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    ];
+              const activeCount = items.filter((t) => t.active).length;
+              return (
+                <>
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-[11px] font-extrabold truncate">تونل‌های بومی (Sidecars)</div>
+                    <span
+                      dir="ltr"
+                      class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums shrink-0 ${
+                        activeCount > 0 ? "badge-success" : "badge-muted"
+                      }`}
+                    >
+                      {activeCount} / {items.length}
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    {items.map((tun) => {
+                      const alreadyInPool = proxies.some(
+                        (px) => px.url === (tun.url || tun.default_url) || px.url === tun.default_url,
+                      );
+                      return (
+                        <button
+                          key={tun.id}
+                          type="button"
+                          disabled={actionBusyKey === `tunnel_${tun.id}`}
+                          onClick={async () => {
+                            if (actionBusyKey) return;
+                            setActionBusyKey(`tunnel_${tun.id}`);
+                            hapticImpact("light");
+                            try {
+                              await api.post("/api/admin/proxies/quick-add-tunnel", { tunnel_id: tun.id });
+                              hapticNotify("success");
+                              onNotify(`✅ ${tun.label} به استخر چرخشی اضافه و تست شد.`);
+                              await onReload();
+                            } catch (err) {
+                              onNotify((err as Error).message, true);
+                            } finally {
+                              setActionBusyKey(null);
+                            }
+                          }}
+                          class={`inset-box p-2 rounded-2xl text-center space-y-0.5 transition disabled:opacity-60 ${
+                            tun.active ? "border-[var(--status-success)]" : ""
+                          }`}
+                        >
+                          <div class="text-[10.5px] font-extrabold truncate">{tun.label}</div>
+                          <div class="text-[9.5px] font-bold">
+                            {tun.active ? (
+                              <span class="text-status-success tabular-nums" dir="ltr">
+                                {tun.latency_ms != null ? `${tun.latency_ms}ms` : "فعال"}
+                              </span>
+                            ) : alreadyInPool ? (
+                              <span class="text-[var(--accent)]">در استخر</span>
+                            ) : (
+                              <span class="text-[var(--text-secondary)]">+ افزودن</span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* WARP & Auto-Rotation Config Card (Single Frame, Flat Toggle) */}

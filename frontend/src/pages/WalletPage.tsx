@@ -250,7 +250,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
             type="button"
             disabled={busy || !giftCode.trim()}
             onClick={redeemGift}
-            class="btn-teal-action rounded-full px-4 py-2 font-bold text-xs shrink-0 flex items-center gap-1 disabled:opacity-50"
+            class="bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm rounded-full px-4 py-2 font-bold text-xs shrink-0 flex items-center gap-1 disabled:opacity-50"
           >
             <Zap size={13} />
             <span>{t("wallet_apply_btn")}</span>

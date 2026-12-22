@@ -17,7 +17,7 @@ DIST_DIR = Path(__file__).parent / "dist"
 @web.middleware
 async def performance_middleware(request: web.Request, handler):
     resp = await handler(request)
-    if request.path.startswith("/assets/") and resp.status == 200:
+    if request.path.startswith(("/assets/", "/fonts/")) and resp.status == 200:
         resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elif request.path in ("/", "/manifest.webmanifest", "/sw.js"):
         resp.headers.setdefault("Cache-Control", "no-cache")
@@ -108,10 +108,10 @@ async def handle_public_status_page(request: web.Request) -> web.Response:
         f'<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{escape(get_settings().APP_NAME)} — وضعیت سرویس‌ها</title></head>'
-        f'<body style="margin:0;background:#0c1220;color:#e2e8f0;font-family:system-ui,sans-serif;padding:24px 16px">'
+        f'<body style="margin:0;background:#070c17;color:#e2e8f0;font-family:system-ui,sans-serif;padding:24px 16px">'
         f'<div style="max-width:560px;margin:0 auto">'
         f'<h1 style="font-size:20px;margin:0 0 6px">{escape(get_settings().APP_NAME)} — وضعیت 24 ساعته سرویس‌ها</h1>'
-        f'<p style="color:#94a3b8;font-size:12px;margin:0 0 18px">سبز: سالم • زرد: ناپایدار • قرمز: اختلال • خاکستری: بدون درخواست</p>'
+        f'<p style="color:#a3b3c9;font-size:12px;margin:0 0 18px">سبز: سالم • زرد: ناپایدار • قرمز: اختلال • خاکستری: بدون درخواست</p>'
         f'{"".join(rows_html)}</div></body></html>'
     )
     return web.Response(text=page, content_type="text/html")
@@ -121,7 +121,7 @@ async def handle_metrics(request: web.Request) -> web.Response:
     """Prometheus text metrics endpoint protected by StoreSettings.metrics_token when configured."""
     import hmac
 
-    from sqlalchemy import func, select
+    from sqlalchemy import case, func, select
 
     from bot.db.models import DownloadJob, TopupRequest, User, UserSubscription
     from bot.services.app_settings_service import get_store_settings
@@ -144,19 +144,24 @@ async def handle_metrics(request: web.Request) -> web.Response:
             (await session.execute(select(func.count(TopupRequest.id)).where(TopupRequest.status == "pending"))).scalar_one()
             or 0
         )
-        queued_jobs = int(
-            (
-                await session.execute(
-                    select(func.count(DownloadJob.id)).where(
-                        DownloadJob.status.in_(("queued", "downloading", "converting", "uploading"))
-                    )
+        job_counts = (
+            await session.execute(
+                select(
+                    func.coalesce(
+                        func.sum(
+                            case(
+                                (DownloadJob.status.in_(("queued", "downloading", "converting", "uploading")), 1),
+                                else_=0,
+                            )
+                        ),
+                        0,
+                    ),
+                    func.coalesce(func.sum(case((DownloadJob.status == "done", 1), else_=0)), 0),
                 )
-            ).scalar_one()
-            or 0
-        )
-        done_jobs = int(
-            (await session.execute(select(func.count(DownloadJob.id)).where(DownloadJob.status == "done"))).scalar_one() or 0
-        )
+            )
+        ).one()
+        queued_jobs = int(job_counts[0] or 0)
+        done_jobs = int(job_counts[1] or 0)
 
     lines = [
         "# HELP mediapulse_users_total Total registered users",

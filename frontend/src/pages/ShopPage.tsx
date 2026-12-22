@@ -461,7 +461,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
             const stockPct = hasLimit ? Math.min(100, Math.round(((p.purchases_count || 0) / (p.max_purchases || 1)) * 100)) : 0;
             const discountPct = compareAt && compareAt > finalPrice ? Math.round(((compareAt - finalPrice) / compareAt) * 100) : 0;
             const loyaltyPct = me.loyalty?.discount_percent || 0;
-            const isFeatured = idx === 1 || isCurrent;
+            const isFeatured = idx === 1 && !isCurrent;
             const tierMeta =
               idx >= 2 || (p.max_quality === "4k" && idx > 1)
                 ? { ring: "loyalty-ring-diamond", Icon: Gem, label: t("shop_tier_diamond") }
@@ -501,7 +501,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                             <span>{t("shop_current_plan")}</span>
                           </span>
                         )}
-                        <span class="px-2 py-0.5 rounded-full inset-box text-[9.5px] font-bold text-[var(--text-secondary)]">
+                        <span class="px-2 py-0.5 rounded-full inset-box text-[10px] font-bold text-[var(--text-secondary)]">
                           {tierMeta.label}
                         </span>
                       </div>
@@ -535,14 +535,14 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
                       </div>
                       {p.duration_days > 1 && finalPrice > 0 && (
-                        <div class="text-[9.5px] font-semibold text-[var(--text-secondary)] mt-0.5 tabular-nums">
+                        <div class="text-[10px] font-semibold text-[var(--text-secondary)] mt-0.5 tabular-nums">
                           {lang === "en"
                             ? `≈ ${fmtToman(Math.round(finalPrice / p.duration_days), lang)} / day`
                             : `فقط روزی ${fmtToman(Math.round(finalPrice / p.duration_days), lang)}`}
                         </div>
                       )}
                       {loyaltyPct > 0 && finalPrice < p.price_toman && (
-                        <div class="text-[9.5px] font-semibold text-status-success mt-0.5 tabular-nums">
+                        <div class="text-[10px] font-semibold text-status-success mt-0.5 tabular-nums">
                           {t("shop_loyalty_live", { pct: loyaltyPct })}
                         </div>
                       )}
@@ -591,7 +591,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   {/* 4 Key Plan Specs in 1 Single Horizontal Remnabot Line (No /روز) */}
                   {!isCurrent && (p.daily_quota === 0 && me.entitlements.daily_quota > 0 || p.daily_quota > me.entitlements.daily_quota) && (
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="badge-success px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums inline-flex items-center gap-1">
+                      <span class="badge-success px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums inline-flex items-center gap-1">
                         {p.daily_quota === 0 ? (
                           <span>{lang === "en" ? "Unlimited daily quota" : "سهمیه روزانه نامحدود"}</span>
                         ) : lang === "en" ? (
@@ -604,7 +604,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         )}
                       </span>
                       {p.max_file_mb > me.entitlements.max_file_mb && (
-                        <span class="badge-info px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums">
+                        <span class="badge-info px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums">
                           {lang === "en"
                             ? `Up to ${fmtMbLimit(p.max_file_mb)}`
                             : `تا ${fmtMbLimit(p.max_file_mb)}`}
@@ -614,7 +614,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   )}
                   <div class="soft-grid-4">
                     <div class="min-w-0 px-0.5">
-                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                      <div class="text-[10px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
                         <Zap size={9} class="text-[var(--accent)] shrink-0" />
                         <span class="truncate">{t("shop_spec_quota")}</span>
                       </div>
@@ -623,7 +623,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                       </div>
                     </div>
                     <div class="min-w-0 px-0.5">
-                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                      <div class="text-[10px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
                         <Clock size={9} class="text-status-info shrink-0" />
                         <span class="truncate">{t("shop_spec_days")}</span>
                       </div>
@@ -632,14 +632,14 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                       </div>
                     </div>
                     <div class="min-w-0 px-0.5">
-                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                      <div class="text-[10px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
                         <Sparkles size={9} class="text-status-warning shrink-0" />
                         <span class="truncate">{t("shop_spec_quality")}</span>
                       </div>
                       <div class="font-bold text-[10.5px] mt-0.5 truncate">{p.max_quality}</div>
                     </div>
                     <div class="min-w-0 px-0.5">
-                      <div class="text-[9px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
+                      <div class="text-[10px] text-[var(--text-secondary)] flex items-center justify-center gap-0.5 truncate">
                         <HardDrive size={9} class="text-status-success shrink-0" />
                         <span class="truncate">{t("shop_spec_size")}</span>
                       </div>
@@ -669,7 +669,11 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                       type="button"
                       disabled={isUnavailable}
                       onClick={() => handleSelectPlan(p)}
-                      class={`${ribbon && ribbonTone === "value" ? "btn-emerald-instant" : "btn-teal-action"} py-2.5 rounded-full flex-1 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
+                      class={`${
+                        ribbon && ribbonTone === "value"
+                          ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-md ring-1 ring-[var(--accent)]"
+                          : "btn-teal-action"
+                      } py-2.5 rounded-full flex-1 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45`}
                     >
                       <Store size={14} />
                       <span>
@@ -1252,23 +1256,23 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
 
             <div class="soft-grid-4">
               <div class="min-w-0">
-                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_quota")}</div>
+                <div class="text-[10px] text-[var(--text-secondary)]">{t("shop_spec_quota")}</div>
                 <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
                   {detailPlan.daily_quota === 0 ? t("unlimited") : t("daily_quota_badge", { count: detailPlan.daily_quota })}
                 </div>
               </div>
               <div class="min-w-0">
-                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_days")}</div>
+                <div class="text-[10px] text-[var(--text-secondary)]">{t("shop_spec_days")}</div>
                 <div class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
                   {detailPlan.duration_days} {lang === "en" ? "d" : "روز"}
                 </div>
               </div>
               <div class="min-w-0">
-                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_quality")}</div>
+                <div class="text-[10px] text-[var(--text-secondary)]">{t("shop_spec_quality")}</div>
                 <div class="font-bold text-[11px] mt-0.5 truncate">{detailPlan.max_quality}</div>
               </div>
               <div class="min-w-0">
-                <div class="text-[9.5px] text-[var(--text-secondary)]">{t("shop_spec_size")}</div>
+                <div class="text-[10px] text-[var(--text-secondary)]">{t("shop_spec_size")}</div>
                 <div dir="ltr" class="font-bold text-[11px] mt-0.5 truncate tabular-nums">
                   {fmtMbLimit(detailPlan.max_file_mb)}
                 </div>

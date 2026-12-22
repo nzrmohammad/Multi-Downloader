@@ -121,7 +121,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             class="inline-flex items-center gap-1.5 text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--accent)] transition"
           >
             <span>ID #{me.user.telegram_id}</span>
-            {copiedId ? <Check size={11} class="text-status-success" /> : <Copy size={11} />}
+            {copiedId ? <Check size={11} class="text-status-success check-draw" /> : <Copy size={11} />}
           </button>
         </div>
 

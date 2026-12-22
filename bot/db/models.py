@@ -561,3 +561,7 @@ class UserGift(Base):
 
 
 Index("ix_download_jobs_user_created", DownloadJob.user_telegram_id, DownloadJob.created_at)
+Index("ix_download_jobs_user_status_created", DownloadJob.user_telegram_id, DownloadJob.status, DownloadJob.created_at)
+Index("ix_download_jobs_status_created", DownloadJob.status, DownloadJob.created_at)
+Index("ix_wallet_ledger_user_created", WalletLedger.user_telegram_id, WalletLedger.created_at)
+Index("ix_user_subs_user_status_expires", UserSubscription.user_telegram_id, UserSubscription.status, UserSubscription.expires_at)

@@ -150,6 +150,28 @@ export function AppearanceSection(props: Props) {
         </div>
       </div>
 
+      {/* Live Liquid Glass Preview Card */}
+      <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="ios-tile ios-tile-cyan">
+            <Sparkles size={15} />
+          </span>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold truncate">
+              {lang === "en" ? "Live Theme Preview" : "پیش‌نمایش زنده ظاهر"}
+            </div>
+            <div class="text-[10px] text-[var(--text-secondary)] truncate">
+              {theme === "dark" ? (lang === "en" ? "Dark" : "تاریک") : lang === "en" ? "Light" : "روشن"}
+              {" · "}
+              {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
+            </div>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] text-[10px] font-bold shrink-0">
+          {lang === "en" ? "Active" : "فعال"}
+        </span>
+      </div>
+
       {/* 1. Theme, Accent Color & Background Skins */}
       <AccordionGroup
         title={t("appear_grp_colors")}

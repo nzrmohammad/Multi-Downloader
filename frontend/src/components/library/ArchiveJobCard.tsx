@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import {
   AlertTriangle,
   Ban,
@@ -78,6 +78,7 @@ interface Props {
   onResend: () => void;
   onDownload: () => void;
   onRetry?: () => void;
+  onTryMp3?: () => void;
   onQuickAddCol: () => void;
   onSchedule: () => void;
   onExportCloud: () => void;
@@ -105,6 +106,7 @@ export function ArchiveJobCard({
   onResend,
   onDownload,
   onRetry,
+  onTryMp3,
   onQuickAddCol,
   onSchedule,
   onExportCloud,
@@ -113,6 +115,8 @@ export function ArchiveJobCard({
 }: Props) {
   const t = createT(lang);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const cleanTitle = cleanMediaTitle(job.title);
   const matchedProv = providers.find((p) => p.platform_id === job.platform);
@@ -120,6 +124,7 @@ export function ArchiveJobCard({
   const platformLabel = matchedProv ? cleanProviderName(matchedProv.display_name) : job.platform.toUpperCase();
   const typeLabel = resolveMediaTypeLabel(job, lang, formatLabels);
   const isFailed = job.status === "failed";
+  const isSizeLimitError = isFailed && /size|limit|حجم/i.test(job.error_message || "");
   const isCancelled = job.status === "cancelled";
   const isAutoDeleted = job.status === "done" && job.platform === "adult_18" && !job.has_file_id;
   const hasMoreActions = job.has_file_id;
@@ -140,7 +145,7 @@ export function ArchiveJobCard({
       >
         <div class="relative aspect-square w-full bg-[var(--bg-inset)] overflow-hidden">
           {job.thumbnail_url ? (
-            <img src={job.thumbnail_url} alt={cleanTitle} class="w-full h-full object-cover" />
+            <img src={job.thumbnail_url} alt={cleanTitle} loading="lazy" decoding="async" class="w-full h-full object-cover" />
           ) : (
             <div class="w-full h-full flex items-center justify-center">
               <PlatformBrandTile
@@ -333,17 +338,17 @@ export function ArchiveJobCard({
               e.stopPropagation();
               onOpenError();
             }}
-            class="px-2 py-1 rounded-full badge-danger text-[9.5px] font-bold shrink-0"
+            class="px-2 py-1 rounded-full badge-danger text-[10px] font-bold shrink-0"
           >
             {job.error_message || "Error"}
           </button>
         ) : isCancelled ? (
-          <span class="px-2 py-1 rounded-full badge-warning text-[9.5px] font-bold shrink-0 inline-flex items-center gap-1">
+          <span class="px-2 py-1 rounded-full badge-warning text-[10px] font-bold shrink-0 inline-flex items-center gap-1">
             <Ban size={10} class="shrink-0" />
             <span>Cancelled</span>
           </span>
         ) : isAutoDeleted ? (
-          <span class="px-2 py-1 rounded-full badge-info text-[9.5px] font-bold shrink-0 inline-flex items-center gap-1">
+          <span class="px-2 py-1 rounded-full badge-info text-[10px] font-bold shrink-0 inline-flex items-center gap-1">
             <Trash2 size={10} class="shrink-0" />
             <span>Auto-Deleted</span>
           </span>
@@ -371,6 +376,28 @@ export function ArchiveJobCard({
       class={`archive-spine-card glass-card rounded-3xl ps-4 pe-3.5 py-3 space-y-2.5 transition ${
         isPlayingThis ? "archive-playing-ring" : ""
       } ${isFailed || isCancelled || isAutoDeleted ? "pb-8" : ""}`}
+      style={swipeX !== 0 ? { transform: `translateX(${swipeX}px)`, transition: "none" } : undefined}
+      onTouchStart={(e) => {
+        if (selectMode || !job.has_file_id || e.touches.length !== 1) return;
+        touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }}
+      onTouchMove={(e) => {
+        const start = touchStartRef.current;
+        if (!start || !job.has_file_id) return;
+        const dx = e.touches[0].clientX - start.x;
+        const dy = e.touches[0].clientY - start.y;
+        if (Math.abs(dx) > Math.abs(dy) * 1.4 && Math.abs(dx) > 10) {
+          setSwipeX(Math.max(-72, Math.min(72, dx)));
+        }
+      }}
+      onTouchEnd={() => {
+        if (Math.abs(swipeX) >= 62 && job.has_file_id) {
+          hapticImpact("medium");
+          onResend();
+        }
+        touchStartRef.current = null;
+        setSwipeX(0);
+      }}
     >
       <span class="archive-accent-spine" style={{ backgroundColor: platformColor }} aria-hidden="true" />
 
@@ -388,7 +415,21 @@ export function ArchiveJobCard({
             <AlertTriangle size={10} class="shrink-0" />
             <span>{job.error_message || "Error"}</span>
           </button>
-          {onRetry && job.source_url && (
+          {job.source_url && (isSizeLimitError && onTryMp3 ? (
+            <button
+              type="button"
+              disabled={retryingUid === job.job_uid}
+              onClick={() => {
+                hapticImpact("light");
+                onTryMp3();
+              }}
+              dir="ltr"
+              class="absolute bottom-1 right-3 z-10 px-3 py-1 rounded-full badge-info text-[10px] font-bold inline-flex items-center gap-1 transition active:scale-[0.97] disabled:opacity-50"
+            >
+              <RefreshCw size={10} class={retryingUid === job.job_uid ? "animate-spin" : ""} />
+              <span>Try MP3</span>
+            </button>
+          ) : onRetry ? (
             <button
               type="button"
               disabled={retryingUid === job.job_uid}
@@ -397,12 +438,12 @@ export function ArchiveJobCard({
                 onRetry();
               }}
               dir="ltr"
-              class="absolute bottom-1.5 right-3 z-10 px-2.5 py-0.5 rounded-full badge-accent text-[9.5px] font-bold inline-flex items-center gap-1 transition active:scale-[0.97] disabled:opacity-50"
+              class="absolute bottom-1 right-3 z-10 px-3 py-1 rounded-full badge-accent text-[10px] font-bold inline-flex items-center gap-1 transition active:scale-[0.97] disabled:opacity-50"
             >
-              <RefreshCw size={9.5} class={retryingUid === job.job_uid ? "animate-spin" : ""} />
+              <RefreshCw size={10} class={retryingUid === job.job_uid ? "animate-spin" : ""} />
               <span>Retry</span>
             </button>
-          )}
+          ) : null)}
         </>
       )}
       {isCancelled && (
@@ -632,7 +673,7 @@ export function ArchiveJobCard({
                         setMenuOpen(false);
                         onReconvert(fmtId);
                       }}
-                      class="badge-muted rounded-lg py-1 text-[9.5px] font-bold text-center truncate"
+                      class="badge-muted rounded-lg py-1 text-[10px] font-bold text-center truncate"
                     >
                       {fmtLbl}
                     </button>

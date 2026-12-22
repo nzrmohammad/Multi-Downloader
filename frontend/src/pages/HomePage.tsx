@@ -205,6 +205,19 @@ export function HomePage({
   const detectedUrls = Array.from(new Set(url.match(/https?:\/\/[^\s<>"]+/gi) || [])).slice(0, 15);
   const isIgHandle = /^@[A-Za-z0-9._]{2,30}$/.test(url.trim());
   const activeColor = preview?.accent_color || hint?.color || "var(--accent)";
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const tint = preview?.accent_color || hint?.color;
+    if (tint && mode === "link") {
+      root.style.setProperty("--ambient-tint", tint);
+    } else {
+      root.style.removeProperty("--ambient-tint");
+    }
+    return () => {
+      root.style.removeProperty("--ambient-tint");
+    };
+  }, [preview?.accent_color, hint?.color, mode]);
   const activeJobs = jobs.filter(
     (j) => j.status !== "done" && j.status !== "failed" && j.status !== "cancelled",
   );
@@ -566,7 +579,7 @@ export function HomePage({
   }
 
   return (
-    <div class="space-y-3.5">
+    <div class="space-y-4">
       {/* Quick Actions Cards (Wheel + Services with live pulsing LED) */}
       {(onOpenWheel || onOpenHealth) && (
         <div class="grid grid-cols-2 gap-2.5">
@@ -580,7 +593,7 @@ export function HomePage({
               class="glass-card rounded-2xl px-3.5 py-3 min-h-[50px] flex items-center justify-between gap-2 min-w-0 transition active:scale-[0.98]"
             >
               <span class="flex items-center gap-2 text-xs font-extrabold min-w-0">
-                <span class="w-6 h-6 rounded-lg ios-tile-violet inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                <span class="w-6 h-6 rounded-lg ios-tile-violet inline-flex items-center justify-center shrink-0">
                   <Sparkles size={13} />
                 </span>
                 <span class="truncate">{t("dash_wheel_card")}</span>
@@ -588,7 +601,7 @@ export function HomePage({
               {wheelStatus?.can_spin ? (
                 <span class="status-dot-pulse status-dot-ok shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[9.5px] font-mono font-bold tabular-nums">
+                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-[10px] font-mono font-bold tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -604,7 +617,7 @@ export function HomePage({
               class="glass-card rounded-2xl px-3.5 py-3 min-h-[50px] flex items-center justify-between gap-2 min-w-0 transition active:scale-[0.98]"
             >
               <span class="flex items-center gap-2 text-xs font-extrabold min-w-0">
-                <span class="w-6 h-6 rounded-lg ios-tile-blue inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0">
+                <span class="w-6 h-6 rounded-lg ios-tile-blue inline-flex items-center justify-center shrink-0">
                   <Activity size={13} />
                 </span>
                 <span class="truncate">{t("dash_services_short")}</span>
@@ -780,7 +793,7 @@ export function HomePage({
                       urlInputRef.current?.focus();
                     }}
                     aria-label="Clear URL"
-                    class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+                    class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0"
                   >
                     <X size={13} />
                   </button>
@@ -1341,7 +1354,7 @@ export function HomePage({
               {preview.thumbnail_url && (
                 <div
                   class="playlist-hero-bg"
-                  style={{ backgroundImage: `url(${preview.thumbnail_url})`, opacity: 0.22 }}
+                  style={{ backgroundImage: `url(${preview.thumbnail_url})`, opacity: 0.30 }}
                   aria-hidden="true"
                 />
               )}

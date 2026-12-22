@@ -139,6 +139,28 @@ export function App() {
     setTelegramClosingConfirm(hasActiveJobs);
   }, [hasActiveJobs]);
 
+  // Pre-warm lazy tab chunks during browser idle time for instant 0ms tab switches
+  useEffect(() => {
+    if (!me) return;
+    const warm = () => {
+      void import("./pages/LibraryPage");
+      void import("./pages/ShopPage");
+      void import("./pages/WalletPage");
+      void import("./pages/SettingsPage");
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
+      .requestIdleCallback;
+    if (ric) {
+      const id = ric(warm, { timeout: 2500 });
+      return () => {
+        const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+        cic?.(id);
+      };
+    }
+    const timer = window.setTimeout(warm, 1400);
+    return () => window.clearTimeout(timer);
+  }, [Boolean(me)]);
+
   function selectTab(next: TabId) {
     setTab(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -349,8 +371,14 @@ export function App() {
     };
 
     connectSse();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && hasActiveJobsRef.current) {
+        loadJobs();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     const timer = setInterval(() => {
-      if (hasActiveJobsRef.current) {
+      if (document.visibilityState === "visible" && hasActiveJobsRef.current) {
         loadJobs();
       }
     }, 6000);
@@ -358,6 +386,7 @@ export function App() {
       closed = true;
       es?.close();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
       clearInterval(timer);
     };
   }, [Boolean(me)]);
@@ -585,7 +614,7 @@ export function App() {
             toast.isError ? "text-status-danger" : "text-status-success"
           }`}
         >
-          {toast.isError ? <AlertTriangle size={15} class="shrink-0" /> : <CheckCircle2 size={15} class="shrink-0" />}
+          {toast.isError ? <AlertTriangle size={15} class="shrink-0" /> : <CheckCircle2 size={15} class="shrink-0 check-draw" />}
           <span class="truncate flex-1 text-[var(--text-primary)]">{toast.msg}</span>
         </div>
       )}
@@ -826,12 +855,60 @@ export function App() {
       </main>
 
       <div class="app-bottom-fade" aria-hidden="true" />
-      <BottomNav
-        active={tab}
-        lang={lang}
-        activeJobsCount={jobs.filter((j) => j.status !== "done" && j.status !== "failed" && j.status !== "cancelled").length}
-        onSelect={selectTab}
-      />
+      {(() => {
+        const activeJobs = jobs.filter(
+          (j) => j.status !== "done" && j.status !== "failed" && j.status !== "cancelled",
+        );
+        const leadJob = activeJobs[0];
+        return (
+          <>
+            {leadJob && tab !== "home" && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticImpact("light");
+                  selectTab("home");
+                }}
+                class="live-activity-pill fixed inset-x-4 z-[39] max-w-sm mx-auto ios-glass-pill px-3.5 py-2 flex flex-col gap-1.5 overflow-hidden text-start anim-pop active:scale-[0.98]"
+              >
+                <div class="flex items-center justify-between gap-2 w-full min-w-0">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="status-dot-pulse status-dot-ok shrink-0" />
+                    <span dir="auto" class="text-[11px] font-bold truncate text-[var(--text-primary)]">
+                      {leadJob.title || leadJob.source_url}
+                    </span>
+                  </span>
+                  <span class="flex items-center gap-1.5 shrink-0">
+                    {activeJobs.length > 1 && (
+                      <span dir="ltr" class="badge-accent px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums">
+                        +{activeJobs.length - 1}
+                      </span>
+                    )}
+                    <span dir="ltr" class="text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums">
+                      {Math.max(0, Math.min(100, Math.round(leadJob.progress || 0)))}%
+                    </span>
+                  </span>
+                </div>
+                <div class="h-1 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                  <div
+                    class="h-full rounded-full progress-shimmer transition-all duration-300"
+                    style={{
+                      width: `${Math.max(6, Math.min(100, Math.round(leadJob.progress || 0)))}%`,
+                      background: "linear-gradient(90deg, var(--accent-solid), var(--accent))",
+                    }}
+                  />
+                </div>
+              </button>
+            )}
+            <BottomNav
+              active={tab}
+              lang={lang}
+              activeJobsCount={activeJobs.length}
+              onSelect={selectTab}
+            />
+          </>
+        );
+      })()}
 
       <ProfileQuickModal
         open={profileQuickOpen}

@@ -216,12 +216,26 @@ async def run_server_speedtest(session: AsyncSession) -> dict:
     }
 
 
+def _proxy_platform_score(proxy: dict, platform: str) -> float:
+    """Laplace-smoothed success rate for a platform (0.5 neutral prior for untested proxies)."""
+    stats = proxy.get("platform_stats")
+    if not isinstance(stats, dict):
+        return 0.5
+    entry = stats.get(platform)
+    if not isinstance(entry, dict):
+        return 0.5
+    ok = max(0, int(entry.get("ok") or 0))
+    fail = max(0, int(entry.get("fail") or 0))
+    return (ok + 1.0) / (ok + fail + 2.0)
+
+
 async def acquire_healthy_proxy(
     session: AsyncSession,
     *,
     exclude_urls: set[str] | None = None,
+    platform: str | None = None,
 ) -> str | None:
-    """Return next healthy rotating proxy URL (respecting cooldowns and OUTBOUND_PROXY_URL fallback)."""
+    """Return next healthy rotating proxy URL (platform-scored when stats exist, else Round-Robin)."""
     global _RR_INDEX
     now_ts = time.time()
     excluded = {u.strip() for u in (exclude_urls or set()) if u and u.strip()}
@@ -249,7 +263,14 @@ async def acquire_healthy_proxy(
         await _save_proxies(session, proxies)
 
     if candidates:
-        chosen = candidates[_RR_INDEX % len(candidates)]
+        plat = (platform or "").strip().lower()
+        if plat and any(isinstance((c.get("platform_stats") or {}).get(plat), dict) for c in candidates):
+            ranked = sorted(candidates, key=lambda c: _proxy_platform_score(c, plat), reverse=True)
+            best_score = _proxy_platform_score(ranked[0], plat)
+            top_tier = [c for c in ranked if abs(_proxy_platform_score(c, plat) - best_score) < 0.08]
+            chosen = top_tier[_RR_INDEX % len(top_tier)]
+        else:
+            chosen = candidates[_RR_INDEX % len(candidates)]
         _RR_INDEX += 1
         return str(chosen["url"])
 
@@ -275,8 +296,9 @@ async def report_proxy_outcome(
     *,
     success: bool,
     error_msg: str = "",
+    platform: str | None = None,
 ) -> bool:
-    """Circuit-breaker feedback: clear failures on success or quarantine blocked proxies with cooldown."""
+    """Circuit-breaker feedback: track per-platform success/failure stats and quarantine blocked proxies."""
     if not proxy_url:
         return False
     clean = proxy_url.strip()
@@ -286,6 +308,15 @@ async def report_proxy_outcome(
         return False
 
     changed = False
+    plat = (platform or "").strip().lower()
+    if plat:
+        pstats = dict(target.get("platform_stats") or {})
+        entry = dict(pstats.get(plat) or {})
+        key = "ok" if success else "fail"
+        entry[key] = min(10_000, max(0, int(entry.get(key) or 0)) + 1)
+        pstats[plat] = entry
+        target["platform_stats"] = pstats
+        changed = True
     if success:
         if not target.get("healthy", True) or target.get("failures") or target.get("cooldown_until"):
             target["healthy"] = True

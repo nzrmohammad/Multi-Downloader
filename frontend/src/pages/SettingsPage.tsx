@@ -194,7 +194,7 @@ export function SettingsPage(props: Props) {
     : [];
 
   return (
-    <div class="space-y-3.5">
+    <div class="space-y-4">
       {/* Remnabot Profile Hero Card */}
       <div class="glass-card rounded-3xl p-4 text-center space-y-2.5 relative">
         <button
@@ -326,7 +326,7 @@ export function SettingsPage(props: Props) {
                   <span class="text-[11.5px] font-bold truncate">
                     {lang === "en" ? "Profile completion" : "تکمیل پروفایل"}
                   </span>
-                  <span class="badge-warning px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 tabular-nums">
+                  <span class="badge-warning px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums">
                     {lang === "en" ? `${missingCount} left` : `${missingCount} مورد`}
                   </span>
                 </div>
@@ -344,7 +344,7 @@ export function SettingsPage(props: Props) {
                 <div class="px-3 pb-3 pt-0.5 space-y-2 border-t border-[var(--border-subtle)] anim-pop">
                   <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden mt-2">
                     <div
-                      class="h-full rounded-full transition-all duration-500"
+                      class="h-full rounded-full transition-all duration-500 progress-shimmer"
                       style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }}
                     />
                   </div>
@@ -432,7 +432,7 @@ export function SettingsPage(props: Props) {
               section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
             }`}
           >
-            <span class={`w-4 h-4 rounded-[5px] inline-flex items-center justify-center text-[var(--text-on-accent)] shrink-0 ${tileClass}`}>
+            <span class={`w-4 h-4 rounded-[5px] inline-flex items-center justify-center shrink-0 ${tileClass}`}>
               <Icon size={10} />
             </span>
             <span>{label}</span>

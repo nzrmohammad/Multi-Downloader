@@ -294,7 +294,7 @@ async def handle_me(request: web.Request) -> web.Response:
                 ),
             }
             if cache is not None:
-                await cache.set_json("catalog:v1", catalog, ttl_seconds=30)
+                await cache.set_json("catalog:v1", catalog, ttl_seconds=300)
 
         await session.commit()
 

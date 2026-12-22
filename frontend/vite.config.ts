@@ -15,8 +15,11 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/preact") || id.includes("node_modules/lucide-preact")) {
+          if (id.includes("node_modules/preact")) {
             return "vendor";
+          }
+          if (id.includes("node_modules/lucide-preact")) {
+            return "icons";
           }
         },
       },

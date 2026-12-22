@@ -160,7 +160,8 @@ async def strip_media_metadata(media_path: Path, work_dir: Path) -> Path:
 
         def _strip_img() -> Path:
             with Image.open(media_path) as im:
-                data = list(im.getdata())
+                raw_pixels = im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()
+                data = list(raw_pixels)
                 out_im = Image.new(im.mode, im.size)
                 out_im.putdata(data)
                 fmt_name = "JPEG" if ext in (".jpg", ".jpeg") else ext.lstrip(".").upper()

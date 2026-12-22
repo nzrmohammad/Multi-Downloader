@@ -98,6 +98,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [downloadingUid, setDownloadingUid] = useState<string | null>(null);
   const [retryingUid, setRetryingUid] = useState<string | null>(null);
   const [playingJob, setPlayingJob] = useState<DownloadJobItem | null>(null);
+  const [lastPlayedUid, setLastPlayedUid] = useState<string>(() => {
+    try {
+      return localStorage.getItem("mp_last_played_uid") || "";
+    } catch {
+      return "";
+    }
+  });
   const [queueUids, setQueueUids] = useState<string[]>([]);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedUids, setSelectedUids] = useState<Set<string>>(new Set());
@@ -116,6 +123,35 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [scheduledPosts, setScheduledPosts] = useState<ScheduledPostItem[]>([]);
   const [loadedScheduled, setLoadedScheduled] = useState(false);
   const [errorJob, setErrorJob] = useState<DownloadJobItem | null>(null);
+
+  async function retryArchiveJob(job: DownloadJobItem, asMp3 = false) {
+    setRetryingUid(job.job_uid);
+    try {
+      await api.post("/api/user/download", {
+        url: job.source_url,
+        quality: asMp3 ? "audio" : job.quality || "best",
+        target_format: asMp3 ? "mp3" : job.target_format || "original",
+        title: job.title,
+        thumbnail_url: job.thumbnail_url,
+      });
+      hapticNotify("success");
+      onNotify(
+        asMp3
+          ? lang === "en"
+            ? "Retrying as MP3 audio..."
+            : "تلاش مجدد به‌صورت فقط صدا (MP3)..."
+          : lang === "en"
+            ? "Queued for retry!"
+            : "مجدداً در صف دانلود قرار گرفت.",
+      );
+      onRefresh();
+    } catch (err) {
+      hapticNotify("error");
+      onNotify((err as Error).message, true);
+    } finally {
+      setRetryingUid(null);
+    }
+  }
 
   async function loadCollections() {
     try {
@@ -870,6 +906,40 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         );
       })()}
 
+      {(() => {
+        if (playingJob || !lastPlayedUid || section !== "archive") return null;
+        const resumeJob = jobs.find((j) => j.job_uid === lastPlayedUid && isPlayableMedia(j));
+        if (!resumeJob) return null;
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setQueueUids([]);
+              setPlayingJob(resumeJob);
+            }}
+            class="w-full glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start anim-fade-up active:scale-[0.98]"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="ios-tile ios-tile-sm ios-tile-green shrink-0">
+                <Play size={12} />
+              </span>
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold text-[var(--text-secondary)]">
+                  {lang === "en" ? "Continue listening" : "ادامه پخش"}
+                </div>
+                <div dir="auto" class="text-[11.5px] font-bold truncate">
+                  {cleanMediaTitle(resumeJob.title)}
+                </div>
+              </div>
+            </div>
+            <span class="badge-accent px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0">
+              {lang === "en" ? "Resume" : "پخش"}
+            </span>
+          </button>
+        );
+      })()}
+
       {visible.length === 0 ? (
         <div class="space-y-2.5">
           <EmptyStateIllustration
@@ -929,30 +999,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   isSelected={selectedUids.has(job.job_uid)}
                   canQuickAddCol={Boolean(activeCol || collections[0])}
                   colBusy={colBusy}
-                  onRetry={
-                    job.status === "failed" && job.source_url
-                      ? async () => {
-                          setRetryingUid(job.job_uid);
-                          try {
-                            await api.post("/api/user/download", {
-                              url: job.source_url,
-                              quality: job.quality || "best",
-                              target_format: job.target_format || "original",
-                              title: job.title,
-                              thumbnail_url: job.thumbnail_url,
-                            });
-                            hapticNotify("success");
-                            onNotify(lang === "en" ? "Queued for retry!" : "مجدداً در صف دانلود قرار گرفت.");
-                            onRefresh();
-                          } catch (err) {
-                            hapticNotify("error");
-                            onNotify((err as Error).message, true);
-                          } finally {
-                            setRetryingUid(null);
-                          }
-                        }
-                      : undefined
-                  }
+                  onRetry={job.status === "failed" && job.source_url ? () => retryArchiveJob(job, false) : undefined}
+                  onTryMp3={job.status === "failed" && job.source_url ? () => retryArchiveJob(job, true) : undefined}
                   onToggleSelect={() => {
                     setSelectedUids((prev) => {
                       const next = new Set(prev);
@@ -963,6 +1011,14 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   }}
                   onTogglePlay={() => {
                     setQueueUids([]);
+                    if (!isPlayingThis) {
+                      setLastPlayedUid(job.job_uid);
+                      try {
+                        localStorage.setItem("mp_last_played_uid", job.job_uid);
+                      } catch {
+                        // ignore storage quota errors
+                      }
+                    }
                     setPlayingJob(isPlayingThis ? null : job);
                   }}
                   onResend={() => resend(job.job_uid)}

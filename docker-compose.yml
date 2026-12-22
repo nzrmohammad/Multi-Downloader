@@ -1,8 +1,15 @@
 name: mediapulse
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-gluetun-base: &gluetun-base
   image: qmcgaw/gluetun:latest
   restart: unless-stopped
+  logging: *default-logging
   cap_add:
     - NET_ADMIN
   devices:
@@ -13,6 +20,7 @@ x-hideme-base: &hideme-base
   build:
     context: ./docker/hideme
   restart: unless-stopped
+  logging: *default-logging
   cap_add:
     - NET_ADMIN
   devices:
@@ -35,6 +43,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-multidl}
       POSTGRES_USER: ${POSTGRES_USER:-multidl}
@@ -50,6 +59,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *default-logging
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -62,6 +72,7 @@ services:
   telegram-bot-api:
     image: aiogram/telegram-bot-api:latest
     restart: unless-stopped
+    logging: *default-logging
     environment:
       TELEGRAM_API_ID: ${TG_API_ID}
       TELEGRAM_API_HASH: ${TG_API_HASH}
@@ -74,6 +85,7 @@ services:
     image: mediapulse-app:latest
     build: .
     restart: unless-stopped
+    logging: *default-logging
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-multidl}:${POSTGRES_PASSWORD:-changeme_strong}@postgres:5432/${POSTGRES_DB:-multidl}
@@ -98,6 +110,7 @@ services:
     image: mediapulse-app:latest
     build: .
     restart: unless-stopped
+    logging: *default-logging
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-multidl}:${POSTGRES_PASSWORD:-changeme_strong}@postgres:5432/${POSTGRES_DB:-multidl}
@@ -116,6 +129,7 @@ services:
   warp:
     image: caomingjun/warp:latest
     restart: unless-stopped
+    logging: *default-logging
     profiles: ["warp"]
     environment:
       WARP_SLEEP: 2
@@ -206,6 +220,7 @@ services:
     build:
       context: ./docker/opera-proxy
     restart: unless-stopped
+    logging: *default-logging
     profiles: ["opera"]
     command:
       - "-bind-address=0.0.0.0:18080"
@@ -215,6 +230,7 @@ services:
     build:
       context: ./docker/psiphon
     restart: unless-stopped
+    logging: *default-logging
     profiles: ["psiphon"]
     environment:
       PSIPHON_SOCKS_PORT: 1080

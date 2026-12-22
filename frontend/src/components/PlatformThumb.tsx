@@ -178,6 +178,8 @@ export function PlatformThumb({
       <img
         src={thumbnailUrl}
         alt={title}
+        loading="lazy"
+        decoding="async"
         class={`${sizeClass} rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow-sm`}
       />
     );

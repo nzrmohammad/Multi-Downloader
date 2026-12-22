@@ -105,6 +105,7 @@ export function acquireBodyScrollLock(): () => void {
   if (scrollLockCount === 0) {
     prevBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.classList.add("mp-modal-open");
   }
   scrollLockCount += 1;
   let released = false;
@@ -114,6 +115,7 @@ export function acquireBodyScrollLock(): () => void {
     scrollLockCount = Math.max(0, scrollLockCount - 1);
     if (scrollLockCount === 0) {
       document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.classList.remove("mp-modal-open");
     }
   };
 }

@@ -219,7 +219,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
           type="button"
           disabled={downloading}
           onClick={downloadPosterPng}
-          class="btn-teal-action py-2.5 px-2 rounded-full font-bold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
+          class="bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm py-2.5 px-2 rounded-full font-bold text-[10.5px] flex items-center justify-center gap-1 whitespace-nowrap"
         >
           <Download size={12} />
           <span class="truncate">{t("story_save_btn")}</span>

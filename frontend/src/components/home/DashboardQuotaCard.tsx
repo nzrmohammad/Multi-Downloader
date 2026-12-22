@@ -116,7 +116,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
           </div>
           <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
             <div
-              class="h-full rounded-full transition-all duration-500"
+              class="h-full rounded-full transition-all duration-500 progress-shimmer"
               style={{
                 width: `${displayPct > 0 ? Math.max(4, displayPct) : 0}%`,
                 background: criticalQuota

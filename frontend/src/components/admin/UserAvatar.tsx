@@ -77,7 +77,7 @@ export function UserAvatar({ tgId, name, dotClass, sizeClass = "w-9 h-9" }: Prop
 
   return (
     <span
-      class={`relative ${sizeClass} rounded-full ios-tile-indigo flex items-center justify-center font-extrabold text-xs text-[var(--text-on-accent)] shrink-0`}
+      class={`relative ${sizeClass} rounded-full ios-tile-indigo flex items-center justify-center font-extrabold text-xs shrink-0`}
     >
       {src ? (
         <img

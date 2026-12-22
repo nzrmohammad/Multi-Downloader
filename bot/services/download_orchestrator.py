@@ -157,7 +157,7 @@ async def run_with_resilience[T](
             tried_tg_ids.add(tg_session_id)
 
     if not ctx.proxy_url:
-        ctx.proxy_url = await acquire_healthy_proxy(session)
+        ctx.proxy_url = await acquire_healthy_proxy(session, platform=platform_id)
 
     proxy_hops = 0
     ig_switched = False
@@ -167,7 +167,7 @@ async def run_with_resilience[T](
         try:
             res = await operation(ctx)
             if ctx.proxy_url:
-                await report_proxy_outcome(session, ctx.proxy_url, success=True)
+                await report_proxy_outcome(session, ctx.proxy_url, success=True, platform=platform_id)
             return res, ig_session_id
         except Exception as exc:
             err_str = str(exc)
@@ -204,8 +204,10 @@ async def run_with_resilience[T](
             if is_ip_block_error(err_str) and proxy_hops < max_proxy_hops:
                 proxy_hops += 1
                 if ctx.proxy_url:
-                    await report_proxy_outcome(session, ctx.proxy_url, success=False, error_msg=err_str)
-                next_proxy = await acquire_healthy_proxy(session, exclude_urls=tried_proxies)
+                    await report_proxy_outcome(
+                        session, ctx.proxy_url, success=False, error_msg=err_str, platform=platform_id
+                    )
+                next_proxy = await acquire_healthy_proxy(session, exclude_urls=tried_proxies, platform=platform_id)
                 if next_proxy and next_proxy not in tried_proxies:
                     ctx.proxy_url = next_proxy
                     if on_retry is not None:

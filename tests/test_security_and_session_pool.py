@@ -264,3 +264,33 @@ async def test_auto_proxy_harvester_and_warp_check(db_session_factory, monkeypat
     finally:
         monkeypatch.delenv("WARP_PROXY_URL", raising=False)
         proxy_service.get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_platform_aware_proxy_scoring(db_session_factory):
+    from bot.services import proxy_service
+
+    async with db_session_factory() as session:
+        await proxy_service.add_proxy(session, "http://10.10.0.1:8888", label="Tunnel A")
+        await proxy_service.add_proxy(session, "http://10.10.0.2:8888", label="Tunnel B")
+
+        # Record YouTube successes on Tunnel B and Instagram successes on Tunnel A
+        for _ in range(3):
+            await proxy_service.report_proxy_outcome(
+                session, "http://10.10.0.2:8888", success=True, platform="youtube"
+            )
+            await proxy_service.report_proxy_outcome(
+                session, "http://10.10.0.1:8888", success=True, platform="instagram"
+            )
+
+        best_yt = await proxy_service.acquire_healthy_proxy(session, platform="youtube")
+        best_ig = await proxy_service.acquire_healthy_proxy(session, platform="instagram")
+        assert best_yt == "http://10.10.0.2:8888"
+        assert best_ig == "http://10.10.0.1:8888"
+
+        # Recording a failure quarantines Tunnel B while preserving its platform stats
+        await proxy_service.report_proxy_outcome(
+            session, "http://10.10.0.2:8888", success=False, error_msg="HTTP 429", platform="youtube"
+        )
+        fallback_yt = await proxy_service.acquire_healthy_proxy(session, platform="youtube")
+        assert fallback_yt == "http://10.10.0.1:8888"

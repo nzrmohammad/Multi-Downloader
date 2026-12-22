@@ -88,7 +88,7 @@ export function FloatingAudioPlayer({
         {job.thumbnail_url && (
           <div
             class="playlist-hero-bg"
-            style={{ backgroundImage: `url(${job.thumbnail_url})`, opacity: 0.16 }}
+            style={{ backgroundImage: `url(${job.thumbnail_url})`, opacity: 0.28 }}
             aria-hidden="true"
           />
         )}
