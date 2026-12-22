@@ -196,9 +196,9 @@ export function SettingsSalesSection({
                     }
                   />
 
-                  <div class="space-y-2 pt-1">
+                  <div class="divide-y divide-[var(--border-subtle)] pt-1 border-t border-[var(--border-subtle)]">
                     {(settings.referral_partner_tiers || []).map((tier, idx) => (
-                      <div key={idx} class="glass-card rounded-2xl p-2.5 space-y-2">
+                      <div key={idx} class="py-2.5 last:pb-0 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                           <span class="badge-accent px-2 py-0.5 rounded-lg text-[10px] font-bold">
                             سطح همکار {idx + 1}
@@ -534,7 +534,7 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       onPatch({ flash_sale_ends_at: futureIsoFromHours(p.hours) });
                     }}
-                    class="inset-box px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold"
+                    class="border border-[var(--border-subtle)] bg-transparent px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold transition active:scale-95"
                   >
                     {p.label}
                   </button>
@@ -613,8 +613,10 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       onPatch({ wallet_bonus_ends_at: futureIsoFromHours(p.hours) });
                     }}
-                    class={`py-2 rounded-xl text-[10.5px] font-bold ${
-                      p.hours === 0 && !settings.wallet_bonus_ends_at ? "badge-accent" : "inset-box"
+                    class={`py-2 rounded-xl text-[10.5px] font-bold transition active:scale-95 ${
+                      p.hours === 0 && !settings.wallet_bonus_ends_at
+                        ? "badge-accent border border-[var(--accent-border)]"
+                        : "border border-[var(--border-subtle)] bg-transparent"
                     }`}
                   >
                     {p.label}
@@ -684,7 +686,7 @@ export function SettingsSalesSection({
               </div>
             </div>
             {/* Live User-Facing Preview of Happy Hour Banner */}
-            <div class="inset-box rounded-2xl p-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <div class="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px]">
               <div class="min-w-0">
                 <div class="font-bold text-[var(--accent)] truncate">
                   {happyHour.enabled ? "پیش‌نمایش بنر فعال برای کاربران" : "پیش‌نمایش بنر (فعلاً غیرفعال)"}

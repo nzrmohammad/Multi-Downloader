@@ -328,7 +328,7 @@ export function SettingsGeneralSection({
           open={openBox === "general"}
           onToggle={() => onToggleBox("general")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="divide-y divide-[var(--border-subtle)] text-xs">
             {/* Timezone Picker Trigger */}
             <button
               type="button"
@@ -336,7 +336,7 @@ export function SettingsGeneralSection({
                 hapticImpact("light");
                 setTzModalOpen(true);
               }}
-              class="w-full inset-box rounded-2xl p-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.985] hover:border-[var(--accent-border)]"
+              class="w-full pb-3 flex items-center justify-between gap-2.5 text-start transition active:opacity-80"
             >
               <div class="flex items-center gap-2.5 min-w-0">
                 <IosTile color="indigo" icon={Clock} size={14} compact solid />
@@ -357,7 +357,7 @@ export function SettingsGeneralSection({
             </button>
 
             {/* History Page Size Stepper */}
-            <div class="inset-box rounded-2xl p-3 flex items-center justify-between gap-3">
+            <div class="py-3 flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="font-bold text-xs">آیتم‌های تاریخچه در هر صفحه</div>
                 <div class="text-[10.5px] text-[var(--text-secondary)] mt-0.5">
@@ -372,7 +372,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     onPatch({ history_page_size: Math.max(5, (settings.history_page_size || 15) - 5) });
                   }}
-                  class="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition"
+                  class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition"
                 >
                   <Minus size={13} />
                 </button>
@@ -401,7 +401,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     onPatch({ history_page_size: Math.min(100, (settings.history_page_size || 15) + 5) });
                   }}
-                  class="w-8 h-8 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition"
+                  class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition"
                 >
                   <Plus size={13} />
                 </button>
@@ -409,7 +409,7 @@ export function SettingsGeneralSection({
             </div>
 
             {/* Support */}
-            <div class="inset-box rounded-2xl p-3 space-y-2.5">
+            <div class="pt-2 space-y-2.5">
               <IosToggleRow
                 flat
                 icon={MessageSquare}
@@ -419,7 +419,7 @@ export function SettingsGeneralSection({
                 checked={settings.support_direct_enabled}
                 onToggle={() => onPatch({ support_direct_enabled: !settings.support_direct_enabled })}
               />
-              <div class="pt-2 border-t border-[var(--border-subtle)]">
+              <div>
                 <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
                   آیدی پشتیبان تلگرام
                 </label>
@@ -449,15 +449,15 @@ export function SettingsGeneralSection({
           open={openBox === "access"}
           onToggle={() => onToggleBox("access")}
         >
-          <div class="space-y-3 text-xs">
-            {/* Access Mode Selector Card */}
+          <div class="divide-y divide-[var(--border-subtle)] text-xs">
+            {/* Access Mode Selector Row */}
             <button
               type="button"
               onClick={() => {
                 hapticImpact("light");
                 setAccessModalOpen(true);
               }}
-              class="w-full inset-box rounded-2xl p-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.985] hover:border-[var(--accent-border)]"
+              class="w-full pb-3 flex items-center justify-between gap-2.5 text-start transition active:opacity-80"
             >
               <div class="flex items-center gap-2.5 min-w-0">
                 <IosTile
@@ -479,7 +479,7 @@ export function SettingsGeneralSection({
             </button>
 
             {/* Primary Join Gate */}
-            <div class="inset-box rounded-2xl p-3 space-y-2.5">
+            <div class="py-2.5 space-y-2.5">
               <IosToggleRow
                 flat
                 icon={Send}
@@ -489,7 +489,7 @@ export function SettingsGeneralSection({
                 checked={settings.join_gate_enabled}
                 onToggle={() => onPatch({ join_gate_enabled: !settings.join_gate_enabled })}
               />
-              <div class="pt-2 border-t border-[var(--border-subtle)]">
+              <div>
                 <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
                   آیدی یا لینک کانال تلگرام
                 </label>
@@ -505,8 +505,8 @@ export function SettingsGeneralSection({
             </div>
 
             {/* Redesigned Multi-Sponsor Force-Join Channels */}
-            <div class="space-y-2.5 pt-1">
-              <div class="flex items-center justify-between gap-2 px-0.5">
+            <div class="pt-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <IosTile color="cyan" icon={Megaphone} size={13} compact solid />
                   <div class="min-w-0">
@@ -558,9 +558,9 @@ export function SettingsGeneralSection({
                   </button>
                 </div>
               ) : (
-                <div class="space-y-2">
+                <div class="divide-y divide-[var(--border-subtle)]">
                   {sponsors.map((sp) => (
-                    <div key={sp.id} class="inset-box rounded-2xl p-2.5 flex items-center justify-between gap-2.5">
+                    <div key={sp.id} class="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-2.5">
                       <div class="flex items-center gap-2.5 min-w-0 flex-1">
                         <IosTile color="violet" icon={Send} size={13} compact />
                         <div class="min-w-0 flex-1 space-y-1">
@@ -613,11 +613,11 @@ export function SettingsGeneralSection({
           open={openBox === "limits"}
           onToggle={() => onToggleBox("limits")}
         >
-          <div class="space-y-3 text-xs">
-            {/* Numeric Metric Stepper Cards */}
-            <div class="grid grid-cols-2 gap-2.5">
-              {/* Daily Quota Card */}
-              <div class="inset-box rounded-2xl p-3 space-y-2.5">
+          <div class="divide-y divide-[var(--border-subtle)] text-xs">
+            {/* Numeric Metric Steppers (Unified on Outer Surface) */}
+            <div class="grid grid-cols-2 gap-3 pb-3">
+              {/* Daily Quota */}
+              <div class="space-y-2.5 min-w-0">
                 <div class="flex items-center gap-2 min-w-0">
                   <IosTile color="cyan" icon={Download} size={13} compact solid />
                   <div class="min-w-0">
@@ -625,7 +625,7 @@ export function SettingsGeneralSection({
                     <div class="text-[10px] text-[var(--text-secondary)]">دانلود در روز</div>
                   </div>
                 </div>
-                <div dir="ltr" class="flex items-center justify-between gap-1">
+                <div dir="ltr" class="flex items-center gap-1">
                   <button
                     type="button"
                     aria-label="کاهش سهمیه"
@@ -633,7 +633,7 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_daily_quota: Math.max(0, (settings.free_daily_quota || 0) - 1) });
                     }}
-                    class="w-7 h-7 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
                   >
                     <Minus size={12} />
                   </button>
@@ -646,7 +646,7 @@ export function SettingsGeneralSection({
                     onInput={(e) =>
                       onPatch({ free_daily_quota: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
                     }
-                    class="w-full min-w-0 bg-transparent text-center font-mono font-extrabold text-[15px] tabular-nums outline-none"
+                    class="input-base flex-1 min-w-0 py-1 px-1 text-center font-mono font-extrabold text-[13.5px] tabular-nums"
                   />
                   <button
                     type="button"
@@ -655,15 +655,15 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_daily_quota: Math.min(1000, (settings.free_daily_quota || 0) + 1) });
                     }}
-                    class="w-7 h-7 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
                   >
                     <Plus size={12} />
                   </button>
                 </div>
               </div>
 
-              {/* Max File Size Card */}
-              <div class="inset-box rounded-2xl p-3 space-y-2.5">
+              {/* Max File Size */}
+              <div class="space-y-2.5 min-w-0">
                 <div class="flex items-center gap-2 min-w-0">
                   <IosTile color="blue" icon={HardDrive} size={13} compact solid />
                   <div class="min-w-0">
@@ -671,7 +671,7 @@ export function SettingsGeneralSection({
                     <div class="text-[10px] text-[var(--text-secondary)]">مگابایت (MB)</div>
                   </div>
                 </div>
-                <div dir="ltr" class="flex items-center justify-between gap-1">
+                <div dir="ltr" class="flex items-center gap-1">
                   <button
                     type="button"
                     aria-label="کاهش حجم"
@@ -679,7 +679,7 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_max_file_mb: Math.max(10, (settings.free_max_file_mb || 50) - 10) });
                     }}
-                    class="w-7 h-7 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
                   >
                     <Minus size={12} />
                   </button>
@@ -699,7 +699,7 @@ export function SettingsGeneralSection({
                       const n = Math.min(4000, Math.max(10, Number((e.target as HTMLInputElement).value) || 50));
                       onPatch({ free_max_file_mb: n });
                     }}
-                    class="w-full min-w-0 bg-transparent text-center font-mono font-extrabold text-[15px] tabular-nums outline-none"
+                    class="input-base flex-1 min-w-0 py-1 px-1 text-center font-mono font-extrabold text-[13.5px] tabular-nums"
                   />
                   <button
                     type="button"
@@ -708,7 +708,7 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_max_file_mb: Math.min(4000, (settings.free_max_file_mb || 50) + 10) });
                     }}
-                    class="w-7 h-7 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
                   >
                     <Plus size={12} />
                   </button>
@@ -716,14 +716,14 @@ export function SettingsGeneralSection({
               </div>
             </div>
 
-            {/* Custom Quality Picker Trigger Card */}
+            {/* Custom Quality Picker Trigger Row */}
             <button
               type="button"
               onClick={() => {
                 hapticImpact("light");
                 setQualityModalOpen(true);
               }}
-              class="w-full inset-box rounded-2xl p-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.985] hover:border-[var(--accent-border)]"
+              class="w-full py-3 flex items-center justify-between gap-2.5 text-start transition active:opacity-80"
             >
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
                 <IosTile color={selectedQuality.color || "cyan"} icon={Film} size={14} compact solid />
@@ -744,11 +744,11 @@ export function SettingsGeneralSection({
             </button>
 
             {/* Capabilities Toggles */}
-            <div class="space-y-1.5 pt-1">
-              <div class="text-[10.5px] font-bold text-[var(--text-secondary)] px-1">
+            <div class="pt-2.5 space-y-1">
+              <div class="text-[10.5px] font-bold text-[var(--text-secondary)]">
                 قابلیت‌های عمومی ربات
               </div>
-              <div class="inset-box rounded-2xl px-3 divide-y divide-[var(--border-subtle)]">
+              <div class="divide-y divide-[var(--border-subtle)]">
                 <IosToggleRow
                   flat
                   icon={Users}
@@ -985,8 +985,8 @@ export function SettingsGeneralSection({
           open={openBox === "banner"}
           onToggle={() => onToggleBox("banner")}
         >
-          <div class="space-y-2.5 text-xs">
-            <div class="inset-box p-3 rounded-2xl space-y-1.5">
+          <div class="space-y-3 text-xs">
+            <div class="space-y-1.5 pb-1">
               <div class="flex items-center justify-between">
                 <span class="font-bold text-[11px]">وضعیت فعلی بنر نگهداری:</span>
                 <span
@@ -1046,7 +1046,7 @@ export function SettingsGeneralSection({
                         setNewSubAdminId("");
                         setRbacModalRole(role.id);
                       }}
-                      class="inset-box rounded-2xl p-2.5 flex flex-col items-center gap-1.5 transition active:scale-95"
+                      class="rounded-2xl border border-[var(--border-subtle)] p-2.5 flex flex-col items-center gap-1.5 transition active:scale-95"
                     >
                       <IosTile color={role.color} icon={Icon} size={15} />
                       <span class="font-bold text-[11px]">{role.title}</span>
@@ -1056,13 +1056,13 @@ export function SettingsGeneralSection({
               </div>
 
               {subAdminEntries.length === 0 ? (
-                <div class="inset-box p-2.5 rounded-2xl text-center text-[11px] text-[var(--text-secondary)]">
+                <div class="py-2.5 text-center text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-subtle)]">
                   ادمین فرعی تعریف نشده است
                 </div>
               ) : (
-                <div class="space-y-1.5">
+                <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
                   {subAdminEntries.map(([tid, role]) => (
-                    <div key={tid} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2">
+                    <div key={tid} class="py-2.5 last:pb-0 flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
                         <code dir="ltr" class="font-mono font-bold text-[11px]">#{tid}</code>
                         <span class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-bold">

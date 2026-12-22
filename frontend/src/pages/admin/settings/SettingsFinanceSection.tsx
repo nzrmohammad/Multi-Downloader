@@ -197,7 +197,7 @@ export function SettingsFinanceSection({
                 <button
                   type="button"
                   onClick={() => setTplModalOpen(true)}
-                  class="w-full inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2"
+                  class="w-full border border-[var(--border-subtle)] px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
                 >
                   <span class="font-bold text-xs flex items-center gap-1.5 truncate">
                     <CreditCard size={13} class="text-status-success shrink-0" />
@@ -211,7 +211,7 @@ export function SettingsFinanceSection({
                 <button
                   type="button"
                   onClick={() => setColorModalOpen(true)}
-                  class="w-full inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2"
+                  class="w-full border border-[var(--border-subtle)] px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
                 >
                   <span class="font-bold text-xs flex items-center gap-1.5 truncate">
                     <span class={`w-3.5 h-3.5 rounded-full shrink-0 ${activeColor.tintClass}`} />
@@ -303,8 +303,10 @@ export function SettingsFinanceSection({
                   <button
                     type="button"
                     onClick={() => onPatch({ sms_forwarder_app: "forapp" })}
-                    class={`p-2.5 rounded-2xl inset-box text-start transition ${
-                      settings.sms_forwarder_app !== "sms_forwarder" ? "border-[var(--accent)]" : ""
+                    class={`p-2.5 rounded-2xl border text-start transition ${
+                      settings.sms_forwarder_app !== "sms_forwarder"
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                        : "border-[var(--border-subtle)] bg-transparent"
                     }`}
                   >
                     <div class="flex items-center justify-between gap-1 mb-1">
@@ -318,8 +320,10 @@ export function SettingsFinanceSection({
                   <button
                     type="button"
                     onClick={() => onPatch({ sms_forwarder_app: "sms_forwarder" })}
-                    class={`p-2.5 rounded-2xl inset-box text-start transition ${
-                      settings.sms_forwarder_app === "sms_forwarder" ? "border-[var(--accent)]" : ""
+                    class={`p-2.5 rounded-2xl border text-start transition ${
+                      settings.sms_forwarder_app === "sms_forwarder"
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                        : "border-[var(--border-subtle)] bg-transparent"
                     }`}
                   >
                     <div class="flex items-center justify-between gap-1 mb-1">
@@ -393,7 +397,7 @@ export function SettingsFinanceSection({
               </div>
 
               {/* Dynamic Setup Guide */}
-              <div class="inset-box p-3 rounded-2xl space-y-1.5 text-[11px] leading-relaxed">
+              <div class="pt-3 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] leading-relaxed">
                 <div class="font-bold text-[var(--accent)] flex items-center justify-between">
                   <span>
                     {settings.sms_forwarder_app === "sms_forwarder"
