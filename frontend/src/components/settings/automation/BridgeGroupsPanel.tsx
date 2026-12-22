@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-preact";
 import { AccordionGroup } from "../../AccordionGroup";
+import { PlatformBrandTile } from "../../PlatformThumb";
 import { api } from "../../../lib/api";
 import { createT, type Lang } from "../../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
@@ -32,7 +33,18 @@ interface Props {
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-const QUICK_PLATFORMS = ["instagram", "youtube", "tiktok", "twitter", "spotify", "telegram"] as const;
+const QUICK_PLATFORMS = [
+  { id: "youtube", label: "YouTube" },
+  { id: "instagram", label: "Insta" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "twitter", label: "X" },
+  { id: "spotify", label: "Spotify" },
+  { id: "telegram", label: "TG" },
+  { id: "soundcloud", label: "Sound" },
+  { id: "facebook", label: "FB" },
+  { id: "pinterest", label: "Pin" },
+  { id: "threads", label: "Threads" },
+] as const;
 
 export function BridgeGroupsPanel({
   lang,
@@ -86,7 +98,7 @@ export function BridgeGroupsPanel({
         open={openGroup === "bridge"}
         onToggle={() => onToggleGroup("bridge")}
       >
-        <div class="glass-card rounded-2xl p-3 space-y-3">
+        <div class="space-y-3">
           <div class="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
             <Sparkles size={14} class="text-[var(--accent)] shrink-0" />
             <span>{t("automation_add_form")}</span>
@@ -288,7 +300,7 @@ export function BridgeGroupsPanel({
         open={openGroup === "groups"}
         onToggle={() => onToggleGroup("groups")}
       >
-        <div class="glass-card rounded-2xl p-3 space-y-3">
+        <div class="space-y-3">
           <div class="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
             <Sparkles size={14} class="text-[var(--accent)] shrink-0" />
             <span>{t("automation_add_form")}</span>
@@ -340,8 +352,8 @@ export function BridgeGroupsPanel({
               placeholder="instagram,youtube"
               class="input-base rounded-2xl text-xs text-left"
             />
-            <div dir="ltr" class="flex flex-wrap gap-1.5 px-0.5">
-              {QUICK_PLATFORMS.map((pid) => {
+            <div dir="ltr" class="grid grid-cols-5 gap-1.5">
+              {QUICK_PLATFORMS.map(({ id: pid, label }) => {
                 const active = allowedList.includes(pid);
                 return (
                   <button
@@ -349,11 +361,12 @@ export function BridgeGroupsPanel({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleQuickPlatform(pid)}
-                    class={`px-2.5 py-1 rounded-full text-[10px] font-bold capitalize transition active:scale-95 ${
-                      active ? "badge-accent border border-[var(--accent)]" : "badge-muted"
+                    class={`py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                      active ? "badge-accent border border-[var(--accent)]" : "inset-box text-[var(--text-secondary)]"
                     }`}
                   >
-                    {pid}
+                    <PlatformBrandTile platform={pid} sizeClass="w-5 h-5" radiusClass="rounded-md" iconSize={11} />
+                    <span class="text-[9.5px] font-bold leading-none truncate max-w-full">{label}</span>
                   </button>
                 );
               })}
@@ -363,7 +376,7 @@ export function BridgeGroupsPanel({
           <div class="border-t border-[var(--border-subtle)] pt-1">
             <IosToggleRow
               flat
-              title={lang === "en" ? "VIP members only in this group" : "فقط اعضای VIP اجازه دانلود در گروه داشته باشند"}
+              title={lang === "en" ? "VIP members only" : "دانلود فقط برای اعضای VIP"}
               checked={grpVipOnly}
               onToggle={() => setGrpVipOnly((v) => !v)}
               icon={Crown}

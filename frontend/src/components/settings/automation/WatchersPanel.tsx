@@ -208,8 +208,8 @@ export function WatchersPanel({
         {t("watchers_desc")}
       </p>
 
-      {/* Modern Add Watcher Form Card */}
-      <div class="glass-card rounded-2xl p-3 space-y-3">
+      {/* Modern Add Watcher Form */}
+      <div class="space-y-3 pt-1">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
             <Sparkles size={14} class="text-[var(--accent)] shrink-0" />

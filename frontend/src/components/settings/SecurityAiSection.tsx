@@ -257,7 +257,7 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
         open={openGroup === "aiguide"}
         onToggle={() => onToggleGroup("aiguide")}
       >
-        <div dir="ltr" class="grid grid-cols-2 gap-1.5 text-xs font-mono font-bold text-center">
+        <div dir="ltr" class="grid grid-cols-2 gap-2 text-xs font-mono font-bold">
           {["/shazam", "/transcript", "/summary", "/watermark"].map((cmd) => (
             <button
               key={cmd}
@@ -267,9 +267,10 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
                 hapticNotify("success");
                 onNotify(t("ai_cmd_copied", { cmd }));
               }}
-              class="inset-box py-2 rounded-2xl hover:opacity-85 active:scale-[0.97] transition"
+              class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-1.5 hover:opacity-85 active:scale-[0.97] transition"
             >
-              {cmd}
+              <span>{cmd}</span>
+              <Copy size={12} class="text-[var(--text-secondary)] shrink-0" />
             </button>
           ))}
         </div>
@@ -286,8 +287,9 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
       >
         <p class="text-[11px] text-[var(--text-secondary)]">{t("image_tools_desc")}</p>
         <div class="grid grid-cols-2 gap-2">
-          <label class="btn-secondary rounded-full text-center cursor-pointer">
-            <span>{t("tool_removebg_btn")}</span>
+          <label class="btn-secondary rounded-full py-2.5 px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+            <Scissors size={13} class="shrink-0" />
+            <span class="truncate">{t("tool_removebg_btn")}</span>
             <input
               type="file"
               accept="image/*"
@@ -301,8 +303,9 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
               }}
             />
           </label>
-          <label class="btn-primary rounded-full text-center cursor-pointer">
-            <span>{t("tool_ocr_btn")}</span>
+          <label class="btn-teal-action rounded-full py-2.5 px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+            <Image size={13} class="shrink-0" />
+            <span class="truncate">{t("tool_ocr_btn")}</span>
             <input
               type="file"
               accept="image/*"
@@ -511,34 +514,36 @@ export function SecurityAiSection({ me, lang, openGroup, onToggleGroup, onReload
         )}
       </AccordionGroup>
 
-      {/* Active Session & Web Login Card */}
-      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-2 font-bold min-w-0">
-            <KeyRound size={14} class="text-[var(--accent)] shrink-0" />
-            <span class="truncate">{lang === "en" ? "Active Session" : "دستگاه و سشن فعال"}</span>
+      {/* Active Session & Web Login Accordion */}
+      <AccordionGroup
+        title={lang === "en" ? "Active Session" : "دستگاه و سشن فعال"}
+        subtitle={getWebSessionToken() ? (lang === "en" ? "Browser web session" : "نسخه وب مرورگر") : "Telegram Mini App"}
+        badge={lang === "en" ? "Active" : "فعال"}
+        badgeTone="success"
+        color="cyan"
+        icon={KeyRound}
+        open={openGroup === "session"}
+        onToggle={() => onToggleGroup("session")}
+      >
+        <div class="space-y-2.5">
+          <div class="inset-box rounded-2xl px-3 py-2.5 text-[10.5px] text-[var(--text-secondary)] truncate" dir="ltr">
+            {typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 72) : "Client"}
           </div>
-          <span class="badge-success px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0">
-            {getWebSessionToken() ? (lang === "en" ? "Web Session" : "نسخه وب") : "Telegram Mini App"}
-          </span>
+          {getWebSessionToken() && (
+            <button
+              type="button"
+              onClick={() => {
+                setWebSessionToken("");
+                hapticNotify("success");
+                onNotify(lang === "en" ? "Web session cleared." : "سشن وب با موفقیت بسته شد.");
+              }}
+              class="w-full py-2.5 rounded-full badge-danger text-xs font-bold"
+            >
+              {lang === "en" ? "Log out web session" : "خروج از سشن وب"}
+            </button>
+          )}
         </div>
-        <div class="inset-box rounded-2xl px-3 py-2 text-[10.5px] text-[var(--text-secondary)] truncate" dir="ltr">
-          {typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 72) : "Client"}
-        </div>
-        {getWebSessionToken() && (
-          <button
-            type="button"
-            onClick={() => {
-              setWebSessionToken("");
-              hapticNotify("success");
-              onNotify(lang === "en" ? "Web session cleared." : "سشن وب با موفقیت بسته شد.");
-            }}
-            class="w-full py-2 rounded-full badge-danger text-xs font-bold"
-          >
-            {lang === "en" ? "Log out web session" : "خروج از سشن وب"}
-          </button>
-        )}
-      </div>
+      </AccordionGroup>
     </div>
   );
 }

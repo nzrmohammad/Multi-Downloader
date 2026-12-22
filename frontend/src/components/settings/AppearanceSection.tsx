@@ -1,4 +1,20 @@
-import { Check, CreditCard, LayoutGrid, Moon, Palette, RotateCcw, Settings2, Sun, Type } from "lucide-preact";
+import {
+  AlignHorizontalJustifyStart,
+  Check,
+  CreditCard,
+  Gauge,
+  Layers,
+  LayoutGrid,
+  Moon,
+  Palette,
+  Percent,
+  RotateCcw,
+  Settings2,
+  Sparkles,
+  Sun,
+  SunMedium,
+  Type,
+} from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
@@ -214,30 +230,52 @@ export function AppearanceSection(props: Props) {
         onToggle={() => onToggleGroup("layout")}
       >
         <div class="divide-y divide-[var(--border-subtle)]">
-          <div class="pb-3 space-y-2">
-            <div class="text-xs font-bold">{t("card_style_label")}</div>
+          <div class="pb-3.5 space-y-2">
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <Layers size={14} class="text-[var(--accent)] shrink-0" />
+              <span>{t("card_style_label")}</span>
+            </div>
             <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
           </div>
 
           {cardStyle !== "solid" && (
-            <div class="py-3 space-y-2">
-              <div class="text-xs font-bold">{t("glass_level_label")}</div>
+            <div class="py-3.5 space-y-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2 text-xs font-bold">
+                  <SunMedium size={14} class="text-status-warning shrink-0" />
+                  <span>{t("glass_level_label")}</span>
+                </div>
+                <p class="text-[10.5px] text-[var(--text-secondary)]">
+                  {lang === "en"
+                    ? "Crystal, balanced, or frosted for better readability"
+                    : "کریستالی، متعادل یا مات برای خوانایی بیشتر"}
+                </p>
+              </div>
               <SegmentedBar value={glassLevel} onChange={onChangeGlassLevel} options={labelOf(GLASS_LEVELS)} />
             </div>
           )}
 
-          <div class="py-3 space-y-2">
-            <div class="text-xs font-bold">{t("quota_style_label")}</div>
+          <div class="py-3.5 space-y-2">
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <Gauge size={14} class="text-[var(--accent)] shrink-0" />
+              <span>{t("quota_style_label")}</span>
+            </div>
             <SegmentedBar value={quotaStyle} onChange={onChangeQuotaStyle} options={labelOf(QUOTA_STYLES)} />
           </div>
 
-          <div class="pt-3 space-y-2">
-            <div class="text-xs font-bold">{t("quota_mode_label")}</div>
+          <div class="py-3.5 space-y-2">
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <Percent size={14} class="text-status-success shrink-0" />
+              <span>{t("quota_mode_label")}</span>
+            </div>
             <SegmentedBar value={quotaMode} onChange={onChangeQuotaMode} options={labelOf(QUOTA_MODES)} />
           </div>
 
-          <div class="pt-3 space-y-2">
-            <div class="text-xs font-bold">{t("badge_side_label")}</div>
+          <div class="pt-3.5 space-y-2">
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <AlignHorizontalJustifyStart size={14} class="text-[var(--text-secondary)] shrink-0" />
+              <span>{t("badge_side_label")}</span>
+            </div>
             <SegmentedBar value={badgeSide} onChange={onChangeBadgeSide} options={labelOf(BADGE_SIDES)} />
           </div>
         </div>
@@ -253,13 +291,23 @@ export function AppearanceSection(props: Props) {
         onToggle={() => onToggleGroup("typography")}
       >
         <div class="divide-y divide-[var(--border-subtle)]">
-          <div class="pb-3 space-y-2">
-            <div class="text-xs font-bold">{t("font_label")}</div>
+          <div class="pb-3.5 space-y-2">
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <Type size={14} class="text-[var(--accent)] shrink-0" />
+              <span>{t("font_label")}</span>
+            </div>
             <SegmentedBar value={font} onChange={onChangeFont} options={labelOf(FONT_OPTIONS)} />
           </div>
 
           <div class="pt-1">
-            <IosToggleRow flat title={t("reduce_motion_label")} checked={reduceMotion} onToggle={onToggleReduceMotion} />
+            <IosToggleRow
+              flat
+              title={t("reduce_motion_label")}
+              checked={reduceMotion}
+              onToggle={onToggleReduceMotion}
+              icon={Sparkles}
+              color="indigo"
+            />
           </div>
         </div>
       </AccordionGroup>
