@@ -256,24 +256,26 @@ export function PlaylistCollectionsView({
               </div>
             </div>
 
-            <div dir={lang === "en" ? "ltr" : "rtl"} class="flex items-start justify-between gap-3">
-              <div class="min-w-0 flex-1 pt-1 text-start">
+            <div dir={lang === "en" ? "ltr" : "rtl"} class="flex items-stretch justify-between gap-3">
+              <div class="min-w-0 flex-1 pt-1 text-start flex flex-col justify-between">
                 <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base leading-snug line-clamp-2">
                   {activeCol.name}
                 </div>
               </div>
-              <div class="flex items-center gap-2.5 shrink-0">
-                <div class="flex flex-col items-end gap-1.5">
-                  <span class="px-2.5 py-0.5 rounded-full badge-muted text-[10.5px] font-bold tabular-nums">
-                    {colJobs.length} {lang === "en" ? "items" : "فایل"}
-                  </span>
-                  {totalBytes > 0 && (
-                    <span dir="ltr" class="px-2.5 py-0.5 rounded-full badge-info text-[10.5px] font-bold tabular-nums">
-                      {fmtBytes(totalBytes)}
+              <div class="flex items-end gap-2.5 shrink-0">
+                <div class="flex flex-col items-end gap-1.5 pb-1">
+                  <div class="flex items-center gap-1.5 whitespace-nowrap">
+                    {totalBytes > 0 && (
+                      <span dir="ltr" class="px-2.5 py-0.5 rounded-full badge-info text-[10.5px] font-bold tabular-nums">
+                        {fmtBytes(totalBytes)}
+                      </span>
+                    )}
+                    <span class="px-2.5 py-0.5 rounded-full badge-muted text-[10.5px] font-bold tabular-nums">
+                      {colJobs.length} {lang === "en" ? "items" : "فایل"}
                     </span>
-                  )}
+                  </div>
                   {uniquePlats.length > 0 && (
-                    <div class="flex items-center gap-1 pt-0.5">
+                    <div class="flex items-center gap-1">
                       {uniquePlats.map((pid) => {
                         const prov = providers.find((p) => p.platform_id === pid);
                         return (

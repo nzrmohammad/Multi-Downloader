@@ -16,6 +16,52 @@ from bot.services.download_orchestrator import send_cached_or_file
 logger = logging.getLogger(__name__)
 
 
+async def verify_channel_post_access(
+    bot: Bot,
+    target_chat_id: str,
+    user_telegram_id: int,
+) -> tuple[bool, str, str | None]:
+    """Verify target channel/group exists, bot can post, and caller is admin/creator."""
+    clean_chat = target_chat_id.strip()
+    if not clean_chat or not (clean_chat.startswith("@") or clean_chat.lstrip("-").isdigit()):
+        return False, "", "آیدی کانال مقصد نامعتبر است (مثال: @mychannel یا -100...)."
+
+    chat_ref: str | int = int(clean_chat) if clean_chat.lstrip("-").isdigit() else clean_chat
+    try:
+        chat = await bot.get_chat(chat_ref)
+    except Exception:
+        return False, "", "کانال یا گروه یافت نشد. مطمئن شوید آیدی درست است و ربات به آن دسترسی دارد."
+
+    if chat.type not in ("channel", "group", "supergroup"):
+        return False, "", "مقصد زمان‌بندی باید یک کانال یا گروه باشد."
+
+    try:
+        bot_me = await bot.get_me()
+        bot_member = await bot.get_chat_member(chat.id, bot_me.id)
+    except Exception:
+        return False, "", "امکان بررسی دسترسی ربات در این کانال وجود ندارد. ربات را ادمین کانال کنید."
+
+    if chat.type == "channel":
+        if bot_member.status != "administrator" or not bool(getattr(bot_member, "can_post_messages", False)):
+            return False, "", "ربات باید در این کانال ادمین باشد و دسترسی ارسال پیام داشته باشد."
+    else:
+        if bot_member.status in ("left", "kicked"):
+            return False, "", "ربات عضو این گروه نیست. ابتدا ربات را اضافه کنید."
+        if bot_member.status == "restricted" and not bool(getattr(bot_member, "can_send_messages", False)):
+            return False, "", "ربات در این گروه دسترسی ارسال پیام ندارد."
+
+    try:
+        user_member = await bot.get_chat_member(chat.id, user_telegram_id)
+    except Exception:
+        return False, "", "امکان تایید مدیریت شما در این کانال/گروه وجود ندارد."
+
+    if user_member.status not in ("creator", "administrator"):
+        return False, "", "فقط ادمین‌ها یا سازنده کانال/گروه می‌توانند پست زمان‌بندی کنند."
+
+    canonical = f"@{chat.username}" if getattr(chat, "username", None) else str(chat.id)
+    return True, canonical, None
+
+
 async def schedule_channel_post(
     session: AsyncSession,
     user_telegram_id: int,

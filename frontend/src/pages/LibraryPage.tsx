@@ -1303,6 +1303,14 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         busy={schedBusy}
       >
         <div class="space-y-3 text-xs">
+          <div class="notice-warning-box px-3 py-2 text-[10.5px] leading-relaxed flex items-start gap-2">
+            <AlertTriangle size={13} class="text-status-warning shrink-0 mt-0.5" />
+            <span class="text-[var(--text-primary)]">
+              {lang === "en"
+                ? "The bot must be an admin in the target channel/group with permission to post messages, and you must be an admin of that chat."
+                : "ربات باید در کانال/گروه مقصد ادمین بوده و دسترسی ارسال پیام داشته باشد. همچنین فقط ادمین‌های همان کانال می‌توانند پست زمان‌بندی کنند."}
+            </span>
+          </div>
           <div class="space-y-1.5">
             <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
               <AtSign size={11} class="shrink-0" />

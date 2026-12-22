@@ -51,12 +51,12 @@ export function WalletCard3d({
           <div class="wallet-card-sheen" />
           <div class="wallet-card-sparkles" />
 
-          <div class="relative z-10 flex items-center justify-between gap-2">
+          <div dir="ltr" class="relative z-10 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-8 h-8 rounded-xl bg-[var(--overlay-chip)] inline-flex items-center justify-center shrink-0">
                 <Gem size={16} />
               </span>
-              <span class="text-xl sm:text-2xl font-black tracking-tight tabular-nums truncate">
+              <span dir={lang === "en" ? "ltr" : "rtl"} class="text-xl sm:text-2xl font-black tracking-tight tabular-nums truncate">
                 {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
                 <span class="text-sm font-bold opacity-95">{t("toman")}</span>
               </span>

@@ -946,15 +946,23 @@ async def handle_list_scheduled_posts(request: web.Request) -> web.Response:
 
 
 async def handle_create_scheduled_post(request: web.Request) -> web.Response:
+    from bot.services.channel_publisher_service import verify_channel_post_access
+
     tg_user = require_user(request)
     tg_id = int(tg_user["id"])
     body = await request.json()
+    raw_target = str(body.get("target_chat_id") or "").strip()
+    bot = request.app["bot"]
+    ok_access, canonical_chat, access_err = await verify_channel_post_access(bot, raw_target, tg_id)
+    if not ok_access:
+        return web.json_response({"ok": False, "error": access_err}, status=400)
+
     sf = request.app["session_factory"]
     async with sf() as session:
         res = await schedule_channel_post(
             session,
             user_telegram_id=tg_id,
-            target_chat_id=str(body.get("target_chat_id") or ""),
+            target_chat_id=canonical_chat,
             job_uid=str(body.get("job_uid") or ""),
             delay_minutes=int(body.get("delay_minutes") or 30),
             caption=str(body.get("caption") or ""),
