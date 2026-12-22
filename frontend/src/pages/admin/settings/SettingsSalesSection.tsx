@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { Cake, Clock, Crown, Gift, Moon, RotateCcw, Users, Zap } from "lucide-preact";
 import { AccordionGroup } from "../../../components/AccordionGroup";
+import { PickerField } from "../../../components/PickerField";
 import { IosToggleRow } from "../../../components/settings/SettingControls";
 import { api } from "../../../lib/api";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
@@ -673,16 +674,19 @@ export function SettingsSalesSection({
               </div>
               <div>
                 <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حالت</label>
-                <select
+                <PickerField
+                  compact
+                  title="حالت ساعت آزاد شبانه"
+                  icon={Moon}
+                  iconColor="indigo"
                   value={happyHour.mode}
-                  onChange={(e) =>
-                    setHappyHour({ ...happyHour, mode: (e.target as HTMLSelectElement).value as "free" | "half" })
-                  }
-                  class="input-base py-1.5"
-                >
-                  <option value="free">دانلود آزاد</option>
-                  <option value="half">سهمیه 2 برابر</option>
-                </select>
+                  onChange={(next) => setHappyHour({ ...happyHour, mode: next })}
+                  options={[
+                    { value: "free", label: "دانلود آزاد", description: "دانلود رایگان بدون مصرف سهمیه", badge: "رایگان", badgeTone: "success" },
+                    { value: "half", label: "سهمیه 2 برابر", description: "هر دانلود نصف سهمیه عادی کم می‌کند", badge: "2x", badgeTone: "accent" },
+                  ]}
+                  class="w-full"
+                />
               </div>
             </div>
             {/* Live User-Facing Preview of Happy Hour Banner */}

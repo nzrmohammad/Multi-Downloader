@@ -33,6 +33,7 @@ import {
   type RaffleItem,
 } from "../../components/admin/AdminFinanceModals";
 import { ConfirmActionModal } from "../../components/ConfirmActionModal";
+import { PickerField } from "../../components/PickerField";
 import { IosTile } from "../../components/IosTile";
 import { api } from "../../lib/api";
 import { deliverAdminCsv } from "../../lib/download";
@@ -385,27 +386,37 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
             </div>
 
             <div class="grid grid-cols-2 gap-2">
-              <select
+              <PickerField
+                compact
+                title="نوع خروجی گزارش CSV"
+                icon={FileSpreadsheet}
+                iconColor="green"
                 value={csvKind}
-                onChange={(e) => setCsvKind((e.target as HTMLSelectElement).value)}
-                class="input-base rounded-2xl py-2 px-2.5 text-[11px] font-bold"
-              >
-                <option value="all">همه تراکنش‌ها</option>
-                <option value="topups">فیش‌های شارژ</option>
-                <option value="orders">سفارشات</option>
-                <option value="wallet">کیف پول</option>
-              </select>
+                onChange={setCsvKind}
+                options={[
+                  { value: "all", label: "همه تراکنش‌ها" },
+                  { value: "topups", label: "فیش‌های شارژ" },
+                  { value: "orders", label: "سفارشات" },
+                  { value: "wallet", label: "کیف پول" },
+                ]}
+                class="w-full rounded-2xl py-2 px-2.5"
+              />
 
-              <select
+              <PickerField
+                compact
+                title="بازه زمانی گزارش"
+                icon={FileSpreadsheet}
+                iconColor="blue"
                 value={csvDays}
-                onChange={(e) => setCsvDays((e.target as HTMLSelectElement).value)}
-                class="input-base rounded-2xl py-2 px-2.5 text-[11px] font-bold"
-              >
-                <option value="7">7 روز اخیر</option>
-                <option value="30">30 روز اخیر</option>
-                <option value="90">90 روز اخیر</option>
-                <option value="365">1 سال اخیر</option>
-              </select>
+                onChange={setCsvDays}
+                options={[
+                  { value: "7", label: "7 روز اخیر" },
+                  { value: "30", label: "30 روز اخیر" },
+                  { value: "90", label: "90 روز اخیر" },
+                  { value: "365", label: "1 سال اخیر" },
+                ]}
+                class="w-full rounded-2xl py-2 px-2.5"
+              />
             </div>
 
             <button

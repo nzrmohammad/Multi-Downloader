@@ -751,11 +751,11 @@ export function AdminOverviewTab({
               color="green"
               rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">24 ساعت اخیر</span>}
             >
-              <div class="space-y-2.5">
+              <div class="divide-y divide-[var(--border-subtle)]">
                 {(detailedReport?.provider_timeline_24h || []).map((row) => {
                   const prov = data.providers.find((p) => p.platform_id === row.platform);
                   return (
-                    <div key={row.platform} dir="ltr" class="inset-box rounded-2xl px-3 py-2 space-y-1.5">
+                    <div key={row.platform} dir="ltr" class="py-2 first:pt-0 last:pb-0 space-y-1.5">
                       <div class="flex items-center justify-between text-[11px] font-bold">
                         <span class="flex items-center gap-1.5 min-w-0">
                           <PlatformBrandTile
@@ -811,7 +811,7 @@ export function AdminOverviewTab({
               }
             >
               <div class="space-y-2.5">
-                <div class="inset-box p-3 rounded-2xl space-y-1.5">
+                <div class="space-y-1.5">
                   <div class="flex items-center justify-between text-[11px] font-bold tabular-nums">
                     <span dir="ltr">
                       {telemetry.ram_used_mb}/{telemetry.ram_total_mb} MB ({ramPct}%)
@@ -828,18 +828,18 @@ export function AdminOverviewTab({
                   </div>
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 text-[11px] text-center">
-                  <div class="inset-box p-2.5 rounded-2xl">
+                <div class="grid grid-cols-3 gap-2 text-[11px] text-center pt-1">
+                  <div class="border border-[var(--border-subtle)] p-2.5 rounded-2xl">
                     <div class="text-[var(--text-secondary)]">هسته‌ها</div>
                     <div class="font-extrabold text-xs tabular-nums mt-0.5">{telemetry.cpu_cores} هسته</div>
                   </div>
-                  <div class="inset-box p-2.5 rounded-2xl">
+                  <div class="border border-[var(--border-subtle)] p-2.5 rounded-2xl">
                     <div class="text-[var(--text-secondary)]">{t("admin_disk_label")}</div>
                     <div dir="ltr" class="font-extrabold text-xs tabular-nums mt-0.5">
                       {telemetry.disk_free_gb} GB
                     </div>
                   </div>
-                  <div class="inset-box p-2.5 rounded-2xl">
+                  <div class="border border-[var(--border-subtle)] p-2.5 rounded-2xl">
                     <div class="text-[var(--text-secondary)]">{t("admin_redis_label")}</div>
                     <div
                       class={`font-extrabold text-xs mt-0.5 ${

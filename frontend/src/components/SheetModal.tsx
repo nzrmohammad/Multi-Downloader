@@ -37,7 +37,40 @@ export function SheetModal({
   children,
 }: Props) {
   const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
   const startYRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+      setDragY(0);
+      setDragging(false);
+      return;
+    }
+    if (rendered) {
+      setClosing(true);
+      closeTimerRef.current = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+        setDragY(0);
+        closeTimerRef.current = null;
+      }, 165);
+    }
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, [open, rendered]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,28 +89,39 @@ export function SheetModal({
     };
   }, [open, busy, onClose]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const modal = (
     <div
       role="dialog"
       aria-modal="true"
-      class="fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto anim-pop transition-opacity duration-150"
+      class={`fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto ${
+        closing ? "mp-backdrop-out" : "mp-backdrop-in"
+      }`}
       style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
+        if (e.target === e.currentTarget && !busy && !closing) onClose();
       }}
     >
       <div
-        class={`w-full ${maxWidthClass} ${tall ? "min-h-[68vh] max-h-[92vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-4 sm:p-5 my-auto transition-transform duration-150`}
-        style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
+        class={`w-full ${maxWidthClass} ${tall ? "min-h-[68vh] max-h-[92vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-4 sm:p-5 my-auto ${
+          dragging ? "" : closing ? "mp-sheet-out" : "mp-sheet-in"
+        }`}
+        style={
+          dragY > 0
+            ? { transform: `translate3d(0, ${dragY}px, 0)`, willChange: "transform" }
+            : dragging
+              ? { willChange: "transform" }
+              : undefined
+        }
       >
         <div
           class="shrink-0 space-y-3 pb-3 touch-none select-none cursor-grab"
           onTouchStart={(e) => {
             const target = e.target as HTMLElement | null;
-            if (target?.closest("button") || busy || e.touches.length !== 1) return;
+            if (target?.closest("button") || busy || closing || e.touches.length !== 1) return;
             startYRef.current = e.touches[0].clientY;
+            setDragging(true);
           }}
           onTouchMove={(e) => {
             if (startYRef.current === null) return;
@@ -85,9 +129,11 @@ export function SheetModal({
             setDragY(delta);
           }}
           onTouchEnd={() => {
-            if (dragY > 75 && !busy) onClose();
+            const shouldClose = dragY > 75 && !busy && !closing;
             startYRef.current = null;
+            setDragging(false);
             setDragY(0);
+            if (shouldClose) onClose();
           }}
         >
           <div class="pt-0.5">

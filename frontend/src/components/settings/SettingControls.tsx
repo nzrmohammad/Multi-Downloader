@@ -16,7 +16,7 @@ interface ToggleRowProps {
 
 export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color = "blue", badge, flat = false }: ToggleRowProps) {
   return (
-    <div class={`${flat ? "px-0" : "inset-box px-3"} py-2.5 min-h-[44px] flex items-center justify-between gap-2.5`}>
+    <div class={`${flat ? "px-0" : "inset-box px-3"} ${subtitle ? "py-2.5 min-h-[44px]" : "py-1.5 min-h-[38px]"} flex items-center justify-between gap-2.5`}>
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         {icon && <IosTile color={color} icon={icon} size={15} />}
         <div class="min-w-0 flex-1">

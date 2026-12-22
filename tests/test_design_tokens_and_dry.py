@@ -98,3 +98,12 @@ def test_workspace_rules_gitignore_and_skills_present():
     assert expected_skills.issubset(present)
     for s in expected_skills:
         assert (skills_dir / s / "SKILL.md").is_file(), f"Missing SKILL.md for {s}"
+
+
+def test_frontend_bank_bins_match_backend_ssot():
+    from bot.services.bank_bins import SHETAB_BINS
+
+    ts_src = (FRONTEND_SRC / "lib" / "bankBins.ts").read_text(encoding="utf-8")
+    ts_bins = dict(re.findall(r'"(\d{6,7})":\s*"([^"]+)"', ts_src))
+    backend_fa = {k: fa for k, (fa, _en) in SHETAB_BINS.items()}
+    assert ts_bins == backend_fa, "frontend/src/lib/bankBins.ts must mirror bot/services/bank_bins.py"

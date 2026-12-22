@@ -270,6 +270,7 @@ export function HomePage({
     if (trackedTerminal) return;
     let stopped = false;
     const pollSingle = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const res = await api.get<{ ok: boolean; job: DownloadJobItem }>(`/api/user/jobs/${trackingJob.job_uid}`);
         if (!stopped && res.job) {
@@ -284,10 +285,15 @@ export function HomePage({
       }
       if (!stopped) onRefreshJobs();
     };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") pollSingle();
+    };
     pollSingle();
-    const timer = window.setInterval(pollSingle, 1200);
+    document.addEventListener("visibilitychange", onVisibility);
+    const timer = window.setInterval(pollSingle, 1800);
     return () => {
       stopped = true;
+      document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(timer);
     };
   }, [trackingJob?.job_uid, trackedTerminal]);

@@ -229,15 +229,15 @@ export function LuckyWheelModal({
     <div
       role="dialog"
       aria-modal="true"
-      class="fixed inset-0 z-[70] modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto anim-pop transition-opacity duration-150"
+      class="fixed inset-0 z-[70] modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto mp-backdrop-in"
       style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget && !spinning) onClose();
       }}
     >
       <div
-        class="relative w-full max-w-[400px] remna-sheet p-4 sm:p-5 my-auto space-y-3.5 overflow-hidden transition-transform duration-150"
-        style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
+        class="relative w-full max-w-[400px] remna-sheet p-4 sm:p-5 my-auto space-y-3.5 overflow-hidden mp-sheet-in"
+        style={dragY > 0 ? { transform: `translate3d(0, ${dragY}px, 0)`, willChange: "transform" } : undefined}
       >
         <div
           class="py-1 -my-1 touch-none cursor-grab"

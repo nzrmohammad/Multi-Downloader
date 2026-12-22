@@ -106,9 +106,9 @@
   --glass-inset-border: rgba(255, 255, 255, 0.095);
   --glass-specular-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 36%, rgba(255, 255, 255, 0.02) 66%, rgba(255, 255, 255, 0.22) 100%);
   --glass-card-bg: linear-gradient(155deg, var(--glass-sheen) 0%, transparent 46%, color-mix(in srgb, var(--accent) 2.5%, transparent) 100%), var(--bg-card);
-  --glass-card-blur: 18px;
+  --glass-card-blur: 10px;
   --glass-pill-bg: linear-gradient(160deg, var(--glass-sheen) 0%, transparent 55%), var(--bg-elevated);
-  --glass-pill-blur: 16px;
+  --glass-pill-blur: 10px;
   --glass-card-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.28);
   --glass-pill-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.60), 0 4px 12px rgba(0, 0, 0, 0.30);
   --gauge-track: rgba(148, 163, 184, 0.22);
@@ -155,9 +155,9 @@ html.light {
   --glass-inset-border: rgba(15, 23, 42, 0.13);
   --glass-specular-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.38) 38%, rgba(100, 116, 139, 0.18) 65%, rgba(255, 255, 255, 0.92) 100%);
   --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.60) 0%, rgba(240, 247, 255, 0.42) 55%, rgba(255, 255, 255, 0.52) 100%);
-  --glass-card-blur: 18px;
+  --glass-card-blur: 10px;
   --glass-pill-bg: linear-gradient(180deg, rgba(236, 244, 255, 0.58) 0%, rgba(220, 233, 250, 0.48) 100%);
-  --glass-pill-blur: 16px;
+  --glass-pill-blur: 10px;
   --glass-card-shadow: 0 10px 26px -8px rgba(30, 58, 138, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
   --glass-pill-shadow: 0 14px 36px -6px rgba(15, 23, 42, 0.16), 0 3px 10px rgba(15, 23, 42, 0.07), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
   --gauge-track: rgba(15, 23, 42, 0.10);
@@ -170,7 +170,7 @@ html.light body {
     radial-gradient(ellipse 82% 46% at 18% 68%, rgba(125, 211, 252, 0.40) 0%, transparent 54%),
     radial-gradient(ellipse 86% 44% at 82% 92%, var(--accent-border) 0%, transparent 58%),
     linear-gradient(175deg, #cfdcf0 0%, #dde6f5 48%, #cfdcf0 100%);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 /* --- Classic Theme Architecture (Solid Docked Header & Footer; defined BEFORE skins so skins apply cleanly) --- */
@@ -200,7 +200,7 @@ html.light.card-solid {
 
 html.card-solid body {
   background-image: radial-gradient(ellipse 85% 36% at 50% 0%, var(--accent-soft) 0%, transparent 66%);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 /* --- Curated Theme Skins (Dark & Light, compatible with both Glass & Classic) --- */
@@ -216,7 +216,7 @@ html.skin-aurora body {
   background-image:
     radial-gradient(circle at 12% 10%, var(--accent-soft), transparent 45%),
     radial-gradient(circle at 88% 82%, var(--status-info-soft), transparent 42%);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 html.light.skin-aurora {
@@ -231,7 +231,7 @@ html.light.skin-aurora body {
   background-image:
     radial-gradient(circle at 12% 10%, var(--accent-soft), transparent 48%),
     radial-gradient(circle at 88% 82%, var(--status-info-soft), transparent 46%);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 html.skin-amoled {
@@ -247,7 +247,7 @@ html.skin-amoled body {
   background-image:
     radial-gradient(circle at 82% 8%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 46%),
     radial-gradient(circle at 16% 88%, color-mix(in srgb, var(--tile-violet) 8%, transparent), transparent 44%);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 html.light.skin-amoled {
@@ -273,7 +273,7 @@ html.skin-sunset body {
   background-image:
     radial-gradient(circle at 85% 12%, var(--brand-ig-soft), transparent 48%),
     radial-gradient(circle at 15% 88%, var(--status-warning-soft), transparent 44%);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 html.light.skin-sunset {
@@ -288,7 +288,7 @@ html.light.skin-sunset body {
   background-image:
     radial-gradient(circle at 85% 12%, var(--brand-ig-soft), transparent 50%),
     radial-gradient(circle at 15% 88%, var(--status-warning-soft), transparent 46%);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 html.skin-paper {
@@ -341,15 +341,15 @@ html.glass-clear:not(.card-solid) {
   --card-alpha: 0.30;
   --inset-alpha: 0.24;
   --elevated-alpha: 0.52;
-  --glass-card-blur: 20px;
-  --glass-pill-blur: 18px;
+  --glass-card-blur: 12px;
+  --glass-pill-blur: 12px;
 }
 
 html.light.glass-clear:not(.card-solid) {
   --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.40) 0%, rgba(238, 246, 255, 0.22) 55%, rgba(255, 255, 255, 0.34) 100%);
-  --glass-card-blur: 22px;
+  --glass-card-blur: 14px;
   --glass-pill-bg: linear-gradient(180deg, rgba(240, 247, 255, 0.38) 0%, rgba(224, 236, 252, 0.28) 100%);
-  --glass-pill-blur: 18px;
+  --glass-pill-blur: 12px;
   --inset-rgb: 214, 228, 248;
   --inset-alpha: 0.36;
   --bg-modal: rgba(246, 250, 255, 0.72);
@@ -643,7 +643,7 @@ body {
     radial-gradient(ellipse 82% 46% at 14% -2%, color-mix(in srgb, var(--ambient-tint, var(--accent)) 22%, transparent) 0%, transparent 62%),
     radial-gradient(ellipse 70% 42% at 92% 20%, color-mix(in srgb, var(--tile-violet) 16%, transparent) 0%, transparent 58%),
     radial-gradient(ellipse 76% 42% at 72% 100%, color-mix(in srgb, var(--status-info) 15%, transparent) 0%, transparent 58%);
-  background-attachment: fixed;
+  background-attachment: scroll;
   color: var(--text-primary);
   padding-bottom: env(safe-area-inset-bottom);
   overflow-x: hidden;
@@ -655,15 +655,17 @@ html.theme-switching *::after {
   transition: none;
 }
 
-/* Subtle frosted grain texture to eliminate gradient banding */
-html:not(.card-solid) body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.028;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* Subtle frosted grain texture to eliminate gradient banding (desktop only to keep mobile WebView 60fps) */
+@media (hover: hover) and (pointer: fine) {
+  html:not(.card-solid) body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.028;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
 }
 
 @layer components {
@@ -703,8 +705,7 @@ html:not(.card-solid) body::before {
   .plan-featured-glow {
     box-shadow:
       0 0 0 1px var(--accent-border),
-      0 12px 32px -12px color-mix(in srgb, var(--accent) 32%, transparent);
-    animation: mpPlanGlow 4s ease-in-out infinite;
+      0 12px 30px -12px color-mix(in srgb, var(--accent) 36%, transparent);
   }
 
   .ios-glass-pill {
@@ -1015,15 +1016,11 @@ html:not(.card-solid) body::before {
   }
 
   .modal-backdrop-blur {
-    background: rgba(5, 8, 15, 0.62);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgba(5, 8, 15, 0.72);
   }
 
   html.light .modal-backdrop-blur {
-    background: rgba(15, 23, 42, 0.34);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(15, 23, 42, 0.42);
   }
 
   .wallet-holo-card {
@@ -1143,8 +1140,8 @@ html:not(.card-solid) body::before {
 
   .remna-sheet {
     background: var(--bg-modal);
-    backdrop-filter: blur(22px) saturate(165%);
-    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--border-subtle);
     border-radius: 1.75rem;
     box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 54px -12px rgba(0, 0, 0, 0.48);
@@ -1270,7 +1267,7 @@ html:not(.card-solid) body::before {
     inset: -24px;
     background-size: cover;
     background-position: center;
-    filter: blur(36px) saturate(1.2);
+    filter: blur(20px);
     opacity: 0.14;
     pointer-events: none;
   }
@@ -1302,8 +1299,8 @@ html:not(.card-solid) body::before {
 
   .story-poster-inset {
     background: rgba(15, 23, 42, 0.56);
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(186, 206, 235, 0.18);
     border-top-color: rgba(255, 255, 255, 0.22);
     border-radius: 1rem;
@@ -1696,13 +1693,30 @@ html.card-solid .app-header-sticky {
 
 html.low-perf:not(.card-solid) .glass-card,
 html.low-perf:not(.card-solid) .ios-glass-pill {
-  backdrop-filter: blur(8px) saturate(130%);
-  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html.low-perf .remna-sheet,
+html.low-perf .avatar-lightbox-backdrop,
+html.low-perf .toast-island,
+html.low-perf .player-bar-float,
+html.low-perf body::before {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.low-perf body::before,
+html.low-perf .glass-card::before,
+html.low-perf .shop-ribbon-left::after,
+html.low-perf .shop-ribbon-right::after,
+html.low-perf .progress-shimmer::after {
+  display: none;
 }
 
 html.low-perf:not(.card-solid) .app-header-sticky {
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .archive-spine-card {
@@ -1719,21 +1733,70 @@ html.has-mini-player .live-activity-pill {
   bottom: calc(10.75rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* Native iOS depth pullback when a modal/sheet is open */
-html:not(.reduce-motion) main,
-html:not(.reduce-motion) .app-header,
-html:not(.reduce-motion) .app-bottom-nav {
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+/* Smooth GPU-only depth pullback when a modal/sheet is open (zero filter:blur repaints) */
+html:not(.reduce-motion) main {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center top;
 }
 
 html.mp-modal-open:not(.reduce-motion) main {
-  transform: scale(0.975);
-  filter: blur(2px);
+  transform: scale(0.988);
 }
 
-html.mp-modal-open:not(.reduce-motion) .app-header,
-html.mp-modal-open:not(.reduce-motion) .app-bottom-nav {
-  filter: blur(1.5px);
+@keyframes mpBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mpBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes mpSheetIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes mpSheetOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.985);
+  }
+}
+
+.mp-backdrop-in {
+  animation: mpBackdropIn 180ms ease-out both;
+}
+
+.mp-backdrop-out {
+  animation: mpBackdropOut 160ms ease-in both;
+  pointer-events: none;
+}
+
+.mp-sheet-in {
+  animation: mpSheetIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mp-sheet-out {
+  animation: mpSheetOut 160ms ease-in both;
+}
+
+html.reduce-motion .mp-backdrop-in,
+html.reduce-motion .mp-backdrop-out,
+html.reduce-motion .mp-sheet-in,
+html.reduce-motion .mp-sheet-out {
+  animation: none;
 }
 
 /* Subtle SVG checkmark draw micro-interaction */
@@ -1781,16 +1844,16 @@ html.card-solid .app-bottom-fade {
 .toast-island {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 var(--glass-highlight);
 }
 
 .player-bar-float {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 -6px 28px -8px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--glass-highlight);
 }
 
@@ -1975,13 +2038,13 @@ html.light .skin-swatch-sunset {
 }
 
 .avatar-lightbox-backdrop {
-  background: rgba(4, 7, 15, 0.76);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(4, 7, 15, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 html.light .avatar-lightbox-backdrop {
-  background: rgba(15, 23, 42, 0.52);
+  background: rgba(15, 23, 42, 0.56);
 }
 
 .avatar-lightbox-card {
@@ -2001,13 +2064,13 @@ html.light .avatar-lightbox-card {
   inset: -4px;
   border-radius: 9999px;
   background: conic-gradient(from 0deg, var(--accent), var(--status-info), var(--status-success), var(--accent));
-  filter: blur(18px);
-  animation: mpAvatarHalo 6s linear infinite;
+  filter: blur(14px);
+  opacity: 0.78;
 }
 
 html.light .avatar-lightbox-halo {
-  filter: blur(20px) saturate(1.45);
-  opacity: 0.72;
+  filter: blur(14px);
+  opacity: 0.65;
 }
 
 .avatar-orbit-ring {

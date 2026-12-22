@@ -22,6 +22,7 @@ import {
   Zap,
 } from "lucide-preact";
 import { IosTile } from "../IosTile";
+import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { fmtBytes, fmtJalaliShortDate, fmtToman } from "../../lib/format";
@@ -667,18 +668,22 @@ export function UserQuotaModal({
           <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
             تغییر / فعال‌سازی اشتراک:
           </label>
-          <select
+          <PickerField
+            title="تغییر / فعال‌سازی اشتراک"
+            icon={Crown}
+            iconColor="amber"
             value={planId}
-            onChange={(e) => setPlanId((e.target as HTMLSelectElement).value)}
-            class="input-base text-xs"
-          >
-            <option value="">بدون تغییر پلن ({user?.plan_name})</option>
-            {plans.map((p) => (
-              <option key={p.id} value={String(p.id)}>
-                {p.name_fa} ({p.duration_days} روز · {fmtToman(p.price_toman)} ت)
-              </option>
-            ))}
-          </select>
+            onChange={setPlanId}
+            options={[
+              { value: "", label: `بدون تغییر پلن (${user?.plan_name || "فعلی"})`, badgeTone: "muted" },
+              ...plans.map((p) => ({
+                value: String(p.id),
+                label: p.name_fa,
+                description: `${p.duration_days} روز · ${fmtToman(p.price_toman)} تومان`,
+              })),
+            ]}
+            class="w-full"
+          />
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
@@ -1035,14 +1040,22 @@ export function UserCreateModal({
           />
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <select value={planId} onChange={(e) => setPlanId((e.target as HTMLSelectElement).value)} class="input-base">
-            <option value="">اشتراک رایگان</option>
-            {plans.map((p) => (
-              <option key={p.id} value={String(p.id)}>
-                {p.name_fa}
-              </option>
-            ))}
-          </select>
+          <PickerField
+            title="انتخاب اشتراک اولیه"
+            icon={Crown}
+            iconColor="amber"
+            value={planId}
+            onChange={setPlanId}
+            options={[
+              { value: "", label: "اشتراک رایگان", badgeTone: "muted" },
+              ...plans.map((p) => ({
+                value: String(p.id),
+                label: p.name_fa,
+                description: `${p.duration_days} روز · ${fmtToman(p.price_toman)} تومان`,
+              })),
+            ]}
+            class="w-full"
+          />
           <input
             type="number"
             min={0}
@@ -1133,17 +1146,21 @@ export function UserBulkModal({
       }
     >
       <div class="space-y-3 text-xs">
-        <select
+        <PickerField
+          title="نوع عملیات گروهی"
+          icon={SlidersHorizontal}
+          iconColor="blue"
           value={action}
-          onChange={(e) => setAction((e.target as HTMLSelectElement).value as typeof action)}
-          class="input-base"
-        >
-          <option value="gift_wallet">هدیه / تغییر موجودی کیف پول</option>
-          <option value="grant_plan">اعطای اشتراک هدیه</option>
-          <option value="broadcast">ارسال پیام همگانی</option>
-          <option value="ban">مسدود کردن انتخاب‌شده‌ها</option>
-          <option value="unban">رفع مسدودیت انتخاب‌شده‌ها</option>
-        </select>
+          onChange={setAction}
+          options={[
+            { value: "gift_wallet", label: "هدیه / تغییر موجودی کیف پول", icon: Wallet, color: "green" },
+            { value: "grant_plan", label: "اعطای اشتراک هدیه", icon: Crown, color: "amber" },
+            { value: "broadcast", label: "ارسال پیام همگانی", icon: Send, color: "cyan" },
+            { value: "ban", label: "مسدود کردن انتخاب‌شده‌ها", icon: AlertTriangle, color: "pink" },
+            { value: "unban", label: "رفع مسدودیت انتخاب‌شده‌ها", icon: Check, color: "blue" },
+          ]}
+          class="w-full"
+        />
 
         {action === "gift_wallet" && (
           <input
@@ -1157,13 +1174,19 @@ export function UserBulkModal({
         )}
 
         {action === "grant_plan" && (
-          <select value={planId} onChange={(e) => setPlanId((e.target as HTMLSelectElement).value)} class="input-base">
-            {plans.map((p) => (
-              <option key={p.id} value={String(p.id)}>
-                {p.name_fa}
-              </option>
-            ))}
-          </select>
+          <PickerField
+            title="انتخاب پلن هدیه"
+            icon={Crown}
+            iconColor="amber"
+            value={planId}
+            onChange={setPlanId}
+            options={plans.map((p) => ({
+              value: String(p.id),
+              label: p.name_fa,
+              description: `${p.duration_days} روز · ${fmtToman(p.price_toman)} تومان`,
+            }))}
+            class="w-full"
+          />
         )}
 
         {action === "broadcast" && (

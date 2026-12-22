@@ -14,6 +14,7 @@ import { AccordionGroup } from "../../../components/AccordionGroup";
 import { IosToggleRow } from "../../../components/settings/SettingControls";
 import { SheetModal } from "../../../components/SheetModal";
 import { api } from "../../../lib/api";
+import { lookupBankNameFa } from "../../../lib/bankBins";
 import { fmtToman } from "../../../lib/format";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type { AdminStoreSettings, CryptoLiveRatesPayload } from "../../../types";
@@ -89,6 +90,7 @@ export function SettingsFinanceSection({
 
   const tonValid = isTonAddressValid(settings.ton_wallet_address);
   const trxValid = isTrxAddressValid(settings.trx_wallet_address);
+  const liveBankName = lookupBankNameFa(settings.card_number);
 
   async function copyText(text: string, label: string) {
     await navigator.clipboard.writeText(text).catch(() => {});
@@ -161,9 +163,9 @@ export function SettingsFinanceSection({
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
                 <label class="text-[11px] text-[var(--text-secondary)]">شماره کارت</label>
-                {settings.card_bank_name && (
+                {liveBankName && (
                   <span class="px-2 py-0.5 rounded-full badge-info text-[10px] font-bold">
-                    🏦 {settings.card_bank_name}
+                    🏦 {liveBankName}
                   </span>
                 )}
               </div>
@@ -550,7 +552,7 @@ export function SettingsFinanceSection({
               )}
             </div>
 
-            <div class="space-y-2 pt-1 border-t border-[var(--border-subtle)]">
+            <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
               <IosToggleRow
                 flat
                 title="درگاه TON"
@@ -584,7 +586,7 @@ export function SettingsFinanceSection({
                   onPatch({ crypto_auto_rate_sync_enabled: !settings.crypto_auto_rate_sync_enabled })
                 }
               />
-              <div>
+              <div class="pt-2.5">
                 <label class="text-[11px] text-[var(--text-secondary)] block mb-1">
                   سقف تغییر مجاز در هر چرخه (%)
                 </label>

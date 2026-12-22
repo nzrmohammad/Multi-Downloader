@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Check, Copy, ListMusic, Lock, Package, Repeat, Sparkles, TicketPercent, Wand2, Zap } from "lucide-preact";
 import { IosTile } from "../IosTile";
+import { PickerField } from "../PickerField";
 import { IosToggleRow } from "../settings/SettingControls";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
@@ -378,30 +379,38 @@ export function ServiceEditorModal({
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حداکثر کیفیت:</label>
-                  <select
-                    dir="ltr"
+                  <PickerField
+                    ltr
+                    title="حداکثر کیفیت اشتراک"
+                    icon={Sparkles}
+                    iconColor="cyan"
                     value={maxQuality}
-                    onChange={(e) => setMaxQuality((e.target as HTMLSelectElement).value)}
-                    class="input-base font-mono"
-                  >
-                    <option value="720p">720p HD</option>
-                    <option value="1080p">1080p FHD</option>
-                    <option value="4k">4K UHD</option>
-                  </select>
+                    onChange={setMaxQuality}
+                    options={[
+                      { value: "720p", label: "720p HD", badge: "HD", badgeTone: "accent", ltr: true },
+                      { value: "1080p", label: "1080p FHD", badge: "Full HD", badgeTone: "info", ltr: true },
+                      { value: "4k", label: "4K UHD", badge: "4K", badgeTone: "warning", ltr: true },
+                    ]}
+                    class="w-full"
+                  />
                 </div>
                 <div>
                   <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">نشان بازاریابی:</label>
-                  <select
+                  <PickerField
+                    title="نشان بازاریابی پلن"
+                    icon={TicketPercent}
+                    iconColor="amber"
                     value={badgeText}
-                    onChange={(e) => setBadgeText((e.target as HTMLSelectElement).value)}
-                    class="input-base"
-                  >
-                    <option value="">بدون نشان</option>
-                    <option value="اقتصادی">اقتصادی</option>
-                    <option value="پرطرفدار">پرطرفدار</option>
-                    <option value="پیشنهاد ویژه">پیشنهاد ویژه</option>
-                    <option value="حرفه‌ای">حرفه‌ای</option>
-                  </select>
+                    onChange={setBadgeText}
+                    options={[
+                      { value: "", label: "بدون نشان", badgeTone: "muted" },
+                      { value: "اقتصادی", label: "اقتصادی", badge: "Value", badgeTone: "success" },
+                      { value: "پرطرفدار", label: "پرطرفدار", badge: "Popular", badgeTone: "accent" },
+                      { value: "پیشنهاد ویژه", label: "پیشنهاد ویژه", badge: "VIP", badgeTone: "warning" },
+                      { value: "حرفه‌ای", label: "حرفه‌ای", badge: "Pro", badgeTone: "info" },
+                    ]}
+                    class="w-full"
+                  />
                 </div>
               </div>
 

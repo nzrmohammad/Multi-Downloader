@@ -62,11 +62,11 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
     <div
       role="dialog"
       aria-modal="true"
-      class="fixed inset-0 z-[70] avatar-lightbox-backdrop flex items-center justify-center p-4 overflow-y-auto anim-pop"
+      class="fixed inset-0 z-[70] avatar-lightbox-backdrop flex items-center justify-center p-4 overflow-y-auto mp-backdrop-in"
       onClick={onClose}
     >
       <div
-        class="avatar-card-sheen avatar-lightbox-card relative w-full max-w-[368px] max-h-[90dvh] overflow-y-auto rounded-[2rem] p-5 text-center space-y-3.5 select-text my-auto"
+        class="avatar-card-sheen avatar-lightbox-card relative w-full max-w-[368px] max-h-[90dvh] overflow-y-auto rounded-[2rem] p-5 text-center space-y-3.5 select-text my-auto mp-sheet-in"
         onClick={(e) => e.stopPropagation()}
       >
         <button

@@ -23,6 +23,7 @@ import {
 import { AccordionGroup } from "../AccordionGroup";
 import { BadgeCard } from "../BadgeCard";
 import { IosTile } from "../IosTile";
+import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { daysSinceIso, fmtJalaliShortDate, fmtToman } from "../../lib/format";
@@ -759,39 +760,51 @@ export function AccountSection({
             />
             {me.user.presets?.quiet_hours?.enabled && (
               <div dir="ltr" class="flex items-center justify-center gap-2 pb-2 pt-1 text-[11px]">
-                <select
-                  value={me.user.presets.quiet_hours.start_hour}
-                  onChange={async (e) => {
-                    const h = Number((e.currentTarget as HTMLSelectElement).value);
+                <PickerField
+                  compact
+                  ltr
+                  title="ساعت شروع حالت سکوت"
+                  icon={Clock}
+                  iconColor="indigo"
+                  value={String(me.user.presets.quiet_hours.start_hour)}
+                  onChange={async (val) => {
+                    const h = Number(val);
                     const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
                     await api.post("/api/user/settings", {
                       presets: { quiet_hours: { ...curr, start_hour: h } },
                     });
                     onReloadMe();
                   }}
-                  class="input-base py-1 px-2 text-xs tabular-nums"
-                >
-                  {Array.from({ length: 24 }, (_, h) => (
-                    <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
-                  ))}
-                </select>
+                  options={Array.from({ length: 24 }, (_, h) => ({
+                    value: String(h),
+                    label: `${String(h).padStart(2, "0")}:00`,
+                    ltr: true,
+                  }))}
+                  class="min-w-[88px]"
+                />
                 <span class="text-[var(--text-secondary)]">→</span>
-                <select
-                  value={me.user.presets.quiet_hours.end_hour}
-                  onChange={async (e) => {
-                    const h = Number((e.currentTarget as HTMLSelectElement).value);
+                <PickerField
+                  compact
+                  ltr
+                  title="ساعت پایان حالت سکوت"
+                  icon={Clock}
+                  iconColor="indigo"
+                  value={String(me.user.presets.quiet_hours.end_hour)}
+                  onChange={async (val) => {
+                    const h = Number(val);
                     const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
                     await api.post("/api/user/settings", {
                       presets: { quiet_hours: { ...curr, end_hour: h } },
                     });
                     onReloadMe();
                   }}
-                  class="input-base py-1 px-2 text-xs tabular-nums"
-                >
-                  {Array.from({ length: 24 }, (_, h) => (
-                    <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
-                  ))}
-                </select>
+                  options={Array.from({ length: 24 }, (_, h) => ({
+                    value: String(h),
+                    label: `${String(h).padStart(2, "0")}:00`,
+                    ltr: true,
+                  }))}
+                  class="min-w-[88px]"
+                />
               </div>
             )}
           </div>

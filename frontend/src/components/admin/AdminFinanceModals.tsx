@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Check, Gift, Globe, Plus, Sparkles } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../IosTile";
+import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
@@ -260,15 +261,19 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">نوع جایزه:</label>
-            <select
+            <PickerField
+              title="نوع جایزه قرعه‌کشی"
+              icon={Gift}
+              iconColor="amber"
               value={rewardType}
-              onChange={(e) => setRewardType((e.target as HTMLSelectElement).value as RaffleItem["reward_type"])}
-              class="input-base py-2 text-xs"
-            >
-              <option value="extra_downloads">دانلود هدیه (اضافه)</option>
-              <option value="wallet_toman">شارژ کیف پول (تومان)</option>
-              <option value="bonus_days">روز اشتراک هدیه</option>
-            </select>
+              onChange={setRewardType}
+              options={[
+                { value: "extra_downloads", label: "دانلود هدیه (اضافه)", description: "افزایش اعتبار دانلود یک‌باره" },
+                { value: "wallet_toman", label: "شارژ کیف پول (تومان)", description: "واریز مستقیم مبلغ به کیف پول برنده" },
+                { value: "bonus_days", label: "روز اشتراک هدیه", description: "تمدید خودکار اشتراک فعال کاربر" },
+              ]}
+              class="w-full"
+            />
           </div>
           <div>
             <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">مقدار جایزه هر نفر:</label>
