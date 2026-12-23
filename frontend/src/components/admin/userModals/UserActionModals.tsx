@@ -143,15 +143,21 @@ export function UserQuotaModal({
 
   async function submit() {
     if (!user) return;
+    const isResetToFree = planId === "free";
     setBusy(true);
     try {
       await api.post(`/api/admin/users/${user.telegram_id}/quota`, {
-        plan_id: planId ? Number(planId) : 0,
-        extend_days: Number(extendDays || 0),
+        plan_id: isResetToFree || !planId ? 0 : Number(planId),
+        extend_days: isResetToFree ? 0 : Number(extendDays || 0),
         extra_downloads: Number(extraDl || 0),
+        reset_to_free: isResetToFree,
       });
       hapticNotify("success");
-      onNotify("✅ سهمیه و اشتراک کاربر به‌روزرسانی شد.");
+      onNotify(
+        isResetToFree
+          ? "✅ اشتراک کاربر لغو و به حالت رایگان برگردانده شد."
+          : "✅ سهمیه و اشتراک کاربر به‌روزرسانی شد.",
+      );
       onClose();
       await onReload();
     } catch (err) {
@@ -161,6 +167,8 @@ export function UserQuotaModal({
       setBusy(false);
     }
   }
+
+  const isResetToFree = planId === "free";
 
   return (
     <SheetModal
@@ -175,8 +183,13 @@ export function UserQuotaModal({
           <button type="button" onClick={onClose} class="btn-secondary flex-1">
             انصراف
           </button>
-          <button type="button" disabled={busy} onClick={submit} class="btn-accent flex-1">
-            {busy ? "در حال اعمال..." : "اعمال تغییرات"}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={submit}
+            class={isResetToFree ? "btn-danger btn-md flex-1" : "btn-accent flex-1"}
+          >
+            {busy ? "در حال اعمال..." : isResetToFree ? "بازگشت به رایگان" : "اعمال تغییرات"}
           </button>
         </div>
       }
@@ -192,6 +205,17 @@ export function UserQuotaModal({
             onChange={setPlanId}
             options={[
               { value: "", label: `بدون تغییر پلن (${user?.plan_name || "فعلی"})`, badgeTone: "muted" },
+              ...(user?.is_paid
+                ? [
+                    {
+                      value: "free",
+                      label: "اشتراک رایگان (لغو اشتراک فعال)",
+                      description: "بازگردانی کاربر به وضعیت پیش‌فرض رایگان",
+                      badge: "Free",
+                      badgeTone: "warning" as const,
+                    },
+                  ]
+                : []),
               ...plans.map((p) => ({
                 value: String(p.id),
                 label: p.name_fa,
@@ -202,13 +226,20 @@ export function UserQuotaModal({
           />
         </div>
 
+        {isResetToFree && (
+          <div class="notice-warning-box px-3 py-2 text-meta leading-relaxed">
+            اشتراک فعال فعلی کاربر منقضی می‌شود و سهمیه و دسترسی‌های او به تنظیمات سطح رایگان برمی‌گردد.
+          </div>
+        )}
+
         <div class="grid grid-cols-2 gap-2.5">
-          <div>
+          <div class={isResetToFree ? "opacity-50 pointer-events-none" : ""}>
             <FieldLabel label="افزودن روز اشتراک:" />
             <input
               type="number"
               dir="ltr"
-              value={extendDays}
+              disabled={isResetToFree}
+              value={isResetToFree ? "0" : extendDays}
               onInput={(e) => setExtendDays((e.target as HTMLInputElement).value)}
               class="input-base font-mono"
             />

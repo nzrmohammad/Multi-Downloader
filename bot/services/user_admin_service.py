@@ -366,26 +366,31 @@ async def extend_user_quota_or_plan(
     plan_id: int | None = None,
     extend_days: int = 0,
     extra_downloads: int = 0,
+    reset_to_free: bool = False,
 ) -> dict:
-    """Grant/switch subscription plan, extend expiry days, and/or credit extra download quota."""
+    """Grant/switch subscription plan, revoke back to free, extend days, and/or adjust extra quota."""
     user = await UserRepository(session).get_or_create(tg_id)
     sub_repo = SubscriptionRepository(session)
     activated_plan_name: str | None = None
+    revoked_count = 0
 
-    if plan_id and plan_id > 0:
-        plan = await sub_repo.get_plan(plan_id)
-        if plan is None:
-            raise ValueError("پلن انتخاب‌شده یافت نشد.")
-        await sub_repo.activate_plan(tg_id, plan)
-        activated_plan_name = plan.name_fa
+    if reset_to_free:
+        revoked_count = await sub_repo.revoke_active_subscriptions(tg_id)
+    else:
+        if plan_id and plan_id > 0:
+            plan = await sub_repo.get_plan(plan_id)
+            if plan is None:
+                raise ValueError("پلن انتخاب‌شده یافت نشد.")
+            await sub_repo.activate_plan(tg_id, plan)
+            activated_plan_name = plan.name_fa
 
-    if extend_days != 0:
-        active = await sub_repo.get_active_subscription(tg_id)
-        if active is not None:
-            sub = active[0]
-            base = max(_ensure_aware(sub.expires_at) or utcnow(), utcnow())
-            sub.expires_at = base + timedelta(days=extend_days)
-            sub.reminded_before_expiry = False
+        if extend_days != 0:
+            active = await sub_repo.get_active_subscription(tg_id)
+            if active is not None:
+                sub = active[0]
+                base = max(_ensure_aware(sub.expires_at) or utcnow(), utcnow())
+                sub.expires_at = base + timedelta(days=extend_days)
+                sub.reminded_before_expiry = False
 
     if extra_downloads != 0:
         user.extra_quota_balance = max(0, int(user.extra_quota_balance or 0) + int(extra_downloads))
@@ -393,6 +398,7 @@ async def extend_user_quota_or_plan(
     await session.flush()
     return {
         "activated_plan": activated_plan_name,
+        "revoked_subscriptions": revoked_count,
         "extra_quota_balance": user.extra_quota_balance,
     }
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import Coupon, Order, SubscriptionPlan, UserSubscription, utcnow
@@ -108,6 +108,18 @@ class SubscriptionRepository:
             self.session.add(sub)
         await self.session.flush()
         return sub
+
+    async def revoke_active_subscriptions(self, telegram_id: int) -> int:
+        res = await self.session.execute(
+            update(UserSubscription)
+            .where(
+                UserSubscription.user_telegram_id == telegram_id,
+                UserSubscription.status == "active",
+            )
+            .values(status="expired")
+        )
+        await self.session.flush()
+        return int(res.rowcount or 0)
 
     async def get_coupon(self, code: str) -> Coupon | None:
         clean = code.strip().upper()

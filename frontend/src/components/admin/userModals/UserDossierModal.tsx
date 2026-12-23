@@ -152,7 +152,7 @@ export function UserDossierModal({
             <button
               type="button"
               onClick={() => onOpenMessage(u)}
-              class="btn-teal-action btn-md flex-1"
+              class="btn-accent flex-1"
             >
               <Send size={14} />
               <span>ارسال پیام در تلگرام</span>
@@ -178,14 +178,14 @@ export function UserDossierModal({
                 {u.full_name || u.username || `#${u.telegram_id}`}
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class={`px-2 py-0.5 rounded-full font-bold text-badge ${u.is_paid ? "badge-success" : "badge-muted"}`}>
+                <span class={`px-2 py-0.5 rounded-md font-bold text-badge ${u.is_paid ? "badge-success" : "badge-muted"}`}>
                   {u.plan_name}
                 </span>
                 {u.is_banned && (
-                  <span class="badge-danger badge-pill">مسدود</span>
+                  <span class="badge-danger px-2 py-0.5 rounded-md text-badge font-bold">مسدود</span>
                 )}
                 {(u.commission_percent || 0) > 0 && (
-                  <span class="badge-info badge-pill">
+                  <span class="badge-info px-2 py-0.5 rounded-md text-badge font-bold">
                     معرف {u.commission_percent}%
                   </span>
                 )}
@@ -269,17 +269,8 @@ export function UserDossierModal({
                   <span>نام کاربری:</span>
                 </span>
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span dir="ltr" class="font-bold text-accent truncate">
-                    {u.username ? `@${u.username}` : "ثبت نشده"}
-                  </span>
                   {u.username && (
                     <>
-                      <CopyButton
-                        value={`@${u.username}`}
-                        iconSize={12}
-                        ariaLabel="کپی نام کاربری"
-                        class="btn-icon-sm badge-muted"
-                      />
                       <button
                         type="button"
                         onClick={() => openTelegramUrl(`https://t.me/${u.username}`)}
@@ -288,8 +279,17 @@ export function UserDossierModal({
                       >
                         <ExternalLink size={12} />
                       </button>
+                      <CopyButton
+                        value={`@${u.username}`}
+                        iconSize={12}
+                        ariaLabel="کپی نام کاربری"
+                        class="btn-icon-sm badge-muted"
+                      />
                     </>
                   )}
+                  <span dir="ltr" class="font-bold text-accent truncate">
+                    {u.username ? `@${u.username}` : "ثبت نشده"}
+                  </span>
                 </div>
               </div>
 
@@ -299,13 +299,6 @@ export function UserDossierModal({
                   <span>شناسه عددی تلگرام:</span>
                 </span>
                 <div class="flex items-center gap-1.5">
-                  <span dir="ltr" class="font-mono font-bold tabular-nums">{u.telegram_id}</span>
-                  <CopyButton
-                    value={String(u.telegram_id)}
-                    iconSize={12}
-                    ariaLabel="کپی شناسه عددی"
-                    class="btn-icon-sm badge-muted"
-                  />
                   <button
                     type="button"
                     onClick={() => openTelegramUrl(`tg://user?id=${u.telegram_id}`)}
@@ -314,6 +307,13 @@ export function UserDossierModal({
                   >
                     <ExternalLink size={12} />
                   </button>
+                  <CopyButton
+                    value={String(u.telegram_id)}
+                    iconSize={12}
+                    ariaLabel="کپی شناسه عددی"
+                    class="btn-icon-sm badge-muted"
+                  />
+                  <span dir="ltr" class="font-mono font-bold tabular-nums">{u.telegram_id}</span>
                 </div>
               </div>
 
@@ -324,13 +324,13 @@ export function UserDossierModal({
                     <span>شماره تماس:</span>
                   </span>
                   <div class="flex items-center gap-1.5">
-                    <span dir="ltr" class="font-mono font-bold text-status-success tabular-nums">{u.phone_number}</span>
                     <CopyButton
                       value={u.phone_number || ""}
                       iconSize={12}
                       ariaLabel="کپی شماره تماس"
                       class="btn-icon-sm badge-muted"
                     />
+                    <span dir="ltr" class="font-mono font-bold text-status-success tabular-nums">{u.phone_number}</span>
                   </div>
                 </div>
               )}
@@ -342,13 +342,13 @@ export function UserDossierModal({
                     <span>ایمیل:</span>
                   </span>
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span dir="ltr" class="font-bold text-accent truncate">{u.email}</span>
                     <CopyButton
                       value={u.email || ""}
                       iconSize={12}
                       ariaLabel="کپی ایمیل"
                       class="btn-icon-sm badge-muted"
                     />
+                    <span dir="ltr" class="font-bold text-accent truncate">{u.email}</span>
                   </div>
                 </div>
               )}

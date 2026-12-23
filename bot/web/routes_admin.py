@@ -1137,6 +1137,7 @@ async def handle_extend_user_quota(request: web.Request) -> web.Response:
     plan_id = int(body.get("plan_id") or 0) or None
     extend_days = int(body.get("extend_days") or 0)
     extra_downloads = int(body.get("extra_downloads") or 0)
+    reset_to_free = bool(body.get("reset_to_free", False))
     sf = request.app["session_factory"]
     async with sf() as session:
         try:
@@ -1146,6 +1147,7 @@ async def handle_extend_user_quota(request: web.Request) -> web.Response:
                 plan_id=plan_id,
                 extend_days=extend_days,
                 extra_downloads=extra_downloads,
+                reset_to_free=reset_to_free,
             )
         except ValueError as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
@@ -1154,7 +1156,12 @@ async def handle_extend_user_quota(request: web.Request) -> web.Response:
                 admin_telegram_id=int(admin["id"]),
                 action="extend_user_quota",
                 target=str(tg_id),
-                details={"plan_id": plan_id, "extend_days": extend_days, "extra_downloads": extra_downloads},
+                details={
+                    "plan_id": plan_id,
+                    "extend_days": extend_days,
+                    "extra_downloads": extra_downloads,
+                    "reset_to_free": reset_to_free,
+                },
             )
         )
         await session.commit()
