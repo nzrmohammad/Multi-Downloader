@@ -293,7 +293,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
         open={openGroup === "imagetools"}
         onToggle={() => onToggleGroup("imagetools")}
       >
-        <p class="text-[11px] text-[var(--text-secondary)]">{t("image_tools_desc")}</p>
+        <p class="field-hint">{t("image_tools_desc")}</p>
         <div class="grid grid-cols-2 gap-2">
           <label class="btn-secondary rounded-full py-2.5 px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
             <Scissors size={13} class="shrink-0" />
@@ -391,7 +391,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                     {lang === "en" ? "Optional" : "اختیاری"}
                   </span>
                 </div>
-                <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("ig_cookie_desc")}</p>
+                <p class="field-hint leading-relaxed">{t("ig_cookie_desc")}</p>
                 <textarea
                   rows={3}
                   dir="ltr"
@@ -422,7 +422,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                     />
                     <div class="min-w-0">
                       <div class="font-bold text-xs truncate">{t("age_verify_title")}</div>
-                      <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                      <div class="field-hint truncate">
                         {me.user.is_age_verified
                           ? lang === "en"
                             ? "18+ services are unlocked on your account."
@@ -497,7 +497,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
         onToggle={() => onToggleGroup("reseller")}
       >
         <div class="space-y-3">
-          <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+          <p class="field-hint leading-relaxed">
             {lang === "en"
               ? "Generate an API key to call MediaPulse downloads programmatically from your own bot, site, or automation scripts."
               : "برای اتصال ربات، سایت یا اسکریپت‌های خودتان به سرویس دانلودر، یک کلید API اختصاصی بسازید."}
@@ -531,7 +531,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
 
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2 px-0.5">
-              <label class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+              <label class="form-label mb-0">
                 {lang === "en" ? "Key Name" : "نام سرویس / کلید"}
               </label>
               <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
@@ -562,7 +562,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                 <div key={k.id} class="py-2.5 flex items-center justify-between gap-2 text-xs">
                   <div class="min-w-0">
                     <div class="font-bold truncate">{k.name}</div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+                    <div class="field-hint flex items-center gap-1.5 mt-0.5">
                       <code dir="ltr">{k.key_prefix}...</code>
                       <span>·</span>
                       <span class="tabular-nums">

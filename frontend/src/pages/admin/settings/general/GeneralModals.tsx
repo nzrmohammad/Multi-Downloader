@@ -14,6 +14,7 @@ import {
 } from "lucide-preact";
 import { BackupRestorePanel } from "../../../../components/admin/BackupRestorePanel";
 import { ConfirmActionModal } from "../../../../components/ConfirmActionModal";
+import { FieldLabel } from "../../../../components/FieldLabel";
 import { IosTile } from "../../../../components/IosTile";
 import { OptionPickerModal, type PickerOption } from "../../../../components/OptionPickerModal";
 import { IosToggleRow } from "../../../../components/settings/SettingControls";
@@ -213,7 +214,7 @@ export function GeneralSettingsModals(props: Props) {
             >
               <div>
                 <div class="font-bold">{opt.title}</div>
-                <div class="text-[11px] text-[var(--text-secondary)] mt-0.5">{opt.desc}</div>
+                <div class="field-hint mt-0.5">{opt.desc}</div>
               </div>
               {accessMode === opt.id && <Check size={16} class="text-[var(--accent)] shrink-0" />}
             </button>
@@ -303,7 +304,7 @@ export function GeneralSettingsModals(props: Props) {
               </span>
             </div>
             {waitlist.length === 0 ? (
-              <div class="inset-box p-2.5 rounded-xl text-center text-[11px] text-[var(--text-secondary)]">
+              <div class="inset-box p-2.5 rounded-xl text-center field-hint">
                 درخواست در انتظاری در صف نیست.
               </div>
             ) : (
@@ -409,7 +410,7 @@ export function GeneralSettingsModals(props: Props) {
               type="button"
               disabled={sponsorBusy}
               onClick={() => setSponsorModalOpen(false)}
-              class="btn-secondary rounded-2xl py-2.5 text-xs"
+              class="btn-secondary py-2.5 text-xs"
             >
               انصراف
             </button>
@@ -417,7 +418,7 @@ export function GeneralSettingsModals(props: Props) {
               type="button"
               disabled={sponsorBusy || !sponsorChat.trim()}
               onClick={onAddSponsor}
-              class="btn-teal-action rounded-2xl py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+              class="btn-teal-action py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Plus size={14} />
               <span>{sponsorBusy ? "در حال ثبت..." : "ثبت کانال"}</span>
@@ -427,7 +428,7 @@ export function GeneralSettingsModals(props: Props) {
       >
         <div class="space-y-3 text-xs">
           <div>
-            <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+            <label class="form-label">
               عنوان نمایشی کانال
             </label>
             <input
@@ -439,7 +440,7 @@ export function GeneralSettingsModals(props: Props) {
             />
           </div>
           <div>
-            <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+            <label class="form-label">
               آیدی عددی یا یوزرنیم کانال <span class="text-status-danger">*</span>
             </label>
             <input
@@ -452,9 +453,7 @@ export function GeneralSettingsModals(props: Props) {
             />
           </div>
           <div>
-            <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-              لینک دعوت اختصاصی (اختیاری)
-            </label>
+            <FieldLabel label="لینک دعوت اختصاصی" optional />
             <input
               type="text"
               dir="ltr"
@@ -510,7 +509,7 @@ export function GeneralSettingsModals(props: Props) {
             }
           />
           <div>
-            <div class="text-[11px] text-[var(--text-secondary)] mb-1.5 font-semibold">سرویس‌های هدف:</div>
+            <div class="field-hint mb-1.5 font-semibold">سرویس‌های هدف:</div>
             <div class="flex flex-wrap gap-1.5">
               {providers.map((p) => {
                 const active = settings.platform_maintenance_targets.includes(p.platform_id);
@@ -530,7 +529,7 @@ export function GeneralSettingsModals(props: Props) {
             </div>
           </div>
           <div>
-            <label class="text-[11px] text-[var(--text-secondary)] block mb-1">متن پیام بنر:</label>
+            <label class="form-label">متن پیام بنر:</label>
             <textarea
               rows={3}
               value={settings.platform_maintenance_message}
@@ -544,7 +543,7 @@ export function GeneralSettingsModals(props: Props) {
           <button
             type="button"
             onClick={() => setBannerModalOpen(false)}
-            class="btn-teal-action w-full py-2.5 rounded-2xl font-bold text-xs"
+            class="btn-teal-action w-full py-2.5 font-bold text-xs"
           >
             تایید
           </button>
@@ -565,7 +564,7 @@ export function GeneralSettingsModals(props: Props) {
       >
         {rbacModalRole && (
           <div class="space-y-3 text-xs">
-            <p class="text-[11px] text-[var(--text-secondary)]">
+            <p class="field-hint">
               {roleMeta.find((r) => r.id === rbacModalRole)?.desc}
             </p>
             <div class="flex gap-2">
@@ -587,7 +586,7 @@ export function GeneralSettingsModals(props: Props) {
               </button>
             </div>
             {settings.immutable_admin_ids && settings.immutable_admin_ids.length > 0 && (
-              <div class="inset-box p-2.5 rounded-2xl text-[11px] text-[var(--text-secondary)]">
+              <div class="inset-box p-2.5 rounded-2xl field-hint">
                 مدیران کل (.env):{" "}
                 <code dir="ltr" class="font-mono font-bold text-[var(--text-primary)]">
                   {settings.immutable_admin_ids.join(", ")}

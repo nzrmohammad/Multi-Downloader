@@ -132,7 +132,7 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
         {/* Optional Note */}
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <label class="text-[11px] font-bold text-[var(--text-secondary)]">{t("transfer_note_label")}</label>
+            <label class="form-label mb-0">{t("transfer_note_label")}</label>
             <span class="px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)]">
               {t("optional_badge")}
             </span>

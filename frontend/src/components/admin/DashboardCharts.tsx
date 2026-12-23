@@ -49,7 +49,7 @@ export function ChartEmptyState({ icon, color, message }: EmptyOverlayProps) {
   return (
     <div class="py-7 flex flex-col items-center justify-center gap-2 text-center">
       <IosTile color={color} icon={icon} size={16} solid />
-      <p class="text-[11px] text-[var(--text-secondary)] font-semibold">{message}</p>
+      <p class="field-hint font-semibold">{message}</p>
     </div>
   );
 }

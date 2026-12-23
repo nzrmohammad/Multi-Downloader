@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Bot, Camera, Check, Copy, FlaskConical, Globe, Plus, RefreshCw, Shield, Trash2, Zap } from "lucide-preact";
 import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
+import { FieldLabel } from "../FieldLabel";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { ProxyItem } from "../../types";
@@ -61,14 +62,14 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
       busy={busy}
       footer={
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} class="inset-box py-2.5 rounded-2xl text-xs font-bold">
+          <button type="button" onClick={onClose} class="btn-secondary py-2.5">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !url.trim()}
             onClick={submit}
-            class="btn-primary py-2.5 rounded-2xl text-xs flex items-center justify-center gap-1.5"
+            class="btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5"
           >
             <Check size={14} />
             <span>{busy ? "در حال ثبت..." : "افزودن پروکسی"}</span>
@@ -112,7 +113,7 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
 
         <div class="inset-box p-3 space-y-2.5">
           <div>
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">آدرس پروکسی:</label>
+            <label class="form-label">آدرس پروکسی:</label>
             <input
               type="text"
               dir="ltr"
@@ -123,12 +124,7 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
             />
           </div>
           <div>
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <label class="text-[10.5px] font-bold text-[var(--text-secondary)]">برچسب نمایشی:</label>
-              <span class="inset-box px-2 py-0.5 rounded-full text-[9.5px] font-bold text-[var(--text-secondary)]">
-                اختیاری
-              </span>
-            </div>
+            <FieldLabel label="برچسب نمایشی:" optional />
             <input
               type="text"
               value={label}
@@ -259,7 +255,7 @@ export function AddPoolAccountModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            class="btn-secondary rounded-2xl py-2.5 text-xs"
+            class="btn-secondary py-2.5 text-xs"
           >
             انصراف
           </button>
@@ -267,7 +263,7 @@ export function AddPoolAccountModal({
             type="button"
             disabled={busy}
             onClick={submit}
-            class="btn-teal-action rounded-2xl py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <Plus size={14} strokeWidth={2.6} />
             <span>{busy ? "در حال ذخیره..." : "ثبت در استخر"}</span>
@@ -299,7 +295,7 @@ export function AddPoolAccountModal({
         {kind === "ig" ? (
           <div class="space-y-3">
             <div>
-              <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+              <label class="form-label">
                 پلتفرم هدف (مخصوص کاربران سوپر VIP+)
               </label>
               <PickerField
@@ -329,7 +325,7 @@ export function AddPoolAccountModal({
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   برچسب اکانت <span class="text-status-danger">*</span>
                 </label>
                 <input
@@ -341,7 +337,7 @@ export function AddPoolAccountModal({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   یوزرنیم / شناسه اکانت <span class="text-status-danger">*</span>
                 </label>
                 <input
@@ -356,7 +352,7 @@ export function AddPoolAccountModal({
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   سقف روزانه ضدبن (0=نامحدود)
                 </label>
                 <input
@@ -369,7 +365,7 @@ export function AddPoolAccountModal({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   فاصله هر درخواست (ثانیه)
                 </label>
                 <input
@@ -384,7 +380,7 @@ export function AddPoolAccountModal({
             </div>
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)]">پروکسی چسبان اختصاصی (Sticky)</label>
+                <label class="form-label mb-0">پروکسی چسبان اختصاصی (Sticky)</label>
                 <span class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold">پیشنهادی</span>
               </div>
               <input
@@ -397,7 +393,7 @@ export function AddPoolAccountModal({
               />
             </div>
             <div>
-              <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+              <label class="form-label">
                 کوکی نشست (sessionid / Netscape) <span class="text-status-danger">*</span>
               </label>
               <textarea
@@ -417,7 +413,7 @@ export function AddPoolAccountModal({
           <div class="space-y-3">
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   نام نمایشی <span class="text-status-danger">*</span>
                 </label>
                 <input
@@ -430,7 +426,7 @@ export function AddPoolAccountModal({
               </div>
               <div>
                 <div class="flex items-center justify-between gap-1 mb-1">
-                  <label class="text-[10.5px] font-semibold text-[var(--text-secondary)]">شماره تماس</label>
+                  <label class="form-label mb-0">شماره تماس</label>
                   <span class="badge-muted px-1.5 py-0.5 rounded-full text-[9px] font-bold">اختیاری</span>
                 </div>
                 <input
@@ -444,7 +440,7 @@ export function AddPoolAccountModal({
               </div>
             </div>
             <div>
-              <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+              <label class="form-label">
                 رشته سشن MTProto <span class="text-status-danger">*</span>
               </label>
               <textarea
@@ -538,7 +534,7 @@ export function ConfirmDeleteProxyModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            class="inset-box py-2.5 rounded-2xl text-xs font-bold"
+            class="btn-secondary py-2.5"
           >
             انصراف
           </button>
@@ -728,12 +724,12 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
               setCopiedAll(true);
               setTimeout(() => setCopiedAll(false), 1500);
             }}
-            class="inset-box py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 select-none touch-manipulation"
+            class="btn-secondary py-2.5 flex items-center justify-center gap-1.5 select-none touch-manipulation"
           >
             {copiedAll ? <Check size={14} class="text-status-success" /> : <Copy size={14} />}
             <span>{copiedAll ? "گزارش کپی شد" : "کپی کل گزارش"}</span>
           </button>
-          <button type="button" onClick={onClose} class="btn-primary py-2.5 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-primary py-2.5 text-xs">
             بستن
           </button>
         </div>

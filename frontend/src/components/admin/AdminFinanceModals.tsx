@@ -3,6 +3,7 @@ import { Check, Gift, Globe, Plus, Sparkles } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../IosTile";
 import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
+import { FieldLabel } from "../FieldLabel";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 
@@ -115,14 +116,14 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
       busy={busy}
       footer={
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} class="inset-box py-2.5 rounded-2xl text-xs font-bold">
+          <button type="button" onClick={onClose} class="btn-secondary py-2.5">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !title.trim()}
             onClick={submit}
-            class="btn-primary py-2.5 rounded-2xl text-xs flex items-center justify-center gap-1.5"
+            class="btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5"
           >
             <Plus size={14} />
             <span>{busy ? "در حال ساخت..." : "ایجاد لینک"}</span>
@@ -132,7 +133,7 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
     >
       <div class="inset-box p-3 space-y-2.5 text-xs">
         <div>
-          <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">عنوان کمپین:</label>
+          <label class="form-label">عنوان کمپین:</label>
           <input
             type="text"
             value={title}
@@ -143,7 +144,7 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">منبع تبلیغ:</label>
+            <label class="form-label">منبع تبلیغ:</label>
             <input
               type="text"
               value={source}
@@ -153,7 +154,7 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
             />
           </div>
           <div>
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">اسلاگ لینک (اختیاری):</label>
+            <FieldLabel label="اسلاگ لینک:" optional />
             <input
               type="text"
               dir="ltr"
@@ -232,14 +233,14 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
       busy={busy}
       footer={
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} class="inset-box py-2.5 rounded-2xl text-xs font-bold">
+          <button type="button" onClick={onClose} class="btn-secondary py-2.5">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !title.trim()}
             onClick={submit}
-            class="btn-primary py-2.5 rounded-2xl text-xs"
+            class="btn-primary py-2.5 text-xs"
           >
             {busy ? "در حال ثبت..." : "ایجاد و انتشار"}
           </button>
@@ -248,7 +249,7 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
     >
       <div class="space-y-3 text-xs">
         <div>
-          <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">عنوان قرعه‌کشی:</label>
+          <label class="form-label">عنوان قرعه‌کشی:</label>
           <input
             type="text"
             value={title}
@@ -260,7 +261,7 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">نوع جایزه:</label>
+            <label class="form-label">نوع جایزه:</label>
             <PickerField
               title="نوع جایزه قرعه‌کشی"
               icon={Gift}
@@ -276,7 +277,7 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
             />
           </div>
           <div>
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">مقدار جایزه هر نفر:</label>
+            <label class="form-label">مقدار جایزه هر نفر:</label>
             <input
               type="number"
               dir="ltr"
@@ -287,7 +288,7 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
             />
           </div>
           <div>
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">تعداد برندگان:</label>
+            <label class="form-label">تعداد برندگان:</label>
             <input
               type="number"
               dir="ltr"
@@ -299,7 +300,7 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
             />
           </div>
           <div>
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] block mb-1">مهلت زمانی (ساعت):</label>
+            <label class="form-label">مهلت زمانی (ساعت):</label>
             <input
               type="number"
               dir="ltr"

@@ -180,70 +180,7 @@ export function daysSinceIso(iso: string | null | undefined): number | null {
   return Math.max(0, Math.floor((Date.now() - ts) / 86_400_000));
 }
 
-export function detectPlatformHint(url: string): { id: string; label: string; color: string } | null {
-  const u = url.toLowerCase();
-  if (u.includes("instagram.com") || u.includes("instagr.am")) {
-    return { id: "instagram", label: "Instagram", color: "#E1306C" };
-  }
-  if (u.includes("music.youtube.com")) {
-    return { id: "ytmusic", label: "YT Music", color: "#FF0033" };
-  }
-  if (u.includes("castbox.fm") || u.includes("podcasts.apple.com") || u.includes("overcast.fm") || u.includes("pca.st")) {
-    return { id: "podcasts", label: "Podcasts", color: "#F97316" };
-  }
-  if (u.includes("youtube.com") || u.includes("youtu.be")) {
-    return { id: "youtube", label: "YouTube", color: "#FF0000" };
-  }
-  if (u.includes("tiktok.com")) {
-    return { id: "tiktok", label: "TikTok", color: "#FE2C55" };
-  }
-  if (u.includes("soundcloud.com")) {
-    return { id: "soundcloud", label: "SoundCloud", color: "#FF5500" };
-  }
-  if (u.includes("pinterest.") || u.includes("pin.it")) {
-    return { id: "pinterest", label: "Pinterest", color: "#E60023" };
-  }
-  if (u.includes("aparat.com")) {
-    return { id: "aparat", label: "Aparat", color: "#ED145B" };
-  }
-  if (u.includes("radiojavan.com") || u.includes("rj.app")) {
-    return { id: "radiojavan", label: "RadioJavan", color: "#D946EF" };
-  }
-  if (u.includes("threads.net") || u.includes("threads.com")) {
-    return { id: "threads", label: "Threads", color: "#8B5CF6" };
-  }
-  if (u.includes("reddit.com") || u.includes("redd.it")) {
-    return { id: "reddit", label: "Reddit", color: "#FF4500" };
-  }
-  if (u.includes("facebook.com") || u.includes("fb.watch")) {
-    return { id: "facebook", label: "Facebook", color: "#1877F2" };
-  }
-  if (u.includes("clubhouse.com") || u.includes("joinclubhouse.com")) {
-    return { id: "clubhouse", label: "Clubhouse", color: "#F59E0B" };
-  }
-  if (u.includes("twitch.tv")) {
-    return { id: "twitch", label: "Twitch", color: "#9146FF" };
-  }
-  if (u.includes("open.spotify.com")) {
-    return { id: "spotify", label: "Spotify", color: "#1DB954" };
-  }
-  if (u.includes("music.apple.com")) {
-    return { id: "apple_music", label: "Apple Music", color: "#FA243C" };
-  }
-  if (u.includes("twitter.com") || u.includes("x.com") || u.includes("t.co/")) {
-    return { id: "twitter", label: "Twitter / X", color: "#1DA1F2" };
-  }
-  if (u.includes("t.me/") || u.includes("telegram.me/")) {
-    return { id: "telegram", label: "Telegram", color: "#2AABEE" };
-  }
-  if (/^magnet:\?xt=urn:btih:/i.test(u)) {
-    return { id: "torrent", label: "Torrent / Magnet", color: "#14B8A6" };
-  }
-  if (/^https?:\/\/[^\s]+\.(mp4|mkv|webm|mov|avi|mp3|m4a|flac|wav|ogg|aac|pdf|zip|rar|7z|apk|jpg|jpeg|png|webp)(\?.*)?$/i.test(u)) {
-    return { id: "direct_file", label: "Direct Link", color: "#0EA5E9" };
-  }
-  return null;
-}
+export { matchPlatformByUrl as detectPlatformHint } from "./platforms";
 
 export const FORMAT_LABELS: Record<string, string> = {
   original: "فرمت اصلی",

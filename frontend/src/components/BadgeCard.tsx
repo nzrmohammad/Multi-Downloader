@@ -25,7 +25,7 @@ export function BadgeCard({ badge, lang }: Props) {
         <span class="text-lg shrink-0">{badge.icon}</span>
         <div class="min-w-0 flex-1">
           <div class="font-bold truncate">{lang === "en" ? badge.title_en : badge.title_fa}</div>
-          <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
+          <div class="field-hint tabular-nums">
             {badge.progress}/{badge.target}
           </div>
         </div>

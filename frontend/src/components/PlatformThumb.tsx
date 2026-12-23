@@ -14,32 +14,7 @@ import {
   ShieldAlert,
   Youtube,
 } from "lucide-preact";
-
-const PLATFORM_BRAND_COLOR: Record<string, string> = {
-  youtube: "#ef4444",
-  ytmusic: "#dc2626",
-  tiktok: "#111827",
-  twitter: "#0f172a",
-  spotify: "#16a34a",
-  soundcloud: "#f97316",
-  apple_music: "#fa243c",
-  telegram: "#0284c7",
-  pinterest: "#e60023",
-  aparat: "#ed145b",
-  radiojavan: "#e11d48",
-  threads: "#18181b",
-  reddit: "#ff4500",
-  facebook: "#1877f2",
-  twitch: "#9146ff",
-  clubhouse: "#f59e0b",
-  podcasts: "#8b5cf6",
-  academy_edu: "#0ea5e9",
-  documents: "#059669",
-  direct_file: "#0284c7",
-  torrent: "#6366f1",
-  adult: "#be123c",
-  adult_18: "#be123c",
-};
+import { getPlatformMeta } from "../lib/platforms";
 
 function BrandGlyph({ platform, size }: { platform: string; size: number }) {
   switch (platform) {
@@ -146,7 +121,8 @@ export function PlatformBrandTile({
       </div>
     );
   }
-  const bg = accentColor || PLATFORM_BRAND_COLOR[platform] || "var(--accent)";
+  const normalized = platform === "adult" ? "adult_18" : platform;
+  const bg = accentColor || getPlatformMeta(normalized)?.color || "var(--accent)";
   return (
     <div
       class={`${sizeClass} ${radiusClass} shrink-0 flex items-center justify-center text-[var(--text-on-accent)] shadow-sm`}

@@ -1221,7 +1221,24 @@ html.theme-switching *::after {
     color: var(--gift-accent);
   }
 
+  .form-label {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-bottom: 0.25rem;
+  }
+
+  .field-hint {
+    font-size: 0.65625rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
   .btn-teal-action {
+    border-radius: var(--radius-control);
+    font-weight: 700;
+    font-size: 0.75rem;
     background: linear-gradient(135deg, var(--teal-action), var(--teal-action-end));
     color: var(--text-on-accent);
     box-shadow: 0 8px 20px -6px var(--status-info-soft);
@@ -1230,6 +1247,10 @@ html.theme-switching *::after {
 
   .btn-teal-action:active:not(:disabled) {
     transform: scale(0.97);
+  }
+
+  .btn-teal-action:disabled {
+    opacity: 0.5;
   }
 
   .btn-emerald-instant {

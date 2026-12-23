@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, Coins, Gift, Save, Settings, Shield } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
@@ -14,9 +15,19 @@ import type {
   SystemAccessPolicy,
   WaitlistEntry,
 } from "../../types";
-import { SettingsFinanceSection, type FinanceBoxId } from "./settings/SettingsFinanceSection";
-import { SettingsGeneralSection, type GeneralBoxId } from "./settings/SettingsGeneralSection";
-import { SettingsSalesSection, type SalesBoxId } from "./settings/SettingsSalesSection";
+import type { FinanceBoxId } from "./settings/SettingsFinanceSection";
+import type { GeneralBoxId } from "./settings/SettingsGeneralSection";
+import type { SalesBoxId } from "./settings/SettingsSalesSection";
+
+const SettingsFinanceSection = lazy(() =>
+  import("./settings/SettingsFinanceSection").then((m) => ({ default: m.SettingsFinanceSection })),
+);
+const SettingsGeneralSection = lazy(() =>
+  import("./settings/SettingsGeneralSection").then((m) => ({ default: m.SettingsGeneralSection })),
+);
+const SettingsSalesSection = lazy(() =>
+  import("./settings/SettingsSalesSection").then((m) => ({ default: m.SettingsSalesSection })),
+);
 
 type SettingsSubtab = "general" | "finance" | "sales" | "infra";
 
@@ -207,7 +218,14 @@ export function AdminSettingsTab({
       />
 
       {/* When searching, show matching boxes across tabs; otherwise show active subtab */}
-      {(subtab === "general" || subtab === "infra" || q !== "") && (
+      <Suspense
+        fallback={
+          <div class="glass-card rounded-3xl p-6 text-center text-xs text-[var(--text-secondary)]">
+            در حال بارگذاری بخش...
+          </div>
+        }
+      >
+        {(subtab === "general" || subtab === "infra" || q !== "") && (
         <SettingsGeneralSection
           mode={q !== "" ? "all" : subtab === "infra" ? "infra" : "general"}
           settings={storeSettings}
@@ -252,6 +270,7 @@ export function AdminSettingsTab({
           matchesSearch={matchesSearch}
         />
       )}
+      </Suspense>
 
       {/* Primary Save Button */}
       <button

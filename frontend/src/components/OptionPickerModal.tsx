@@ -108,7 +108,7 @@ export function OptionPickerModal<T extends string>({
                     )}
                   </div>
                   {opt.description && (
-                    <div class="text-[10.5px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                    <div class="field-hint mt-0.5 leading-relaxed">
                       {opt.description}
                     </div>
                   )}

@@ -303,7 +303,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                             <Sparkles size={13} class="text-[var(--accent)]" />
                             <span>{p.name_en || p.name_fa}</span>
                           </div>
-                          <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1 mt-0.5">
+                          <div class="field-hint flex items-center gap-1 mt-0.5">
                             <Clock size={11} />
                             <span>{p.duration_days} {lang === "fa" ? "روز" : "days"}</span>
                           </div>
@@ -436,10 +436,10 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                       placeholder={t("recipient_ph")}
                       class="input-base rounded-2xl px-3.5 py-2.5 text-left"
                     />
-                    <p class="text-[10.5px] text-[var(--text-secondary)] pt-0.5">{t("gift_direct_hint")}</p>
+                    <p class="field-hint pt-0.5">{t("gift_direct_hint")}</p>
                   </div>
                 ) : (
-                  <div class="inset-box px-3 py-2 rounded-2xl text-[11px] text-[var(--text-secondary)]">
+                  <div class="inset-box px-3 py-2 rounded-2xl field-hint">
                     {t("gift_link_hint")}
                   </div>
                 )}
@@ -449,7 +449,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
             {/* Greeting Note */}
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
-                <label class="text-[11px] font-bold text-[var(--text-secondary)]">{t("gift_note_label")}</label>
+                <label class="form-label mb-0">{t("gift_note_label")}</label>
                 <span class="px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold text-[var(--text-secondary)]">
                   {t("optional_badge")}
                 </span>
@@ -553,7 +553,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                         {g.claimed_count}/{g.max_claims}
                       </span>
                     </div>
-                    <div class="text-[11px] text-[var(--text-secondary)]">
+                    <div class="field-hint">
                       {fmtToman(g.amount_toman, lang)} {t("toman")} · {fmtJalaliDate(g.created_at, lang)}
                     </div>
                   </div>

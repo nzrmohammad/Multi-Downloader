@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { PlatformMultiPicker } from "../../../components/admin/PlatformMultiPicker";
 import {
   AlertTriangle,
   ChevronDown,
@@ -335,7 +336,7 @@ export function SettingsGeneralSection({
                 <IosTile color="indigo" icon={Clock} size={14} compact solid />
                 <div class="min-w-0">
                   <div class="font-bold text-xs">منطقه زمانی سامانه</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] truncate">
+                  <div class="field-hint truncate">
                     مبنای ثبت تاریخ، سهمیه روزانه و گزارش‌ها
                   </div>
                 </div>
@@ -353,7 +354,7 @@ export function SettingsGeneralSection({
             <div class="py-3 flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="font-bold text-xs">آیتم‌های تاریخچه در هر صفحه</div>
-                <div class="text-[10.5px] text-[var(--text-secondary)] mt-0.5">
+                <div class="field-hint mt-0.5">
                   تراکنش‌ها و سفارشات (بین ۵ تا ۱۰۰)
                 </div>
               </div>
@@ -413,7 +414,7 @@ export function SettingsGeneralSection({
                 onToggle={() => onPatch({ support_direct_enabled: !settings.support_direct_enabled })}
               />
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   آیدی پشتیبان تلگرام
                 </label>
                 <input
@@ -462,7 +463,7 @@ export function SettingsGeneralSection({
                 />
                 <div class="min-w-0">
                   <div class="font-bold text-xs">حالت دسترسی ربات</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] truncate">{accessModeDesc}</div>
+                  <div class="field-hint truncate">{accessModeDesc}</div>
                 </div>
               </div>
               <span class={`px-2.5 py-1 rounded-xl font-bold text-[10.5px] inline-flex items-center gap-1 shrink-0 ${accessBadgeClass}`}>
@@ -483,7 +484,7 @@ export function SettingsGeneralSection({
                 onToggle={() => onPatch({ join_gate_enabled: !settings.join_gate_enabled })}
               />
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   آیدی یا لینک کانال تلگرام
                 </label>
                 <input
@@ -534,7 +535,7 @@ export function SettingsGeneralSection({
                   </div>
                   <div class="space-y-0.5">
                     <div class="font-bold text-[11.5px]">هنوز کانال اسپانسری ثبت نشده</div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">
+                    <div class="field-hint leading-relaxed">
                       کاربران پیش از دانلود باید عضو کانال‌های ثبت‌شده باشند
                     </div>
                   </div>
@@ -722,7 +723,7 @@ export function SettingsGeneralSection({
                 <IosTile color={selectedQuality.color || "cyan"} icon={Film} size={14} compact solid />
                 <div class="min-w-0 flex-1">
                   <div class="font-bold text-xs leading-tight">سقف کیفیت مجاز رایگان</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] truncate mt-0.5">
+                  <div class="field-hint truncate mt-0.5">
                     {selectedQuality.description}
                   </div>
                 </div>
@@ -764,38 +765,15 @@ export function SettingsGeneralSection({
             </div>
 
             {/* Free Tier Allowed Platforms */}
-            <div class="pt-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[10.5px] font-bold text-[var(--text-secondary)]">
-                  سرویس‌های مجاز کاربران رایگان
-                </span>
-                <span class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold">
-                  {(settings.free_allowed_platforms || []).length === 0
-                    ? "همه سرویس‌ها"
-                    : `${(settings.free_allowed_platforms || []).length} سرویس`}
-                </span>
-              </div>
-              <div dir="ltr" class="flex flex-wrap gap-1.5">
-                {providers.map((p) => {
-                  const list = settings.free_allowed_platforms || [];
-                  const active = list.includes(p.platform_id);
-                  return (
-                    <button
-                      key={p.platform_id}
-                      type="button"
-                      onClick={() => {
-                        const next = active ? list.filter((x) => x !== p.platform_id) : [...list, p.platform_id];
-                        onPatch({ free_allowed_platforms: next });
-                      }}
-                      class={`px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold transition ${
-                        active ? "badge-accent border border-[var(--accent-border)]" : "badge-muted"
-                      }`}
-                    >
-                      {p.platform_id}
-                    </button>
-                  );
-                })}
-              </div>
+            <div class="pt-1.5 border-t border-[var(--border-subtle)]">
+              <PlatformMultiPicker
+                title="سرویس‌های مجاز کاربران رایگان"
+                value={settings.free_allowed_platforms || []}
+                onChange={(next) => onPatch({ free_allowed_platforms: next })}
+                availableIds={providers.map((p) => p.platform_id)}
+                includeAdult={settings.adult_enabled}
+                iconColor="indigo"
+              />
             </div>
           </div>
         </AccordionGroup>
@@ -812,7 +790,7 @@ export function SettingsGeneralSection({
           onToggle={() => onToggleBox("topics")}
         >
           <div class="space-y-3 text-xs">
-            <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p class="field-hint leading-relaxed">
               شناسه (Message Thread ID) هر تاپیک را وارد کنید و با دکمه ارسال کنار هر ردیف، رسیدن پیام را همان لحظه تست نمایید.
             </p>
             <div class="grid grid-cols-2 gap-2">
@@ -820,7 +798,7 @@ export function SettingsGeneralSection({
                 const val = settings[row.key] as number | null;
                 return (
                   <div key={row.kind} class={row.kind === "sms_logs" ? "col-span-2" : ""}>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1 truncate font-semibold">
+                    <label class="field-hint block mb-1 truncate font-semibold">
                       {row.label}
                     </label>
                     <div class="flex items-center gap-1">
@@ -860,7 +838,7 @@ export function SettingsGeneralSection({
 
             <div class="grid grid-cols-2 gap-2 pt-1 border-t border-[var(--border-subtle)]">
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">آیدی کانال آرشیو مدیا</label>
+                <label class="form-label">آیدی کانال آرشیو مدیا</label>
                 <input
                   type="number"
                   dir="ltr"
@@ -873,7 +851,7 @@ export function SettingsGeneralSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">کانال/چت بکاپ دوم</label>
+                <label class="form-label">کانال/چت بکاپ دوم</label>
                 <input
                   type="text"
                   dir="ltr"
@@ -884,7 +862,7 @@ export function SettingsGeneralSection({
                 />
               </div>
               <div class="col-span-2">
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   تعداد نگهداری بکاپ چرخشی در تلگرام (1 تا 20)
                 </label>
                 <input
@@ -931,7 +909,7 @@ export function SettingsGeneralSection({
                 )}
               </div>
               <div class="flex-1 min-w-0 space-y-1.5">
-                <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                <p class="field-hint leading-relaxed">
                   این تصویر در بالای فاکتورها، رسیدهای دیجیتال تلگرام و مینی‌اپ نمایش داده می‌شود.
                 </p>
                 <div class="flex items-center gap-2">
@@ -966,7 +944,7 @@ export function SettingsGeneralSection({
             </div>
 
             <div>
-              <label class="text-[11px] text-[var(--text-secondary)] block mb-1">آدرس مستقیم تصویر لوگو (URL):</label>
+              <label class="form-label">آدرس مستقیم تصویر لوگو (URL):</label>
               <input
                 type="text"
                 dir="ltr"
@@ -979,7 +957,7 @@ export function SettingsGeneralSection({
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="text-[11px] text-[var(--text-secondary)] block mb-1">نام برند / ربات:</label>
+                <label class="form-label">نام برند / ربات:</label>
                 <input
                   type="text"
                   value={settings.app_name}
@@ -989,7 +967,7 @@ export function SettingsGeneralSection({
                 />
               </div>
               <div>
-                <label class="text-[11px] text-[var(--text-secondary)] block mb-1">نام در فاکتورها:</label>
+                <label class="form-label">نام در فاکتورها:</label>
                 <input
                   type="text"
                   value={settings.invoice_company_name}
@@ -1033,7 +1011,7 @@ export function SettingsGeneralSection({
                     : "انتخاب نشده"}
                 </span>
               </div>
-              <p class="text-[11px] text-[var(--text-secondary)]">
+              <p class="field-hint">
                 {settings.platform_maintenance_message || "متن اطلاعیه‌ای تنظیم نشده است."}
               </p>
             </div>
@@ -1084,7 +1062,7 @@ export function SettingsGeneralSection({
               </div>
 
               {subAdminEntries.length === 0 ? (
-                <div class="py-2.5 text-center text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-subtle)]">
+                <div class="py-2.5 text-center field-hint border-t border-[var(--border-subtle)]">
                   ادمین فرعی تعریف نشده است
                 </div>
               ) : (
@@ -1113,7 +1091,7 @@ export function SettingsGeneralSection({
 
             <div class="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
               <div class="flex items-center justify-between gap-2">
-                <label class="text-[11px] text-[var(--text-secondary)] font-semibold">
+                <label class="field-hint font-semibold">
                   توکن دسترسی Prometheus:
                 </label>
                 <div class="flex items-center gap-1.5">
@@ -1148,7 +1126,7 @@ export function SettingsGeneralSection({
                 placeholder="Bearer token (/metrics auth)"
                 class="input-base font-mono text-[11px] text-start"
               />
-              <div class="text-[10.5px] text-[var(--text-secondary)]">
+              <div class="field-hint">
                 مسیر مانیتورینگ: <code dir="ltr" class="text-[var(--accent)]">/metrics</code> و وضعیت سلامت زنده:{" "}
                 <code dir="ltr" class="text-status-success">/health</code>
               </div>
@@ -1194,7 +1172,7 @@ export function SettingsGeneralSection({
               </div>
               <div class="grid grid-cols-1 gap-2">
                 <div>
-                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">WARP Proxy URL</label>
+                  <label class="field-hint block mb-0.5">WARP Proxy URL</label>
                   <input
                     type="text"
                     dir="ltr"
@@ -1205,7 +1183,7 @@ export function SettingsGeneralSection({
                   />
                 </div>
                 <div>
-                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Gluetun / Outbound Proxy URL</label>
+                  <label class="field-hint block mb-0.5">Gluetun / Outbound Proxy URL</label>
                   <input
                     type="text"
                     dir="ltr"
@@ -1217,7 +1195,7 @@ export function SettingsGeneralSection({
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Opera Proxy URL</label>
+                    <label class="field-hint block mb-0.5">Opera Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1228,7 +1206,7 @@ export function SettingsGeneralSection({
                     />
                   </div>
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Psiphon Proxy URL</label>
+                    <label class="field-hint block mb-0.5">Psiphon Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1241,7 +1219,7 @@ export function SettingsGeneralSection({
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Windscribe Proxy URL</label>
+                    <label class="field-hint block mb-0.5">Windscribe Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1252,7 +1230,7 @@ export function SettingsGeneralSection({
                     />
                   </div>
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">NordVPN Proxy URL</label>
+                    <label class="field-hint block mb-0.5">NordVPN Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1265,7 +1243,7 @@ export function SettingsGeneralSection({
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Hide.me 1 Proxy URL</label>
+                    <label class="field-hint block mb-0.5">Hide.me 1 Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1276,7 +1254,7 @@ export function SettingsGeneralSection({
                     />
                   </div>
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Hide.me 2 Proxy URL</label>
+                    <label class="field-hint block mb-0.5">Hide.me 2 Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1289,7 +1267,7 @@ export function SettingsGeneralSection({
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Lantern Proxy URL</label>
+                    <label class="field-hint block mb-0.5">Lantern Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1300,7 +1278,7 @@ export function SettingsGeneralSection({
                     />
                   </div>
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Geph5 Proxy URL</label>
+                    <label class="field-hint block mb-0.5">Geph5 Proxy URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1313,7 +1291,7 @@ export function SettingsGeneralSection({
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">تاخیر درخواست yt-dlp (ثانیه)</label>
+                    <label class="field-hint block mb-0.5">تاخیر درخواست yt-dlp (ثانیه)</label>
                     <input
                       type="number"
                       step="0.25"
@@ -1328,7 +1306,7 @@ export function SettingsGeneralSection({
                     />
                   </div>
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">قرنطینه پروکسی خطادار (ثانیه)</label>
+                    <label class="field-hint block mb-0.5">قرنطینه پروکسی خطادار (ثانیه)</label>
                     <input
                       type="number"
                       min={30}
@@ -1351,7 +1329,7 @@ export function SettingsGeneralSection({
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Cobalt Fallback URL</label>
+                    <label class="field-hint block mb-0.5">Cobalt Fallback URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1362,7 +1340,7 @@ export function SettingsGeneralSection({
                     />
                   </div>
                   <div>
-                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Piped API URL</label>
+                    <label class="field-hint block mb-0.5">Piped API URL</label>
                     <input
                       type="text"
                       dir="ltr"
@@ -1392,7 +1370,7 @@ export function SettingsGeneralSection({
                 <span>کلیدهای ابزارهای هوشمند (Pro AI Suite)</span>
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">AudD API Token (تشخیص آهنگ / Shazam)</label>
+                <label class="field-hint block mb-0.5">AudD API Token (تشخیص آهنگ / Shazam)</label>
                 <input
                   type="password"
                   dir="ltr"
@@ -1404,7 +1382,7 @@ export function SettingsGeneralSection({
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Whisper API Key</label>
+                  <label class="field-hint block mb-0.5">Whisper API Key</label>
                   <input
                     type="password"
                     dir="ltr"
@@ -1415,7 +1393,7 @@ export function SettingsGeneralSection({
                   />
                 </div>
                 <div>
-                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Whisper Model</label>
+                  <label class="field-hint block mb-0.5">Whisper Model</label>
                   <input
                     type="text"
                     dir="ltr"
@@ -1427,7 +1405,7 @@ export function SettingsGeneralSection({
                 </div>
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Whisper Endpoint URL</label>
+                <label class="field-hint block mb-0.5">Whisper Endpoint URL</label>
                 <input
                   type="text"
                   dir="ltr"
@@ -1438,7 +1416,7 @@ export function SettingsGeneralSection({
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">LLM API Key (خلاصه‌سازی / ترجمه)</label>
+                  <label class="field-hint block mb-0.5">LLM API Key (خلاصه‌سازی / ترجمه)</label>
                   <input
                     type="password"
                     dir="ltr"
@@ -1449,7 +1427,7 @@ export function SettingsGeneralSection({
                   />
                 </div>
                 <div>
-                  <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">LLM Model</label>
+                  <label class="field-hint block mb-0.5">LLM Model</label>
                   <input
                     type="text"
                     dir="ltr"
@@ -1461,7 +1439,7 @@ export function SettingsGeneralSection({
                 </div>
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">LLM Endpoint URL</label>
+                <label class="field-hint block mb-0.5">LLM Endpoint URL</label>
                 <input
                   type="text"
                   dir="ltr"

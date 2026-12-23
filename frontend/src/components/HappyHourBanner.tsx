@@ -22,7 +22,7 @@ export function HappyHourBanner({ entitlements, lang }: Props) {
           <span>{t("happy_hour_banner_title")}</span>
           <Sparkles size={12} class="text-status-warning shrink-0" />
         </div>
-        <div class="text-[11px] text-[var(--text-secondary)]">
+        <div class="field-hint">
           {isHalf ? t("happy_hour_banner_half") : t("happy_hour_banner_free")}
         </div>
       </div>

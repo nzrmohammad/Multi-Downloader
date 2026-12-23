@@ -314,7 +314,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                     <div class="font-extrabold text-xs text-status-warning truncate">
                       {flash.title || (lang === "fa" ? "فروش شگفت‌انگیز محدود" : "Limited Flash Sale")}
                     </div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)]">
+                    <div class="field-hint">
                       {flash.min_price_toman > 0
                         ? lang === "fa"
                           ? `${flash.discount_pct}% تخفیف خودکار برای پلن‌های بالای ${fmtToman(flash.min_price_toman, lang)}`
@@ -532,7 +532,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         <span class="font-bold text-base leading-none text-[var(--accent)] tabular-nums">
                           {fmtToman(finalPrice, lang)}
                         </span>
-                        <span class="text-[11px] text-[var(--text-secondary)]">{t("toman")}</span>
+                        <span class="field-hint">{t("toman")}</span>
                       </div>
                       {p.duration_days > 1 && finalPrice > 0 && (
                         <div class="text-[10px] font-semibold text-[var(--text-secondary)] mt-0.5 tabular-nums">
@@ -869,7 +869,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
         <div class="glass-card rounded-3xl p-4 space-y-3">
           <div>
             <div class="font-bold text-sm">{t("team_title")}</div>
-            <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">{t("team_desc")}</p>
+            <p class="field-hint mt-0.5">{t("team_desc")}</p>
           </div>
           {!me.entitlements.is_team_member && (
             <div class="flex gap-2">
@@ -1040,7 +1040,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                 <span class="text-[var(--text-secondary)]">{t("invoice_payable_row")}</span>
                 <div class="text-end">
                   {checkoutPayable < checkoutPlan.price_toman && (
-                    <span class="text-[10.5px] text-[var(--text-secondary)] line-through me-1.5 tabular-nums">
+                    <span class="field-hint line-through me-1.5 tabular-nums">
                       {fmtToman(checkoutPlan.price_toman, lang)}
                     </span>
                   )}
@@ -1069,7 +1069,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                     {fmtToman(shortfall, lang)} {t("toman")}
                   </span>
                 </div>
-                <p class="text-[11px] text-[var(--text-secondary)]">{t("invoice_shortfall_sub")}</p>
+                <p class="field-hint">{t("invoice_shortfall_sub")}</p>
               </div>
             )}
 

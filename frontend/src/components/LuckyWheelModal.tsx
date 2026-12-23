@@ -266,7 +266,7 @@ export function LuckyWheelModal({
               <Sparkles size={12} />
               <span>{t("wheel_title")}</span>
             </span>
-            <p class="text-[11px] text-[var(--text-secondary)]">{t("wheel_desc")}</p>
+            <p class="field-hint">{t("wheel_desc")}</p>
           </div>
           <button
             type="button"
@@ -467,7 +467,7 @@ export function LuckyWheelModal({
               {t("wheel_today_won")} <span class="text-[var(--accent)]">{wonResult.label}</span>
             </div>
             {cooldownSec > 0 && (
-              <div class="text-[11px] text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
+              <div class="field-hint flex items-center justify-center gap-1.5">
                 <Clock size={12} class="text-status-warning" />
                 <span>{t("wheel_next_in")}</span>
                 <b dir="ltr" class="font-mono tabular-nums text-status-warning">
@@ -480,7 +480,7 @@ export function LuckyWheelModal({
             </button>
           </div>
         ) : (
-          <div class="inset-box rounded-2xl px-3 py-2.5 text-center text-[11px] text-[var(--text-secondary)]">
+          <div class="inset-box rounded-2xl px-3 py-2.5 text-center field-hint">
             {spinning ? t("wheel_spinning_hint") : t("wheel_init_hint")}
           </div>
         )}

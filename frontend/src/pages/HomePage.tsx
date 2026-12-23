@@ -675,7 +675,7 @@ export function HomePage({
               </span>
               <div class="min-w-0">
                 <div class="font-extrabold text-xs">{t("bday_banner_title")}</div>
-                <div class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                <div class="field-hint leading-relaxed">
                   {t("bday_banner_desc", {
                     dl: me.birthday.bonus_downloads,
                     pct: me.birthday.discount_percent,
@@ -1043,7 +1043,7 @@ export function HomePage({
                         <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-xs font-bold truncate">
                           {cleanMediaTitle(hit.title)}
                         </div>
-                        <div class="text-[11px] text-[var(--text-secondary)] truncate">
+                        <div class="field-hint truncate">
                           {hit.artist} {hit.duration_sec ? `• ${fmtDuration(hit.duration_sec)}` : ""}
                         </div>
                       </div>
@@ -1188,7 +1188,7 @@ export function HomePage({
             </div>
 
             {hint?.id === "instagram" && (
-              <div class="notice-warning-box px-3 py-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">
+              <div class="notice-warning-box px-3 py-2 field-hint leading-relaxed">
                 💡 {t("analyze_err_tips_ig")}
               </div>
             )}
@@ -1429,7 +1429,7 @@ export function HomePage({
                 )}
               </button>
               <div class="relative min-w-0 flex-1 text-left">
-                <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
+                <div class="field-hint flex items-center gap-1.5 flex-wrap">
                   <span
                     title={cleanProviderName(preview.display_name)}
                     aria-label={cleanProviderName(preview.display_name)}

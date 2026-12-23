@@ -104,7 +104,7 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
             type="button"
             disabled={busy || !text.trim()}
             onClick={send}
-            class="btn-primary rounded-2xl py-2.5 text-xs flex items-center justify-center gap-1.5"
+            class="btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5"
           >
             <Send size={14} />
             <span>{busy ? "در حال ارسال..." : "شروع ارسال همگانی"}</span>

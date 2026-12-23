@@ -129,7 +129,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   درصد پورسانت معرف (%)
                 </label>
                 <input
@@ -147,7 +147,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   پاداش دانلود هر دعوت
                 </label>
                 <input
@@ -204,7 +204,7 @@ export function SettingsSalesSection({
                           <span class="badge-accent px-2 py-0.5 rounded-lg text-[10px] font-bold">
                             سطح همکار {idx + 1}
                           </span>
-                          <span class="text-[10.5px] text-[var(--text-secondary)]">
+                          <span class="field-hint">
                             با {tier.min_invites}+ دعوت ← {tier.percent}%
                           </span>
                         </div>
@@ -273,7 +273,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-3 gap-2">
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">دانلود هدیه</label>
+                <label class="form-label">دانلود هدیه</label>
                 <input
                   type="number"
                   min={0}
@@ -285,7 +285,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">تخفیف (%)</label>
+                <label class="form-label">تخفیف (%)</label>
                 <input
                   type="number"
                   min={0}
@@ -297,7 +297,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">کیف پول</label>
+                <label class="form-label">کیف پول</label>
                 <input
                   type="number"
                   min={0}
@@ -320,7 +320,7 @@ export function SettingsSalesSection({
 
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)]">متن پیام تبریک تولد</label>
+                <label class="form-label mb-0">متن پیام تبریک تولد</label>
                 {settings.default_birthday_template && (
                   <button
                     type="button"
@@ -455,7 +455,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">درصد تخفیف (%)</label>
+                <label class="form-label">درصد تخفیف (%)</label>
                 <input
                   type="number"
                   min={0}
@@ -471,7 +471,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   حداقل قیمت پلن (تومان)
                 </label>
                 <input
@@ -489,7 +489,7 @@ export function SettingsSalesSection({
             </div>
 
             <div>
-              <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">عنوان بنر فروش ویژه</label>
+              <label class="form-label">عنوان بنر فروش ویژه</label>
               <input
                 type="text"
                 value={settings.flash_sale_title}
@@ -567,7 +567,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">درصد هدیه (0 تا 100)</label>
+                <label class="form-label">درصد هدیه (0 تا 100)</label>
                 <input
                   type="number"
                   min={0}
@@ -581,7 +581,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   حداقل شارژ مشمول (تومان)
                 </label>
                 <input
@@ -649,7 +649,7 @@ export function SettingsSalesSection({
             />
             <div class="grid grid-cols-3 gap-2">
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">شروع (ساعت)</label>
+                <label class="form-label">شروع (ساعت)</label>
                 <input
                   type="number"
                   min={0}
@@ -661,7 +661,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">پایان (ساعت)</label>
+                <label class="form-label">پایان (ساعت)</label>
                 <input
                   type="number"
                   min={0}
@@ -673,7 +673,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حالت</label>
+                <label class="form-label">حالت</label>
                 <PickerField
                   compact
                   title="حالت ساعت آزاد شبانه"
@@ -695,7 +695,7 @@ export function SettingsSalesSection({
                 <div class="font-bold text-[var(--accent)] truncate">
                   پیش‌نمایش بنر
                 </div>
-                <div class="text-[10.5px] text-[var(--text-secondary)] truncate tabular-nums">
+                <div class="field-hint truncate tabular-nums">
                   {happyHour.mode === "free" ? "دانلود آزاد رایگان" : "سهمیه 2 برابر"} - {String(happyHour.start_hour).padStart(2, "0")}:00 تا {String(happyHour.end_hour).padStart(2, "0")}:00
                 </div>
               </div>
@@ -740,7 +740,7 @@ export function SettingsSalesSection({
         >
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div>
-              <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">کارمزد هر درخواست ریسلر (تومان)</label>
+              <label class="form-label">کارمزد هر درخواست ریسلر (تومان)</label>
               <input
                 type="number"
                 min={0}
@@ -753,7 +753,7 @@ export function SettingsSalesSection({
               />
             </div>
             <div>
-              <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">قیمت هر دانلود گیفت‌دراپ (تومان)</label>
+              <label class="form-label">قیمت هر دانلود گیفت‌دراپ (تومان)</label>
               <input
                 type="number"
                 min={0}

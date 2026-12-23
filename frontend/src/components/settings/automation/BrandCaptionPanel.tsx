@@ -192,7 +192,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action w-full py-2.5 font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{tr("save_btn")}</span>
@@ -205,7 +205,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 <Bookmark size={14} class="text-[var(--accent)] shrink-0" />
                 <span>{tr("bookmarklet_title")}</span>
               </div>
-              <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">
+              <p class="field-hint leading-relaxed">
                 {lang === "en"
                   ? "Send any browser page directly to the bot with one tap."
                   : "هر صفحه مرورگر را با یک لمس مستقیم به ربات بفرستید."}
@@ -215,7 +215,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
               <button
                 type="button"
                 onClick={() => copyBookmarklet(false)}
-                class="btn-secondary rounded-full py-2.5 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0"
+                class="btn-secondary py-2.5 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0"
               >
                 <Copy size={12} class="shrink-0" />
                 <span class="truncate">{tr("copy_bookmarklet")}</span>
@@ -223,7 +223,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
               <button
                 type="button"
                 onClick={() => copyBookmarklet(true)}
-                class="btn-teal-action rounded-full py-2.5 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0"
+                class="btn-teal-action py-2.5 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0"
               >
                 <Link2 size={12} class="shrink-0" />
                 <span class="truncate">{tr("copy_shortcut_url")}</span>
@@ -285,7 +285,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action w-full py-2.5 font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{tr("save_btn")}</span>
@@ -304,7 +304,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                         <CheckCircle2 size={13} class="text-status-success shrink-0" />
                       )}
                     </div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] truncate mt-0.5">
+                    <div class="field-hint truncate mt-0.5">
                       {hasAsset ? tr("asset_ready") : hint}
                     </div>
                   </div>

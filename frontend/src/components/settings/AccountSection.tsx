@@ -279,7 +279,7 @@ export function AccountSection({
                     <X size={13} />
                   </button>
                 </div>
-                <p class="text-[10.5px] text-[var(--text-secondary)]">{t("setting_email_hint")}</p>
+                <p class="field-hint">{t("setting_email_hint")}</p>
               </form>
             )}
           </div>
@@ -388,7 +388,7 @@ export function AccountSection({
                     <X size={13} />
                   </button>
                 </div>
-                <p class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">{t("bday_save_hint")}</p>
+                <p class="field-hint leading-relaxed">{t("bday_save_hint")}</p>
               </form>
             )}
           </div>
@@ -453,7 +453,7 @@ export function AccountSection({
             <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
               <div class="h-full rounded-full bg-[var(--accent-solid)] transition-all" style={{ width: `${loyaltyPct}%` }} />
             </div>
-            <div class="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+            <div class="flex items-center justify-between field-hint">
               <span>{t("loyalty_points", { pts: me.loyalty.points })}</span>
               <span>
                 {maxTierReached
@@ -465,7 +465,7 @@ export function AccountSection({
                     : `Next tier: ${nextTierPts} pts`}
               </span>
             </div>
-            <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+            <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center gap-2 field-hint">
               <CheckCircle2 size={14} class="text-status-warning shrink-0" />
               <span>
                 {lang === "fa"
@@ -493,11 +493,11 @@ export function AccountSection({
           {/* 3 KPI Boxes */}
           <div class="grid grid-cols-3 gap-2">
             <div class="inset-box p-2.5 text-center rounded-2xl">
-              <div class="text-[10.5px] text-[var(--text-secondary)]">{t("referral_invited")}</div>
+              <div class="field-hint">{t("referral_invited")}</div>
               <div class="font-bold text-sm mt-0.5 text-[var(--accent)]">{fmtToman(referral.invited_count, lang)}</div>
             </div>
             <div class="inset-box p-2.5 text-center rounded-2xl">
-              <div class="text-[10.5px] text-[var(--text-secondary)]">
+              <div class="field-hint">
                 {lang === "fa" ? "پاداش هر دعوت" : "Per Invite"}
               </div>
               <div class="font-bold text-sm mt-0.5 text-status-success inline-flex items-center justify-center gap-1 tabular-nums">
@@ -506,7 +506,7 @@ export function AccountSection({
               </div>
             </div>
             <div class="inset-box p-2.5 text-center rounded-2xl">
-              <div class="text-[10.5px] text-[var(--text-secondary)]">{t("referral_earned")}</div>
+              <div class="field-hint">{t("referral_earned")}</div>
               <div class="font-bold text-xs mt-1 text-status-warning">
                 {fmtToman(referral.commission_earned_toman, lang)} {t("toman_short")}
               </div>
@@ -633,7 +633,7 @@ export function AccountSection({
           )}
 
           {/* Note banner */}
-          <div class="notice-warning-box px-3 py-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">
+          <div class="notice-warning-box px-3 py-2 field-hint leading-relaxed">
             💡 {t("referral_important_note")}
           </div>
 
@@ -881,7 +881,7 @@ export function AccountSection({
                 />
               )}
               {tut.description && (
-                <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
+                <p class="field-hint leading-relaxed whitespace-pre-line">
                   {tut.description}
                 </p>
               )}

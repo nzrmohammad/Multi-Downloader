@@ -386,7 +386,7 @@ export function SettingsPage(props: Props) {
           {trimmedQ && (
             <div class="glass-card rounded-2xl p-2 flex flex-wrap gap-1.5 anim-pop">
               {matchedSettings.length === 0 ? (
-                <span class="text-[11px] text-[var(--text-secondary)] px-1">{t("settings_search_no_hit")}</span>
+                <span class="field-hint px-1">{t("settings_search_no_hit")}</span>
               ) : (
                 matchedSettings.slice(0, 6).map((item) => (
                   <button

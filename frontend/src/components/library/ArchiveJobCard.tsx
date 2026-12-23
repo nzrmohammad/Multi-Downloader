@@ -520,7 +520,7 @@ export function ArchiveJobCard({
           <div class="font-bold text-xs leading-snug line-clamp-2 break-words">
             <bdi>{cleanTitle}</bdi>
           </div>
-          <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap tabular-nums">
+          <div class="field-hint flex items-center gap-1.5 flex-wrap tabular-nums">
             <span dir="ltr" class="tabular-nums">{fmtJalaliDate(job.created_at, lang)}</span>
             {job.file_size_bytes > 0 && (
               <>

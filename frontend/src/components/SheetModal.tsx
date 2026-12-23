@@ -143,7 +143,7 @@ export function SheetModal({
           </div>
           <div
             dir={headerLtr ? "ltr" : undefined}
-            class={`flex justify-between gap-2 ${subtitle || badgeText ? "items-start" : "items-center"}`}
+            class={`flex justify-between gap-2 ${badgeText ? "items-start" : "items-center"}`}
           >
             <div class={`flex items-center gap-2.5 min-w-0 flex-1 ${headerLtr ? "text-left" : "text-start"}`}>
               {icon && <IosTile color={iconColor} icon={icon} size={15} />}
@@ -154,11 +154,6 @@ export function SheetModal({
                   </span>
                 )}
                 <div dir="auto" class="font-bold text-[13px] leading-snug truncate">{title}</div>
-                {subtitle && (
-                  <div class={`text-[11px] text-[var(--text-secondary)] truncate ${headerLtr ? "text-left" : "text-start"}`}>
-                    <bdi>{subtitle}</bdi>
-                  </div>
-                )}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">

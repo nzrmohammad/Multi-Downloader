@@ -58,7 +58,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             setBackupBusy(false);
           }
         }}
-        class="btn-primary py-2.5 rounded-2xl text-xs flex items-center justify-center gap-1.5"
+        class="btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5"
       >
         <Download size={14} />
         <span>دانلود بکاپ کامل (.zip)</span>
@@ -110,7 +110,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
                 setBackupBusy(false);
               }
             }}
-            class="btn-secondary py-2 rounded-2xl text-[11px]"
+            class="btn-secondary py-2 text-[11px]"
           >
             پیش‌نمایش
           </button>

@@ -159,7 +159,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
               {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
               <span class="text-base font-semibold">{t("toman")}</span>
             </div>
-            <p class="text-[11px] text-[var(--text-secondary)] mt-1">{t("wallet_card_subtitle")}</p>
+            <p class="field-hint mt-1">{t("wallet_card_subtitle")}</p>
           </div>
 
           <div class="flex items-center justify-center gap-2 text-[11px]">
@@ -341,7 +341,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
               <IosTile color="green" icon={FileText} size={20} />
             </div>
             <div class="font-bold text-xs">{t("wallet_ledger_empty")}</div>
-            <p class="text-[11px] text-[var(--text-secondary)]">{t("wallet_ledger_empty_sub")}</p>
+            <p class="field-hint">{t("wallet_ledger_empty_sub")}</p>
           </div>
         ) : (
           <div class="divide-y divide-[var(--border-subtle)]">
@@ -379,7 +379,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                         <IosTile color={tileColor} icon={TxIcon} size={13} />
                         <div class="min-w-0">
                           <div class="font-bold truncate">{item.note || item.kind}</div>
-                          <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
+                          <div class="field-hint tabular-nums">{fmtJalaliDate(item.created_at, lang)}</div>
                         </div>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">

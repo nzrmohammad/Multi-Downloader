@@ -245,7 +245,7 @@ export function AppearanceSection(props: Props) {
                   <SunMedium size={14} class="text-status-warning shrink-0" />
                   <span>{t("glass_level_label")}</span>
                 </div>
-                <p class="text-[10.5px] text-[var(--text-secondary)]">
+                <p class="field-hint">
                   {lang === "en"
                     ? "Crystal, balanced, or frosted for better readability"
                     : "کریستالی، متعادل یا مات برای خوانایی بیشتر"}
@@ -341,7 +341,7 @@ export function AppearanceSection(props: Props) {
                 <div class="font-bold truncate">
                   {lang === "en" ? "Display Currency" : "واحد پول نمایش کیف پول"}
                 </div>
-                <div class="text-[10.5px] text-[var(--text-secondary)]">
+                <div class="field-hint">
                   {lang === "en" ? "Base unit: Toman (IRT)" : "واحد اصلی: تومان (IRT)"}
                 </div>
               </div>

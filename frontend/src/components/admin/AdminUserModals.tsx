@@ -24,6 +24,7 @@ import {
 import { IosTile } from "../IosTile";
 import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
+import { FieldLabel } from "../FieldLabel";
 import { api } from "../../lib/api";
 import { fmtBytes, fmtJalaliShortDate, fmtToman } from "../../lib/format";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
@@ -167,7 +168,7 @@ export function UserDossierModal({
             <button
               type="button"
               onClick={() => onOpenMessage(u)}
-              class="btn-teal-action flex-1 rounded-xl py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold"
+              class="btn-teal-action flex-1 py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold"
             >
               <Send size={14} />
               <span>ارسال پیام در تلگرام</span>
@@ -211,7 +212,7 @@ export function UserDossierModal({
           {editing ? (
             <div class="inset-box rounded-2xl p-3 space-y-2.5">
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">نام نمایشی</label>
+                <label class="form-label">نام نمایشی</label>
                 <input
                   type="text"
                   value={form.full_name}
@@ -221,7 +222,7 @@ export function UserDossierModal({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">نام کاربری</label>
+                <label class="form-label">نام کاربری</label>
                 <input
                   type="text"
                   dir="ltr"
@@ -233,7 +234,7 @@ export function UserDossierModal({
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">شماره تماس</label>
+                  <label class="form-label">شماره تماس</label>
                   <input
                     type="text"
                     dir="ltr"
@@ -244,7 +245,7 @@ export function UserDossierModal({
                   />
                 </div>
                 <div>
-                  <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">تاریخ تولد</label>
+                  <label class="form-label">تاریخ تولد</label>
                   <input
                     type="text"
                     dir="ltr"
@@ -256,7 +257,7 @@ export function UserDossierModal({
                 </div>
               </div>
               <div>
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">ایمیل</label>
+                <label class="form-label">ایمیل</label>
                 <input
                   type="text"
                   dir="ltr"
@@ -267,10 +268,10 @@ export function UserDossierModal({
                 />
               </div>
               <div class="flex gap-2 pt-1">
-                <button type="button" disabled={profileBusy} onClick={() => setEditing(false)} class="btn-secondary flex-1 rounded-xl text-xs">
+                <button type="button" disabled={profileBusy} onClick={() => setEditing(false)} class="btn-secondary flex-1 text-xs">
                   انصراف
                 </button>
-                <button type="button" disabled={profileBusy} onClick={saveProfile} class="btn-teal-action flex-1 rounded-xl py-2.5 text-xs font-bold">
+                <button type="button" disabled={profileBusy} onClick={saveProfile} class="btn-teal-action flex-1 py-2.5 text-xs font-bold">
                   {profileBusy ? "در حال ذخیره..." : "ذخیره تغییرات"}
                 </button>
               </div>
@@ -460,9 +461,9 @@ export function UserDossierModal({
             </div>
 
             {loading ? (
-              <div class="py-4 text-center text-[11px] text-[var(--text-secondary)]">در حال بارگذاری...</div>
+              <div class="py-4 text-center field-hint">در حال بارگذاری...</div>
             ) : txs.length === 0 ? (
-              <div class="py-4 text-center text-[11px] text-[var(--text-secondary)]">تراکنشی در این فیلتر ثبت نشده است.</div>
+              <div class="py-4 text-center field-hint">تراکنشی در این فیلتر ثبت نشده است.</div>
             ) : (
               <div class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">
                 {txs.map((tx) => (
@@ -530,7 +531,7 @@ export function UserDossierModal({
               </div>
             </div>
             {(detail?.referral.invited_count ?? 0) === 0 && (
-              <div class="text-center text-[10.5px] text-[var(--text-secondary)] pt-0.5">
+              <div class="text-center field-hint pt-0.5">
                 هنوز کاربری را دعوت نکرده است.
               </div>
             )}
@@ -600,7 +601,7 @@ export function UserWalletModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
             انصراف
           </button>
           <button
@@ -633,7 +634,7 @@ export function UserWalletModal({
         </div>
 
         <div>
-          <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">مبلغ به تومان:</label>
+          <label class="form-label">مبلغ به تومان:</label>
           <input
             type="number"
             min={1}
@@ -645,7 +646,7 @@ export function UserWalletModal({
         </div>
 
         <div>
-          <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">توضیحات (اختیاری):</label>
+          <FieldLabel label="توضیحات:" optional />
           <input
             type="text"
             value={note}
@@ -713,10 +714,10 @@ export function UserQuotaModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
             انصراف
           </button>
-          <button type="button" disabled={busy} onClick={submit} class="btn-primary flex-1 rounded-2xl text-xs">
+          <button type="button" disabled={busy} onClick={submit} class="btn-primary flex-1 text-xs">
             {busy ? "در حال اعمال..." : "اعمال تغییرات"}
           </button>
         </div>
@@ -724,7 +725,7 @@ export function UserQuotaModal({
     >
       <div class="space-y-3 text-xs">
         <div>
-          <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+          <label class="form-label">
             تغییر / فعال‌سازی اشتراک:
           </label>
           <PickerField
@@ -747,7 +748,7 @@ export function UserQuotaModal({
 
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">افزودن روز اشتراک:</label>
+            <label class="form-label">افزودن روز اشتراک:</label>
             <input
               type="number"
               dir="ltr"
@@ -757,7 +758,7 @@ export function UserQuotaModal({
             />
           </div>
           <div>
-            <label class="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+            <label class="form-label">
               سهمیه دانلود اضافه:
             </label>
             <input
@@ -770,7 +771,7 @@ export function UserQuotaModal({
           </div>
         </div>
 
-        <div class="inset-box p-2.5 text-[10.5px] text-[var(--text-secondary)] flex items-center justify-between">
+        <div class="inset-box p-2.5 field-hint flex items-center justify-between">
           <span>سهمیه اضافه فعلی کاربر:</span>
           <span class="font-bold text-[var(--accent)] tabular-nums">{user?.extra_quota_balance ?? 0} دانلود</span>
         </div>
@@ -899,7 +900,7 @@ export function UserBanConfirmModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
             انصراف
           </button>
           <button
@@ -965,7 +966,7 @@ export function UserDeleteConfirmModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary px-4 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary px-4 text-xs">
             انصراف
           </button>
           <button
@@ -986,7 +987,7 @@ export function UserDeleteConfirmModal({
               <span>{user.full_name || user.username || "کاربر"}</span>
               <span dir="ltr" class="font-mono text-[var(--text-secondary)]">#{user.telegram_id}</span>
             </div>
-            <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p class="field-hint leading-relaxed">
               سابقه کاربری، موجودی کیف پول، سفارش‌ها و اشتراک از دیتابیس ربات حذف می‌شود تا کاربر در صورت /start مجدد
               مانند کاربر جدید ثبت‌نام کند.
             </p>
@@ -1063,10 +1064,10 @@ export function UserCreateModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
             انصراف
           </button>
-          <button type="button" disabled={busy || !tgId.trim()} onClick={submit} class="btn-primary flex-1 rounded-2xl text-xs">
+          <button type="button" disabled={busy || !tgId.trim()} onClick={submit} class="btn-primary flex-1 text-xs">
             ثبت کاربر
           </button>
         </div>
@@ -1195,10 +1196,10 @@ export function UserBulkModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
             انصراف
           </button>
-          <button type="button" disabled={busy || targetIds.length === 0} onClick={submit} class="btn-primary flex-1 rounded-2xl text-xs">
+          <button type="button" disabled={busy || targetIds.length === 0} onClick={submit} class="btn-primary flex-1 text-xs">
             اجرای عملیات گروهی
           </button>
         </div>
@@ -1312,10 +1313,10 @@ export function UserDirectMessageModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 rounded-2xl text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
             انصراف
           </button>
-          <button type="button" disabled={busy || !text.trim()} onClick={send} class="btn-primary flex-1 rounded-2xl text-xs">
+          <button type="button" disabled={busy || !text.trim()} onClick={send} class="btn-primary flex-1 text-xs">
             ارسال پیام
           </button>
         </div>
@@ -1333,7 +1334,7 @@ export function UserDirectMessageModal({
           <button
             type="button"
             onClick={() => openTelegramUrl(`https://t.me/${user.username}`)}
-            class="btn-secondary w-full rounded-xl text-[11px] flex items-center justify-center gap-1.5"
+            class="btn-secondary w-full text-[11px] flex items-center justify-center gap-1.5"
           >
             <ExternalLink size={12} />
             <span>باز کردن چت تلگرام (@{user.username})</span>

@@ -425,7 +425,7 @@ export function AdminUsersTab({
                     </div>
                   </div>
                 ) : (
-                  <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-secondary)]">
+                  <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 field-hint">
                     <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">رایگان</span>
                     <span dir="ltr" class="tabular-nums font-semibold">
                       {u.total_downloads || 0} DL · {fmtBytes(u.total_bytes || 0)}
@@ -509,7 +509,7 @@ export function AdminUsersTab({
           >
             <ChevronRight size={15} />
           </button>
-          <span class="px-3 py-1 rounded-full glass-card text-[11px] text-[var(--text-secondary)] font-bold tabular-nums">
+          <span class="px-3 py-1 rounded-full glass-card field-hint font-bold tabular-nums">
             صفحه {safePage} از {totalPages} ({filteredUsers.length} کاربر)
           </span>
           <button

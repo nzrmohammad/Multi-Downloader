@@ -592,7 +592,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                           {displayTarget}
                         </span>
                       </div>
-                      <div class="flex items-center justify-end gap-1 text-[10.5px] text-[var(--text-secondary)] tabular-nums">
+                      <div class="flex items-center justify-end gap-1 field-hint tabular-nums">
                         <span dir="ltr">{fmtJalaliDate(sp.publish_at, lang)}</span>
                         <Clock size={10} class="shrink-0 opacity-75" />
                       </div>
@@ -1229,7 +1229,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                     hapticNotify("success");
                     onNotify(t("copied_toast"));
                   }}
-                  class="inset-box py-2.5 px-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5"
+                  class="btn-secondary py-2.5 px-3 flex items-center justify-center gap-1.5"
                 >
                   <Copy size={13} />
                   <span>{t("copy_error_btn")}</span>
@@ -1447,7 +1447,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                 <div class="flex items-center gap-2.5 min-w-0">
                   <div class="min-w-0 text-end">
                     <div class="font-bold truncate">{col.name}</div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
+                    <div class="field-hint tabular-nums">
                       {col.job_uids.length} {lang === "en" ? "items" : "فایل"}
                     </div>
                   </div>

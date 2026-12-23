@@ -221,7 +221,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
               </span>
             </button>
             {showWarningDetails && (
-              <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("topup_warning_body")}</p>
+              <p class="field-hint leading-relaxed">{t("topup_warning_body")}</p>
             )}
           </div>
         )}
@@ -279,7 +279,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
           needsPhoneGate ? (
             <div class="inset-box p-3.5 border border-status-warning/40 space-y-2.5">
               <div class="font-bold text-xs text-status-warning">{t("phone_gate_title")}</div>
-              <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("phone_gate_desc")}</p>
+              <p class="field-hint leading-relaxed">{t("phone_gate_desc")}</p>
               <button
                 type="button"
                 onClick={() => openVerifyPhoneInBot(me.bot_username)}
@@ -298,7 +298,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   </span>
                   <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold">{t("topup_auto_badge")}</span>
                 </div>
-                <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t("topup_card_instant_desc")}</p>
+                <p class="field-hint leading-relaxed">{t("topup_card_instant_desc")}</p>
               </div>
               <button
                 type="button"
@@ -335,7 +335,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
               >
                 <div>
                   <div dir="ltr" class="font-mono font-bold text-sm tracking-wider">{me.wallet.card_number}</div>
-                  <div class="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  <div class="field-hint mt-0.5">
                     {me.wallet.card_holder} {me.wallet.bank_name ? `· ${me.wallet.bank_name}` : ""}
                   </div>
                 </div>

@@ -352,7 +352,7 @@ export function PlaylistCollectionsView({
                     hapticImpact("light");
                     onPlayQueue(playable, true);
                   }}
-                  class="inset-box py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 text-[var(--text-primary)]"
+                  class="btn-secondary py-2.5 flex items-center justify-center gap-1.5"
                 >
                   <Shuffle size={14} />
                   <span>{lang === "en" ? "Shuffle" : "پخش تصادفی"}</span>
@@ -600,7 +600,7 @@ export function PlaylistCollectionsView({
             type="button"
             disabled={colBusy || !newColName.trim()}
             onClick={() => onCreateCollection((id) => setMoodForId(id, createMood))}
-            class="btn-teal-action rounded-2xl px-3.5 py-2 font-bold text-xs shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
+            class="btn-teal-action px-3.5 py-2 font-bold text-xs shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
           >
             <Plus size={14} />
             <span>{t("collection_create_btn")}</span>
@@ -656,7 +656,7 @@ export function PlaylistCollectionsView({
                 ? (lang === "en" ? "No playlists yet" : "هنوز پلی‌لیستی نساخته‌اید")
                 : (lang === "en" ? "No playlists in this category" : "پلی‌لیستی در این دسته وجود ندارد")}
             </div>
-            <div class="text-[11px] text-[var(--text-secondary)]">
+            <div class="field-hint">
               {collections.length === 0
                 ? (lang === "en"
                     ? "Create your first playlist above to organize tracks and videos."

@@ -333,7 +333,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   <IosTile color="green" icon={FileSpreadsheet} size={18} solid />
                 </div>
                 <div class="font-extrabold text-xs">هیچ فیش واریزی در انتظاری وجود ندارد</div>
-                <div class="text-[10.5px] text-[var(--text-secondary)]">
+                <div class="field-hint">
                   تمامی پرداخت‌های کارت‌به‌کارت بررسی شده‌اند.
                 </div>
               </div>
@@ -465,7 +465,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                           {tk.status === "answered" ? "پاسخ‌داده‌شده" : tk.status === "closed" ? "بسته‌شده" : "باز"}
                         </span>
                       </div>
-                      <div class="text-[11px] text-[var(--text-secondary)] leading-relaxed">{tk.message}</div>
+                      <div class="field-hint leading-relaxed">{tk.message}</div>
                       <div class="flex gap-1.5">
                         <input
                           type="text"
@@ -508,7 +508,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                 <IosTile color="violet" icon={Sparkles} size={14} solid />
                 <div class="min-w-0">
                   <div class="font-extrabold text-xs">کمپین‌ها و لینک‌های تبلیغاتی</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] leading-snug">
+                  <div class="field-hint leading-snug">
                     ردیابی نرخ تبدیل و ورود هر منبع تبلیغات
                   </div>
                 </div>
@@ -532,7 +532,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   <IosTile color="amber" icon={Megaphone} size={17} solid />
                 </div>
                 <div class="font-extrabold text-xs">هنوز هیچ کمپین یا لینکی ساخته نشده است</div>
-                <div class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">
+                <div class="field-hint leading-relaxed">
                   با ساخت اولین لینک تبلیغاتی، می‌توانید ورودی‌ها از کانال‌ها و افراد مختلف را ردیابی کنید.
                 </div>
               </div>
@@ -585,7 +585,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                 <IosTile color="pink" icon={Gift} size={14} solid />
                 <div class="min-w-0">
                   <div class="font-extrabold text-xs">قرعه‌کشی‌های زمان‌دار</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)] leading-snug">
+                  <div class="field-hint leading-snug">
                     انتخاب تصادفی برنده در زمان مقرر
                   </div>
                 </div>
@@ -604,7 +604,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
             </div>
 
             {raffles.length === 0 ? (
-              <div class="empty-state-dashed p-5 text-center text-[11px] text-[var(--text-secondary)]">
+              <div class="empty-state-dashed p-5 text-center field-hint">
                 هنوز قرعه‌کشی زمان‌داری تعریف نشده است.
               </div>
             ) : (
@@ -622,7 +622,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                       </span>
                     </div>
 
-                    <div class="text-[10.5px] text-[var(--text-secondary)] tabular-nums">
+                    <div class="field-hint tabular-nums">
                       جایزه: {fmtToman(r.reward_amount, lang)}{" "}
                       {r.reward_type === "wallet_toman"
                         ? "تومان کیف پول"
@@ -682,7 +682,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
               <IosTile color="green" icon={ShieldCheck} size={16} solid />
               <div class="min-w-0">
                 <div class="font-extrabold text-xs">استعلام و راستی‌آزمایی تراکنش بلاک‌چین</div>
-                <div class="text-[10.5px] text-[var(--text-secondary)] leading-relaxed mt-0.5">
+                <div class="field-hint leading-relaxed mt-0.5">
                   بررسی اصالت کد تراکنش، مبلغ و تطابق با سوابق سیستم
                 </div>
               </div>
@@ -763,7 +763,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   <div class="font-bold">
                     فاکتور #{txResult.invoice.code} · {fmtToman(txResult.invoice.amount_toman, lang)} {t("toman")}
                   </div>
-                  <div dir="ltr" class="text-[10.5px] text-[var(--text-secondary)] text-start tabular-nums">
+                  <div dir="ltr" class="field-hint text-start tabular-nums">
                     User #{txResult.invoice.user_telegram_id} · {txResult.invoice.expected_coin_amount}{" "}
                     {txResult.invoice.coin} ·{" "}
                     {txResult.invoice.status === "paid"
@@ -793,7 +793,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
               )}
 
               {!txResult.found_in_db && !txResult.onchain_verified && !txResult.onchain_error && (
-                <div class="text-[11px] text-[var(--text-secondary)]">
+                <div class="field-hint">
                   این شناسه تراکنش در فاکتورهای سیستم و 25 تراکنش اخیر کیف پول فروشگاه یافت نشد.
                 </div>
               )}

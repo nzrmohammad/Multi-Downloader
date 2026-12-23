@@ -101,7 +101,7 @@ export function DashboardQueueAndMixes({
               <div key={mix.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0 flex-1">
                   <div class="font-bold truncate">{mix.name}</div>
-                  <div class="text-[10.5px] text-[var(--text-secondary)]">
+                  <div class="field-hint">
                     {mix.items_count} {lang === "en" ? "tracks" : "قطعه"} {mix.share_slug ? `· #${mix.share_slug}` : ""}
                   </div>
                 </div>
@@ -185,7 +185,7 @@ export function DashboardQueueAndMixes({
                     </button>
                   </div>
                 </div>
-                <div dir="ltr" class="flex items-center justify-between text-[10.5px] text-[var(--text-secondary)]">
+                <div dir="ltr" class="flex items-center justify-between field-hint">
                   <span class="inline-flex items-center gap-1.5" title={job.platform}>
                     <PlatformBrandTile
                       platform={job.platform}
@@ -263,7 +263,7 @@ export function DashboardQueueAndMixes({
                     <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-bold truncate text-left">
                       {cleanTitle}
                     </div>
-                    <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap mt-0.5 tabular-nums">
+                    <div class="field-hint flex items-center gap-1.5 flex-wrap mt-0.5 tabular-nums">
                       <span title={platformLabel} aria-label={platformLabel} class="inline-flex shrink-0">
                         <PlatformBrandTile
                           platform={job.platform}

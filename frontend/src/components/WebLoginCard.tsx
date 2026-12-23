@@ -36,7 +36,7 @@ export function WebLoginCard({
               <div class="font-bold text-sm truncate">
                 {isAdminShell ? t("admin_title") : t("webcode_title")}
               </div>
-              <div class="text-[11px] text-[var(--text-secondary)] truncate">{t("webcode_desc")}</div>
+              <div class="field-hint truncate">{t("webcode_desc")}</div>
             </div>
           </div>
           {onToggleLang && (
@@ -51,7 +51,7 @@ export function WebLoginCard({
           )}
         </div>
 
-        <div class="inset-box p-3 rounded-2xl space-y-1 text-[11px] text-[var(--text-secondary)]">
+        <div class="inset-box p-3 rounded-2xl space-y-1 field-hint">
           <div>{t("webcode_step1")}</div>
           <div>{t("webcode_step2")}</div>
           <div>{t("webcode_step3")}</div>

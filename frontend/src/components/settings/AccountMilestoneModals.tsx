@@ -70,7 +70,7 @@ export function MembershipJourneyModal({
             {lang === "en" ? "Proud days together" : "روز همراهی افتخارآمیز"}
           </div>
           {me.user.created_at && (
-            <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
+            <div class="field-hint tabular-nums">
               {lang === "en" ? "Since " : "از تاریخ "}
               <span dir="ltr">{fmtJalaliShortDate(me.user.created_at, lang)}</span>
             </div>
@@ -107,7 +107,7 @@ export function MembershipJourneyModal({
           <span class="font-extrabold text-[var(--accent)]">{loyaltyLabel}</span>
         </div>
 
-        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed pt-1 px-2">
+        <p class="field-hint leading-relaxed pt-1 px-2">
           {lang === "en"
             ? "Thank you sincerely for choosing MediaPulse for your daily downloads!"
             : "از اینکه MediaPulse را برای دانلودهای خود انتخاب کرده‌اید صمیمانه سپاسگزاریم!"}
@@ -210,7 +210,7 @@ export function BirthdayCountdownModal({
               {lang === "en" ? zodiac.nameEn : zodiac.nameFa}
             </span>
           </div>
-          <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+          <p class="field-hint leading-relaxed">
             {lang === "en" ? zodiac.descEn : zodiac.descFa}
           </p>
         </div>
@@ -220,7 +220,7 @@ export function BirthdayCountdownModal({
             <IosTile color="pink" icon={Gift} size={11} compact solid />
             <span>{lang === "en" ? "Your Birthday Gifts:" : "هدایای روز زادروز شما:"}</span>
           </div>
-          <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+          <p class="field-hint leading-relaxed">
             {lang === "en"
               ? "On your birthday, bonus download quota and a special VIP discount coupon are gifted to your account."
               : "در روز تولد، به پاس همراهی شما بسته دانلود هدیه و کوپن تخفیف اختصاصی به حساب کاربری‌تان اضافه خواهد شد."}

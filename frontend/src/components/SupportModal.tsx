@@ -128,7 +128,7 @@ export function SupportModal({
             />
           </div>
 
-          <div class="inset-box rounded-2xl px-3 py-2.5 flex items-start gap-2 text-[11px] text-[var(--text-secondary)] leading-relaxed">
+          <div class="inset-box rounded-2xl px-3 py-2.5 flex items-start gap-2 field-hint leading-relaxed">
             <Headphones size={14} class="text-[var(--accent)] shrink-0 mt-0.5" />
             <span>{t("support_hint")}</span>
           </div>
@@ -162,7 +162,7 @@ export function SupportModal({
         <div class="empty-state-dashed p-6 text-center space-y-2.5">
           <MessageSquarePlus size={24} class="mx-auto text-[var(--accent)] opacity-75" />
           <div class="text-xs font-bold">{t("support_empty_title")}</div>
-          <p class="text-[11px] text-[var(--text-secondary)]">{t("support_empty_sub")}</p>
+          <p class="field-hint">{t("support_empty_sub")}</p>
           <button
             type="button"
             onClick={() => setTab("new")}

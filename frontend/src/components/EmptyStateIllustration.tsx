@@ -14,7 +14,7 @@ export function EmptyStateIllustration({ title, subtitle }: Props) {
         <circle cx="78" cy="16" r="6" fill="var(--status-info-soft)" stroke="var(--accent)" stroke-width="1.2" />
       </svg>
       <div class="text-xs font-bold text-[var(--text-primary)]">{title}</div>
-      {subtitle && <div class="text-[11px] text-[var(--text-secondary)] max-w-[240px] leading-relaxed">{subtitle}</div>}
+      {subtitle && <div class="field-hint max-w-[240px] leading-relaxed">{subtitle}</div>}
     </div>
   );
 }

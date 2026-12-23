@@ -150,7 +150,7 @@ export function SettingsFinanceSection({
             />
 
             <div>
-              <label class="text-[11px] text-[var(--text-secondary)] block mb-1">نام صاحب حساب</label>
+              <label class="form-label">نام صاحب حساب</label>
               <input
                 type="text"
                 value={settings.card_holder}
@@ -162,7 +162,7 @@ export function SettingsFinanceSection({
 
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
-                <label class="text-[11px] text-[var(--text-secondary)]">شماره کارت</label>
+                <label class="field-hint">شماره کارت</label>
                 {liveBankName && (
                   <span class="px-2 py-0.5 rounded-full badge-info text-[10px] font-bold">
                     🏦 {liveBankName}
@@ -195,7 +195,7 @@ export function SettingsFinanceSection({
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">قالب کارت بانکی:</label>
+                <label class="form-label">قالب کارت بانکی:</label>
                 <button
                   type="button"
                   onClick={() => setTplModalOpen(true)}
@@ -209,7 +209,7 @@ export function SettingsFinanceSection({
                 </button>
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">رنگ کارت بلوبانک:</label>
+                <label class="form-label">رنگ کارت بلوبانک:</label>
                 <button
                   type="button"
                   onClick={() => setColorModalOpen(true)}
@@ -226,7 +226,7 @@ export function SettingsFinanceSection({
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حداقل افزایش موجودی (تومان)</label>
+                <label class="form-label">حداقل افزایش موجودی (تومان)</label>
                 <input
                   type="number"
                   dir="ltr"
@@ -238,7 +238,7 @@ export function SettingsFinanceSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">حداکثر افزایش موجودی (تومان)</label>
+                <label class="form-label">حداکثر افزایش موجودی (تومان)</label>
                 <input
                   type="number"
                   dir="ltr"
@@ -298,7 +298,7 @@ export function SettingsFinanceSection({
               </div>
 
               <div>
-                <div class="text-[11px] text-[var(--text-secondary)] mb-1.5">
+                <div class="field-hint mb-1.5">
                   انتخاب برنامه ارسال پیامک (SMS Forwarder):
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -340,7 +340,7 @@ export function SettingsFinanceSection({
               </div>
 
               <div>
-                <label class="text-[11px] text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   آدرس اختصاصی وب‌هوک در سرور:
                 </label>
                 <div class="flex items-center gap-1.5">
@@ -364,7 +364,7 @@ export function SettingsFinanceSection({
 
               <div>
                 <div class="flex items-center justify-between mb-1">
-                  <label class="text-[11px] text-[var(--text-secondary)]">
+                  <label class="field-hint">
                     کلید امنیتی وب‌هوک (Secret Token):
                   </label>
                   <button
@@ -455,7 +455,7 @@ export function SettingsFinanceSection({
           <div class="space-y-3 text-xs">
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">نرخ تتر USDT (تومان)</label>
+                <label class="form-label">نرخ تتر USDT (تومان)</label>
                 <input
                   type="number"
                   dir="ltr"
@@ -467,7 +467,7 @@ export function SettingsFinanceSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">نرخ TON (تومان)</label>
+                <label class="form-label">نرخ TON (تومان)</label>
                 <input
                   type="number"
                   dir="ltr"
@@ -479,7 +479,7 @@ export function SettingsFinanceSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">نرخ ترون TRX (تومان)</label>
+                <label class="form-label">نرخ ترون TRX (تومان)</label>
                 <input
                   type="number"
                   dir="ltr"
@@ -491,7 +491,7 @@ export function SettingsFinanceSection({
                 />
               </div>
               <div>
-                <label class="text-[10.5px] text-[var(--text-secondary)] block mb-1">نرخ هر استارز (تومان)</label>
+                <label class="form-label">نرخ هر استارز (تومان)</label>
                 <input
                   type="number"
                   dir="ltr"
@@ -505,7 +505,7 @@ export function SettingsFinanceSection({
             </div>
 
             <div>
-              <label class="text-[11px] text-[var(--text-secondary)] block mb-1">آدرس کیف پول TON</label>
+              <label class="form-label">آدرس کیف پول TON</label>
               <input
                 type="text"
                 dir="ltr"
@@ -522,7 +522,7 @@ export function SettingsFinanceSection({
             </div>
 
             <div>
-              <label class="text-[11px] text-[var(--text-secondary)] block mb-1">کلید Toncenter API (اختیاری — برای نرخ استعلام بالاتر)</label>
+              <label class="form-label">کلید Toncenter API (اختیاری — برای نرخ استعلام بالاتر)</label>
               <input
                 type="password"
                 dir="ltr"
@@ -534,7 +534,7 @@ export function SettingsFinanceSection({
             </div>
 
             <div>
-              <label class="text-[11px] text-[var(--text-secondary)] block mb-1">
+              <label class="form-label">
                 آدرس کیف پول ترون (TRX - شبکه Tron)
               </label>
               <input
@@ -587,7 +587,7 @@ export function SettingsFinanceSection({
                 }
               />
               <div class="pt-2.5">
-                <label class="text-[11px] text-[var(--text-secondary)] block mb-1">
+                <label class="form-label">
                   سقف تغییر مجاز در هر چرخه (%)
                 </label>
                 <input
@@ -644,7 +644,7 @@ export function SettingsFinanceSection({
             >
               <div>
                 <div class="font-bold">{tpl.label}</div>
-                <div class="text-[11px] text-[var(--text-secondary)] mt-0.5">{tpl.desc}</div>
+                <div class="field-hint mt-0.5">{tpl.desc}</div>
               </div>
               {settings.card_template === tpl.id && <Check size={16} class="text-[var(--accent)] shrink-0" />}
             </button>
@@ -698,28 +698,28 @@ export function SettingsFinanceSection({
             <>
               <div class="grid grid-cols-2 gap-2">
                 <div class="inset-box p-3 rounded-2xl">
-                  <div class="text-[10.5px] text-[var(--text-secondary)]">تتر (USDT)</div>
+                  <div class="field-hint">تتر (USDT)</div>
                   <div class="font-extrabold text-sm text-status-success tabular-nums mt-0.5">
                     {liveRates.usdt.price ? `${fmtToman(liveRates.usdt.price)} ت` : "—"}
                   </div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{liveRates.usdt.source}</div>
                 </div>
                 <div class="inset-box p-3 rounded-2xl">
-                  <div class="text-[10.5px] text-[var(--text-secondary)]">تون‌کوین (TON)</div>
+                  <div class="field-hint">تون‌کوین (TON)</div>
                   <div class="font-extrabold text-sm text-[var(--accent)] tabular-nums mt-0.5">
                     {liveRates.ton.price ? `${fmtToman(liveRates.ton.price)} ت` : "—"}
                   </div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{liveRates.ton.source}</div>
                 </div>
                 <div class="inset-box p-3 rounded-2xl">
-                  <div class="text-[10.5px] text-[var(--text-secondary)]">ترون (TRX)</div>
+                  <div class="field-hint">ترون (TRX)</div>
                   <div class="font-extrabold text-sm text-status-danger tabular-nums mt-0.5">
                     {liveRates.trx.price ? `${fmtToman(liveRates.trx.price)} ت` : "—"}
                   </div>
                   <div class="text-[10px] text-[var(--text-secondary)]">{liveRates.trx.source}</div>
                 </div>
                 <div class="inset-box p-3 rounded-2xl">
-                  <div class="text-[10.5px] text-[var(--text-secondary)]">پیشنهاد هر استارز</div>
+                  <div class="field-hint">پیشنهاد هر استارز</div>
                   <div class="font-extrabold text-sm text-status-warning tabular-nums mt-0.5">
                     {liveRates.suggested_stars_toman
                       ? `${fmtToman(liveRates.suggested_stars_toman)} ت`

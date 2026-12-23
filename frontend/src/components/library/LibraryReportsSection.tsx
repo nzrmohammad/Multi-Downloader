@@ -296,7 +296,7 @@ function PlatformBreakdownGrid({
     return (
       <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
         <div class="text-[11px] font-bold text-[var(--text-secondary)]">{title}</div>
-        <div class="inset-box rounded-2xl py-4 text-center text-[11px] text-[var(--text-secondary)]">
+        <div class="inset-box rounded-2xl py-4 text-center field-hint">
           {lang === "en" ? "No downloads in this period." : "در این بازه دانلودی ثبت نشده است."}
         </div>
       </div>

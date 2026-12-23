@@ -65,7 +65,7 @@ function PeakAreaChart({ bucket, lang }: { bucket: ReportsHubPeakBucket; lang: L
         <div class="text-xs font-bold text-[var(--text-primary)]">
           {lang === "en" ? "No peak activity recorded yet" : "داده‌ای برای ساعات اوج مصرف ثبت نشده است"}
         </div>
-        <div class="text-[10.5px] text-[var(--text-secondary)]">
+        <div class="field-hint">
           {lang === "en"
             ? "Activity appears automatically after your downloads."
             : "با انجام دانلود، نمودار ساعتی به‌صورت خودکار پر می‌شود."}
@@ -319,7 +319,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
             <Sparkles size={12} />
             <span>{lang === "en" ? "Personalized Insight" : "پیشنهاد متناسب با مصرف شما"}</span>
           </div>
-          <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+          <p class="field-hint leading-relaxed">
             {f.daily_quota === 0
               ? (lang === "en"
                 ? `You're on an unlimited plan (${me?.entitlements.plan_name || "VIP"}) averaging ${f.avg_3d_count} downloads/day.`

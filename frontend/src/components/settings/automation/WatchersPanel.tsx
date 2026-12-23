@@ -251,7 +251,7 @@ export function WatchersPanel({
         {/* Optional Title */}
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2 px-0.5">
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+            <label class="form-label mb-0">
               {lang === "en" ? "Custom Title" : "عنوان دلخواه"}
             </label>
             <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
@@ -428,7 +428,7 @@ export function WatchersPanel({
                 />
                 <div class="px-0.5 space-y-1.5">
                   <div class="flex items-center justify-between gap-2 px-0.5">
-                    <label class="text-[10px] font-bold text-[var(--text-secondary)]">
+                    <label class="form-label mb-0">
                       {lang === "en" ? "Custom Alert Text" : "متن اعلان اختصاصی"}
                     </label>
                     <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
@@ -453,7 +453,7 @@ export function WatchersPanel({
           type="button"
           disabled={saving || !watchUrl.trim()}
           onClick={addWatcher}
-          class="btn-teal-action w-full py-2.5 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
+          class="btn-teal-action w-full py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
         >
           {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.6} />}
           <span>{t("watchers_add_btn")}</span>
@@ -581,7 +581,7 @@ export function WatchersPanel({
                 setSaving(false);
               }
             }}
-            class="btn-secondary rounded-full px-4 py-2 text-xs font-bold shrink-0"
+            class="btn-secondary px-4 py-2 text-xs font-bold shrink-0"
           >
             {lang === "en" ? "Redeem" : "ثبت کد"}
           </button>

@@ -210,7 +210,7 @@ export function BridgeGroupsPanel({
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
+            class="btn-teal-action w-full py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.6} />}
             <span>{lang === "en" ? "Connect Source to Target" : "اتصال کانال مبدا به مقصد"}</span>
@@ -418,7 +418,7 @@ export function BridgeGroupsPanel({
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
+            class="btn-teal-action w-full py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{t("save_btn")}</span>
