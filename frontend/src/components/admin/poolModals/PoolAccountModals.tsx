@@ -63,14 +63,14 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
       busy={busy}
       footer={
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary py-2.5">
+          <button type="button" onClick={onClose} class="btn-secondary btn-md">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !url.trim()}
             onClick={submit}
-            class="btn-accent py-2.5"
+            class="btn-accent btn-md"
           >
             <Check size={14} />
             <span>{busy ? "در حال ثبت..." : "افزودن پروکسی"}</span>
@@ -256,7 +256,7 @@ export function AddPoolAccountModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            class="btn-secondary py-2.5"
+            class="btn-secondary btn-md"
           >
             انصراف
           </button>
@@ -264,7 +264,7 @@ export function AddPoolAccountModal({
             type="button"
             disabled={busy}
             onClick={submit}
-            class="btn-teal-action py-2.5"
+            class="btn-teal-action btn-md"
           >
             <Plus size={14} strokeWidth={2.6} />
             <span>{busy ? "در حال ذخیره..." : "ثبت در استخر"}</span>
@@ -503,7 +503,7 @@ export function ConfirmDeleteProxyModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            class="btn-secondary py-2.5"
+            class="btn-secondary btn-md"
           >
             انصراف
           </button>
@@ -513,7 +513,7 @@ export function ConfirmDeleteProxyModal({
             onClick={() => {
               if (proxy) void onConfirm(proxy);
             }}
-            class="btn-danger py-2.5 rounded-2xl"
+            class="btn-danger btn-md"
           >
             <Trash2 size={14} />
             <span>{busy ? "در حال حذف..." : "حذف نهایی"}</span>

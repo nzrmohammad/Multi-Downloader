@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { StatusDot } from "../components/StatusDot";
 import {
   Activity,
   AlertTriangle,
@@ -40,7 +41,6 @@ import { PlatformBrandTile, PlatformThumb } from "../components/PlatformThumb";
 import { SheetModal } from "../components/SheetModal";
 import { SuccessCheck } from "../components/SuccessCheck";
 import { IosToggleRow, SegmentedBar } from "../components/settings/SettingControls";
-import { useCopyState } from "../hooks/useCopyState";
 import { api, ApiRequestError } from "../lib/api";
 import { cleanMediaTitle, cleanProviderName, COMPACT_FORMAT_LABELS, detectPlatformHint, fmtDuration, fmtSizeMb, fmtToman, formatCountdown, FORMAT_LABELS } from "../lib/format";
 import { readStorageJson, removeStorage, writeStorageJson } from "../lib/storage";
@@ -601,7 +601,7 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenWheel();
               }}
-              class="glass-card rounded-card px-2.5 py-3 min-h-[50px] flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
+              class="glass-card rounded-card px-2.5 py-3 min-h-[50px] flex items-center justify-between gap-1.5 min-w-0 transition active:scale-95"
             >
               <span class="flex items-center gap-1.5 text-meta font-extrabold min-w-0 whitespace-nowrap">
                 <span class="w-5 h-5 rounded-md ios-tile-violet inline-flex items-center justify-center shrink-0">
@@ -612,7 +612,7 @@ export function HomePage({
               {wheelStatus?.can_spin ? (
                 <span class="status-dot-pulse status-dot-ok shrink-0" />
               ) : (
-                <span dir="ltr" class="shrink-0 px-1.5 py-0.5 rounded-full badge-warning text-badge font-mono font-bold tabular-nums">
+                <span dir="ltr" class="shrink-0 badge-warning badge-pill font-mono tabular-nums">
                   {formatCountdown(wheelStatus?.next_spin_seconds || 0)}
                 </span>
               )}
@@ -625,7 +625,7 @@ export function HomePage({
                 hapticImpact("light");
                 onOpenHealth();
               }}
-              class="glass-card rounded-card px-2.5 py-3 min-h-[50px] flex items-center justify-between gap-1.5 min-w-0 transition active:scale-[0.98]"
+              class="glass-card rounded-card px-2.5 py-3 min-h-[50px] flex items-center justify-between gap-1.5 min-w-0 transition active:scale-95"
             >
               <span class="flex items-center gap-1.5 text-meta font-extrabold min-w-0 whitespace-nowrap">
                 <span class="w-5 h-5 rounded-md ios-tile-blue inline-flex items-center justify-center shrink-0">
@@ -671,7 +671,7 @@ export function HomePage({
               type="button"
               disabled={claimingBday}
               onClick={handleClaimBirthday}
-              class="btn-teal-action w-full py-2 btn-pill"
+              class="btn-teal-action w-full btn-md btn-pill"
             >
               <Gift size={14} />
               <span>{t("bday_claim_btn")}</span>
@@ -731,7 +731,7 @@ export function HomePage({
           {hint && mode === "link" && (
             <div dir="ltr" class="flex items-center justify-start px-0.5">
               <span class="inline-flex items-center gap-1.5 text-meta font-semibold px-2.5 py-0.5 rounded-full inset-box text-primary">
-                <span class="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hint.color }} />
+                <StatusDot color={hint.color} />
                 <span>{hint.label}</span>
               </span>
             </div>
@@ -741,7 +741,7 @@ export function HomePage({
             <>
               <div
                 dir="ltr"
-                class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5 transition"
+                class="flex items-center gap-1.5 input-shell rounded-card p-1.5 transition"
                 style={hint ? { boxShadow: `0 0 0 1px ${hint.color}55, 0 8px 24px ${hint.color}18` } : undefined}
               >
                 <input
@@ -799,7 +799,7 @@ export function HomePage({
                     setUrl(storyUrl);
                     analyzeUrl(storyUrl);
                   }}
-                  class="w-full py-2 rounded-2xl badge-ig font-bold text-body"
+                  class="w-full py-2 rounded-card badge-ig font-bold text-body"
                 >
                   {t("ig_story_btn")}
                 </button>
@@ -829,7 +829,7 @@ export function HomePage({
                       setSubmitting(false);
                     }
                   }}
-                  class="w-full py-2.5 rounded-2xl badge-accent font-bold text-body"
+                  class="w-full py-2.5 rounded-card badge-accent font-bold text-body"
                 >
                   {t("batch_links_btn", { count: detectedUrls.length })}
                 </button>
@@ -839,7 +839,7 @@ export function HomePage({
                 type="button"
                 disabled={analyzing || !url.trim()}
                 onClick={() => analyzeUrl()}
-                class={`w-full py-3 rounded-2xl font-bold text-subhead flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                class={`w-full py-3 rounded-card font-bold text-subhead flex items-center justify-center gap-2 transition active:scale-95 ${
                   !url.trim()
                     ? "inset-box text-secondary border border-subtle cursor-not-allowed"
                     : "bg-accent-solid text-on-accent shadow-lg ring-1 ring-accent"
@@ -912,7 +912,7 @@ export function HomePage({
                 columns={4}
                 compact
               />
-              <div class="flex items-center gap-1.5 input-shell rounded-2xl p-1.5">
+              <div class="flex items-center gap-1.5 input-shell rounded-card p-1.5">
                 <input
                   type="text"
                   dir="auto"
@@ -1046,7 +1046,7 @@ export function HomePage({
                             setUrl(tr.source_url);
                             analyzeUrl(tr.source_url);
                           }}
-                          class="snap-start shrink-0 w-[180px] inset-box p-2.5 flex items-center gap-2.5 text-left transition active:scale-[0.98] min-w-0"
+                          class="snap-start shrink-0 w-[180px] inset-box p-2.5 flex items-center gap-2.5 text-left transition active:scale-95 min-w-0"
                         >
                           <PlatformBrandTile
                             platform={tr.platform}

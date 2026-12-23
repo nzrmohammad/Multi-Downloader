@@ -6,6 +6,7 @@ import type { QuotaModeId, QuotaStyleId } from "../../lib/themePresets";
 import type { MePayload } from "../../types";
 import { AnimatedNumber } from "../AnimatedNumber";
 import { IosTile } from "../IosTile";
+import { ProgressBar } from "../ProgressBar";
 
 interface Props {
   me: MePayload;
@@ -55,16 +56,16 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
   const headerBadges = (
     <div class="flex items-center gap-1.5 flex-wrap">
       {me.streak && me.streak.days > 0 && (
-        <span class="text-meta px-2 py-0.5 rounded-full badge-warning font-bold tabular-nums">
+        <span class="badge-warning badge-pill-md tabular-nums">
           {t("streak_badge", { days: me.streak.days })}
         </span>
       )}
       {me.entitlements.happy_hour_active && (
-        <span class="text-meta px-2 py-0.5 rounded-full badge-success font-bold">
+        <span class="badge-success badge-pill-md">
           {t("happy_hour_badge")}
         </span>
       )}
-      <span class="text-meta px-2.5 py-0.5 rounded-full badge-accent font-bold inline-flex items-center gap-1">
+      <span class="badge-accent badge-pill-md">
         {me.entitlements.is_paid ? <Crown size={11} /> : <Zap size={11} />}
         <span>{me.entitlements.plan_name}</span>
       </span>
@@ -102,7 +103,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
                 {remaining === null ? t("unlimited") : <AnimatedNumber value={displayPct} format={(n) => `${n}%`} />}
               </span>
               {(me.entitlements.extra_quota_balance || 0) > 0 && (
-                <span class="px-2 py-0.5 rounded-full badge-accent text-meta font-bold tabular-nums inline-flex items-center gap-1">
+                <span class="badge-accent badge-pill-md tabular-nums">
                   <span dir="ltr">+{me.entitlements.extra_quota_balance}</span>
                   <span>{t("extra_suffix")}</span>
                 </span>
@@ -112,19 +113,13 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
               {remaining === null ? t("unlimited") : displayRatio}
             </span>
           </div>
-          <div class="h-2 w-full rounded-full bg-gauge-track overflow-hidden">
-            <div
-              class="h-full rounded-full transition-all duration-500 progress-shimmer"
-              style={{
-                width: `${displayPct > 0 ? Math.max(4, displayPct) : 0}%`,
-                background: criticalQuota
-                  ? "var(--status-danger)"
-                  : usedPct >= 70
-                    ? "var(--status-warning)"
-                    : "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
-              }}
-            />
-          </div>
+          <ProgressBar
+            value={displayPct > 0 ? Math.max(4, displayPct) : 0}
+            size="md"
+            tone={criticalQuota ? "danger" : usedPct >= 70 ? "warning" : "accent"}
+            shimmer
+            durationClass="duration-500"
+          />
         </div>
 
         {lowQuota && onOpenShop && (
@@ -134,7 +129,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
               hapticImpact("light");
               onOpenShop();
             }}
-            class="w-full py-1.5 px-3 rounded-2xl badge-warning text-meta font-bold flex items-center justify-between gap-2"
+            class="w-full py-1.5 px-3 rounded-card badge-warning text-meta font-bold flex items-center justify-between gap-2"
           >
             <span>{t("dash_low_quota_cta")}</span>
             <ArrowUpRight size={13} class="shrink-0" />
@@ -251,7 +246,7 @@ export function DashboardQuotaCard({ me, lang, quotaStyle = "ring", quotaMode = 
             hapticImpact("light");
             onOpenShop();
           }}
-          class="w-full py-1.5 px-3 rounded-2xl badge-warning text-meta font-bold flex items-center justify-between gap-2"
+          class="w-full py-1.5 px-3 rounded-card badge-warning text-meta font-bold flex items-center justify-between gap-2"
         >
           <span>{t("dash_low_quota_cta")}</span>
           <ArrowUpRight size={13} class="shrink-0" />

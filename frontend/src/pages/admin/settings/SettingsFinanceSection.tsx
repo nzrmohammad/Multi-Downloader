@@ -164,7 +164,7 @@ export function SettingsFinanceSection({
               <div class="flex items-center justify-between gap-2 mb-1">
                 <label class="field-hint">شماره کارت</label>
                 {liveBankName && (
-                  <span class="px-2 py-0.5 rounded-full badge-info text-badge font-bold">
+                  <span class="badge-info badge-pill">
                     🏦 {liveBankName}
                   </span>
                 )}
@@ -199,7 +199,7 @@ export function SettingsFinanceSection({
                 <button
                   type="button"
                   onClick={() => setTplModalOpen(true)}
-                  class="w-full border border-subtle px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
+                  class="w-full border border-subtle px-3 py-2.5 rounded-card flex items-center justify-between gap-2 transition active:opacity-80"
                 >
                   <span class="font-bold text-body flex items-center gap-1.5 truncate">
                     <CreditCard size={13} class="text-status-success shrink-0" />
@@ -213,7 +213,7 @@ export function SettingsFinanceSection({
                 <button
                   type="button"
                   onClick={() => setColorModalOpen(true)}
-                  class="w-full border border-subtle px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
+                  class="w-full border border-subtle px-3 py-2.5 rounded-card flex items-center justify-between gap-2 transition active:opacity-80"
                 >
                   <span class="font-bold text-body flex items-center gap-1.5 truncate">
                     <span class={`w-3.5 h-3.5 rounded-full shrink-0 ${activeColor.tintClass}`} />
@@ -294,7 +294,7 @@ export function SettingsFinanceSection({
                   <Smartphone size={14} />
                   <span>ثبت خودکار واریزی با پیامک بانکی</span>
                 </span>
-                <span class="px-2 py-0.5 rounded-full badge-info text-badge font-bold">WebHook</span>
+                <span class="badge-info badge-pill">WebHook</span>
               </div>
 
               <div>
@@ -305,7 +305,7 @@ export function SettingsFinanceSection({
                   <button
                     type="button"
                     onClick={() => onPatch({ sms_forwarder_app: "forapp" })}
-                    class={`p-2.5 rounded-2xl border text-start transition ${
+                    class={`p-2.5 rounded-card border text-start transition ${
                       settings.sms_forwarder_app !== "sms_forwarder"
                         ? "border-accent bg-accent-soft"
                         : "border-subtle bg-transparent"
@@ -313,7 +313,7 @@ export function SettingsFinanceSection({
                   >
                     <div class="flex items-center justify-between gap-1 mb-1">
                       <span class="font-bold text-body text-accent">ForApp</span>
-                      <span class="px-1.5 py-0.5 rounded-full badge-success text-badge font-bold">
+                      <span class="badge-success badge-pill">
                         پیشنهادی
                       </span>
                     </div>
@@ -322,7 +322,7 @@ export function SettingsFinanceSection({
                   <button
                     type="button"
                     onClick={() => onPatch({ sms_forwarder_app: "sms_forwarder" })}
-                    class={`p-2.5 rounded-2xl border text-start transition ${
+                    class={`p-2.5 rounded-card border text-start transition ${
                       settings.sms_forwarder_app === "sms_forwarder"
                         ? "border-accent bg-accent-soft"
                         : "border-subtle bg-transparent"
@@ -330,7 +330,7 @@ export function SettingsFinanceSection({
                   >
                     <div class="flex items-center justify-between gap-1 mb-1">
                       <span class="font-bold text-body">SMS Forwarder</span>
-                      <span class="px-1.5 py-0.5 rounded-full badge-muted text-badge font-bold">
+                      <span class="badge-muted badge-pill">
                         متن‌باز
                       </span>
                     </div>
@@ -412,7 +412,7 @@ export function SettingsFinanceSection({
                     }
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 text-meta badge-accent px-2 py-0.5 rounded-full"
+                    class="badge-accent badge-pill-md"
                   >
                     <span>گیت‌هاب</span>
                     <ExternalLink size={11} />
@@ -608,7 +608,7 @@ export function SettingsFinanceSection({
             <button
               type="button"
               onClick={openOnlineRates}
-              class="btn-teal-action w-full py-2.5"
+              class="btn-teal-action btn-md w-full"
             >
               <RefreshCw size={14} />
               <span>استعلام آنلاین</span>
@@ -722,7 +722,7 @@ export function SettingsFinanceSection({
                   <div class="text-badge text-secondary">بر مبنای $0.015</div>
                 </div>
               </div>
-              <button type="button" onClick={applyLiveRates} class="btn-teal-action w-full py-2.5">
+              <button type="button" onClick={applyLiveRates} class="btn-teal-action btn-md w-full">
                 اعمال نرخ‌های بازار در فیلدها
               </button>
             </>

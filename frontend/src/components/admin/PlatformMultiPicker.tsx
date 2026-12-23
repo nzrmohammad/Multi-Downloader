@@ -1,4 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
+import { StatusDot } from "../StatusDot";
 import { Check, ChevronLeft, Layers } from "lucide-preact";
 import { PLATFORM_CATALOG, type PlatformCategory, type PlatformMeta } from "../../lib/platforms";
 import { hapticImpact } from "../../lib/telegram";
@@ -80,7 +81,7 @@ export function PlatformMultiPicker({
           hapticImpact("light");
           setOpen(true);
         }}
-        class="w-full flex items-center justify-between gap-2.5 py-2 text-start transition active:scale-[0.98]"
+        class="w-full flex items-center justify-between gap-2.5 py-2 text-start transition active:scale-95"
       >
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <IosTile color={iconColor} icon={Layers} size={14} compact />
@@ -115,7 +116,7 @@ export function PlatformMultiPicker({
               hapticImpact("light");
               setOpen(false);
             }}
-            class="btn-teal-action w-full py-2.5"
+            class="btn-teal-action btn-md w-full"
           >
             تأیید انتخاب ({isAll ? "همه آزاد" : `${value.length} سرویس`})
           </button>
@@ -142,7 +143,7 @@ export function PlatformMultiPicker({
                 hapticImpact("light");
                 onChange(BASIC_PRESET_IDS.filter((id) => items.some((p) => p.id === id)));
               }}
-              class="px-2.5 py-1 rounded-full text-meta font-bold badge-muted transition hover:text-accent"
+              class="badge-muted badge-pill-md transition hover:text-accent"
             >
               فقط پایه ({BASIC_PRESET_IDS.length})
             </button>
@@ -153,7 +154,7 @@ export function PlatformMultiPicker({
                   hapticImpact("light");
                   onChange([]);
                 }}
-                class="px-2.5 py-1 rounded-full text-meta font-bold badge-danger ms-auto transition"
+                class="badge-danger badge-pill-md ms-auto transition"
               >
                 حذف محدودیت
               </button>
@@ -169,10 +170,7 @@ export function PlatformMultiPicker({
               <div key={cat.id} class="space-y-1.5">
                 <div class="flex items-center justify-between gap-2 px-0.5">
                   <span class="inline-flex items-center gap-1.5 text-meta font-bold text-secondary">
-                    <span
-                      class="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: cat.dotVar }}
-                    />
+                    <StatusDot color={cat.dotVar} />
                     {cat.label}
                   </span>
                   <button
@@ -200,7 +198,7 @@ export function PlatformMultiPicker({
                         key={item.id}
                         type="button"
                         onClick={() => toggleId(item.id)}
-                        class={`px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-start transition active:scale-[0.98] ${
+                        class={`px-2.5 py-2 rounded-control border flex items-center justify-between gap-2 text-start transition active:scale-95 ${
                           active
                             ? "bg-accent-soft border-accent text-accent"
                             : "border-subtle text-primary"

@@ -153,7 +153,7 @@ export function HomePreviewModal(props: Props) {
                       onNotify((err as Error).message, true);
                     }
                   }}
-                  class="shrink-0 px-2.5 py-1 rounded-full badge-success text-badge font-extrabold"
+                  class="shrink-0 badge-success badge-pill-md font-extrabold"
                 >
                   {lang === "en" ? "Send Free" : "ارسال آنی"}
                 </button>
@@ -196,7 +196,7 @@ export function HomePreviewModal(props: Props) {
                   }
                 }}
                 aria-label={lang === "en" ? "Toggle preview" : "پیش‌نمایش کاور"}
-                class="relative shrink-0 rounded-2xl focus:outline-none"
+                class="relative shrink-0 rounded-card focus:outline-none"
               >
                 <PlatformThumb
                   platform={preview.platform}
@@ -253,7 +253,7 @@ export function HomePreviewModal(props: Props) {
                   type="button"
                   disabled={props.summaryLoading}
                   onClick={props.onRequestAiSummary}
-                  class="w-full py-2 px-3 inset-box text-meta font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] disabled:opacity-60"
+                  class="w-full py-2 px-3 inset-box text-meta font-bold flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-60"
                 >
                   {props.summaryLoading ? <Loader2 size={13} class="animate-spin text-accent" /> : <Sparkles size={13} class="text-accent" />}
                   <span>{lang === "en" ? "AI 5-Line Summary" : "خلاصه هوشمند 5 خطی"}</span>
@@ -326,7 +326,7 @@ export function HomePreviewModal(props: Props) {
                         hapticImpact("light");
                         props.onSelectQuality(q.id);
                       }}
-                      class={`rounded-2xl font-bold flex items-center transition ${
+                      class={`rounded-card font-bold flex items-center transition ${
                         singleRow ? "flex-col justify-center text-center px-1.5 py-2 text-meta gap-0.5 leading-tight" : "justify-between gap-1.5 px-3 py-2 text-body"
                       } ${active ? "bg-accent-solid text-on-accent shadow" : "inset-box text-primary"} ${!q.allowed ? "opacity-45 cursor-not-allowed" : ""}`}
                     >
@@ -417,7 +417,7 @@ export function HomePreviewModal(props: Props) {
                         props.onSelectFormat(f);
                       }}
                       title={FORMAT_LABELS[f] || f}
-                      class={`px-1.5 py-2 rounded-2xl text-meta font-bold text-center truncate transition ${
+                      class={`px-1.5 py-2 rounded-card text-meta font-bold text-center truncate transition ${
                         active ? "bg-accent-solid text-on-accent shadow-sm" : "inset-box text-secondary"
                       }`}
                     >
@@ -466,7 +466,7 @@ export function HomePreviewModal(props: Props) {
                 type="button"
                 disabled={submitting || props.selectedEntries.size === 0}
                 onClick={props.onStartBatchDownload}
-                class="w-full py-3 rounded-2xl font-bold text-subhead bg-accent-solid text-on-accent flex items-center justify-center gap-2 shadow-lg active:scale-[0.98]"
+                class="w-full py-3 rounded-card font-bold text-subhead bg-accent-solid text-on-accent flex items-center justify-center gap-2 shadow-lg active:scale-95"
               >
                 {submitting ? <Loader2 size={18} class="animate-spin" /> : <Download size={18} />}
                 <span>{t("download_batch_btn", { count: props.selectedEntries.size })}</span>
@@ -477,7 +477,7 @@ export function HomePreviewModal(props: Props) {
                   type="button"
                   disabled={submitting || blockedBySizeLimit}
                   onClick={() => props.onStartDownload(false)}
-                  class={`w-full py-3 rounded-2xl font-bold text-subhead flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                  class={`w-full py-3 rounded-card font-bold text-subhead flex items-center justify-center gap-2 transition active:scale-95 ${
                     blockedBySizeLimit
                       ? "inset-box text-status-warning border border-status-warning opacity-80 cursor-not-allowed"
                       : "bg-accent-solid text-on-accent shadow-lg"
@@ -503,7 +503,7 @@ export function HomePreviewModal(props: Props) {
                     type="button"
                     disabled={submitting}
                     onClick={() => props.onStartDownload(true)}
-                    class="w-full py-2.5 inset-box text-body font-bold flex items-center justify-center gap-1.5 text-secondary hover:text-primary active:scale-[0.98] disabled:opacity-50"
+                    class="w-full py-2.5 inset-box text-body font-bold flex items-center justify-center gap-1.5 text-secondary hover:text-primary active:scale-95 disabled:opacity-50"
                   >
                     <Clock size={14} class="text-accent" />
                     <span>{lang === "en" ? "Defer to Free Hours" : "موکول به ساعت رایگان"}</span>

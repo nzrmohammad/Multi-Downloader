@@ -1,14 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
-import { Award, Cake, Check, Copy, Crown, Download, Flame, HardDrive, Sparkles, Users, X, Zap } from "lucide-preact";
-import { useCopyState } from "../hooks/useCopyState";
+import { Award, Cake, Check, Crown, Download, Flame, HardDrive, Sparkles, Users, X, Zap } from "lucide-preact";
 import { useModalLifecycle } from "../hooks/useModalLifecycle";
 import { loyaltyRingClass } from "./BadgeCard";
-import { IosTile } from "./IosTile";
+import { CopyButton } from "./CopyButton";
+import { IosTile, type IosTileColor } from "./IosTile";
 import { ModalPortal } from "./ModalPortal";
 import { api } from "../lib/api";
 import { daysSinceIso, fmtBytes } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { hapticImpact, hapticNotify } from "../lib/telegram";
+import { hapticImpact } from "../lib/telegram";
 import type { MePayload, UserReportPayload } from "../types";
 
 interface Props {
@@ -24,7 +24,6 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const ringCls = loyaltyRingClass(me.loyalty?.points || 0);
   const [report, setReport] = useState<UserReportPayload | null>(null);
-  const { copied: copiedId, copy } = useCopyState(1600);
 
   useModalLifecycle(open, onClose);
 
@@ -44,10 +43,42 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
   const loyaltyLabel = me.loyalty ? (lang === "en" ? me.loyalty.label_en : me.loyalty.label_fa) : "—";
   const invitedCount = me.referral?.invited_count ?? 0;
 
-  function copyPassportId() {
-    hapticNotify("success");
-    void copy(String(me.user.telegram_id));
-  }
+  const passportStats: Array<{
+    color: IosTileColor;
+    icon: typeof Download;
+    label: string;
+    value: string | number;
+    valueClass?: string;
+    ltr?: boolean;
+  }> = [
+    {
+      color: "blue",
+      icon: Download,
+      label: lang === "fa" ? "دانلود موفق" : "Downloads",
+      value: totalDownloads !== null ? totalDownloads : "—",
+    },
+    {
+      color: "green",
+      icon: HardDrive,
+      label: lang === "fa" ? "ترافیک کل" : "Traffic",
+      value: totalBytes !== null ? fmtBytes(totalBytes) : "—",
+      valueClass: "text-status-success",
+      ltr: true,
+    },
+    {
+      color: "amber",
+      icon: Award,
+      label: loyaltyLabel,
+      value: me.loyalty?.points ?? 0,
+      valueClass: "text-status-warning",
+    },
+    {
+      color: "violet",
+      icon: Users,
+      label: lang === "fa" ? "دعوت‌ها" : "Invites",
+      value: invitedCount,
+    },
+  ];
 
   const modal = (
     <div
@@ -105,15 +136,14 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
               </>
             )}
           </div>
-          <button
-            type="button"
-            onClick={copyPassportId}
+          <CopyButton
+            value={String(me.user.telegram_id)}
             dir="ltr"
+            label={`ID #${me.user.telegram_id}`}
+            iconSize={11}
+            ariaLabel={`Copy ID ${me.user.telegram_id}`}
             class="inline-flex items-center gap-1.5 text-meta font-mono text-secondary hover:text-accent transition"
-          >
-            <span>ID #{me.user.telegram_id}</span>
-            {copiedId ? <Check size={11} class="text-status-success check-draw" /> : <Copy size={11} />}
-          </button>
+          />
         </div>
 
         {/* Single-row Status Chips (Plan + Birthday + Streak) */}
@@ -145,55 +175,29 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
               <Sparkles size={13} class="text-accent" />
               <span>{lang === "fa" ? "کارنامه همراهی با ما" : "Companion Record"}</span>
             </span>
-            <span class="px-2 py-0.5 rounded-full badge-info text-meta font-bold tabular-nums">
+            <span class="badge-info badge-pill-md tabular-nums">
               {memberDays} {lang === "fa" ? "روز همراهی" : "days"}
             </span>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <IosTile color="blue" icon={Download} size={12} compact />
-                <span class="text-meta font-medium text-secondary truncate">
-                  {lang === "fa" ? "دانلود موفق" : "Downloads"}
+            {passportStats.map((stat) => (
+              <div
+                key={stat.label}
+                class="glass-card rounded-control px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center"
+              >
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <IosTile color={stat.color} icon={stat.icon} size={12} compact />
+                  <span class="text-meta font-bold text-secondary truncate">{stat.label}</span>
+                </div>
+                <span
+                  dir={stat.ltr ? "ltr" : undefined}
+                  class={`font-extrabold text-subhead tabular-nums ${stat.valueClass || ""}`}
+                >
+                  {stat.value}
                 </span>
               </div>
-              <span class="font-extrabold text-subhead tabular-nums">
-                {totalDownloads !== null ? totalDownloads : "—"}
-              </span>
-            </div>
-
-            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <IosTile color="green" icon={HardDrive} size={12} compact />
-                <span class="text-meta font-medium text-secondary truncate">
-                  {lang === "fa" ? "ترافیک کل" : "Traffic"}
-                </span>
-              </div>
-              <span dir="ltr" class="font-extrabold text-subhead text-status-success tabular-nums">
-                {totalBytes !== null ? fmtBytes(totalBytes) : "—"}
-              </span>
-            </div>
-
-            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <IosTile color="amber" icon={Award} size={12} compact />
-                <span class="text-meta font-medium text-secondary truncate">{loyaltyLabel}</span>
-              </div>
-              <span class="font-extrabold text-subhead text-status-warning tabular-nums">
-                {me.loyalty?.points ?? 0}
-              </span>
-            </div>
-
-            <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <IosTile color="violet" icon={Users} size={12} compact />
-                <span class="text-meta font-medium text-secondary truncate">
-                  {lang === "fa" ? "دعوت‌ها" : "Invites"}
-                </span>
-              </div>
-              <span class="font-extrabold text-subhead tabular-nums">{invitedCount}</span>
-            </div>
+            ))}
           </div>
         </div>
       </div>

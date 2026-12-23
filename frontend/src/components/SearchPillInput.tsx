@@ -21,7 +21,7 @@ export function SearchPillInput({
   surface = "inset",
   clearAriaLabel = "Clear",
 }: Props) {
-  const wrapCls = surface === "glass" ? "glass-card rounded-xl px-3 py-1.5" : "input-shell rounded-xl px-3 py-1.5";
+  const wrapCls = surface === "glass" ? "glass-card rounded-control px-3 py-1.5" : "input-shell px-3 py-1.5";
   return (
     <div class={`flex items-center gap-2 ${wrapCls}`}>
       <Search size={14} class="text-secondary shrink-0" />
@@ -34,7 +34,7 @@ export function SearchPillInput({
         class="w-full bg-transparent text-body py-1 focus:outline-none"
       />
       {(countLabel || typeof count === "number") && (
-        <span class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-badge font-bold tabular-nums">
+        <span class="shrink-0 badge-muted badge-pill tabular-nums">
           {countLabel ?? count}
         </span>
       )}

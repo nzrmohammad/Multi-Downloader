@@ -112,7 +112,7 @@ export function PlatformLogoBarChart({
     >
       <div dir="ltr" class="flex items-stretch gap-1.5">
         <div
-          class={`flex flex-col justify-between text-badge leading-none font-medium text-secondary tabular-nums ${bottomPadClass} pt-6 shrink-0 text-right whitespace-nowrap ${
+          class={`flex flex-col justify-between text-badge leading-none font-semibold text-secondary tabular-nums ${bottomPadClass} pt-6 shrink-0 text-right whitespace-nowrap ${
             useBytes ? "min-w-[34px]" : "min-w-[14px]"
           }`}
         >
@@ -142,10 +142,9 @@ export function PlatformLogoBarChart({
           {selectedBar && (
             <div
               dir={lang === "en" ? "ltr" : "rtl"}
-              class={`absolute top-2 z-20 min-w-[148px] max-w-[195px] rounded-2xl glass-card px-3 py-2 text-meta leading-relaxed shadow-lg anim-pop ${
+              class={`chart-tooltip top-2 min-w-[148px] max-w-[195px] px-3 py-2 text-meta leading-relaxed anim-pop ${
                 tooltipOnRight ? "right-1" : "left-1"
               }`}
-              style={{ background: "var(--bg-modal)" }}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect(null);
@@ -194,7 +193,7 @@ export function PlatformLogoBarChart({
                     hapticImpact("light");
                     onViewDayInArchive(selectedBar.isoDate!);
                   }}
-                  class="mt-1.5 w-full badge-accent py-1 rounded-xl text-badge font-bold inline-flex items-center justify-center gap-1"
+                  class="mt-1.5 w-full badge-accent py-1 rounded-control text-badge font-bold inline-flex items-center justify-center gap-1"
                 >
                   <span>{lang === "en" ? "View in Archive" : "مشاهده در آرشیو"}</span>
                   <ExternalLink size={9} />
@@ -320,8 +319,8 @@ function PlatformBreakdownGrid({
                   onSelectPlatform(pl.platform);
                 }
               }}
-              class={`inset-box rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2 text-meta min-w-0 text-left ${
-                onSelectPlatform ? "transition active:scale-[0.98]" : ""
+              class={`inset-box px-2.5 py-2 flex items-center justify-between gap-2 text-meta min-w-0 text-left ${
+                onSelectPlatform ? "transition active:scale-95" : ""
               }`}
             >
               <span class="flex items-center gap-1.5 min-w-0">
@@ -452,7 +451,7 @@ export function LibraryReportsSection({
                   setSelectedKey(null);
                   setHubTab(item.id);
                 }}
-                class={`rounded-2xl py-2 px-0.5 flex flex-col items-center gap-1.5 transition text-badge font-bold ${
+                class={`rounded-card py-2 px-0.5 flex flex-col items-center gap-1.5 transition text-badge font-bold ${
                   active
                     ? "ios-segment-active text-primary"
                     : "text-secondary opacity-85 hover:opacity-100"
@@ -474,7 +473,7 @@ export function LibraryReportsSection({
               type="button"
               disabled={exportCsvBusy}
               onClick={handleExportCsv}
-              class="badge-info py-1 px-2.5 rounded-full text-badge font-bold inline-flex items-center gap-1 disabled:opacity-50"
+              class="badge-info badge-pill-md disabled:opacity-50"
             >
               <Download size={10} />
               <span>CSV</span>
@@ -482,7 +481,7 @@ export function LibraryReportsSection({
             <button
               type="button"
               onClick={handleOpenStoryCard}
-              class="badge-accent py-1 px-2.5 rounded-full text-badge font-bold inline-flex items-center gap-1"
+              class="badge-accent badge-pill-md"
             >
               <Award size={10} />
               <span>{t("story_card_btn")}</span>
@@ -502,8 +501,8 @@ export function LibraryReportsSection({
 
       {!reportsHub ? (
         <div class="glass-card rounded-card p-4 space-y-2.5">
-          <div class="h-28 rounded-2xl anim-shimmer" />
-          <div class="h-36 rounded-2xl anim-shimmer" />
+          <div class="h-28 rounded-card anim-shimmer" />
+          <div class="h-36 rounded-card anim-shimmer" />
         </div>
       ) : hubTab === "today" || hubTab === "yesterday" ? (() => {
         const dayData = hubTab === "today" ? reportsHub.today : reportsHub.yesterday;

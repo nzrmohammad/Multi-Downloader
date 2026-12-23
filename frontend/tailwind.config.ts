@@ -26,7 +26,6 @@ export default {
         },
         brand: {
           ig: "var(--brand-ig)",
-          tg: "var(--brand-tg)",
           music: "var(--brand-music)",
         },
       },

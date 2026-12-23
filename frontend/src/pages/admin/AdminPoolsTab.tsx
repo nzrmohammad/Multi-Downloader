@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { EmptyState } from "../../components/EmptyState";
+import { StatusDot } from "../../components/StatusDot";
 import {
   Bot,
   Camera,
@@ -321,7 +323,7 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("network");
           }}
-          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+          class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "network"
               ? "ios-segment-active text-primary"
               : "text-secondary opacity-85 hover:opacity-100"
@@ -336,7 +338,7 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("sessions");
           }}
-          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+          class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "sessions"
               ? "ios-segment-active text-primary"
               : "text-secondary opacity-85 hover:opacity-100"
@@ -351,7 +353,7 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("providers");
           }}
-          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+          class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "providers"
               ? "ios-segment-active text-primary"
               : "text-secondary opacity-85 hover:opacity-100"
@@ -379,7 +381,7 @@ export function AdminPoolsTab({
                 hapticImpact("light");
                 setAddProxyOpen(true);
               }}
-              class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta inline-flex items-center gap-1"
+              class="btn-teal-action btn-sm btn-pill"
             >
               <Plus size={13} />
               <span>پروکسی جدید</span>
@@ -421,7 +423,7 @@ export function AdminPoolsTab({
                   setProxyBusy(false);
                 }
               }}
-              class="badge-success py-2 px-2 rounded-2xl text-meta font-bold flex items-center justify-center gap-1"
+              class="badge-success py-2 px-2 rounded-card text-meta font-bold flex items-center justify-center gap-1"
             >
               <RefreshCw size={12} class={proxyBusy ? "animate-spin" : ""} />
               <span class="truncate">{proxyBusy ? "دریافت..." : "دریافت خودکار"}</span>
@@ -447,7 +449,7 @@ export function AdminPoolsTab({
                   setTunnelsBusy(false);
                 }
               }}
-              class="badge-warning py-2 px-2 rounded-2xl text-meta font-bold flex items-center justify-center gap-1"
+              class="badge-warning py-2 px-2 rounded-card text-meta font-bold flex items-center justify-center gap-1"
             >
               <Shield size={12} class={tunnelsBusy ? "animate-pulse" : ""} />
               <span class="truncate">{tunnelsBusy ? "بررسی..." : "وضعیت تونل‌ها"}</span>
@@ -479,7 +481,7 @@ export function AdminPoolsTab({
                   setSpeedtestBusy(false);
                 }
               }}
-              class="badge-info py-2 px-2 rounded-2xl text-meta font-bold flex items-center justify-center gap-1"
+              class="badge-info py-2 px-2 rounded-card text-meta font-bold flex items-center justify-center gap-1"
             >
               <Zap size={12} class={speedtestBusy ? "animate-pulse" : ""} />
               <span class="truncate">{speedtestBusy ? "تست..." : "تست سرعت"}</span>
@@ -544,7 +546,7 @@ export function AdminPoolsTab({
                               setActionBusyKey(null);
                             }
                           }}
-                          class={`inset-box p-2 rounded-2xl text-center space-y-0.5 transition disabled:opacity-60 ${
+                          class={`inset-box p-2 text-center space-y-0.5 transition disabled:opacity-60 ${
                             tun.active ? "border-status-success" : ""
                           }`}
                         >
@@ -605,9 +607,9 @@ export function AdminPoolsTab({
 
           {/* Proxy Cards List */}
           {proxies.length === 0 ? (
-            <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+            <EmptyState>
               هیچ پروکسی ثبت نشده است. با «پروکسی جدید» یا «دریافت خودکار» شروع کنید.
-            </div>
+            </EmptyState>
           ) : (
             <div class="space-y-2">
               {proxies.map((px) => {
@@ -643,11 +645,7 @@ export function AdminPoolsTab({
                           {detectProtocol(px.url)}
                         </span>
                         <span class="font-bold text-body truncate">{px.label || "Proxy"}</span>
-                        <span
-                          class={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                            px.healthy ? "bg-status-success" : "bg-status-danger"
-                          }`}
-                        />
+                        <StatusDot size="lg" tone={px.healthy ? "success" : "danger"} />
                       </div>
                     </div>
 
@@ -689,7 +687,7 @@ export function AdminPoolsTab({
                             setTestingProxyId(null);
                           }
                         }}
-                        class="badge-info py-1.5 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                        class="badge-info py-1.5 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                       >
                         <Zap size={11} class={isTesting ? "animate-spin" : ""} />
                         <span>{isTesting ? "در حال تست..." : "تست اتصال"}</span>
@@ -700,7 +698,7 @@ export function AdminPoolsTab({
                           hapticImpact("light");
                           setConfirmDeleteProxy(px);
                         }}
-                        class="btn-danger py-1.5 rounded-xl"
+                        class="btn-danger py-1.5"
                       >
                         <Trash2 size={11} />
                         <span>حذف</span>

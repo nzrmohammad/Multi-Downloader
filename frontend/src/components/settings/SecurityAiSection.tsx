@@ -118,7 +118,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               hapticImpact("light");
               setStudioTab(studioTab === "podcast" ? null : "podcast");
             }}
-            class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold transition ${
+            class={`rounded-card py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold transition ${
               studioTab === "podcast" ? "bg-accent-solid text-on-accent" : "badge-info"
             }`}
           >
@@ -132,7 +132,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               hapticImpact("light");
               setStudioTab(studioTab === "cover" ? null : "cover");
             }}
-            class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold transition ${
+            class={`rounded-card py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold transition ${
               studioTab === "cover" ? "bg-accent-solid text-on-accent" : "badge-accent"
             }`}
           >
@@ -140,7 +140,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
             <span class="truncate max-w-full">{t("studio_cover_short")}</span>
           </button>
 
-          <label class="badge-music rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold cursor-pointer">
+          <label class="badge-music rounded-card py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold cursor-pointer">
             <Film size={15} />
             <span class="truncate max-w-full">{t("studio_reel_short")}</span>
             <input
@@ -205,7 +205,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                   setStudioBusy(false);
                 }
               }}
-              class="btn-teal-action px-4 py-2 btn-pill text-meta shrink-0"
+              class="btn-teal-action btn-sm btn-pill shrink-0"
             >
               {t("submit_btn")}
             </button>
@@ -221,7 +221,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               placeholder={lang === "en" ? "Cover title (optional)" : "تیتر کاور (اختیاری)"}
               class="input-base flex-1 py-2 text-meta"
             />
-            <label class="btn-teal-action px-4 py-2 btn-pill text-meta shrink-0 cursor-pointer flex items-center">
+            <label class="btn-teal-action btn-sm btn-pill shrink-0 cursor-pointer">
               <span>{t("studio_cover_short")}</span>
               <input
                 type="file"
@@ -273,7 +273,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               onClick={async () => {
                 await copyWithToast(cmd, onNotify, t("ai_cmd_copied", { cmd }));
               }}
-              class="inset-box px-3 py-2.5 flex items-center justify-between gap-1.5 hover:opacity-85 active:scale-[0.98] transition"
+              class="inset-box px-3 py-2.5 flex items-center justify-between gap-1.5 hover:opacity-85 active:scale-95 transition"
             >
               <span>{cmd}</span>
               <Copy size={12} class="text-secondary shrink-0" />
@@ -311,7 +311,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               }}
             />
           </label>
-          <label class="btn-teal-action btn-pill py-2.5 px-3 cursor-pointer">
+          <label class="btn-teal-action btn-md btn-pill cursor-pointer">
             <Image size={13} class="shrink-0" />
             <span class="truncate">{t("tool_ocr_btn")}</span>
             <input
@@ -337,7 +337,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
         )}
         {cutoutUrl && (
           <div class="inset-box p-2.5 flex items-center justify-between gap-2">
-            <img src={cutoutUrl} alt="PNG Cutout" class="w-14 h-14 object-contain rounded-2xl checkerboard-bg border border-subtle" />
+            <img src={cutoutUrl} alt="PNG Cutout" class="w-14 h-14 object-contain rounded-card checkerboard-bg border border-subtle" />
             <a href={cutoutUrl} download="transparent.png" class="btn-secondary btn-pill inline-flex items-center gap-1.5">
               <Download size={13} />
               <span>{t("ai_cutout_download")}</span>
@@ -353,7 +353,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                 onClick={async () => {
                   await copyWithToast(ocrText, onNotify, t("copied_toast"));
                 }}
-                class="px-2.5 py-1 rounded-full badge-accent text-meta font-bold flex items-center gap-1"
+                class="badge-accent badge-pill-md flex"
               >
                 <Copy size={11} />
                 <span>{t("ocr_copy_btn")}</span>
@@ -402,7 +402,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                   type="button"
                   disabled={saving || !igCookie.trim()}
                   onClick={savePersonalCookie}
-                  class="btn-gift-pink w-full py-2.5 rounded-full disabled:opacity-45"
+                  class="btn-gift-pink btn-pill w-full py-2.5 disabled:opacity-45"
                 >
                   {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={14} />}
                   <span>{t("ig_cookie_save")}</span>
@@ -542,7 +542,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               type="button"
               disabled={saving}
               onClick={generateKey}
-              class="btn-teal-action w-full py-2.5 btn-pill"
+              class="btn-teal-action btn-md w-full btn-pill"
             >
               {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.5} />}
               <span>{t("reseller_create")}</span>

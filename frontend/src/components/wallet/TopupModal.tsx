@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-preact";
 import { SheetModal } from "../SheetModal";
+import { AmountPresetGrid } from "../AmountPresetGrid";
 import { SegmentedBar } from "../settings/SettingControls";
 import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
@@ -156,7 +157,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
 
         {/* Payment Method Switcher */}
         {me.wallet_bonus?.active && me.wallet_bonus.percent > 0 && (
-          <div class="badge-success rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-body">
+          <div class="badge-success rounded-card px-3 py-2 flex items-center justify-between gap-2 text-body">
             <span class="font-bold">
               {lang === "en"
                 ? `🎁 Top-up Bonus: +${me.wallet_bonus.percent}% automatic bonus credit`
@@ -208,23 +209,14 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
           <div class="space-y-2">
             <div class="text-meta font-bold text-secondary">{t("topup_desired_amount")}</div>
             {visiblePresets.length > 0 && (
-              <div class="grid grid-cols-2 gap-2">
-                {visiblePresets.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => {
-                      hapticImpact("light");
-                      setAmount(v);
-                    }}
-                    class={`py-2 px-3 rounded-full text-body font-bold transition ${
-                      amount === v ? "bg-accent-solid text-on-accent" : "inset-box text-primary"
-                    }`}
-                  >
-                    {fmtToman(v, lang)} {t("toman")}
-                  </button>
-                ))}
-              </div>
+              <AmountPresetGrid
+                presets={visiblePresets}
+                value={amount}
+                onSelect={setAmount}
+                formatLabel={(v) => `${fmtToman(v, lang)} ${t("toman")}`}
+                columns={2}
+                size="md"
+              />
             )}
             <input
               type="number"
@@ -273,7 +265,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                     <Zap size={13} class="text-status-warning" />
                     <span>{t("topup_card_instant_title")}</span>
                   </span>
-                  <span class="px-2 py-0.5 rounded-full badge-success text-meta font-bold">{t("topup_auto_badge")}</span>
+                  <span class="badge-success badge-pill-md">{t("topup_auto_badge")}</span>
                 </div>
                 <p class="field-hint leading-relaxed">{t("topup_card_instant_desc")}</p>
               </div>
@@ -284,7 +276,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   hapticImpact("light");
                   setCardStep("invoice");
                 }}
-                class="btn-emerald-instant w-full py-3 rounded-full"
+                class="btn-emerald-instant btn-lg btn-pill w-full"
               >
                 <Zap size={15} />
                 <span>{t("topup_create_invoice_btn")}</span>
@@ -308,7 +300,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                     copyCard();
                   }
                 }}
-                class="inset-box p-3 flex items-center justify-between cursor-pointer active:scale-[0.98]"
+                class="inset-box p-3 flex items-center justify-between cursor-pointer active:scale-95"
               >
                 <div>
                   <div dir="ltr" class="font-mono font-bold text-subhead tracking-wider">{me.wallet.card_number}</div>
@@ -339,7 +331,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                 <button
                   type="submit"
                   disabled={busy || !trackingCode.trim()}
-                  class="btn-emerald-instant col-span-2 py-2.5 rounded-full"
+                  class="btn-emerald-instant btn-md btn-pill col-span-2"
                 >
                   <CreditCard size={14} />
                   <span>{t("submit_topup", { amount: fmtToman(amount, lang) })}</span>
@@ -367,7 +359,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                     type="button"
                     disabled={busy}
                     onClick={() => payWithStars(s)}
-                    class="py-2.5 rounded-2xl badge-warning text-body font-bold flex flex-col items-center justify-center gap-0.5"
+                    class="py-2.5 rounded-card badge-warning text-body font-bold flex flex-col items-center justify-center gap-0.5"
                   >
                     <span>⭐ {s}</span>
                     {eqToman > 0 && (
@@ -396,7 +388,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   type="button"
                   disabled={busy || !amountValid}
                   onClick={() => createCrypto(c.coin)}
-                  class="flex-1 py-2.5 rounded-2xl badge-info text-body font-bold disabled:opacity-50"
+                  class="flex-1 py-2.5 rounded-card badge-info text-body font-bold disabled:opacity-50"
                 >
                   {t("pay_coin", { coin: c.coin })}
                 </button>
@@ -416,7 +408,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                         .then(() => onNotify(t("copied_toast")))
                         .catch(() => {});
                     }}
-                    class="badge-info px-2 py-0.5 rounded-lg text-badge font-bold inline-flex items-center gap-1 shrink-0"
+                    class="badge-info badge-tag shrink-0"
                   >
                     <Copy size={11} />
                     <span>{t("copy_btn")}</span>
@@ -434,7 +426,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                         .then(() => onNotify(t("copied_toast")))
                         .catch(() => {});
                     }}
-                    class="badge-muted px-2 py-0.5 rounded-lg text-badge font-bold inline-flex items-center gap-1 shrink-0"
+                    class="badge-muted badge-tag shrink-0"
                   >
                     <Copy size={11} />
                     <span>{t("copy_btn")}</span>
@@ -453,7 +445,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                           .then(() => onNotify(t("copied_toast")))
                           .catch(() => {});
                       }}
-                      class="badge-warning px-2 py-0.5 rounded-lg text-badge font-bold inline-flex items-center gap-1 shrink-0"
+                      class="badge-warning badge-tag shrink-0"
                     >
                       <Copy size={11} />
                       <span>{t("copy_btn")}</span>

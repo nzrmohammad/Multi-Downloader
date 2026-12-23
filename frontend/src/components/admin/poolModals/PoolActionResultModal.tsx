@@ -1,30 +1,24 @@
 import { useState } from "preact/hooks";
-import { Check, Copy, FlaskConical, Globe, RefreshCw, Shield, Zap } from "lucide-preact";
+import { FlaskConical, Globe, RefreshCw, Shield, Zap } from "lucide-preact";
+import { CopyButton } from "../../CopyButton";
 import { SheetModal } from "../../SheetModal";
-import { useCopyState } from "../../../hooks/useCopyState";
+import { StatusDot } from "../../StatusDot";
 import { api } from "../../../lib/api";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type { PoolResultModalState } from "./PoolAccountModals";
 
 function CopyChip({ value, label }: { value: string; label?: string }) {
-  const { isCopied, copy } = useCopyState(1400);
-  const done = isCopied(value);
-
   return (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => {
-        e.stopPropagation();
-        void copy(value, value);
-        hapticImpact("light");
-      }}
+    <CopyButton
+      value={value}
+      label={label}
+      copiedLabel="کپی شد"
+      iconSize={11}
       title="کپی"
-      class="inset-box px-2 py-1 rounded-lg text-badge font-bold inline-flex items-center gap-1 text-secondary hover:text-accent shrink-0 select-none touch-manipulation"
-    >
-      {done ? <Check size={11} class="text-status-success" /> : <Copy size={11} />}
-      {label && <span>{done ? "کپی شد" : label}</span>}
-    </button>
+      ariaLabel="کپی"
+      stopPropagation
+      class="inset-box px-2 py-1 rounded-control text-badge font-bold inline-flex items-center gap-1 text-secondary hover:text-accent shrink-0"
+    />
   );
 }
 
@@ -84,7 +78,6 @@ interface ProxyMatrixReport {
 }
 
 export function PoolActionResultModal({ state, onClose }: PoolActionResultModalProps) {
-  const { copied: copiedAll, copy } = useCopyState(1500);
   const [matrixByPlatform, setMatrixByPlatform] = useState<Record<string, ProxyMatrixReport>>({});
   const [matrixBusyId, setMatrixBusyId] = useState<string | null>(null);
   const [matrixErrByPlatform, setMatrixErrByPlatform] = useState<Record<string, string>>({});
@@ -153,20 +146,16 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
       iconColor={iconColor}
       footer={
         <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => {
-              e.stopPropagation();
-              void copy(buildReportText(state));
-              hapticImpact("light");
-            }}
-            class="btn-secondary py-2.5 select-none touch-manipulation"
-          >
-            {copiedAll ? <Check size={14} class="text-status-success" /> : <Copy size={14} />}
-            <span>{copiedAll ? "گزارش کپی شد" : "کپی کل گزارش"}</span>
-          </button>
-          <button type="button" onClick={onClose} class="btn-accent py-2.5">
+          <CopyButton
+            value={buildReportText(state)}
+            label="کپی کل گزارش"
+            copiedLabel="گزارش کپی شد"
+            iconSize={14}
+            ariaLabel="کپی کل گزارش"
+            stopPropagation
+            class="btn-secondary btn-md"
+          />
+          <button type="button" onClick={onClose} class="btn-accent btn-md">
             بستن
           </button>
         </div>
@@ -211,7 +200,7 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
                 .filter((p) => p.source === "auto")
                 .map((p) => (
                   <div key={p.id} class="inset-box px-2.5 py-2 flex items-center justify-between gap-2">
-                    <span dir="ltr" class="px-2 py-0.5 rounded-full text-badge font-bold badge-success tabular-nums shrink-0">
+                    <span dir="ltr" class="badge-success badge-pill tabular-nums shrink-0">
                       {p.latency_ms ?? 0}ms
                     </span>
                     <div dir="ltr" class="text-badge font-mono text-secondary break-all text-left flex-1 select-text">
@@ -254,11 +243,7 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
                   <div class="flex items-center gap-1.5 min-w-0">
                     <CopyChip value={copyTarget} />
                     <span dir="ltr" class="font-bold text-body truncate">{tun.label}</span>
-                    <span
-                      class={`w-2 h-2 rounded-full shrink-0 ${
-                        tun.active ? "bg-status-success" : "bg-status-danger"
-                      }`}
-                    />
+                    <StatusDot tone={tun.active ? "success" : "danger"} />
                   </div>
                 </div>
                 <div dir="ltr" class="text-badge font-mono text-secondary flex items-center justify-between gap-2 select-text">
@@ -377,7 +362,7 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
                       disabled={busy}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => void runProxyMatrix(pid)}
-                      class="badge-accent px-2.5 py-1 rounded-xl text-badge font-bold inline-flex items-center gap-1.5 select-none touch-manipulation disabled:opacity-60"
+                      class="badge-accent px-2.5 py-1 rounded-control text-badge font-bold inline-flex items-center gap-1.5 select-none touch-manipulation disabled:opacity-60"
                     >
                       <RefreshCw size={11} class={busy ? "animate-spin" : ""} />
                       <span>{busy ? "در حال تست پروکسی‌ها..." : matrix ? "تست مجدد با همه پروکسی‌ها" : "تست با همه پروکسی‌ها"}</span>

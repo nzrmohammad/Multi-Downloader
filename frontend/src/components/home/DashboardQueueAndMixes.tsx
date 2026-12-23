@@ -6,6 +6,7 @@ import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { CommunityMixItem, DownloadJobItem, ProviderItem } from "../../types";
 import { IosTile } from "../IosTile";
+import { ProgressBar } from "../ProgressBar";
 import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
 
 const STATUS_KEYS = {
@@ -124,7 +125,7 @@ export function DashboardQueueAndMixes({
                       setUpvotingMixId(null);
                     }
                   }}
-                  class={`px-2.5 py-1 rounded-xl text-meta font-bold ${
+                  class={`px-2.5 py-1 rounded-control text-meta font-bold ${
                     mix.voted ? "badge-accent" : "badge-muted"
                   }`}
                 >
@@ -143,7 +144,7 @@ export function DashboardQueueAndMixes({
               {t("queue_title")} ({activeJobs.length})
             </span>
             {priorityQueue && (
-              <span class="px-2 py-0.5 rounded-full text-meta badge-warning">{t("queue_vip")}</span>
+              <span class="badge-warning badge-pill-md">{t("queue_vip")}</span>
             )}
           </div>
           {activeJobs.map((job) => {
@@ -197,12 +198,13 @@ export function DashboardQueueAndMixes({
                   </span>
                   <span dir="auto">{statusText}</span>
                 </div>
-                <div class="h-1.5 w-full bg-card border border-subtle rounded-full overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all duration-300 progress-shimmer"
-                    style={{ width: `${Math.max(8, job.progress)}%`, backgroundColor: activeColor }}
-                  />
-                </div>
+                <ProgressBar
+                  value={Math.max(8, job.progress)}
+                  size="sm"
+                  fillColor={activeColor}
+                  shimmer
+                  durationClass="duration-300"
+                />
               </div>
             );
           })}
@@ -221,7 +223,7 @@ export function DashboardQueueAndMixes({
                   hapticImpact("light");
                   onOpenArchive();
                 }}
-                class="text-meta font-bold px-2.5 py-0.5 rounded-full badge-accent"
+                class="badge-accent badge-pill-md"
               >
                 {t("dash_view_all")}
               </button>
@@ -276,7 +278,7 @@ export function DashboardQueueAndMixes({
                       {job.file_size_bytes > 0 && (
                         <>
                           <span>-</span>
-                          <span dir="ltr" class="tabular-nums font-medium">{fmtBytes(job.file_size_bytes)}</span>
+                          <span dir="ltr" class="tabular-nums font-semibold">{fmtBytes(job.file_size_bytes)}</span>
                         </>
                       )}
                       {job.created_at && (
@@ -292,7 +294,7 @@ export function DashboardQueueAndMixes({
                         </>
                       )}
                       {!job.has_file_id && job.platform === "adult" && (
-                        <span class="px-1.5 py-0.5 rounded-full badge-warning text-badge font-bold">
+                        <span class="badge-warning badge-pill">
                           {lang === "en" ? "Auto-removed" : "حذف خودکار"}
                         </span>
                       )}

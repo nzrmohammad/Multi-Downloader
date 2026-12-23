@@ -72,7 +72,7 @@ export function OptionPickerModal<T extends string>({
                 onSelect(opt.value);
                 onClose();
               }}
-              class={`w-full rounded-2xl p-3 flex items-center justify-between gap-3 text-start border transition active:scale-[0.98] ${
+              class={`w-full rounded-card p-3 flex items-center justify-between gap-3 text-start border transition active:scale-95 ${
                 selected
                   ? "bg-accent-soft border-accent"
                   : "inset-box border-glass-inset hover:border-accent-border"

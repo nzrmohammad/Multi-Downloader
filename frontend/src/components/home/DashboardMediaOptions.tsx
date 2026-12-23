@@ -132,7 +132,7 @@ export function DashboardMediaOptions(props: Props) {
                     key={code}
                     type="button"
                     onClick={() => props.onSubtitleLangs(code)}
-                    class={`px-2.5 py-1 rounded-xl text-meta font-bold ${
+                    class={`px-2.5 py-1 rounded-control text-meta font-bold ${
                       props.subtitleLangs === code ? "bg-accent-solid text-on-accent" : "badge-muted"
                     }`}
                   >
@@ -162,7 +162,7 @@ export function DashboardMediaOptions(props: Props) {
                   key={fx || "none"}
                   type="button"
                   onClick={() => props.onAudioFx(fx)}
-                  class={`px-2.5 py-1 rounded-xl text-meta font-bold ${
+                  class={`px-2.5 py-1 rounded-control text-meta font-bold ${
                     props.audioFx === fx ? "bg-accent-solid text-on-accent" : "badge-muted"
                   }`}
                 >

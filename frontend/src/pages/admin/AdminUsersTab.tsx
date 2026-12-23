@@ -1,4 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
+import { ProgressBar } from "../../components/ProgressBar";
+import { EmptyState } from "../../components/EmptyState";
 import {
   Activity,
   Ban,
@@ -151,7 +153,7 @@ export function AdminUsersTab({
         <button
           type="button"
           onClick={openBulkAction}
-          class="glass-card rounded-card py-2.5 px-3 text-meta font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
+          class="glass-card rounded-card py-2.5 px-3 text-meta font-bold flex items-center justify-center gap-1.5 transition active:scale-95"
         >
           <IosTile color="amber" icon={Zap} size={11} compact solid />
           <span>عملیات گروهی</span>
@@ -166,7 +168,7 @@ export function AdminUsersTab({
               return !v;
             });
           }}
-          class={`rounded-2xl py-2.5 px-3 text-meta font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+          class={`rounded-card py-2.5 px-3 text-meta font-bold flex items-center justify-center gap-1.5 transition active:scale-95 ${
             selectMode ? "badge-success shadow-sm" : "glass-card"
           }`}
         >
@@ -285,9 +287,9 @@ export function AdminUsersTab({
 
       {/* 6. Remnabot-Style User Cards */}
       {pageItems.length === 0 ? (
-        <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+        <EmptyState>
           کاربری با این فیلتر یافت نشد.
-        </div>
+        </EmptyState>
       ) : (
         <div class="space-y-2.5">
           {pageItems.map((u) => {
@@ -353,12 +355,12 @@ export function AdminUsersTab({
                           {u.full_name || u.username || `#${u.telegram_id}`}
                         </button>
                         {u.is_paid && (
-                          <span class="badge-success px-1.5 py-0.5 rounded-full text-badge font-bold">
+                          <span class="badge-success badge-pill">
                             {u.plan_name}
                           </span>
                         )}
                         {(u.commission_percent || 0) > 0 && (u.invited_count || 0) > 0 && (
-                          <span class="badge-info px-1.5 py-0.5 rounded-full text-badge font-bold inline-flex items-center gap-0.5">
+                          <span class="badge-info badge-pill gap-0.5">
                             <Handshake size={9} />
                             <span>{u.commission_percent}%</span>
                           </span>
@@ -370,7 +372,7 @@ export function AdminUsersTab({
                     </div>
                   </div>
 
-                  <div class="px-2.5 py-1 rounded-2xl badge-success text-center shrink-0 tabular-nums">
+                  <div class="px-2.5 py-1 rounded-card badge-success text-center shrink-0 tabular-nums">
                     <div class="font-black text-meta leading-tight">{fmtToman(u.balance, lang)}</div>
                     <div class="text-badge opacity-80 leading-tight">تومان</div>
                   </div>
@@ -387,9 +389,7 @@ export function AdminUsersTab({
                       <span class={`px-2 py-0.5 rounded-full font-bold tabular-nums text-badge ${pctTone}`}>{pct}%</span>
                     </div>
 
-                    <div class="h-1.5 rounded-full bg-gauge-track overflow-hidden">
-                      <div class="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: fillColor }} />
-                    </div>
+                    <ProgressBar value={pct} size="sm" fillColor={fillColor} />
 
                     <div class="grid grid-cols-2 gap-2 pt-0.5">
                       <div class="flex items-center gap-2 min-w-0">
@@ -431,7 +431,7 @@ export function AdminUsersTab({
                   <button
                     type="button"
                     onClick={() => setQuotaUser(u)}
-                    class="badge-accent py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                    class="badge-accent py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                   >
                     <SlidersHorizontal size={11} />
                     <span class="truncate">سهمیه</span>
@@ -440,7 +440,7 @@ export function AdminUsersTab({
                   <button
                     type="button"
                     onClick={() => setWalletUser(u)}
-                    class="badge-success py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                    class="badge-success py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                   >
                     <Wallet size={11} />
                     <span>موجودی</span>
@@ -449,7 +449,7 @@ export function AdminUsersTab({
                   <button
                     type="button"
                     onClick={() => setDownloadsUser(u)}
-                    class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                    class="badge-muted py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                   >
                     <Activity size={11} />
                     <span class="truncate">دانلودها</span>
@@ -458,7 +458,7 @@ export function AdminUsersTab({
                   <button
                     type="button"
                     onClick={() => setMsgUser(u)}
-                    class="badge-info py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                    class="badge-info py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                   >
                     <Send size={11} />
                     <span>پیام</span>
@@ -469,7 +469,7 @@ export function AdminUsersTab({
                     onClick={() => setBanUser(u)}
                     class={`${
                       u.is_banned ? "badge-success" : "badge-warning"
-                    } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
+                    } py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95`}
                   >
                     <Ban size={11} />
                     <span>{u.is_banned ? "رفع مسدودی" : "مسدود"}</span>
@@ -478,7 +478,7 @@ export function AdminUsersTab({
                   <button
                     type="button"
                     onClick={() => setDeleteUser(u)}
-                    class="btn-danger py-1.5 px-2 rounded-xl"
+                    class="btn-danger btn-sm"
                   >
                     <Trash2 size={11} />
                     <span>حذف</span>

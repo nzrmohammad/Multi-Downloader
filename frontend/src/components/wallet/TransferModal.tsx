@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { ArrowLeft, ArrowRight, Send } from "lucide-preact";
 import { SheetModal } from "../SheetModal";
+import { AmountPresetGrid } from "../AmountPresetGrid";
 import { FieldLabel } from "../FieldLabel";
 import { api } from "../../lib/api";
 import { fmtPresetToman, fmtToman } from "../../lib/format";
@@ -110,23 +111,13 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
             onInput={(e) => setAmount(Number((e.target as HTMLInputElement).value) || 0)}
             class="input-base px-3.5 py-2.5 font-mono font-bold text-left"
           />
-          <div class="grid grid-cols-4 gap-1.5">
-            {PRESET_AMOUNTS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => {
-                  hapticImpact("light");
-                  setAmount(v);
-                }}
-                class={`py-1.5 rounded-full text-meta font-bold transition ${
-                  amount === v ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
-                }`}
-              >
-                {presetLabel(v)}
-              </button>
-            ))}
-          </div>
+          <AmountPresetGrid
+            presets={PRESET_AMOUNTS}
+            value={amount}
+            onSelect={setAmount}
+            formatLabel={presetLabel}
+            columns={4}
+          />
         </div>
 
         {/* Optional Note */}
@@ -167,7 +158,7 @@ export function TransferModal({ open, balance, lang, onClose, onSuccess, onNotif
         <button
           type="submit"
           disabled={busy || !recipient.trim() || amount < 5_000 || amount > balance}
-          class="w-full py-3 rounded-full btn-teal-action"
+          class="w-full rounded-full btn-teal-action btn-lg"
         >
           {lang === "en" ? <ArrowRight size={15} /> : <ArrowLeft size={15} />}
           <span>{t("transfer_submit_btn")}</span>

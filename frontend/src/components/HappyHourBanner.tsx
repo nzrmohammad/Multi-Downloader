@@ -14,7 +14,7 @@ export function HappyHourBanner({ entitlements, lang }: Props) {
   const isHalf = entitlements.happy_hour_mode === "half";
 
   return (
-    <div class="happy-hour-banner rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-body anim-fade-up">
+    <div class="happy-hour-banner rounded-card px-3.5 py-2.5 flex items-center gap-2.5 text-body anim-fade-up">
       <IosTile color="amber" icon={Moon} size={16} />
       <div class="min-w-0 flex-1">
         <div class="font-bold flex items-center gap-1.5 text-primary">

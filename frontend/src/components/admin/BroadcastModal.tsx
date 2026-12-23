@@ -104,7 +104,7 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
             type="button"
             disabled={busy || !text.trim()}
             onClick={send}
-            class="btn-accent py-2.5"
+            class="btn-accent btn-md"
           >
             <Send size={14} />
             <span>{busy ? "در حال ارسال..." : "شروع ارسال همگانی"}</span>
@@ -125,8 +125,8 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
                   hapticImpact("light");
                   setSegment(s.id);
                 }}
-                class={`px-3 py-1.5 rounded-full text-meta font-bold transition ${
-                  segment === s.id ? "btn-accent w-auto" : "inset-box text-secondary"
+                class={`px-3 py-1.5 rounded-full text-meta font-bold transition active:scale-95 ${
+                  segment === s.id ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
                 }`}
               >
                 {s.label}

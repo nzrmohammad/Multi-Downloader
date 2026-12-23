@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { Activity, Cog, Cpu, FileSpreadsheet, Globe, RotateCcw, Trash2, X } from "lucide-preact";
 import { DashboardChartCard } from "../DashboardCharts";
 import { PlatformBrandTile } from "../../PlatformThumb";
+import { ProgressBar } from "../../ProgressBar";
 import { api } from "../../../lib/api";
 import { deliverAdminCsv } from "../../../lib/download";
 import { createT, type Lang } from "../../../lib/i18n";
@@ -82,7 +83,7 @@ export function OverviewServerTab({
                   setTestBusy(false);
                 }
               }}
-              class="btn-teal-action px-3 py-1.5 shrink-0"
+              class="btn-teal-action btn-sm shrink-0"
             >
               {testBusy ? "..." : "تست"}
             </button>
@@ -165,26 +166,24 @@ export function OverviewServerTab({
                 </span>
                 <span class="text-secondary">{t("admin_ram_label")}</span>
               </div>
-              <div class="h-2 w-full rounded-full bg-gauge-track overflow-hidden">
-                <div
-                  class={`h-full rounded-full transition-all duration-300 ${
-                    ramPct >= 85 ? "bg-status-danger" : ramPct >= 65 ? "bg-status-warning" : "bg-accent"
-                  }`}
-                  style={{ width: `${ramPct}%` }}
-                />
-              </div>
+              <ProgressBar
+                value={ramPct}
+                size="md"
+                tone={ramPct >= 85 ? "danger" : ramPct >= 65 ? "warning" : "accent"}
+                durationClass="duration-300"
+              />
             </div>
 
             <div class="grid grid-cols-3 gap-2 text-meta text-center pt-1">
-              <div class="border border-subtle p-2.5 rounded-2xl">
+              <div class="border border-subtle p-2.5 rounded-card">
                 <div class="text-secondary">هسته‌ها</div>
                 <div class="font-extrabold text-body tabular-nums mt-0.5">{telemetry.cpu_cores} هسته</div>
               </div>
-              <div class="border border-subtle p-2.5 rounded-2xl">
+              <div class="border border-subtle p-2.5 rounded-card">
                 <div class="text-secondary">{t("admin_disk_label")}</div>
                 <div dir="ltr" class="font-extrabold text-body tabular-nums mt-0.5">{telemetry.disk_free_gb} GB</div>
               </div>
-              <div class="border border-subtle p-2.5 rounded-2xl">
+              <div class="border border-subtle p-2.5 rounded-card">
                 <div class="text-secondary">{t("admin_redis_label")}</div>
                 <div class={`font-extrabold text-body mt-0.5 ${telemetry.redis_connected ? "text-status-success" : "text-status-warning"}`}>
                   {telemetry.redis_connected ? "متصل" : "محلی"}
@@ -207,7 +206,7 @@ export function OverviewServerTab({
                     onNotify((err as Error).message, true);
                   }
                 }}
-                class="py-2 px-3 rounded-2xl badge-danger text-meta font-bold flex items-center justify-between gap-1.5 tabular-nums"
+                class="py-2 px-3 rounded-card badge-danger text-meta font-bold flex items-center justify-between gap-1.5 tabular-nums"
               >
                 <span class="inline-flex items-center gap-1 min-w-0">
                   <Trash2 size={13} class="shrink-0" />
@@ -218,7 +217,7 @@ export function OverviewServerTab({
               <button
                 type="button"
                 onClick={() => deliverAdminCsv("/api/admin/reports/export.csv", "mediapulse_admin_report.csv", onNotify)}
-                class="py-2 px-3 rounded-2xl badge-info text-meta font-bold flex items-center justify-center gap-1.5"
+                class="py-2 px-3 rounded-card badge-info text-meta font-bold flex items-center justify-center gap-1.5"
               >
                 <FileSpreadsheet size={13} />
                 <span>خروجی CSV گزارش</span>
@@ -269,7 +268,7 @@ export function OverviewServerTab({
                             onNotify((err as Error).message, true);
                           }
                         }}
-                        class="px-2.5 py-1 rounded-full badge-success font-bold text-badge inline-flex items-center gap-1"
+                        class="badge-success badge-pill-md"
                       >
                         <RotateCcw size={11} />
                         <span>تلاش مجدد</span>
@@ -290,7 +289,7 @@ export function OverviewServerTab({
                             onNotify((err as Error).message, true);
                           }
                         }}
-                        class="px-2.5 py-1 rounded-full badge-danger font-bold text-badge inline-flex items-center gap-1"
+                        class="badge-danger badge-pill-md"
                       >
                         <X size={11} />
                         <span>لغو</span>

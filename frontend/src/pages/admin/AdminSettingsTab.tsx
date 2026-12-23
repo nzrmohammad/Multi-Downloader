@@ -1,4 +1,6 @@
 import { lazy, Suspense } from "preact/compat";
+import { EmptyState } from "../../components/EmptyState";
+import { StatusDot } from "../../components/StatusDot";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, Coins, Gift, Save, Settings, Shield } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
@@ -178,8 +180,8 @@ export function AdminSettingsTab({
           <h2 class="font-extrabold text-title">تنظیمات سامانه</h2>
         </div>
         {dirty && (
-          <span class="px-2.5 py-1 rounded-full badge-warning text-badge font-bold inline-flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-status-warning animate-pulse" />
+          <span class="badge-warning badge-pill-md gap-1.5">
+            <StatusDot size="sm" tone="warning" pulse />
             <span>ذخیره‌نشده</span>
           </span>
         )}
@@ -197,7 +199,7 @@ export function AdminSettingsTab({
                 hapticImpact("light");
                 setSubtab(tab.id);
               }}
-              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+              class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
                 active
                   ? "ios-segment-active text-primary"
                   : "text-secondary opacity-85 hover:opacity-100"
@@ -220,9 +222,9 @@ export function AdminSettingsTab({
       {/* When searching, show matching boxes across tabs; otherwise show active subtab */}
       <Suspense
         fallback={
-          <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+          <EmptyState>
             در حال بارگذاری بخش...
-          </div>
+          </EmptyState>
         }
       >
         {(subtab === "general" || subtab === "infra" || q !== "") && (
@@ -277,7 +279,7 @@ export function AdminSettingsTab({
         type="button"
         disabled={saving}
         onClick={saveAll}
-        class="btn-teal-action w-full py-3 gap-2 shadow-sm"
+        class="btn-teal-action btn-lg btn-pill w-full gap-2 shadow-sm"
       >
         <Check size={15} />
         <span>{saving ? "در حال ذخیره..." : "ذخیره تنظیمات"}</span>
@@ -288,14 +290,14 @@ export function AdminSettingsTab({
         <div class="fixed bottom-20 inset-x-3 z-30 max-w-lg mx-auto">
           <div class="glass-card rounded-full px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg">
             <span class="text-meta font-bold text-status-warning truncate inline-flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-status-warning animate-pulse shrink-0" />
+              <StatusDot tone="warning" pulse />
               <span>تغییرات ذخیره‌نشده دارید</span>
             </span>
             <button
               type="button"
               disabled={saving}
               onClick={saveAll}
-              class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta inline-flex items-center gap-1 shrink-0"
+              class="btn-teal-action btn-sm btn-pill shrink-0"
             >
               <Save size={13} />
               <span>ذخیره فوری</span>

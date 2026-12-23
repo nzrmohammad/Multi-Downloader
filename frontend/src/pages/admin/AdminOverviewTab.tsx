@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { StatusDot } from "../../components/StatusDot";
 import {
   Activity,
   AlertTriangle,
@@ -165,7 +166,7 @@ export function AdminOverviewTab({
           </div>
           <div class="flex items-center justify-between gap-1.5">
             <span class="font-black text-lead text-accent tabular-nums">{queueActiveCount}</span>
-            <span class="px-2 py-0.5 rounded-full badge-success text-badge font-bold tabular-nums">
+            <span class="badge-success badge-pill tabular-nums">
               {healthyCount}/{data.providers.length} سالم
             </span>
           </div>
@@ -256,7 +257,7 @@ export function AdminOverviewTab({
                 hapticImpact("light");
                 setDashTab(tab.id);
               }}
-              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+              class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
                 active
                   ? "ios-segment-active text-primary"
                   : "text-secondary opacity-85 hover:opacity-100"
@@ -407,11 +408,11 @@ export function AdminOverviewTab({
             rightSlot={
               <div class="flex items-center gap-2 text-badge font-bold">
                 <span class="inline-flex items-center gap-1">
-                  <span class="w-2 h-2 rounded-full bg-status-success" />
+                  <StatusDot tone="success" />
                   <span>جدید</span>
                 </span>
                 <span class="inline-flex items-center gap-1">
-                  <span class="w-2 h-2 rounded-full bg-status-info" />
+                  <StatusDot tone="info" />
                   <span>تمدید</span>
                 </span>
               </div>
@@ -677,7 +678,7 @@ export function AdminOverviewTab({
               hapticImpact("light");
               setBroadcastOpen(true);
             }}
-            class="glass-card rounded-card p-3.5 flex items-center gap-2.5 text-start transition active:scale-[0.98]"
+            class="glass-card rounded-card p-3.5 flex items-center gap-2.5 text-start transition active:scale-95"
           >
             <IosTile color="amber" icon={Megaphone} size={15} solid />
             <div class="min-w-0">
@@ -690,7 +691,7 @@ export function AdminOverviewTab({
             type="button"
             disabled={syncing}
             onClick={syncAllData}
-            class="glass-card rounded-card p-3.5 flex items-center gap-2.5 text-start transition active:scale-[0.98] disabled:opacity-60"
+            class="glass-card rounded-card p-3.5 flex items-center gap-2.5 text-start transition active:scale-95 disabled:opacity-60"
           >
             <IosTile color="cyan" icon={RefreshCw} size={15} solid />
             <div class="min-w-0">

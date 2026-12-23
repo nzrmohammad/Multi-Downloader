@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { EmptyState } from "../components/EmptyState";
 import {
   AlertTriangle,
   AtSign,
@@ -452,7 +453,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         <button
           type="button"
           onClick={onRefresh}
-          class="w-9 h-9 rounded-2xl glass-card text-secondary hover:text-accent flex items-center justify-center shrink-0 transition"
+          class="w-9 h-9 rounded-control glass-card text-secondary hover:text-accent flex items-center justify-center shrink-0 transition"
           aria-label="Refresh"
         >
           <RefreshCw size={15} />
@@ -481,7 +482,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                 if (!reportsHub) loadReportsHub();
               }
             }}
-            class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1 transition text-badge font-bold ${
+            class={`rounded-card py-2 px-1 flex flex-col items-center gap-1 transition text-badge font-bold ${
               section === id ? "ios-segment-active text-primary" : "text-secondary"
             }`}
           >
@@ -544,9 +545,9 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             </button>
           </div>
           {scheduledPosts.length === 0 ? (
-            <div class="empty-state-dashed py-6 px-4 text-center text-body text-secondary">
+            <EmptyState class="px-4">
               {t("library_empty")}
-            </div>
+            </EmptyState>
           ) : (
             <div class="space-y-2">
               {scheduledPosts.map((sp) => {
@@ -780,7 +781,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                         hapticImpact("light");
                         setMediaFilter(mId);
                       }}
-                      class={`py-1.5 px-1 rounded-xl text-meta font-bold text-center truncate transition ${
+                      class={`py-1.5 px-1 rounded-control text-meta font-bold text-center truncate transition ${
                         mediaFilter === mId
                           ? "bg-accent-solid text-on-accent shadow-sm"
                           : "inset-box text-secondary"
@@ -817,7 +818,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                             setRetryingFailed(false);
                           }
                         }}
-                        class="btn-danger px-2.5 py-1.5 rounded-full text-meta"
+                        class="btn-danger btn-sm btn-pill"
                       >
                         <RefreshCw size={10} class={retryingFailed ? "animate-spin" : ""} />
                         <span>{lang === "en" ? "Retry failed" : "تلاش مجدد"}</span>
@@ -987,7 +988,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
               setQueueUids([]);
               setPlayingJob(resumeJob);
             }}
-            class="w-full glass-card rounded-card px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start anim-fade-up active:scale-[0.98]"
+            class="w-full glass-card rounded-card px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start anim-fade-up active:scale-95"
           >
             <span
               aria-label={lang === "en" ? "Resume" : "پخش"}

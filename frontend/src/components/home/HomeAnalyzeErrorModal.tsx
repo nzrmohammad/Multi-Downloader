@@ -1,6 +1,8 @@
 import { useState } from "preact/hooks";
 import { AlertTriangle, Check, Copy, Loader2, RefreshCw } from "lucide-preact";
+import { ErrorDetailBox } from "../ErrorDetailBox";
 import { SheetModal } from "../SheetModal";
+import { StatusDot } from "../StatusDot";
 import { useCopyState } from "../../hooks/useCopyState";
 import { api } from "../../lib/api";
 import { createT, type Lang } from "../../lib/i18n";
@@ -67,9 +69,9 @@ export function HomeAnalyzeErrorModal({
               {hint && (
                 <span
                   dir="ltr"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full badge-muted text-meta font-semibold text-primary"
+                  class="gap-1.5 badge-muted badge-pill-md font-semibold text-primary"
                 >
-                  <span class="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hint.color }} />
+                  <StatusDot color={hint.color} />
                   <span>{hint.label}</span>
                 </span>
               )}
@@ -79,29 +81,13 @@ export function HomeAnalyzeErrorModal({
             </div>
           </div>
 
-          <div class="notice-danger-box p-3.5 space-y-2">
-            <div class="flex items-center gap-1.5 text-meta font-bold text-status-danger">
-              <AlertTriangle size={13} />
-              <span>{t("analyze_err_detail_label")}</span>
-            </div>
-            <div dir="auto" class="flex items-center justify-start gap-1.5 text-body font-bold text-status-danger">
-              <AlertTriangle size={14} class="shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-            {isAdmin && adminError && (
-              <details class="inset-box p-2 text-meta">
-                <summary class="cursor-pointer font-bold text-secondary">
-                  {lang === "fa" ? "جزئیات فنی (ادمین)" : "Admin Details"}
-                </summary>
-                <div
-                  dir="ltr"
-                  class="mt-1.5 font-mono text-secondary break-words max-h-28 overflow-y-auto no-scrollbar select-all"
-                >
-                  {adminError}
-                </div>
-              </details>
-            )}
-          </div>
+          <ErrorDetailBox
+            label={t("analyze_err_detail_label")}
+            message={errorMessage || "Error"}
+            adminError={adminError}
+            isAdmin={isAdmin}
+            lang={lang}
+          />
 
           {hint?.id === "instagram" && (
             <div class="notice-warning-box px-3 py-2 field-hint leading-relaxed">
@@ -144,7 +130,7 @@ export function HomeAnalyzeErrorModal({
                       setReporting(false);
                     }
                   }}
-                  class="btn-gift-pink py-2 px-3 rounded-full"
+                  class="btn-gift-pink btn-pill py-2 px-3"
                 >
                   {reporting ? <Loader2 size={13} class="animate-spin" /> : <AlertTriangle size={13} />}
                   <span>{t("report_confirm_send")}</span>
@@ -164,7 +150,7 @@ export function HomeAnalyzeErrorModal({
                       hapticNotify("success");
                       onNotify(t("copied_toast"));
                     }}
-                    class={`py-2.5 px-3 rounded-2xl font-bold text-body flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+                    class={`py-2.5 px-3 rounded-card font-bold text-body flex items-center justify-center gap-1.5 transition active:scale-95 ${
                       errorCopied ? "badge-success" : "inset-box text-primary"
                     }`}
                   >
@@ -180,7 +166,7 @@ export function HomeAnalyzeErrorModal({
                       hapticImpact("light");
                       setConfirmReport(true);
                     }}
-                    class={`py-2.5 px-3 rounded-2xl font-bold text-body flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${
+                    class={`py-2.5 px-3 rounded-card font-bold text-body flex items-center justify-center gap-1.5 transition active:scale-95 ${
                       errorReported ? "badge-success" : "badge-danger"
                     }`}
                   >
@@ -199,7 +185,7 @@ export function HomeAnalyzeErrorModal({
                   onClose();
                   onRetry();
                 }}
-                class="btn-teal-action py-2.5"
+                class="btn-teal-action btn-md"
               >
                 <RefreshCw size={13} />
                 <span>{t("analyze_err_retry_btn")}</span>

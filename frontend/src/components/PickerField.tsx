@@ -42,7 +42,7 @@ export function PickerField<T extends string>({
           hapticImpact("light");
           setOpen(true);
         }}
-        class={`input-base flex items-center justify-between gap-2 text-start transition active:scale-[0.98] ${
+        class={`input-base flex items-center justify-between gap-2 text-start transition active:scale-95 ${
           compact ? "py-1.5 px-2.5 text-meta" : "py-2 px-3 text-body"
         } ${extraClass}`}
       >

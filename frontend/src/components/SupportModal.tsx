@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { CheckCircle2, Clock, Headphones, LifeBuoy, Loader2, MessageSquarePlus, Send } from "lucide-preact";
 import { SheetModal } from "./SheetModal";
+import { EmptyState } from "./EmptyState";
 import { SegmentedBar } from "./settings/SettingControls";
 import { api } from "../lib/api";
 import { createT, type Lang } from "../lib/i18n";
@@ -152,16 +153,16 @@ export function SupportModal({
             type="button"
             disabled={busy || !subject.trim() || !message.trim()}
             onClick={submitTicket}
-            class="btn-teal-action w-full py-2.5 btn-pill"
+            class="btn-teal-action btn-md w-full btn-pill"
           >
             {busy ? <Loader2 size={14} class="animate-spin" /> : <Send size={13} />}
             <span>{t("ticket_submit")}</span>
           </button>
         </div>
       ) : tickets.length === 0 ? (
-        <div class="empty-state-dashed p-6 text-center space-y-2.5">
+        <EmptyState class="space-y-2.5">
           <MessageSquarePlus size={24} class="mx-auto text-accent opacity-75" />
-          <div class="text-body font-bold">{t("support_empty_title")}</div>
+          <div class="text-body font-bold text-primary">{t("support_empty_title")}</div>
           <p class="field-hint">{t("support_empty_sub")}</p>
           <button
             type="button"
@@ -170,7 +171,7 @@ export function SupportModal({
           >
             {t("support_tab_new")}
           </button>
-        </div>
+        </EmptyState>
       ) : (
         <div class="space-y-2.5 pb-1">
           {tickets.slice(0, 10).map((tk) => {

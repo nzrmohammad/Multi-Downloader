@@ -157,7 +157,7 @@ export function PlatformThumb({
         alt={title}
         loading="lazy"
         decoding="async"
-        class={`${sizeClass} rounded-2xl object-cover shrink-0 bg-inset shadow-sm`}
+        class={`${sizeClass} rounded-card object-cover shrink-0 bg-inset shadow-sm`}
       />
     );
   }

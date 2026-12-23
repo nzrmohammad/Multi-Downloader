@@ -42,7 +42,7 @@ export function ShopSuggestAddonModal({
               onClose();
               onGoAddons();
             }}
-            class="btn-teal-action w-full py-2.5 btn-pill"
+            class="btn-teal-action btn-md w-full btn-pill"
           >
             <Zap size={14} />
             <span>{t("shop_suggest_go_addons")}</span>
@@ -140,7 +140,7 @@ export function ShopCheckoutModal({
               <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span class="text-secondary">{t("shop_coupon_discount")}</span>
                 <div class="flex items-center gap-1.5">
-                  <code dir="ltr" class="px-2 py-0.5 rounded-full badge-success font-mono font-bold text-meta">
+                  <code dir="ltr" class="badge-success badge-pill-md font-mono">
                     {appliedCoupon}
                   </code>
                   <button type="button" onClick={onClearCoupon} aria-label="Clear coupon" class="w-5 h-5 rounded-full badge-muted flex items-center justify-center shrink-0">
@@ -189,7 +189,7 @@ export function ShopCheckoutModal({
               <button
                 type="button"
                 onClick={() => onTopupShortfall(shortfall)}
-                class="btn-emerald-instant w-full py-3 rounded-full"
+                class="btn-emerald-instant btn-lg btn-pill w-full"
               >
                 <Wallet size={14} />
                 <span>{t("shop_topup_shortfall", { amount: `${fmtToman(shortfall, lang)} ${t("toman")}` })}</span>
@@ -199,7 +199,7 @@ export function ShopCheckoutModal({
                 type="button"
                 disabled={busy}
                 onClick={() => onBuyPlan(checkoutPlan.id)}
-                class="btn-emerald-instant w-full py-3 rounded-full"
+                class="btn-emerald-instant btn-lg btn-pill w-full"
               >
                 <Wallet size={14} />
                 <span>{t("checkout_wallet_btn")}</span>
@@ -212,13 +212,13 @@ export function ShopCheckoutModal({
                   {lang === "en" ? "Shareable Payment Link:" : "لینک پرداخت مشترک آماده شد:"}
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <code dir="ltr" class="flex-1 truncate font-mono text-meta bg-surface px-2 py-1 rounded-xl">
+                  <code dir="ltr" class="flex-1 truncate font-mono text-meta bg-surface px-2 py-1 rounded-control">
                     {createdPaylink.url}
                   </code>
                   <button
                     type="button"
                     onClick={() => copyWithToast(createdPaylink.url, onNotify, t("paylink_copied"))}
-                    class="badge-accent px-2.5 py-1 rounded-xl font-bold inline-flex items-center gap-1 shrink-0"
+                    class="badge-accent px-2.5 py-1 rounded-control font-bold inline-flex items-center gap-1 shrink-0"
                   >
                     <Copy size={12} />
                     <span>{t("copy_btn")}</span>
@@ -297,7 +297,7 @@ export function ShopConfirmAddonModal({
             <button
               type="button"
               onClick={() => onTopup(Math.max(0, addon.price_toman - me.wallet.balance))}
-              class="btn-emerald-instant w-full py-3 rounded-full font-bold text-body flex items-center justify-center gap-1.5"
+              class="btn-emerald-instant btn-lg btn-pill w-full"
             >
               <Wallet size={14} />
               <span>{t("invoice_topup_cta")}</span>
@@ -307,7 +307,7 @@ export function ShopConfirmAddonModal({
               type="button"
               disabled={busy}
               onClick={() => onBuyAddon(addon.id)}
-              class="btn-emerald-instant w-full py-3 rounded-full font-bold text-body flex items-center justify-center gap-1.5 disabled:opacity-50"
+              class="btn-emerald-instant btn-lg btn-pill w-full"
             >
               <Zap size={14} />
               <span>{t("addon_confirm_btn")}</span>
@@ -357,7 +357,7 @@ export function ShopPlanFeaturesModal({
                 onClose();
                 onSelectPlan(plan);
               }}
-              class="btn-teal-action w-full py-2.5 btn-pill"
+              class="btn-teal-action btn-md w-full btn-pill"
             >
               <Store size={14} />
               <span>{sold ? t("shop_sold_out") : exp ? (lang === "en" ? "Sale Ended" : "پایان فروش") : t("shop_buy_now")}</span>

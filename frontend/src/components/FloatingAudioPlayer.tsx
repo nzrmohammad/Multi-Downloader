@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Film, Music2, Repeat, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-preact";
 import { SheetModal } from "./SheetModal";
+import { ProgressBar } from "./ProgressBar";
 import { SegmentedBar } from "./settings/SettingControls";
 import { cleanMediaTitle } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
@@ -109,7 +110,7 @@ export function FloatingAudioPlayer({
                   class="w-40 h-40 rounded-3xl object-cover shadow-md border border-subtle"
                 />
               ) : (
-                <div class="w-36 h-36 rounded-3xl inset-box text-accent flex items-center justify-center">
+                <div class="w-36 h-36 rounded-card inset-box text-accent flex items-center justify-center">
                   <Music2 size={48} />
                 </div>
               )}
@@ -142,12 +143,7 @@ export function FloatingAudioPlayer({
 
         {/* Clean Progress Track */}
         <div class="space-y-1">
-          <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden">
-            <div
-              class="h-full rounded-full transition-all duration-300"
-              style={{ width: `${progressPct}%`, backgroundColor: "var(--accent)" }}
-            />
-          </div>
+          <ProgressBar value={progressPct} size="sm" tone="accent" durationClass="duration-300" />
           <div dir="ltr" class="flex items-center justify-between text-badge font-bold text-secondary tabular-nums">
             <span>{progressPct}%</span>
             <span>{speed}x</span>
@@ -165,7 +161,7 @@ export function FloatingAudioPlayer({
                   onPrev();
                 }}
                 aria-label="Previous"
-                class="btn-icon-lg-round inset-box text-primary"
+                class="btn-icon-lg-round badge-muted text-primary"
               >
                 <SkipBack size={14} />
               </button>

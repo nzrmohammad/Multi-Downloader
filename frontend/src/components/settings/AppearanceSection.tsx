@@ -345,7 +345,7 @@ export function AppearanceSection(props: Props) {
                 </div>
               </div>
             </div>
-            <span class="px-2.5 py-1 rounded-full badge-muted text-meta font-bold shrink-0">
+            <span class="badge-muted badge-pill-md shrink-0">
               {t("toman")}
             </span>
           </div>
@@ -391,7 +391,7 @@ export function AppearanceSection(props: Props) {
       <button
         type="button"
         onClick={resetAppearance}
-        class="glass-card w-full py-3 rounded-card text-body font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
+        class="glass-card w-full py-3 rounded-card text-body font-bold flex items-center justify-center gap-1.5 transition active:scale-95"
       >
         <RotateCcw size={13} />
         <span>{t("settings_reset_btn")}</span>

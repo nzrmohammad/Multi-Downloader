@@ -219,7 +219,7 @@ export function WatchersPanel({
             <span>{t("automation_add_form")}</span>
           </div>
           {activeFlagsCount > 0 && (
-            <span class="px-2 py-0.5 rounded-full badge-accent text-badge font-bold tabular-nums">
+            <span class="badge-accent badge-pill tabular-nums">
               {activeFlagsCount} {lang === "en" ? "enabled" : "گزینه فعال"}
             </span>
           )}
@@ -242,7 +242,7 @@ export function WatchersPanel({
               type="button"
               onClick={pasteUrl}
               aria-label={lang === "en" ? "Paste URL" : "چسباندن لینک"}
-              class="p-1.5 rounded-xl badge-muted text-secondary hover:text-accent shrink-0 transition active:scale-90"
+              class="p-1.5 rounded-control badge-muted text-secondary hover:text-accent shrink-0 transition active:scale-90"
             >
               <ClipboardPaste size={13} />
             </button>
@@ -296,7 +296,7 @@ export function WatchersPanel({
                   hapticImpact("light");
                   toggleFlag();
                 }}
-                class={`px-2.5 py-2.5 rounded-2xl text-meta font-bold flex items-center justify-between gap-1.5 transition active:scale-[0.98] ${
+                class={`px-2.5 py-2.5 rounded-card text-meta font-bold flex items-center justify-between gap-1.5 transition active:scale-95 ${
                   value
                     ? "badge-accent border border-accent"
                     : "inset-box text-secondary"
@@ -335,7 +335,7 @@ export function WatchersPanel({
               <Filter size={12} class="text-accent shrink-0" />
               <span>{lang === "en" ? "Advanced Filters & Channel" : "تنظیمات پیشرفته، فیلتر و کانال مقصد"}</span>
               {advancedCount > 0 && (
-                <span class="px-1.5 py-0.5 rounded-full badge-success text-badge font-bold tabular-nums">
+                <span class="badge-success badge-pill tabular-nums">
                   {advancedCount}
                 </span>
               )}
@@ -433,7 +433,7 @@ export function WatchersPanel({
           type="button"
           disabled={saving || !watchUrl.trim()}
           onClick={addWatcher}
-          class="btn-teal-action w-full py-2.5"
+          class="btn-teal-action btn-md w-full"
         >
           {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.6} />}
           <span>{t("watchers_add_btn")}</span>
@@ -529,7 +529,7 @@ export function WatchersPanel({
                 setSaving(false);
               }
             }}
-            class="badge-info px-2.5 py-1 rounded-full text-badge font-bold flex items-center gap-1"
+            class="badge-info badge-pill-md flex"
           >
             <Plus size={11} />
             <span>{lang === "en" ? "New" : "ساخت کد"}</span>
@@ -577,7 +577,7 @@ export function WatchersPanel({
             class="w-full inset-box px-3 py-2 flex items-center justify-between text-meta font-mono"
           >
             <span class="font-bold">{ic.code}</span>
-            <span class="badge-muted px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
+            <span class="badge-muted badge-pill tabular-nums">
               {ic.used_count}/{ic.max_uses}
             </span>
           </button>
@@ -600,7 +600,7 @@ export function WatchersPanel({
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 min-w-0">
                       <span class="font-bold truncate">{w.label}</span>
-                      <span class="px-1.5 py-0.5 rounded-full badge-muted text-badge font-bold shrink-0 tabular-nums">
+                      <span class="badge-muted badge-pill shrink-0 tabular-nums">
                         {t("watchers_every_h", { h: w.interval_hours })}
                       </span>
                     </div>

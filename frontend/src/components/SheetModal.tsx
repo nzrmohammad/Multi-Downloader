@@ -131,11 +131,16 @@ export function SheetModal({
               {icon && <IosTile color={iconColor} icon={icon} size={15} />}
               <div class="min-w-0 flex-1 space-y-0.5">
                 {badgeText && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full badge-accent text-badge font-semibold truncate max-w-full">
+                  <span class="badge-accent badge-pill font-semibold truncate max-w-full">
                     {badgeText}
                   </span>
                 )}
                 <div dir="auto" class="font-bold text-title leading-snug truncate">{title}</div>
+                {subtitle && (
+                  <div dir="auto" class="text-meta text-secondary leading-snug truncate">
+                    {subtitle}
+                  </div>
+                )}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">

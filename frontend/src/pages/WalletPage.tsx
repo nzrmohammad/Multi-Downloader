@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { EmptyState } from "../components/EmptyState";
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -187,7 +188,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           }}
           class="flex flex-col items-center gap-2 transition active:scale-95"
         >
-          <span class="w-12 h-12 rounded-2xl ios-tile-solid-blue flex items-center justify-center shadow-md">
+          <span class="w-12 h-12 rounded-card ios-tile-solid-blue flex items-center justify-center shadow-md">
             <Plus size={22} strokeWidth={2.4} />
           </span>
           <span class="text-meta font-bold">{t("wallet_act_topup")}</span>
@@ -201,7 +202,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           }}
           class="flex flex-col items-center gap-2 transition active:scale-95"
         >
-          <span class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center text-primary">
+          <span class="w-12 h-12 rounded-card glass-card flex items-center justify-center text-primary">
             <ArrowLeft size={20} strokeWidth={2.2} />
           </span>
           <span class="text-meta font-bold">{t("wallet_act_transfer")}</span>
@@ -215,7 +216,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           }}
           class="flex flex-col items-center gap-2 transition active:scale-95"
         >
-          <span class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center">
+          <span class="w-12 h-12 rounded-card glass-card flex items-center justify-center">
             <IosTile color="pink" icon={Gift} size={14} compact solid />
           </span>
           <span class="text-meta font-bold">{t("wallet_act_gift")}</span>
@@ -327,13 +328,13 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
         })()}
 
         {filteredLedger.length === 0 ? (
-          <div class="empty-state-dashed py-6 px-4 text-center space-y-2">
+          <EmptyState class="px-4 space-y-2">
             <div class="flex justify-center">
               <IosTile color="green" icon={FileText} size={20} />
             </div>
-            <div class="font-bold text-body">{t("wallet_ledger_empty")}</div>
+            <div class="font-bold text-body text-primary">{t("wallet_ledger_empty")}</div>
             <p class="field-hint">{t("wallet_ledger_empty_sub")}</p>
-          </div>
+          </EmptyState>
         ) : (
           <div class="divide-y divide-subtle">
             {(() => {
@@ -399,7 +400,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                               lang,
                             })
                           }
-                          class="btn-icon-sm inset-box text-secondary hover:text-accent"
+                          class="btn-icon-sm badge-muted text-secondary hover:text-accent"
                         >
                           <Printer size={12} />
                         </button>

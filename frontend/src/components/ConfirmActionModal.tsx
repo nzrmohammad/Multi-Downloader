@@ -38,7 +38,7 @@ export function ConfirmActionModal({
             type="button"
             disabled={busy}
             onClick={onCancel}
-            class="btn-secondary py-2.5"
+            class="btn-secondary btn-md"
           >
             {cancelLabel}
           </button>
@@ -46,7 +46,7 @@ export function ConfirmActionModal({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            class={`${danger ? "btn-danger" : "btn-accent"} rounded-2xl py-2.5 font-extrabold`}
+            class={`${danger ? "btn-danger" : "btn-accent"} py-2.5 font-extrabold`}
           >
             {busy ? "در حال انجام..." : confirmLabel}
           </button>

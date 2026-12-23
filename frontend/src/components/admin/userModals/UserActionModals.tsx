@@ -74,7 +74,7 @@ export function UserWalletModal({
             type="button"
             disabled={busy}
             onClick={submit}
-            class={`flex-1 py-2.5 rounded-2xl ${mode === "add" ? "btn-emerald-instant" : "btn-danger"}`}
+            class={`flex-1 py-2.5 ${mode === "add" ? "btn-emerald-instant" : "btn-danger"}`}
           >
             {busy ? "در حال ثبت..." : "ثبت تغییر موجودی"}
           </button>
@@ -361,7 +361,7 @@ export function UserBanConfirmModal({
             type="button"
             disabled={busy}
             onClick={confirmBan}
-            class={`flex-1 py-2.5 rounded-2xl ${user?.is_banned ? "btn-emerald-instant" : "btn-danger"}`}
+            class={`flex-1 py-2.5 ${user?.is_banned ? "btn-emerald-instant" : "btn-danger"}`}
           >
             {user?.is_banned ? "بله، رفع مسدودی" : "بله، مسدود کردن"}
           </button>
@@ -427,7 +427,7 @@ export function UserDeleteConfirmModal({
             type="button"
             disabled={busy}
             onClick={confirmDelete}
-            class="btn-danger flex-1 py-2.5 rounded-2xl"
+            class="btn-danger btn-md flex-1"
           >
             {busy ? "در حال حذف..." : "تایید و حذف کاربر"}
           </button>

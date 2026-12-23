@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { EmptyState } from "../../components/EmptyState";
 import {
   ChevronDown,
   ChevronUp,
@@ -17,6 +18,7 @@ import {
   ServiceEditorModal,
 } from "../../components/admin/AdminServiceModals";
 import { ConfirmActionModal } from "../../components/ConfirmActionModal";
+import { CopyButton } from "../../components/CopyButton";
 import { IosTile } from "../../components/IosTile";
 import { SegmentedBar } from "../../components/settings/SettingControls";
 import { useCopyState } from "../../hooks/useCopyState";
@@ -26,7 +28,6 @@ import type { Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { GiftCodeItem } from "../../types";
 import type { AdminAddonPack, AdminCoupon, AdminPlan } from "./adminTypes";
-import { copyToClipboard } from "../../lib/clipboard";
 
 interface Props {
   lang: Lang;
@@ -66,7 +67,7 @@ export function AdminPlansTab({
 
   const [couponModalOpen, setCouponModalOpen] = useState(false);
   const [giftModalOpen, setGiftModalOpen] = useState(false);
-  const { copiedKey: copiedCode, copy } = useCopyState<string>(1400);
+  const { copy } = useCopyState<string>(1400);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{
     kind: "plan" | "addon" | "coupon" | "gift";
@@ -176,7 +177,7 @@ export function AdminPlansTab({
             hapticImpact("light");
             setSubtab("plans");
           }}
-          class={`rounded-2xl py-2 px-1.5 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+          class={`rounded-card py-2 px-1.5 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "plans"
               ? "ios-segment-active text-primary"
               : "text-secondary opacity-85 hover:opacity-100"
@@ -191,7 +192,7 @@ export function AdminPlansTab({
             hapticImpact("light");
             setSubtab("promos");
           }}
-          class={`rounded-2xl py-2 px-1.5 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+          class={`rounded-card py-2 px-1.5 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "promos"
               ? "ios-segment-active text-primary"
               : "text-secondary opacity-85 hover:opacity-100"
@@ -221,7 +222,7 @@ export function AdminPlansTab({
                 setEditAddon(null);
                 setEditorOpen(true);
               }}
-              class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta inline-flex items-center gap-1"
+              class="btn-teal-action btn-sm btn-pill"
             >
               <Plus size={13} />
               <span>بسته جدید</span>
@@ -266,7 +267,7 @@ export function AdminPlansTab({
                         setBusyKey(null);
                       }
                     }}
-                    class="px-2.5 py-1 rounded-xl badge-accent font-bold disabled:opacity-50"
+                    class="px-2.5 py-1 rounded-control badge-accent font-bold disabled:opacity-50"
                   >
                     {busyKey === "seed7" ? "در حال ساخت..." : "ساخت ۷ سطح پیش‌فرض"}
                   </button>
@@ -277,7 +278,7 @@ export function AdminPlansTab({
                       type="button"
                       disabled={busyKey === "bulk"}
                       onClick={() => bulkTogglePlans(true)}
-                      class="px-2.5 py-1 rounded-xl badge-success font-bold"
+                      class="px-2.5 py-1 rounded-control badge-success font-bold"
                     >
                       فعال‌سازی همه
                     </button>
@@ -285,7 +286,7 @@ export function AdminPlansTab({
                       type="button"
                       disabled={busyKey === "bulk"}
                       onClick={() => bulkTogglePlans(false)}
-                      class="px-2.5 py-1 rounded-xl badge-warning font-bold"
+                      class="px-2.5 py-1 rounded-control badge-warning font-bold"
                     >
                       غیرفعال همه
                     </button>
@@ -329,7 +330,7 @@ export function AdminPlansTab({
                       </div>
                     </div>
 
-                    <span class="px-2.5 py-1 rounded-full badge-success font-extrabold text-meta tabular-nums shrink-0">
+                    <span class="badge-success badge-pill-md font-extrabold tabular-nums shrink-0">
                       {fmtToman(p.price_toman, lang)} ت
                     </span>
                   </div>
@@ -381,7 +382,7 @@ export function AdminPlansTab({
                         setEditPlan(p);
                         setEditorOpen(true);
                       }}
-                      class="badge-info py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                      class="badge-info py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Pencil size={11} />
                       <span>ویرایش</span>
@@ -391,7 +392,7 @@ export function AdminPlansTab({
                       type="button"
                       disabled={busyKey === `clone_${p.id}`}
                       onClick={() => clonePlan(p)}
-                      class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                      class="badge-muted py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                     >
                       <Copy size={11} />
                       <span>تکثیر</span>
@@ -408,7 +409,7 @@ export function AdminPlansTab({
                       }
                       class={`${
                         p.is_active ? "badge-warning" : "badge-success"
-                      } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
+                      } py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95`}
                     >
                       <Power size={11} />
                       <span>{p.is_active ? "توقف" : "فعال"}</span>
@@ -418,7 +419,7 @@ export function AdminPlansTab({
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => setConfirmDelete({ kind: "plan", id: p.id, label: p.name_fa })}
-                      class="btn-danger py-1.5 px-2 rounded-xl"
+                      class="btn-danger btn-sm"
                     >
                       <Trash2 size={11} />
                       <span>حذف</span>
@@ -433,9 +434,9 @@ export function AdminPlansTab({
           {catalogKind === "addons" && (
             <div class="space-y-2.5">
               {addons.length === 0 ? (
-                <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+                <EmptyState>
                   هنوز بسته دانلود اضافه تعریف نشده است.
-                </div>
+                </EmptyState>
               ) : (
                 addons.map((a) => (
                   <div key={a.id} class="glass-card rounded-card p-3.5 space-y-2.5">
@@ -446,12 +447,12 @@ export function AdminPlansTab({
                           {a.name_fa}
                         </span>
                         {!a.is_active && (
-                          <span class="badge-danger px-2 py-0.5 rounded-full text-badge font-bold shrink-0">
+                          <span class="badge-danger badge-pill shrink-0">
                             غیرفعال
                           </span>
                         )}
                       </div>
-                      <span class="px-2.5 py-1 rounded-full badge-success font-extrabold text-meta tabular-nums shrink-0">
+                      <span class="badge-success badge-pill-md font-extrabold tabular-nums shrink-0">
                         {fmtToman(a.price_toman, lang)} ت
                       </span>
                     </div>
@@ -475,7 +476,7 @@ export function AdminPlansTab({
                           setEditAddon(a);
                           setEditorOpen(true);
                         }}
-                        class="badge-info py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                        class="badge-info py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
                       >
                         <Pencil size={11} />
                         <span>ویرایش</span>
@@ -491,7 +492,7 @@ export function AdminPlansTab({
                         }
                         class={`${
                           a.is_active ? "badge-warning" : "badge-success"
-                        } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
+                        } py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95`}
                       >
                         <Power size={11} />
                         <span>{a.is_active ? "توقف" : "فعال"}</span>
@@ -500,7 +501,7 @@ export function AdminPlansTab({
                         type="button"
                         disabled={busyKey !== null}
                         onClick={() => setConfirmDelete({ kind: "addon", id: a.id, label: a.name_fa })}
-                        class="btn-danger py-1.5 px-2 rounded-xl"
+                        class="btn-danger btn-sm"
                       >
                         <Trash2 size={11} />
                         <span>حذف</span>
@@ -546,9 +547,9 @@ export function AdminPlansTab({
           </div>
 
           {coupons.length === 0 && gifts.length === 0 ? (
-            <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+            <EmptyState>
               هنوز کد تخفیف یا کارت هدیه‌ای ساخته نشده است.
-            </div>
+            </EmptyState>
           ) : (
             <div class="space-y-2.5">
               {/* Coupons */}
@@ -591,14 +592,14 @@ export function AdminPlansTab({
                   </div>
 
                   <div class="grid grid-cols-3 gap-1.5 text-badge font-bold">
-                    <button
-                      type="button"
-                      onClick={() => copyCode(c.code)}
-                      class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
-                    >
-                      <Copy size={11} />
-                      <span>{copiedCode === c.code ? "کپی شد" : "کپی کد"}</span>
-                    </button>
+                    <CopyButton
+                      value={c.code}
+                      label="کپی کد"
+                      copiedLabel="کپی شد"
+                      iconSize={11}
+                      ariaLabel="کپی کد"
+                      class="badge-muted py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
+                    />
                     <button
                       type="button"
                       disabled={busyKey === `toggle_coupon_${c.id}`}
@@ -610,7 +611,7 @@ export function AdminPlansTab({
                       }
                       class={`${
                         c.is_active ? "badge-warning" : "badge-success"
-                      } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
+                      } py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95`}
                     >
                       <Power size={11} />
                       <span>{c.is_active ? "توقف" : "فعال"}</span>
@@ -619,7 +620,7 @@ export function AdminPlansTab({
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => setConfirmDelete({ kind: "coupon", id: c.id, label: c.code })}
-                      class="btn-danger py-1.5 px-2 rounded-xl"
+                      class="btn-danger btn-sm"
                     >
                       <Trash2 size={11} />
                       <span>حذف</span>
@@ -668,14 +669,14 @@ export function AdminPlansTab({
                   </div>
 
                   <div class="grid grid-cols-3 gap-1.5 text-badge font-bold">
-                    <button
-                      type="button"
-                      onClick={() => copyCode(g.code)}
-                      class="badge-muted py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
-                    >
-                      <Copy size={11} />
-                      <span>{copiedCode === g.code ? "کپی شد" : "کپی کد"}</span>
-                    </button>
+                    <CopyButton
+                      value={g.code}
+                      label="کپی کد"
+                      copiedLabel="کپی شد"
+                      iconSize={11}
+                      ariaLabel="کپی کد"
+                      class="badge-muted py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95"
+                    />
                     <button
                       type="button"
                       disabled={busyKey === `toggle_gift_${g.id}`}
@@ -687,7 +688,7 @@ export function AdminPlansTab({
                       }
                       class={`${
                         g.is_active ? "badge-warning" : "badge-success"
-                      } py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition active:scale-95`}
+                      } py-1.5 px-2 rounded-control flex items-center justify-center gap-1 transition active:scale-95`}
                     >
                       <Power size={11} />
                       <span>{g.is_active ? "توقف" : "فعال"}</span>
@@ -696,7 +697,7 @@ export function AdminPlansTab({
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => setConfirmDelete({ kind: "gift", id: g.id, label: g.code })}
-                      class="btn-danger py-1.5 px-2 rounded-xl"
+                      class="btn-danger btn-sm"
                     >
                       <Trash2 size={11} />
                       <span>حذف</span>

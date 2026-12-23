@@ -4,6 +4,8 @@ import { AdminBottomNav, allowedAdminTabs, type AdminSubTab } from "./components
 import { LanguageToggleButton, ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
 import { IosTile } from "./components/IosTile";
 import { SheetModal } from "./components/SheetModal";
+import { SkeletonCard } from "./components/SkeletonCard";
+import { EmptyState } from "./components/EmptyState";
 import { WebLoginCard } from "./components/WebLoginCard";
 import { useToast } from "./hooks/useToast";
 import { useWebCodeLogin } from "./hooks/useWebCodeLogin";
@@ -118,8 +120,7 @@ export function AdminApp() {
     return (
       <div class="min-h-screen max-w-lg mx-auto px-3.5 pt-4 space-y-4">
         <div class="h-11 rounded-full anim-shimmer" />
-        <div class="h-44 rounded-3xl anim-shimmer" />
-        <div class="h-24 rounded-3xl anim-shimmer" />
+        <SkeletonCard count={2} />
       </div>
     );
   }
@@ -130,7 +131,7 @@ export function AdminApp() {
         dir="ltr"
         class="app-header app-header-sticky flex items-center justify-between mb-1.5 px-0.5 gap-2"
       >
-        <div class="app-header-profile glass-card h-9 rounded-xl px-2 flex items-center gap-2 min-w-0">
+        <div class="app-header-profile glass-card h-9 rounded-control px-2 flex items-center gap-2 min-w-0">
           <IosTile color="amber" icon={ShieldCheck} size={13} compact solid />
           <h1 class="font-bold text-body tracking-tight truncate">{t("admin_title")}</h1>
           {effectiveAdminRole && (
@@ -176,7 +177,7 @@ export function AdminApp() {
 
       {!me.is_admin ? (
         <div class="glass-card rounded-card p-6 text-center space-y-3 mt-10">
-          <div class="w-12 h-12 rounded-2xl badge-danger mx-auto flex items-center justify-center">
+          <div class="w-12 h-12 rounded-card badge-danger mx-auto flex items-center justify-center">
             <ShieldCheck size={24} />
           </div>
           <div class="font-extrabold text-heading">{t("admin_unauthorized_title")}</div>
@@ -217,9 +218,9 @@ export function AdminApp() {
                     {lang === "en" ? "Loading..." : "در حال بارگذاری..."}
                   </div>
                 ) : auditLogs.length === 0 ? (
-                  <div class="empty-state-dashed p-5 text-center text-secondary">
+                  <EmptyState size="md">
                     {lang === "en" ? "No audit logs recorded yet." : "هنوز لاگی ثبت نشده است."}
-                  </div>
+                  </EmptyState>
                 ) : (
                   <div class="divide-y divide-subtle">
                     {auditLogs.slice(0, 30).map((log) => (
@@ -235,7 +236,7 @@ export function AdminApp() {
                             </div>
                           </div>
                         </div>
-                        <span dir="ltr" class="px-2 py-0.5 rounded-full badge-muted text-badge font-mono font-bold shrink-0 tabular-nums">
+                        <span dir="ltr" class="badge-muted badge-pill font-mono shrink-0 tabular-nums">
                           #{log.admin_telegram_id}
                         </span>
                       </div>

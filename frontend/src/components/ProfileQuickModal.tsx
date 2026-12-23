@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
-import { useCopyState } from "../hooks/useCopyState";
-import { Activity, Check, Copy, RefreshCw, Settings2, User, Wallet } from "lucide-preact";
+import { Activity, RefreshCw, Settings2, User, Wallet } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
+import { CopyButton } from "./CopyButton";
 import { ProfileAvatarModal } from "./ProfileAvatarModal";
 import { SheetModal } from "./SheetModal";
 import { fmtToman } from "../lib/format";
@@ -34,7 +34,6 @@ export function ProfileQuickModal({
 }: Props) {
   const t = createT(lang);
   const [avatarOpen, setAvatarOpen] = useState(false);
-  const { copied, copy } = useCopyState(1800);
   const photoUrl = getTelegramUserPhoto();
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const ringCls = loyaltyRingClass(me.loyalty?.points || 0);
@@ -48,19 +47,13 @@ export function ProfileQuickModal({
       ? t("unlimited")
       : `${me.entitlements.remaining_today ?? me.entitlements.daily_quota} / ${me.entitlements.daily_quota}`;
 
-  function copyAccountSummary() {
-    hapticImpact("light");
-    const lines = [
-      `${displayName}${me.user.username ? ` (@${me.user.username})` : ""}`,
-      `ID: ${me.user.telegram_id}`,
-      `${t("wallet_balance")}: ${fmtToman(me.wallet.balance, lang)} ${t("toman")}`,
-      `${t("today_quota")}: ${quotaLabel}`,
-      `${t("profile_account_type")}: ${planBadge}`,
-    ].join("\n");
-    void copy(lines).then((ok) => {
-      if (ok) onNotify?.(t("copied_toast"));
-    });
-  }
+  const accountSummaryText = [
+    `${displayName}${me.user.username ? ` (@${me.user.username})` : ""}`,
+    `ID: ${me.user.telegram_id}`,
+    `${t("wallet_balance")}: ${fmtToman(me.wallet.balance, lang)} ${t("toman")}`,
+    `${t("today_quota")}: ${quotaLabel}`,
+    `${t("profile_account_type")}: ${planBadge}`,
+  ].join("\n");
 
   return (
     <>
@@ -106,32 +99,32 @@ export function ProfileQuickModal({
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={copyAccountSummary}
-            aria-label={t("copy_btn")}
+          <CopyButton
+            value={accountSummaryText}
+            iconSize={14}
+            ariaLabel={t("copy_btn")}
             title={t("copy_btn")}
-            class={`w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0 transition active:scale-95 ${
-              copied ? "badge-success" : "badge-accent"
-            }`}
-          >
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button>
+            class="btn-icon-lg badge-accent"
+            copiedClass="btn-icon-lg badge-success"
+            onCopied={(ok) => {
+              if (ok) onNotify?.(t("copied_toast"));
+            }}
+          />
         </div>
 
         <div class="pt-3 border-t border-subtle space-y-2.5 text-body tabular-nums select-text">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-secondary font-medium">{t("wallet_balance")}</span>
+            <span class="text-secondary font-semibold">{t("wallet_balance")}</span>
             <span class="font-bold text-title text-status-success">
               {fmtToman(me.wallet.balance, lang)} {t("toman")}
             </span>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-secondary font-medium">{t("today_quota")}</span>
+            <span class="text-secondary font-semibold">{t("today_quota")}</span>
             <span class="font-bold text-title text-primary">{quotaLabel}</span>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-secondary font-medium">{t("profile_account_type")}</span>
+            <span class="text-secondary font-semibold">{t("profile_account_type")}</span>
             <span
               class={`font-bold text-title ${
                 me.entitlements.is_paid ? "text-accent" : "text-primary"
@@ -151,7 +144,7 @@ export function ProfileQuickModal({
             onClose();
             onOpenWallet();
           }}
-          class="btn-emerald-instant py-3 rounded-2xl"
+          class="btn-emerald-instant btn-lg"
         >
           <Wallet size={14} />
           <span>{t("profile_quick_topup")}</span>
@@ -187,7 +180,7 @@ export function ProfileQuickModal({
             onClose();
             onOpenSettings();
           }}
-          class="btn-teal-action py-3"
+          class="btn-teal-action btn-lg"
         >
           <Settings2 size={14} />
           <span>{t("profile_quick_full")}</span>

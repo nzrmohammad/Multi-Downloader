@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { fmtToman } from "../lib/format";
 
 interface Props {
   value: number;
@@ -41,5 +42,5 @@ export function AnimatedNumber({ value, durationMs = 420, format }: Props) {
   }, [value, durationMs]);
 
   const rounded = Math.round(display);
-  return <>{format ? format(rounded) : rounded.toLocaleString("en-US")}</>;
+  return <>{format ? format(rounded) : fmtToman(rounded, "en")}</>;
 }

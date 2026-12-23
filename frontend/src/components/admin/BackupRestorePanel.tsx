@@ -58,7 +58,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             setBackupBusy(false);
           }
         }}
-        class="btn-accent py-2.5"
+        class="btn-accent btn-md"
       >
         <Download size={14} />
         <span>دانلود بکاپ کامل (.zip)</span>
@@ -118,7 +118,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             type="button"
             disabled={backupBusy}
             onClick={() => runRestore("merge")}
-            class="badge-success py-2 rounded-2xl text-meta font-bold"
+            class="badge-success py-2 rounded-card text-meta font-bold"
           >
             بازیابی Merge
           </button>
@@ -126,7 +126,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             type="button"
             disabled={backupBusy}
             onClick={() => setConfirmReplaceOpen(true)}
-            class="btn-danger py-2 rounded-2xl text-meta"
+            class="btn-danger py-2 text-meta"
           >
             جایگزینی کامل
           </button>

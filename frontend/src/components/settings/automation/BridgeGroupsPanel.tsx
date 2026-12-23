@@ -172,7 +172,7 @@ export function BridgeGroupsPanel({
                   key={tok}
                   type="button"
                   onClick={() => insertCaptionToken(tok)}
-                  class="px-2 py-0.5 rounded-full badge-muted text-badge font-mono font-bold hover:text-accent transition active:scale-95"
+                  class="badge-muted badge-pill font-mono hover:text-accent transition active:scale-95"
                 >
                   +{tok}
                 </button>
@@ -205,7 +205,7 @@ export function BridgeGroupsPanel({
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5"
+            class="btn-teal-action btn-md w-full"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.6} />}
             <span>{lang === "en" ? "Connect Source to Target" : "اتصال کانال مبدا به مقصد"}</span>
@@ -356,7 +356,7 @@ export function BridgeGroupsPanel({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleQuickPlatform(pid)}
-                    class={`py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                    class={`py-1.5 px-1 rounded-card flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
                       active ? "badge-accent border border-accent" : "inset-box text-secondary"
                     }`}
                   >
@@ -413,7 +413,7 @@ export function BridgeGroupsPanel({
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5"
+            class="btn-teal-action btn-md w-full"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{t("save_btn")}</span>
@@ -436,9 +436,9 @@ export function BridgeGroupsPanel({
                 </span>
                 <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
                   {g.vip_only && (
-                    <span class="px-2 py-0.5 rounded-full badge-warning text-badge font-bold">VIP</span>
+                    <span class="badge-warning badge-pill">VIP</span>
                   )}
-                  <span dir="ltr" class="px-2 py-0.5 rounded-full badge-info text-badge font-bold tabular-nums">
+                  <span dir="ltr" class="badge-info badge-pill tabular-nums">
                     {g.max_file_mb} MB
                   </span>
                   <span class="pill-meta">

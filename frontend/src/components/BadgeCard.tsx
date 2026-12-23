@@ -1,5 +1,6 @@
 import type { Lang } from "../lib/i18n";
 import type { UserBadgeItem } from "../types";
+import { ProgressBar } from "./ProgressBar";
 
 export function loyaltyRingClass(points = 0): string {
   if (points >= 1000) return "loyalty-ring-diamond";
@@ -17,7 +18,7 @@ export function BadgeCard({ badge, lang }: Props) {
   const pct = Math.min(100, Math.round((badge.progress / Math.max(1, badge.target)) * 100));
   return (
     <div
-      class={`inset-box p-2.5 space-y-1.5 text-meta rounded-2xl transition ${
+      class={`inset-box p-2.5 space-y-1.5 text-meta transition ${
         badge.earned ? "badge-earned-glow" : "opacity-80"
       }`}
     >
@@ -30,9 +31,7 @@ export function BadgeCard({ badge, lang }: Props) {
           </div>
         </div>
       </div>
-      <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden">
-        <div class="h-full rounded-full bg-accent-solid transition-all" style={{ width: `${pct}%` }} />
-      </div>
+      <ProgressBar value={pct} size="sm" tone="accent-solid" />
     </div>
   );
 }

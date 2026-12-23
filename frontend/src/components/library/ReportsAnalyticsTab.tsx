@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { ProgressBar } from "../ProgressBar";
 import {
   Activity,
   BarChart3,
@@ -151,7 +152,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
               {lang === "en" ? "My Rewards & Activity" : "هدایا و دستاوردهای من"}
             </span>
           </div>
-          <span class="badge-success px-2 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0">
+          <span class="badge-success badge-pill tabular-nums shrink-0">
             {f.success_rate_pct}% {lang === "en" ? "success" : "موفق"}
           </span>
         </div>
@@ -225,7 +226,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
                 <Sparkles size={12} class="text-accent" />
                 <span>{lang === "en" ? "Weekly Quests" : "مأموریت‌های هفتگی"}</span>
               </span>
-              <span dir="ltr" class="badge-muted px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
+              <span dir="ltr" class="badge-muted badge-pill tabular-nums">
                 {weeklyQuests.filter((q) => q.done).length} / {weeklyQuests.length}
               </span>
             </div>
@@ -244,15 +245,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
                       {q.progress}/{q.target}
                     </span>
                   </div>
-                  <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden">
-                    <div
-                      class="h-full rounded-full transition-all"
-                      style={{
-                        width: `${pct}%`,
-                        backgroundColor: q.done ? "var(--status-success)" : "var(--status-warning)",
-                      }}
-                    />
-                  </div>
+                  <ProgressBar value={pct} size="sm" tone={q.done ? "success" : "warning"} />
                 </div>
               );
             })}
@@ -334,7 +327,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
             </span>
           </div>
           {activeLb.total_participants > 0 && (
-            <span dir="ltr" class="badge-muted px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
+            <span dir="ltr" class="badge-muted badge-pill tabular-nums">
               {activeLb.total_participants}
             </span>
           )}
@@ -355,7 +348,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
         />
 
         {activeLb.rank !== null && (
-          <div class="notice-success-box rounded-2xl px-3 py-2.5 flex items-center gap-2 text-meta font-bold">
+          <div class="notice-success-box px-3 py-2.5 flex items-center gap-2 text-meta font-bold">
             <Trophy size={14} class="text-status-warning shrink-0" />
             <span class="leading-relaxed">
               {lang === "en"

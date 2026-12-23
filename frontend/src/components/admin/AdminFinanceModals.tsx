@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, Gift, Globe, Plus, Sparkles } from "lucide-preact";
-import { IosTile, type IosTileColor } from "../IosTile";
+import { Gift, Globe, Plus, Sparkles } from "lucide-preact";
+import { type IosTileColor } from "../IosTile";
+import { OptionPickerModal } from "../OptionPickerModal";
 import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
 import { FieldLabel } from "../FieldLabel";
@@ -116,14 +117,14 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
       busy={busy}
       footer={
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary py-2.5">
+          <button type="button" onClick={onClose} class="btn-secondary btn-md">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !title.trim()}
             onClick={submit}
-            class="btn-accent py-2.5"
+            class="btn-accent btn-md"
           >
             <Plus size={14} />
             <span>{busy ? "در حال ساخت..." : "ایجاد لینک"}</span>
@@ -233,14 +234,14 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
       busy={busy}
       footer={
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary py-2.5">
+          <button type="button" onClick={onClose} class="btn-secondary btn-md">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !title.trim()}
             onClick={submit}
-            class="btn-accent py-2.5"
+            class="btn-accent btn-md"
           >
             {busy ? "در حال ثبت..." : "ایجاد و انتشار"}
           </button>
@@ -326,39 +327,21 @@ interface NetworkPickerModalProps {
 
 export function BlockchainNetworkPickerModal({ open, value, onSelect, onClose }: NetworkPickerModalProps) {
   return (
-    <SheetModal open={open} onClose={onClose} title="انتخاب شبکه بلاک‌چین" icon={Globe} iconColor="violet">
-      <div class="space-y-2">
-        {BLOCKCHAIN_NETWORKS.map((net) => {
-          const active = value === net.id;
-          return (
-            <button
-              key={net.id}
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                onSelect(net.id);
-                onClose();
-              }}
-              class={`w-full rounded-2xl p-3 flex items-center justify-between gap-2 text-start transition ${
-                active ? "glass-card border-accent" : "inset-box"
-              }`}
-            >
-              <div class="flex items-center gap-2.5 min-w-0">
-                <IosTile color={net.color} icon={Globe} size={14} />
-                <div class="min-w-0">
-                  <div class="font-bold text-body">{net.title}</div>
-                  <div class="text-badge text-secondary mt-0.5">{net.subtitle}</div>
-                </div>
-              </div>
-              {active && (
-                <span class="w-5 h-5 rounded-full badge-success flex items-center justify-center shrink-0">
-                  <Check size={12} />
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </SheetModal>
+    <OptionPickerModal
+      open={open}
+      onClose={onClose}
+      title="انتخاب شبکه بلاک‌چین"
+      icon={Globe}
+      iconColor="violet"
+      value={value}
+      onSelect={onSelect}
+      options={BLOCKCHAIN_NETWORKS.map((net) => ({
+        value: net.id,
+        label: net.title,
+        description: net.subtitle,
+        icon: Globe,
+        color: net.color,
+      }))}
+    />
   );
 }

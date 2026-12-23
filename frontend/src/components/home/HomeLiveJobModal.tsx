@@ -1,5 +1,7 @@
 import { AlertTriangle, CheckCircle2, Download, ListMusic, Loader2, Music2, RefreshCw, X } from "lucide-preact";
+import { ErrorDetailBox } from "../ErrorDetailBox";
 import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
+import { ProgressBar } from "../ProgressBar";
 import { SheetModal } from "../SheetModal";
 import { SuccessCheck } from "../SuccessCheck";
 import { api } from "../../lib/api";
@@ -183,25 +185,12 @@ export function HomeLiveJobModal({
             </div>
 
             {st === "failed" ? (
-              <div class="notice-danger-box p-3.5 space-y-2">
-                <div dir="auto" class="flex items-center justify-start gap-1.5 text-body font-bold text-status-danger">
-                  <AlertTriangle size={14} class="shrink-0" />
-                  <span>{trackedJob?.error_message || "Error"}</span>
-                </div>
-                {isAdmin && trackedJob?.admin_error && (
-                  <details class="inset-box p-2 text-meta">
-                    <summary class="cursor-pointer font-bold text-secondary">
-                      {lang === "fa" ? "جزئیات فنی (ادمین)" : "Admin Details"}
-                    </summary>
-                    <div
-                      dir="ltr"
-                      class="mt-1.5 font-mono text-secondary break-words max-h-28 overflow-y-auto no-scrollbar select-all"
-                    >
-                      {trackedJob.admin_error}
-                    </div>
-                  </details>
-                )}
-              </div>
+              <ErrorDetailBox
+                message={trackedJob?.error_message || "Error"}
+                adminError={trackedJob?.admin_error}
+                isAdmin={isAdmin}
+                lang={lang}
+              />
             ) : st === "done" ? (
               <div class="inset-box p-3.5 flex items-center gap-2.5 text-body font-bold text-status-success">
                 <CheckCircle2 size={18} class="shrink-0" />
@@ -222,17 +211,14 @@ export function HomeLiveJobModal({
                     {pct}%
                   </span>
                 </div>
-                <div class="h-2.5 w-full rounded-full bg-gauge-track overflow-hidden">
-                  <div
-                    class="h-full rounded-full progress-shimmer transition-all duration-300"
-                    style={{
-                      width: `${pct}%`,
-                      background: trackingJob.accent_color
-                        ? `linear-gradient(90deg, ${trackingJob.accent_color} 0%, var(--accent) 100%)`
-                        : "linear-gradient(90deg, var(--accent-solid) 0%, var(--accent) 100%)",
-                    }}
-                  />
-                </div>
+                <ProgressBar
+                  value={pct}
+                  size="lg"
+                  fillColor={trackingJob.accent_color || undefined}
+                  tone="accent"
+                  shimmer
+                  durationClass="duration-300"
+                />
               </div>
             )}
 
@@ -246,7 +232,7 @@ export function HomeLiveJobModal({
                       await onCancelJob(trackingJob.job_uid);
                       onClose();
                     }}
-                    class="btn-danger py-2.5 rounded-2xl"
+                    class="btn-danger btn-md"
                   >
                     <X size={13} />
                     <span>{t("queue_cancel")}</span>
@@ -264,7 +250,7 @@ export function HomeLiveJobModal({
                       onClose();
                       onRetryUrl(retryUrl);
                     }}
-                    class="btn-teal-action py-2.5"
+                    class="btn-teal-action btn-md"
                   >
                     <RefreshCw size={13} />
                     <span>{t("analyze_err_retry_btn")}</span>
@@ -279,7 +265,7 @@ export function HomeLiveJobModal({
                         lang === "en" ? "Retrying as MP3 audio..." : "تلاش مجدد به‌صورت فقط صدا (MP3)...",
                       )
                     }
-                    class="badge-music py-2.5 rounded-2xl font-bold text-body flex items-center justify-center gap-1.5"
+                    class="badge-music py-2.5 rounded-card font-bold text-body flex items-center justify-center gap-1.5"
                   >
                     <Music2 size={13} />
                     <span>{lang === "en" ? "Try MP3 only" : "تلاش با MP3"}</span>
@@ -334,7 +320,7 @@ export function HomeLiveJobModal({
                           lang === "en" ? "MP3 conversion queued!" : "تبدیل به MP3 در صف قرار گرفت!",
                         )
                       }
-                      class="col-span-2 badge-music py-2.5 rounded-2xl font-bold text-body flex items-center justify-center gap-1.5"
+                      class="col-span-2 badge-music py-2.5 rounded-card font-bold text-body flex items-center justify-center gap-1.5"
                     >
                       <Music2 size={13} />
                       <span>{lang === "en" ? "Also get MP3 audio" : "دریافت نسخه صوتی (MP3)"}</span>
@@ -347,7 +333,7 @@ export function HomeLiveJobModal({
                         onClose();
                         onOpenArchive();
                       }}
-                      class="btn-teal-action py-2.5"
+                      class="btn-teal-action btn-md"
                     >
                       <ListMusic size={13} />
                       <span>{t("nav_library")}</span>

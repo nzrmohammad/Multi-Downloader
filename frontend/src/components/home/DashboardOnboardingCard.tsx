@@ -49,7 +49,7 @@ export function DashboardOnboardingCard({
           <span>{t("onboard_title")}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <span dir="ltr" class="px-2 py-0.5 rounded-full badge-accent text-meta font-bold tabular-nums">
+          <span dir="ltr" class="badge-accent badge-pill-md tabular-nums">
             {doneCount}/{steps.length}
           </span>
           <button

@@ -81,7 +81,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
             onRefresh();
             onNotify(lang === "fa" ? "وضعیت سرویس‌ها بروزرسانی شد." : "Provider status refreshed.");
           }}
-          class="btn-teal-action w-full py-2.5 btn-pill"
+          class="btn-teal-action btn-md w-full btn-pill"
         >
           <RefreshCw size={13} />
           <span>{t("provider_refresh_btn")}</span>
@@ -221,7 +221,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                 type="button"
                 disabled={Boolean(reportingId)}
                 onClick={() => reportOutage(confirmProvider.platform_id, reportNote)}
-                class="btn-teal-action py-2.5 px-3 btn-pill"
+                class="btn-teal-action btn-md btn-pill"
               >
                 <AlertTriangle size={13} />
                 <span>{t("report_confirm_send")}</span>

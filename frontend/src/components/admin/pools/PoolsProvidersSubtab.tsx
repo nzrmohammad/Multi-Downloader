@@ -1,4 +1,5 @@
 import { FlaskConical, Power, RotateCcw } from "lucide-preact";
+import { EmptyState } from "../../EmptyState";
 import { IosTile } from "../../IosTile";
 import { PlatformBrandTile } from "../../PlatformThumb";
 import { SegmentedBar } from "../../settings/SettingControls";
@@ -90,9 +91,9 @@ export function PoolsProvidersSubtab({
       />
 
       {filteredProviders.length === 0 ? (
-        <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+        <EmptyState>
           پلتفرمی با این فیلتر یافت نشد.
-        </div>
+        </EmptyState>
       ) : (
         <div dir="ltr" class="grid grid-cols-2 gap-2">
           {filteredProviders.map((p) => (

@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { LucideIcon } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../IosTile";
+import { StatusDot } from "../StatusDot";
 import { buildSmoothPath } from "../../lib/charts";
 import { hapticImpact } from "../../lib/telegram";
 
@@ -121,10 +122,9 @@ export function AreaTrendChart({
             e.stopPropagation();
             setSelectedIdx(null);
           }}
-          class={`absolute top-1 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-meta shadow-lg anim-pop pointer-events-auto ${
+          class={`chart-tooltip top-1 px-2.5 py-1.5 text-meta anim-pop pointer-events-auto ${
             tooltipOnRight ? "right-2" : "left-12"
           }`}
-          style={{ background: "var(--bg-modal)" }}
         >
           <div class="flex items-center gap-2 tabular-nums whitespace-nowrap">
             <span dir="ltr" class="font-bold text-secondary">{activePt.label}</span>
@@ -326,7 +326,7 @@ export function DonutShareChart({ items, emptyIcon, emptyColor, emptyText }: Don
                 isSel ? "badge-accent shadow-sm" : "badge-muted opacity-90 hover:opacity-100"
               }`}
             >
-              <span class="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+              <StatusDot color={color} />
               <span class="font-bold truncate max-w-[110px]">{item.label}</span>
               <span class="opacity-75 tabular-nums">{pct}%</span>
             </button>
@@ -397,10 +397,9 @@ export function VerticalBarChart({
             e.stopPropagation();
             setSelectedIdx(null);
           }}
-          class={`absolute top-1 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-meta shadow-lg anim-pop ${
+          class={`chart-tooltip top-1 px-2.5 py-1.5 text-meta anim-pop ${
             tooltipOnRight ? "right-2" : "left-12"
           }`}
-          style={{ background: "var(--bg-modal)" }}
         >
           <div class="flex items-center gap-2 tabular-nums whitespace-nowrap">
             <span dir="ltr" class="font-bold text-secondary">{activeBar.label}</span>
@@ -538,10 +537,9 @@ export function DualTrendChart({ points, labelA, labelB, emptyIcon, emptyColor, 
             e.stopPropagation();
             setSelectedIdx(null);
           }}
-          class={`absolute top-0 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-badge shadow-lg anim-pop space-y-0.5 ${
+          class={`chart-tooltip top-0 px-2.5 py-1.5 text-badge anim-pop space-y-0.5 ${
             tooltipOnRight ? "right-1" : "left-1"
           }`}
-          style={{ background: "var(--bg-modal)" }}
         >
           <div dir="ltr" class="font-bold text-secondary">{activePt.label}</div>
           <div class="flex items-center justify-between gap-2 tabular-nums">

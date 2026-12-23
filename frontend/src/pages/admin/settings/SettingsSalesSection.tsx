@@ -188,7 +188,7 @@ export function SettingsSalesSection({
                     {(settings.referral_partner_tiers || []).map((tier, idx) => (
                       <div key={idx} class="py-2.5 last:pb-0 space-y-2">
                         <div class="flex items-center justify-between gap-2">
-                          <span class="badge-accent px-2 py-0.5 rounded-lg text-badge font-bold">
+                          <span class="badge-accent badge-tag">
                             سطح همکار {idx + 1}
                           </span>
                           <span class="field-hint">
@@ -315,7 +315,7 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       patchBirthday({ custom_message: settings.default_birthday_template || "" });
                     }}
-                    class="badge-info px-2 py-1 rounded-lg text-badge font-bold inline-flex items-center gap-1"
+                    class="badge-info badge-tag"
                   >
                     <RotateCcw size={11} />
                     <span>بازگردانی به پیش‌فرض</span>
@@ -342,7 +342,7 @@ export function SettingsSalesSection({
                       patchBirthday({ custom_message: `${cur}${cur && !cur.endsWith(" ") ? " " : ""}${item.tag}` });
                       setBirthdayTagHint(`${item.tag} (${item.label}) اضافه شد`);
                     }}
-                    class="badge-muted px-2 py-0.5 rounded-lg text-badge font-mono"
+                    class="badge-muted badge-tag font-mono"
                   >
                     {item.tag}
                   </button>
@@ -378,7 +378,7 @@ export function SettingsSalesSection({
                 <div key={tier.id} class="py-2.5 last:pb-0 space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-bold text-body">{tier.label_fa}</span>
-                    <span class="badge-warning px-2 py-0.5 rounded-lg text-badge font-bold" dir="ltr">
+                    <span class="badge-warning badge-tag" dir="ltr">
                       {tier.id}
                     </span>
                   </div>
@@ -520,7 +520,7 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       onPatch({ flash_sale_ends_at: futureIsoFromHours(p.hours) });
                     }}
-                    class="border border-subtle bg-transparent px-2.5 py-1.5 rounded-xl text-meta font-bold transition active:scale-95"
+                    class="border border-subtle bg-transparent px-2.5 py-1.5 rounded-control text-meta font-bold transition active:scale-95"
                   >
                     {p.label}
                   </button>
@@ -597,7 +597,7 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       onPatch({ wallet_bonus_ends_at: futureIsoFromHours(p.hours) });
                     }}
-                    class={`py-2 rounded-xl text-meta font-bold transition active:scale-95 ${
+                    class={`py-2 rounded-control text-meta font-bold transition active:scale-95 ${
                       p.hours === 0 && !settings.wallet_bonus_ends_at
                         ? "badge-accent border border-accent-border"
                         : "border border-subtle bg-transparent"

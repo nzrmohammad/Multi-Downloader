@@ -251,10 +251,9 @@ html.card-solid .app-header-actions {
 html.card-solid .app-header-actions > button {
   background: var(--bg-inset);
   border: 1px solid var(--border-subtle);
-  border-radius: 0.75rem;
-  width: 2.1rem;
-  height: 2.1rem;
-  padding: 0;
+  border-radius: var(--radius-control);
+  height: 2.25rem;
+  min-width: 2.25rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;

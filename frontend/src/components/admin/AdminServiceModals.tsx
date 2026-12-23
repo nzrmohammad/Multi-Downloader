@@ -1,15 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
-import { Check, Copy, ListMusic, Lock, Package, Repeat, Sparkles, TicketPercent, Wand2, Zap } from "lucide-preact";
+import { Check, ListMusic, Lock, Package, Repeat, Sparkles, TicketPercent, Wand2, Zap } from "lucide-preact";
+import { CopyButton } from "../CopyButton";
 import { IosTile } from "../IosTile";
 import { PickerField } from "../PickerField";
 import { IosToggleRow, SegmentedBar } from "../settings/SettingControls";
 import { SheetModal } from "../SheetModal";
 import { PlatformMultiPicker } from "./PlatformMultiPicker";
-import { useCopyState } from "../../hooks/useCopyState";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { AdminAddonPack, AdminPlan } from "../../pages/admin/adminTypes";
-import { copyToClipboard } from "../../lib/clipboard";
 import { FieldLabel } from "../FieldLabel";
 
 interface CommonProps {
@@ -205,7 +204,7 @@ export function ServiceEditorModal({
             type="button"
             disabled={busy || !nameFa.trim()}
             onClick={save}
-            class="btn-teal-action flex-1 py-2.5"
+            class="btn-teal-action btn-md flex-1"
           >
             <Check size={14} />
             <span>{busy ? "در حال ذخیره..." : "ذخیره تعرفه"}</span>
@@ -225,7 +224,7 @@ export function ServiceEditorModal({
           />
         )}
 
-        <div class="badge-info rounded-2xl px-3 py-2 text-meta leading-relaxed">
+        <div class="badge-info rounded-card px-3 py-2 text-meta leading-relaxed">
           {kind === "plan"
             ? "💎 سرویس دوره کامل: اشتراک دارای سهمیه روزانه، کیفیت و مدت اعتبار مشخص است."
             : "⚡ بسته دانلود اضافه: دانلود دائمی اضافه برای افزایش سهمیه بدون تغییر پلن فعلی."}
@@ -366,7 +365,7 @@ export function ServiceEditorModal({
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="field-hint">قیمت اصلی قبل از تخفیف (تومان):</label>
-                  <span class="badge-muted px-1.5 py-0.5 rounded-full text-badge font-bold">اختیاری</span>
+                  <span class="badge-muted badge-pill">اختیاری</span>
                 </div>
                 <input
                   type="number"
@@ -683,7 +682,6 @@ export function BatchGiftModal({
   const [expDays, setExpDays] = useState("0");
   const [busy, setBusy] = useState(false);
   const [generated, setGenerated] = useState<string[]>([]);
-  const { copied: copiedAll, copy } = useCopyState(1500);
 
   useEffect(() => {
     if (open) {
@@ -813,16 +811,14 @@ export function BatchGiftModal({
           <div class="inset-box p-3 space-y-2">
             <div class="flex items-center justify-between">
               <span class="font-bold text-status-success">کدهای تولیدشده ({generated.length})</span>
-              <button
-                type="button"
-                onClick={async () => {
-                  await copy(generated.join("\n"));
-                }}
-                class="badge-accent px-2.5 py-1 rounded-lg text-badge font-bold inline-flex items-center gap-1"
-              >
-                {copiedAll ? <Check size={11} /> : <Copy size={11} />}
-                <span>{copiedAll ? "کپی شد" : "کپی همه"}</span>
-              </button>
+              <CopyButton
+                value={generated.join("\n")}
+                label="کپی همه"
+                copiedLabel="کپی شد"
+                iconSize={11}
+                ariaLabel="کپی همه"
+                class="badge-accent px-2.5 py-1 rounded-control text-badge font-bold inline-flex items-center gap-1"
+              />
             </div>
             <pre dir="ltr" class="text-meta font-mono max-h-36 overflow-y-auto no-scrollbar select-all">
               {generated.join("\n")}

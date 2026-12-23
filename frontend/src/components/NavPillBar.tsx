@@ -53,7 +53,7 @@ export function NavPillBar<T extends string>({ items, active, onSelect, iconSize
               }}
               class={`app-bottom-nav-btn relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
                 isActive
-                  ? "text-accent font-bold scale-[1.03]"
+                  ? "text-accent font-bold scale-105"
                   : "text-secondary hover:text-primary"
               }`}
             >

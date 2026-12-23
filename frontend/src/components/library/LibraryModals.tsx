@@ -12,6 +12,7 @@ import {
   Loader2,
   Send,
 } from "lucide-preact";
+import { ErrorDetailBox } from "../ErrorDetailBox";
 import { FieldLabel } from "../FieldLabel";
 import { IosTile } from "../IosTile";
 import { PlatformThumb } from "../PlatformThumb";
@@ -62,26 +63,14 @@ export function LibraryJobErrorModal({
               </div>
             </div>
           </div>
-          <div class="notice-danger-box p-3.5 space-y-2">
-            <div class="flex items-center gap-1.5 text-meta font-bold text-status-danger">
-              <AlertTriangle size={13} />
-              <span>{t("analyze_err_detail_label")}</span>
-            </div>
-            <div dir="auto" class="flex items-center justify-start gap-1.5 text-body font-bold text-status-danger leading-relaxed break-words">
-              <AlertTriangle size={14} class="shrink-0" />
-              <span>{errorJob.error_message || "Error"}</span>
-            </div>
-            {isAdmin && errorJob.admin_error && (
-              <details class="inset-box p-2 text-meta">
-                <summary class="cursor-pointer font-bold text-secondary">
-                  {lang === "fa" ? "جزئیات فنی (ادمین)" : "Admin Details"}
-                </summary>
-                <div dir="ltr" class="mt-1.5 font-mono text-secondary break-words max-h-28 overflow-y-auto no-scrollbar select-all">
-                  {errorJob.admin_error}
-                </div>
-              </details>
-            )}
-          </div>
+          <ErrorDetailBox
+            label={t("analyze_err_detail_label")}
+            message={errorJob.error_message || "Error"}
+            adminError={errorJob.admin_error}
+            isAdmin={isAdmin}
+            lang={lang}
+            messageClass="leading-relaxed break-words"
+          />
           <div class={`grid gap-2 ${isAdmin && (errorJob.admin_error || errorJob.error_message) ? "grid-cols-2" : "grid-cols-1"}`}>
             {isAdmin && (errorJob.admin_error || errorJob.error_message) && (
               <button
@@ -171,7 +160,7 @@ export function LibraryScheduleModal({
                   hapticImpact("light");
                   onDelayChange(mins);
                 }}
-                class={`py-2 rounded-2xl text-meta font-bold transition tabular-nums ${
+                class={`py-2 rounded-card text-meta font-bold transition tabular-nums ${
                   delayMin === mins ? "bg-accent-solid text-on-accent shadow-sm" : "inset-box text-secondary"
                 }`}
               >
@@ -194,7 +183,7 @@ export function LibraryScheduleModal({
           </div>
         </div>
 
-        <button type="button" disabled={busy || !targetChannel.trim()} onClick={onSubmit} class="btn-teal-action w-full py-2.5 btn-pill">
+        <button type="button" disabled={busy || !targetChannel.trim()} onClick={onSubmit} class="btn-teal-action btn-md w-full btn-pill">
           {busy ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
           <span>{busy ? t("loading") : t("schedule_submit")}</span>
         </button>
@@ -256,15 +245,15 @@ export function LibraryPlaylistPickerModal({
                   onBusyChange(false);
                 }
               }}
-              class="w-full py-2.5 flex items-center justify-between gap-2.5 text-body transition active:scale-[0.98] disabled:opacity-50"
+              class="w-full py-2.5 flex items-center justify-between gap-2.5 text-body transition active:scale-95 disabled:opacity-50"
             >
               {inside ? (
-                <span class="badge-success px-2.5 py-1 rounded-full text-badge font-bold inline-flex items-center gap-1 shrink-0">
+                <span class="badge-success badge-pill-md shrink-0">
                   <CheckCircle2 size={11} />
                   <span>{lang === "en" ? "Saved" : "ذخیره‌شده"}</span>
                 </span>
               ) : (
-                <span class="badge-accent px-2.5 py-1 rounded-full text-badge font-bold shrink-0">
+                <span class="badge-accent badge-pill-md shrink-0">
                   {lang === "en" ? "+ Add" : "+ افزودن"}
                 </span>
               )}
@@ -319,7 +308,7 @@ export function LibraryCloudExportModal({
             <span class="text-meta font-bold text-primary">
               {lang === "en" ? "Temporary Direct Link" : "لینک مستقیم و موقت"}
             </span>
-            <span class="px-2 py-0.5 rounded-full badge-warning text-badge font-bold shrink-0">
+            <span class="badge-warning badge-pill shrink-0">
               {lang === "en" ? "Valid for 1 hour" : "اعتبار: ۱ ساعت"}
             </span>
           </div>
@@ -358,7 +347,7 @@ export function LibraryCloudExportModal({
           type="button"
           disabled={busy || !job}
           onClick={() => { if (job) return onGenerate(job.job_uid); }}
-          class="btn-teal-action w-full py-2.5 btn-pill"
+          class="btn-teal-action btn-md w-full btn-pill"
         >
           {busy ? <Loader2 size={14} class="animate-spin" /> : <CloudUpload size={14} />}
           <span>

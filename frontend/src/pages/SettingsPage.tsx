@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, CheckCircle2, ChevronDown, Crown, Download, Maximize2, Search, Shield, Sparkles, User, Workflow, X, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "../components/BadgeCard";
+import { ProgressBar } from "../components/ProgressBar";
+import { StatusDot } from "../components/StatusDot";
 import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
 import { SearchPillInput } from "../components/SearchPillInput";
 import { AccountSection } from "../components/settings/AccountSection";
@@ -266,7 +268,7 @@ export function SettingsPage(props: Props) {
 
         <div class="flex items-center justify-center gap-2 flex-wrap">
           <span class="px-3 py-1 rounded-full inset-box text-meta font-bold text-status-success inline-flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-status-success" />
+            <StatusDot tone="success" />
             <span>{t("account_active_user")}</span>
           </span>
           <span
@@ -316,7 +318,7 @@ export function SettingsPage(props: Props) {
                   <span class="text-meta font-bold truncate">
                     {lang === "en" ? "Profile completion" : "تکمیل پروفایل"}
                   </span>
-                  <span class="badge-warning px-2 py-0.5 rounded-full text-badge font-bold shrink-0 tabular-nums">
+                  <span class="badge-warning badge-pill shrink-0 tabular-nums">
                     {lang === "en" ? `${missingCount} left` : `${missingCount} مورد`}
                   </span>
                 </div>
@@ -332,12 +334,14 @@ export function SettingsPage(props: Props) {
               </button>
               {profileCheckOpen && (
                 <div class="px-3 pb-3 pt-0.5 space-y-2 border-t border-subtle anim-pop">
-                  <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden mt-2">
-                    <div
-                      class="h-full rounded-full transition-all duration-500 progress-shimmer"
-                      style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }}
-                    />
-                  </div>
+                  <ProgressBar
+                    value={pct}
+                    size="sm"
+                    tone="accent"
+                    shimmer
+                    durationClass="duration-500"
+                    class="mt-2"
+                  />
                   <div class="flex items-center gap-1.5 flex-wrap">
                     {checks.filter((c) => !c.ok).map((c) => (
                       <button
@@ -347,7 +351,7 @@ export function SettingsPage(props: Props) {
                           setSection("account");
                           setOpenGroup(c.id === "ref" ? "referral" : "identity");
                         }}
-                        class="px-2.5 py-1 rounded-full badge-accent text-badge font-bold"
+                        class="badge-accent badge-pill-md"
                       >
                         + {c.label}
                       </button>
@@ -387,7 +391,7 @@ export function SettingsPage(props: Props) {
                       setSearchQuery("");
                       setSearchOpen(false);
                     }}
-                    class="px-2.5 py-1 rounded-full badge-accent text-meta font-bold"
+                    class="badge-accent badge-pill-md"
                   >
                     {lang === "en" ? item.en : item.fa}
                   </button>
@@ -409,7 +413,7 @@ export function SettingsPage(props: Props) {
               }}
               type="button"
               onClick={() => switchTab(id)}
-              class={`shrink-0 flex-1 min-w-fit snap-center rounded-xl py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-body font-bold whitespace-nowrap transition ${
+              class={`shrink-0 flex-1 min-w-fit snap-center rounded-control py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-body font-bold whitespace-nowrap transition ${
                 section === id ? "ios-segment-active text-primary" : "text-secondary"
               }`}
             >

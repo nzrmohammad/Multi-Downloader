@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-preact";
 import { SheetModal } from "../SheetModal";
+import { AmountPresetGrid } from "../AmountPresetGrid";
 import { FieldLabel } from "../FieldLabel";
 import { SegmentedBar } from "../settings/SettingControls";
 import { api } from "../../lib/api";
@@ -246,20 +247,13 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                   onInput={(e) => setWalletAmount(Number((e.target as HTMLInputElement).value) || 0)}
                   class="input-base px-3.5 py-2.5 font-mono font-bold text-left"
                 />
-                <div class="grid grid-cols-4 gap-1.5">
-                  {WALLET_PRESETS.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setWalletAmount(v)}
-                      class={`py-1.5 rounded-full text-meta font-bold ${
-                        walletAmount === v ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
-                      }`}
-                    >
-                      {presetLabel(v)}
-                    </button>
-                  ))}
-                </div>
+                <AmountPresetGrid
+                  presets={WALLET_PRESETS}
+                  value={walletAmount}
+                  onSelect={setWalletAmount}
+                  formatLabel={presetLabel}
+                  columns={4}
+                />
               </div>
             )}
 
@@ -279,7 +273,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                           setSelectedPlanId(p.id);
                         }}
                         dir="ltr"
-                        class={`w-full px-3.5 py-2.5 rounded-2xl inset-box flex items-center justify-between text-left transition ${
+                        class={`w-full px-3.5 py-2.5 inset-box flex items-center justify-between text-left transition ${
                           active ? "ring-2 ring-accent" : ""
                         }`}
                       >
@@ -318,20 +312,13 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                     placeholder={t("gift_packet_amount_ph")}
                     class="input-base px-3.5 py-2.5 font-mono font-bold text-left"
                   />
-                  <div class="grid grid-cols-4 gap-1.5">
-                    {PACKET_PRESETS.map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => setPacketAmount(v)}
-                        class={`py-1.5 rounded-full text-meta font-bold ${
-                          packetAmount === v ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
-                        }`}
-                      >
-                        {presetLabel(v)}
-                      </button>
-                    ))}
-                  </div>
+                  <AmountPresetGrid
+                    presets={PACKET_PRESETS}
+                    value={packetAmount}
+                    onSelect={setPacketAmount}
+                    formatLabel={presetLabel}
+                    columns={4}
+                  />
                 </div>
 
                 <div class="grid grid-cols-2 gap-2.5 items-end">
@@ -362,7 +349,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                       <button
                         type="button"
                         onClick={() => setSplitMode("random")}
-                        class={`py-2 rounded-2xl text-meta font-bold ${
+                        class={`py-2 rounded-card text-meta font-bold ${
                           splitMode === "random" ? "bg-status-warning text-on-warning" : "inset-box text-secondary"
                         }`}
                       >
@@ -371,7 +358,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                       <button
                         type="button"
                         onClick={() => setSplitMode("equal")}
-                        class={`py-2 rounded-2xl text-meta font-bold ${
+                        class={`py-2 rounded-card text-meta font-bold ${
                           splitMode === "equal" ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
                         }`}
                       >
@@ -488,7 +475,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                     onClick={() =>
                       openTelegramUrl(`https://t.me/share/url?url=${encodeURIComponent(createdLink)}`)
                     }
-                    class="btn-teal-action py-1.5 px-2.5 btn-pill text-meta gap-1"
+                    class="btn-teal-action btn-sm btn-pill"
                   >
                     <Share2 size={11} />
                     <span>{t("gift_share_tg_btn")}</span>
@@ -535,7 +522,7 @@ export function GiftModal({ open, me, lang, onClose, onSuccess, onNotify }: Prop
                       onClick={async () => {
                         await copyWithToast(g.share_url, onNotify, t("copied_toast"));
                       }}
-                      class="badge-accent px-2.5 py-1 rounded-full text-meta font-bold shrink-0 flex items-center gap-1"
+                      class="badge-accent badge-pill-md shrink-0 flex"
                     >
                       <Copy size={11} />
                       <span>{t("copy_btn")}</span>

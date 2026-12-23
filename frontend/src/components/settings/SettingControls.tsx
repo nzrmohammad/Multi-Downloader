@@ -26,7 +26,7 @@ export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color =
       </div>
       <div class="flex items-center gap-2 shrink-0">
         {badge && (
-          <span class="px-2 py-0.5 rounded-full badge-muted text-badge font-bold">
+          <span class="badge-muted badge-pill">
             {badge}
           </span>
         )}
@@ -66,7 +66,7 @@ interface SegmentedBarProps<T extends string> {
 }
 
 const SEG_GRID_CLASS: Record<2 | 3 | 4 | 5, string> = {
-  2: "ios-segment-grid-2",
+  2: "ios-segment-track p-0.5 grid grid-cols-2 gap-0.5",
   3: "ios-segment-track p-0.5 grid grid-cols-3 gap-0.5",
   4: "ios-segment-track p-0.5 grid grid-cols-4 gap-0.5",
   5: "ios-segment-track p-0.5 grid grid-cols-5 gap-0.5",
@@ -94,7 +94,7 @@ export function SegmentedBar<T extends string>({
               onChange(opt.id);
             }}
             class={`ios-segment-btn ${Icon ? "flex items-center justify-center gap-1.5" : ""} ${
-              compact ? "py-1 px-2 text-meta" : "text-meta"
+              compact ? "py-1 px-2" : ""
             } ${active ? opt.activeClass || "ios-segment-active" : ""}`}
           >
             {Icon && <Icon size={13} class={opt.iconClass} />}
@@ -137,7 +137,7 @@ export function InfoValueRow({
     <div class="px-0 py-2.5 min-h-[42px] flex items-center justify-between gap-2.5 text-title">
       <div class="flex items-center gap-2.5 min-w-0">
         <IosTile color={color} icon={icon} size={14} />
-        <span class="font-medium text-secondary truncate">{label}</span>
+        <span class="font-semibold text-secondary truncate">{label}</span>
       </div>
       <div dir="ltr" class="flex items-center gap-1.5 shrink-0 min-w-0">
         <span

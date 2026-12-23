@@ -53,7 +53,7 @@ export function WalletCard3d({
 
           <div dir="ltr" class="relative z-10 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="w-8 h-8 rounded-xl bg-overlay-chip inline-flex items-center justify-center shrink-0">
+              <span class="w-8 h-8 rounded-control bg-overlay-chip inline-flex items-center justify-center shrink-0">
                 <Gem size={16} />
               </span>
               <span dir={lang === "en" ? "ltr" : "rtl"} class="text-display sm:text-kpi font-black tracking-tight tabular-nums truncate">

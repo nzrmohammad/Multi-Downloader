@@ -1,4 +1,5 @@
 import { Bot, Camera, Plus, RotateCcw, Trash2 } from "lucide-preact";
+import { EmptyState } from "../../EmptyState";
 import { IosTile } from "../../IosTile";
 import { SegmentedBar } from "../../settings/SettingControls";
 import { hapticImpact } from "../../../lib/telegram";
@@ -40,7 +41,7 @@ export function PoolsSessionsSubtab({
             hapticImpact("light");
             onOpenAdd(sessionFilter === "tg" ? "tg" : "ig");
           }}
-          class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta inline-flex items-center gap-1"
+          class="btn-teal-action btn-sm btn-pill"
         >
           <Plus size={13} />
           <span>افزودن اکانت</span>
@@ -63,9 +64,9 @@ export function PoolsSessionsSubtab({
         <div class="space-y-2">
           {data.ig_sessions.length === 0 ? (
             sessionFilter === "ig" && (
-              <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+              <EmptyState>
                 اکانت اینستاگرامی ثبت نشده است.
-              </div>
+              </EmptyState>
             )
           ) : (
             data.ig_sessions.map((s) => (
@@ -139,9 +140,9 @@ export function PoolsSessionsSubtab({
         <div class="space-y-2">
           {data.tg_userbots.length === 0 ? (
             sessionFilter === "tg" && (
-              <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+              <EmptyState>
                 یوزربات MTProto ثبت نشده است.
-              </div>
+              </EmptyState>
             )
           ) : (
             data.tg_userbots.map((b) => (
@@ -158,7 +159,7 @@ export function PoolsSessionsSubtab({
                       )}
                     </div>
                   </div>
-                  <span class="badge-success px-2.5 py-0.5 rounded-full text-badge font-bold">
+                  <span class="badge-success badge-pill-md">
                     {b.status || "متصل"}
                   </span>
                 </div>
@@ -179,9 +180,9 @@ export function PoolsSessionsSubtab({
       )}
 
       {sessionFilter === "all" && data.ig_sessions.length === 0 && data.tg_userbots.length === 0 && (
-        <div class="empty-state-dashed p-6 text-center text-body text-secondary">
+        <EmptyState>
           هنوز هیچ اکانت یا یوزرباتی در استخر ثبت نشده است.
-        </div>
+        </EmptyState>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { ProgressBar } from "../ProgressBar";
 import {
   Award,
   BookOpen,
@@ -22,10 +23,10 @@ import {
 } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
 import { BadgeCard } from "../BadgeCard";
+import { CopyButton } from "../CopyButton";
 import { IosTile } from "../IosTile";
 import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
-import { useCopyState } from "../../hooks/useCopyState";
 import { api } from "../../lib/api";
 import { copyWithToast } from "../../lib/clipboard";
 import { daysSinceIso, fmtJalaliShortDate, fmtToman } from "../../lib/format";
@@ -65,7 +66,6 @@ export function AccountSection({
   const [journeyOpen, setJourneyOpen] = useState(false);
   const [bdayModalOpen, setBdayModalOpen] = useState(false);
   const [proxiesOpen, setProxiesOpen] = useState(false);
-  const { copiedKey: copiedProxyId, copy: copyProxy } = useCopyState<string>(1500);
   const [showQr, setShowQr] = useState(false);
 
   const activeTutorials = (me.visual_tutorials || []).filter((tItem) => tItem.active);
@@ -187,7 +187,7 @@ export function AccountSection({
             ))}
           </div>
         ) : (
-          <div class="h-16 rounded-2xl anim-shimmer" />
+          <div class="h-16 rounded-card anim-shimmer" />
         )}
       </AccordionGroup>
 
@@ -254,7 +254,7 @@ export function AccountSection({
                   <button
                     type="submit"
                     disabled={savingEmail}
-                    class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta shrink-0"
+                    class="btn-teal-action btn-sm btn-pill shrink-0"
                   >
                     {t("save_btn")}
                   </button>
@@ -292,7 +292,7 @@ export function AccountSection({
                       setJourneyOpen(true);
                     }}
                     dir={lang === "fa" ? "rtl" : "ltr"}
-                    class="px-2 py-0.5 rounded-full badge-muted text-meta font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
+                    class="badge-muted badge-pill-md tabular-nums transition active:scale-95"
                   >
                     <Clock size={11} class="text-secondary shrink-0" />
                     <span>{t("days_badge", { days })}</span>
@@ -321,7 +321,7 @@ export function AccountSection({
                         setBdayModalOpen(true);
                       }}
                       dir="auto"
-                      class="px-2 py-0.5 rounded-full badge-ig text-meta font-bold transition active:scale-95"
+                      class="badge-ig badge-pill-md transition active:scale-95"
                     >
                       {t("bday_today_badge")}
                     </button>
@@ -333,7 +333,7 @@ export function AccountSection({
                         setBdayModalOpen(true);
                       }}
                       dir={lang === "fa" ? "rtl" : "ltr"}
-                      class="px-2 py-0.5 rounded-full badge-muted text-meta font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
+                      class="badge-muted badge-pill-md tabular-nums transition active:scale-95"
                     >
                       <Clock size={11} class="text-secondary shrink-0" />
                       <span>{t("days_badge", { days: bday.days_until })}</span>
@@ -363,7 +363,7 @@ export function AccountSection({
                   <button
                     type="submit"
                     disabled={savingBday || !bdayInput.trim()}
-                    class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta shrink-0"
+                    class="btn-teal-action btn-sm btn-pill shrink-0"
                   >
                     {t("save_btn")}
                   </button>
@@ -441,9 +441,7 @@ export function AccountSection({
               <span class="text-secondary">{t("account_loyalty_sub")}</span>
               <span>{loyaltyPct}%</span>
             </div>
-            <div class="h-2 w-full rounded-full bg-gauge-track overflow-hidden">
-              <div class="h-full rounded-full bg-accent-solid transition-all" style={{ width: `${loyaltyPct}%` }} />
-            </div>
+            <ProgressBar value={loyaltyPct} size="md" tone="accent-solid" />
             <div class="flex items-center justify-between field-hint">
               <span>{t("loyalty_points", { pts: me.loyalty.points })}</span>
               <span>
@@ -522,7 +520,7 @@ export function AccountSection({
                   hapticImpact("light");
                   setShowQr(true);
                 }}
-                class="p-1.5 rounded-lg inset-box text-accent transition active:scale-90"
+                class="p-1.5 rounded-control inset-box text-accent transition active:scale-90"
               >
                 <QrCode size={13} />
               </button>
@@ -568,13 +566,13 @@ export function AccountSection({
           >
             <div class="inset-box p-4 flex justify-center">
               {qrUrl ? (
-                <img src={qrUrl} alt="Referral QR" class="w-48 h-48 rounded-2xl bg-on-accent p-2 shadow-sm" />
+                <img src={qrUrl} alt="Referral QR" class="w-48 h-48 rounded-card bg-on-accent p-2 shadow-sm" />
               ) : qrFailed ? (
-                <div class="w-48 h-48 rounded-2xl flex items-center justify-center text-body text-secondary">
+                <div class="w-48 h-48 rounded-card flex items-center justify-center text-body text-secondary">
                   {lang === "en" ? "QR unavailable" : "کد QR در دسترس نیست"}
                 </div>
               ) : (
-                <div class="w-48 h-48 rounded-2xl anim-shimmer" />
+                <div class="w-48 h-48 rounded-card anim-shimmer" />
               )}
             </div>
             <div dir="ltr" class="inset-box px-3 py-2 flex items-center justify-between gap-2">
@@ -593,7 +591,7 @@ export function AccountSection({
             <button
               type="button"
               onClick={shareReferralLink}
-              class="btn-teal-action w-full py-2.5 btn-pill"
+              class="btn-teal-action btn-md w-full btn-pill"
             >
               <Share2 size={14} />
               <span>{t("referral_share")}</span>
@@ -655,7 +653,7 @@ export function AccountSection({
             hapticImpact("light");
             setGuidesOpen(true);
           }}
-          class="w-full glass-card rounded-card px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.98]"
+          class="w-full glass-card rounded-card px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-95"
         >
           <div class="flex items-center gap-3 min-w-0">
             <IosTile color="blue" icon={BookOpen} size={17} />
@@ -674,7 +672,7 @@ export function AccountSection({
               </div>
             </div>
           </div>
-          <span class="px-2.5 py-1 rounded-full badge-accent text-meta font-bold shrink-0 whitespace-nowrap">
+          <span class="badge-accent badge-pill-md shrink-0 whitespace-nowrap">
             {activeTutorials.length > 0
               ? lang === "en"
                 ? `${activeTutorials.length} guides`
@@ -810,7 +808,7 @@ export function AccountSection({
             hapticImpact("light");
             setProxiesOpen(true);
           }}
-          class="w-full glass-card rounded-card px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.98]"
+          class="w-full glass-card rounded-card px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-95"
         >
           <div class="flex items-center gap-3 min-w-0">
             <IosTile color="violet" icon={Globe} size={17} />
@@ -823,7 +821,7 @@ export function AccountSection({
               </div>
             </div>
           </div>
-          <span class="px-2.5 py-1 rounded-full badge-success text-meta font-bold shrink-0 whitespace-nowrap">
+          <span class="badge-success badge-pill-md shrink-0 whitespace-nowrap">
             {activeProxies.length} {lang === "en" ? "servers" : "سرور"}
           </span>
         </button>
@@ -849,7 +847,7 @@ export function AccountSection({
                     : `https://t.me/${raw}`;
                 openTelegramUrl(href);
               }}
-              class="btn-accent w-full py-2.5 gap-2"
+              class="btn-accent btn-md gap-2"
             >
               <Tv size={14} />
               <span>{lang === "en" ? "Open Tutorials Channel" : "مشاهده کانال آموزش در تلگرام"}</span>
@@ -862,13 +860,13 @@ export function AccountSection({
                 <div class="font-bold text-body">
                   {idx + 1}. {tut.title || (lang === "en" ? "Guide" : "راهنما")}
                 </div>
-                {tut.tag && <span class="badge-info px-2 py-0.5 rounded-lg text-badge font-bold">{tut.tag}</span>}
+                {tut.tag && <span class="badge-info badge-tag">{tut.tag}</span>}
               </div>
               {tut.image_url && (
                 <img
                   src={tut.image_url}
                   alt={tut.title}
-                  class="w-full max-h-64 object-contain rounded-2xl bg-surface"
+                  class="w-full max-h-64 object-contain rounded-card bg-surface"
                 />
               )}
               {tut.description && (
@@ -898,18 +896,17 @@ export function AccountSection({
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  aria-label={t("copied_toast")}
-                  onClick={() => void copyProxy(px.url, px.id)}
-                  class="glass-card p-2 rounded-xl"
-                >
-                  {copiedProxyId === px.id ? <CheckCircle2 size={14} class="text-status-success" /> : <Copy size={14} />}
-                </button>
+                <CopyButton
+                  value={px.url}
+                  iconSize={14}
+                  ariaLabel={t("copied_toast")}
+                  class="btn-icon badge-muted text-secondary hover:text-accent"
+                  onCopied={() => hapticNotify("success")}
+                />
                 <button
                   type="button"
                   onClick={() => openTelegramUrl(px.url)}
-                  class="btn-accent px-3 py-1.5 text-meta flex items-center gap-1"
+                  class="btn-teal-action btn-sm btn-pill shrink-0"
                 >
                   <span>{lang === "en" ? "Connect" : "اتصال"}</span>
                   <ExternalLink size={12} />

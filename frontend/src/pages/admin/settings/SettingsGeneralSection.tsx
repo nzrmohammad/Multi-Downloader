@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { PlatformMultiPicker } from "../../../components/admin/PlatformMultiPicker";
+import { EmptyState } from "../../../components/EmptyState";
 import {
   AlertTriangle,
   ChevronDown,
@@ -346,7 +347,7 @@ export function SettingsGeneralSection({
               </div>
               <span
                 dir="ltr"
-                class="px-2.5 py-1 rounded-xl badge-muted font-mono font-bold text-meta inline-flex items-center gap-1 shrink-0"
+                class="px-2.5 py-1 rounded-control badge-muted font-mono font-bold text-meta inline-flex items-center gap-1 shrink-0"
               >
                 <span>{settings.timezone}</span>
                 <ChevronDown size={13} class="text-secondary" />
@@ -369,7 +370,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     onPatch({ history_page_size: Math.max(5, (settings.history_page_size || 15) - 5) });
                   }}
-                  class="w-8 h-8 rounded-xl border border-subtle bg-transparent flex items-center justify-center text-primary active:scale-90 transition"
+                  class="w-8 h-8 rounded-control border border-subtle bg-transparent flex items-center justify-center text-primary active:scale-90 transition"
                 >
                   <Minus size={13} />
                 </button>
@@ -398,7 +399,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     onPatch({ history_page_size: Math.min(100, (settings.history_page_size || 15) + 5) });
                   }}
-                  class="w-8 h-8 rounded-xl border border-subtle bg-transparent flex items-center justify-center text-primary active:scale-90 transition"
+                  class="w-8 h-8 rounded-control border border-subtle bg-transparent flex items-center justify-center text-primary active:scale-90 transition"
                 >
                   <Plus size={13} />
                 </button>
@@ -467,7 +468,7 @@ export function SettingsGeneralSection({
                   <div class="field-hint truncate">{accessModeDesc}</div>
                 </div>
               </div>
-              <span class={`px-2.5 py-1 rounded-xl font-bold text-meta inline-flex items-center gap-1 shrink-0 ${accessBadgeClass}`}>
+              <span class={`px-2.5 py-1 rounded-control font-bold text-meta inline-flex items-center gap-1 shrink-0 ${accessBadgeClass}`}>
                 <span>{accessBadgeText}</span>
                 <ChevronDown size={13} />
               </span>
@@ -518,7 +519,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     setSponsorModalOpen(true);
                   }}
-                  class="btn-teal-action px-3 py-1.5 btn-pill text-meta inline-flex items-center gap-1 shrink-0"
+                  class="btn-teal-action btn-sm btn-pill shrink-0"
                 >
                   <Plus size={13} strokeWidth={2.6} />
                   <span>افزودن</span>
@@ -526,12 +527,12 @@ export function SettingsGeneralSection({
               </div>
 
               {sponsors.length === 0 ? (
-                <div class="empty-state-dashed p-4 text-center space-y-2">
+                <EmptyState size="sm" class="space-y-2">
                   <div class="flex justify-center">
                     <IosTile color="cyan" icon={Megaphone} size={15} />
                   </div>
                   <div class="space-y-0.5">
-                    <div class="font-bold text-meta">هنوز کانال اسپانسری ثبت نشده</div>
+                    <div class="font-bold text-meta text-primary">هنوز کانال اسپانسری ثبت نشده</div>
                     <div class="field-hint leading-relaxed">
                       کاربران پیش از دانلود باید عضو کانال‌های ثبت‌شده باشند
                     </div>
@@ -547,7 +548,7 @@ export function SettingsGeneralSection({
                     <Plus size={13} />
                     <span>افزودن اولین کانال</span>
                   </button>
-                </div>
+                </EmptyState>
               ) : (
                 <div class="divide-y divide-subtle">
                   {sponsors.map((sp) => (
@@ -579,7 +580,7 @@ export function SettingsGeneralSection({
                         disabled={sponsorBusy}
                         aria-label="حذف اسپانسر"
                         onClick={() => setConfirmSponsor(sp)}
-                        class="w-8 h-8 rounded-xl badge-danger flex items-center justify-center shrink-0 transition active:scale-90"
+                        class="w-8 h-8 rounded-control badge-danger flex items-center justify-center shrink-0 transition active:scale-90"
                       >
                         <Trash2 size={13} />
                       </button>
@@ -727,7 +728,7 @@ export function SettingsGeneralSection({
               </div>
               <span
                 dir="ltr"
-                class="badge-accent px-2.5 py-1 rounded-xl font-mono font-extrabold text-meta inline-flex items-center gap-1 shrink-0"
+                class="badge-accent px-2.5 py-1 rounded-control font-mono font-extrabold text-meta inline-flex items-center gap-1 shrink-0"
               >
                 <span>{selectedQuality.label}</span>
                 <ChevronDown size={13} />
@@ -908,7 +909,7 @@ export function SettingsGeneralSection({
                   این تصویر در بالای فاکتورها، رسیدهای دیجیتال تلگرام و مینی‌اپ نمایش داده می‌شود.
                 </p>
                 <div class="flex items-center gap-2">
-                  <label class="btn-teal-action px-3 py-1.5 text-meta cursor-pointer inline-flex items-center gap-1.5">
+                  <label class="btn-teal-action btn-sm btn-pill cursor-pointer">
                     <Upload size={13} />
                     <span>{uploadingLogo ? "در حال آپلود..." : "آپلود فایل لوگو"}</span>
                     <input
@@ -929,7 +930,7 @@ export function SettingsGeneralSection({
                       type="button"
                       disabled={uploadingLogo}
                       onClick={clearLogo}
-                      class="btn-danger px-3 py-1.5 rounded-xl text-meta"
+                      class="btn-danger btn-sm"
                     >
                       حذف لوگو
                     </button>
@@ -1014,7 +1015,7 @@ export function SettingsGeneralSection({
             <button
               type="button"
               onClick={() => setBannerModalOpen(true)}
-              class="btn-secondary w-full py-2.5"
+              class="btn-secondary btn-md w-full"
             >
               <AlertTriangle size={14} class="text-status-warning" />
               <span>تنظیم و مدیریت بنر نگهداری</span>
@@ -1047,7 +1048,7 @@ export function SettingsGeneralSection({
                         setNewSubAdminId("");
                         setRbacModalRole(role.id);
                       }}
-                      class="rounded-2xl border border-subtle p-2.5 flex flex-col items-center gap-1.5 transition active:scale-95"
+                      class="rounded-card border border-subtle p-2.5 flex flex-col items-center gap-1.5 transition active:scale-95"
                     >
                       <IosTile color={role.color} icon={Icon} size={15} />
                       <span class="font-bold text-meta">{role.title}</span>
@@ -1066,7 +1067,7 @@ export function SettingsGeneralSection({
                     <div key={tid} class="py-2.5 last:pb-0 flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
                         <code dir="ltr" class="font-mono font-bold text-meta">#{tid}</code>
-                        <span class="px-2 py-0.5 rounded-full badge-accent text-badge font-bold">
+                        <span class="badge-accent badge-pill">
                           {ROLE_META.find((r) => r.id === role)?.title || role}
                         </span>
                       </div>
@@ -1093,7 +1094,7 @@ export function SettingsGeneralSection({
                   <button
                     type="button"
                     onClick={() => onPatch({ metrics_token: randomSecretToken(28) })}
-                    class="w-6 h-6 rounded-lg inset-box flex items-center justify-center text-accent"
+                    class="w-6 h-6 rounded-control inset-box flex items-center justify-center text-accent"
                     title="تولید توکن تصادفی"
                   >
                     <RefreshCw size={12} />
@@ -1104,12 +1105,12 @@ export function SettingsGeneralSection({
                       if (!settings.metrics_token) return;
                       await copyWithToast(settings.metrics_token, onNotify, "توکن کپی شد.");
                     }}
-                    class="w-6 h-6 rounded-lg inset-box flex items-center justify-center text-accent"
+                    class="w-6 h-6 rounded-control inset-box flex items-center justify-center text-accent"
                     title="کپی توکن"
                   >
                     <Copy size={12} />
                   </button>
-                  <span class="px-2 py-0.5 rounded-full badge-muted text-badge">اختیاری</span>
+                  <span class="badge-muted badge-pill">اختیاری</span>
                 </div>
               </div>
               <input

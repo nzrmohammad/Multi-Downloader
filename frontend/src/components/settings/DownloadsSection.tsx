@@ -252,7 +252,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                     setCaptionTpl((prev) => (prev ? `${prev} ${tok}` : tok));
                   }}
                   dir="ltr"
-                  class="px-2 py-0.5 rounded-full badge-muted text-badge font-mono font-bold transition active:scale-95"
+                  class="badge-muted badge-pill font-mono transition active:scale-95"
                 >
                   {tok}
                 </button>
@@ -303,7 +303,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5"
+            class="btn-teal-action btn-md w-full"
           >
             <Check size={14} />
             <span>{t("save_btn")}</span>

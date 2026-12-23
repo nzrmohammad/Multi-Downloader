@@ -148,7 +148,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
             <Zap size={15} class="text-status-info" />
             <span>{me.app_name || "MediaPulse"}</span>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full badge-warning text-meta font-bold inline-flex items-center gap-1">
+          <span class="badge-warning badge-pill-md">
             <Sparkles size={10} />
             <span>{me.entitlements.plan_name}</span>
           </span>
@@ -197,13 +197,13 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
         {/* QR Referral Promo Strip */}
         <div class="story-poster-inset p-2.5 flex items-center gap-2.5 text-start">
           {qrUrl ? (
-            <img src={qrUrl} alt="Referral QR" class="w-12 h-12 rounded-xl bg-on-accent p-0.5 shrink-0" />
+            <img src={qrUrl} alt="Referral QR" class="w-12 h-12 rounded-control bg-on-accent p-0.5 shrink-0" />
           ) : qrFailed ? (
             <div class="w-12 h-12 inset-box flex items-center justify-center text-badge font-bold text-secondary shrink-0">
               QR
             </div>
           ) : (
-            <div class="w-12 h-12 rounded-xl anim-shimmer shrink-0" />
+            <div class="w-12 h-12 rounded-control anim-shimmer shrink-0" />
           )}
           <div class="min-w-0 flex-1 space-y-0.5">
             <div class="font-bold text-meta truncate">{t("story_promo_title")}</div>

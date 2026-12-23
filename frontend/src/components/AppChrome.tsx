@@ -68,7 +68,7 @@ export function LanguageToggleButton({ lang, onToggle }: { lang: Lang; onToggle:
       onClick={onToggle}
       title={lang === "fa" ? "فارسی / English" : "English / فارسی"}
       aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
-      class="glass-card h-9 px-2.5 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition"
+      class="glass-card h-9 px-2.5 rounded-control inline-flex items-center justify-center hover:opacity-85 transition"
     >
       <LanguageFlag lang={lang} />
     </button>

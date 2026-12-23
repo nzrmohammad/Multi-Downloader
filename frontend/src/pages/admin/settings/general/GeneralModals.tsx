@@ -208,7 +208,7 @@ export function GeneralSettingsModals(props: Props) {
                 onPatchAccessPolicy(opt.patch);
                 setAccessModalOpen(false);
               }}
-              class={`w-full p-3 rounded-2xl inset-box text-start flex items-center justify-between gap-2 transition ${
+              class={`w-full p-3 inset-box text-start flex items-center justify-between gap-2 transition ${
                 accessMode === opt.id ? "border-accent" : ""
               }`}
             >
@@ -224,7 +224,7 @@ export function GeneralSettingsModals(props: Props) {
           <div class="pt-2 border-t border-subtle space-y-2">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-meta text-primary">کدهای دعوت دسترسی (Invite-Only)</span>
-              <span class="badge-muted px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
+              <span class="badge-muted badge-pill tabular-nums">
                 {adminInvites.length}
               </span>
             </div>
@@ -260,7 +260,7 @@ export function GeneralSettingsModals(props: Props) {
                     setInviteBusy(false);
                   }
                 }}
-                class="-1 py-1.5 px-3 btn-secondary text-meta gap-1"
+                class="-1 btn-secondary btn-sm"
               >
                 <Plus size={13} />
                 <span>{inviteBusy ? "در حال ساخت..." : "ساخت کد دعوت جدید"}</span>
@@ -284,7 +284,7 @@ export function GeneralSettingsModals(props: Props) {
                         await navigator.clipboard?.writeText(inv.code).catch(() => {});
                         onNotify(`کد ${inv.code} کپی شد.`);
                       }}
-                      class="badge-info px-2 py-0.5 rounded-lg text-badge font-bold inline-flex items-center gap-1 shrink-0"
+                      class="badge-info badge-tag shrink-0"
                     >
                       <Copy size={11} />
                       <span>کپی</span>
@@ -299,7 +299,7 @@ export function GeneralSettingsModals(props: Props) {
           <div class="pt-2 border-t border-subtle space-y-2">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-meta text-primary">صف انتظار ورود (Waitlist)</span>
-              <span class="badge-warning px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
+              <span class="badge-warning badge-pill tabular-nums">
                 {waitlist.length} در انتظار
               </span>
             </div>
@@ -333,7 +333,7 @@ export function GeneralSettingsModals(props: Props) {
                             setWaitlistBusyId(null);
                           }
                         }}
-                        class="badge-success px-2 py-1 rounded-lg text-badge font-bold"
+                        class="badge-success badge-tag"
                       >
                         تایید
                       </button>
@@ -354,7 +354,7 @@ export function GeneralSettingsModals(props: Props) {
                             setWaitlistBusyId(null);
                           }
                         }}
-                        class="badge-danger px-2 py-1 rounded-lg text-badge font-bold"
+                        class="badge-danger badge-tag"
                       >
                         رد
                       </button>
@@ -410,7 +410,7 @@ export function GeneralSettingsModals(props: Props) {
               type="button"
               disabled={sponsorBusy}
               onClick={() => setSponsorModalOpen(false)}
-              class="btn-secondary py-2.5"
+              class="btn-secondary btn-md"
             >
               انصراف
             </button>
@@ -418,7 +418,7 @@ export function GeneralSettingsModals(props: Props) {
               type="button"
               disabled={sponsorBusy || !sponsorChat.trim()}
               onClick={onAddSponsor}
-              class="btn-teal-action py-2.5"
+              class="btn-teal-action btn-md"
             >
               <Plus size={14} />
               <span>{sponsorBusy ? "در حال ثبت..." : "ثبت کانال"}</span>
@@ -539,7 +539,7 @@ export function GeneralSettingsModals(props: Props) {
           <button
             type="button"
             onClick={() => setBannerModalOpen(false)}
-            class="btn-teal-action w-full py-2.5"
+            class="btn-teal-action btn-md w-full"
           >
             تایید
           </button>
@@ -575,7 +575,7 @@ export function GeneralSettingsModals(props: Props) {
               <button
                 type="button"
                 onClick={onAddSubAdmin}
-                class="px-3.5 py-2 rounded-2xl bg-accent-solid text-on-accent font-bold inline-flex items-center gap-1 shrink-0"
+                class="px-3.5 py-2 rounded-card bg-accent-solid text-on-accent font-bold inline-flex items-center gap-1 shrink-0"
               >
                 <Plus size={14} />
                 <span>افزودن</span>
@@ -589,7 +589,7 @@ export function GeneralSettingsModals(props: Props) {
                 </code>
               </div>
             )}
-            <div class="badge-warning px-3 py-2 rounded-2xl text-meta font-semibold">
+            <div class="badge-warning px-3 py-2 rounded-card text-meta font-semibold">
               پس از افزودن یا حذف شناسه ادمین، برای ثبت در سرور حتماً دکمه «ذخیره تنظیمات» پایین صفحه را بزنید.
             </div>
           </div>
@@ -649,7 +649,7 @@ export function GeneralSettingsModals(props: Props) {
                 a.click();
                 URL.revokeObjectURL(url);
               }}
-              class="badge-accent px-3 py-1.5 rounded-xl text-meta font-bold shrink-0"
+              class="badge-accent px-3 py-1.5 rounded-control text-meta font-bold shrink-0"
             >
               CSV
             </button>
@@ -683,7 +683,7 @@ export function GeneralSettingsModals(props: Props) {
                       {fmtJalaliShortDate(log.created_at)}
                     </div>
                   </div>
-                  <code dir="ltr" class="text-meta font-mono badge-muted px-2 py-0.5 rounded-full shrink-0">
+                  <code dir="ltr" class="font-mono badge-muted badge-pill-md shrink-0">
                     #{log.admin_telegram_id}
                   </code>
                 </div>

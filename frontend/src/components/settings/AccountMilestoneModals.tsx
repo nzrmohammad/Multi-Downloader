@@ -52,7 +52,7 @@ export function MembershipJourneyModal({
     >
       <div class="text-center space-y-3.5 pb-1">
         <div class="flex justify-center pt-1">
-          <div class="p-2.5 rounded-3xl inset-box">
+          <div class="p-2.5 rounded-card inset-box">
             <IosTile color="amber" icon={Crown} size={26} solid />
           </div>
         </div>
@@ -64,7 +64,7 @@ export function MembershipJourneyModal({
           </div>
         </div>
 
-        <div class="inset-box rounded-3xl py-4 px-3 space-y-1">
+        <div class="inset-box rounded-card py-4 px-3 space-y-1">
           <div class="text-4xl font-black text-accent tabular-nums">{days}</div>
           <div class="text-body font-extrabold">
             {lang === "en" ? "Proud days together" : "روز همراهی افتخارآمیز"}
@@ -169,7 +169,7 @@ export function BirthdayCountdownModal({
     >
       <div class="text-center space-y-3.5 pb-1">
         <div class="flex justify-center pt-1">
-          <div class="p-2.5 rounded-3xl inset-box">
+          <div class="p-2.5 rounded-card inset-box">
             <IosTile color="pink" icon={Cake} size={26} solid />
           </div>
         </div>

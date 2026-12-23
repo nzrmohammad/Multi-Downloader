@@ -185,7 +185,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5"
+            class="btn-teal-action btn-md w-full"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{tr("save_btn")}</span>
@@ -275,7 +275,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5"
+            class="btn-teal-action btn-md w-full"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{tr("save_btn")}</span>

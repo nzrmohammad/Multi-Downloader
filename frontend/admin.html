@@ -13,7 +13,7 @@
           r.classList.remove("dark");
           r.classList.add("light");
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute("content", "#f1f5f9");
+          if (m) m.setAttribute("content", "#edf2f9");
         }
         if (b.lang === "en") { r.dir = "ltr"; r.lang = "en"; }
         if (b.font === "handwriting") r.classList.add("font-handwriting");
@@ -27,6 +27,8 @@
         if (b.accent) {
           r.style.setProperty("--accent", b.accent);
           if (b.accentSoft) r.style.setProperty("--accent-soft", b.accentSoft);
+          if (b.accentBorder) r.style.setProperty("--accent-border", b.accentBorder);
+          if (b.accentSolid) r.style.setProperty("--accent-solid", b.accentSolid);
         }
       } catch (e) {}
     </script>

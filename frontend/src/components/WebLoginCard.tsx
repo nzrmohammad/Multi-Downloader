@@ -44,7 +44,7 @@ export function WebLoginCard({
               type="button"
               onClick={onToggleLang}
               aria-label="Language"
-              class="btn-icon inset-box"
+              class="btn-icon badge-muted"
             >
               <LanguageFlag lang={lang} />
             </button>
@@ -81,7 +81,7 @@ export function WebLoginCard({
           type="button"
           disabled={signingIn || code.trim().length < 4}
           onClick={onSubmit}
-          class="btn-accent btn-pill py-3"
+          class="btn-accent btn-lg btn-pill"
         >
           {signingIn ? "..." : t("webcode_btn")}
         </button>

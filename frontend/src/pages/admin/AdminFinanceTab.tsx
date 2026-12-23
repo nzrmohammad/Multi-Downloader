@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { EmptyState } from "../../components/EmptyState";
 import {
   Check,
   ChevronDown,
@@ -33,16 +34,15 @@ import {
   type RaffleItem,
 } from "../../components/admin/AdminFinanceModals";
 import { ConfirmActionModal } from "../../components/ConfirmActionModal";
+import { CopyButton } from "../../components/CopyButton";
 import { PickerField } from "../../components/PickerField";
 import { IosTile } from "../../components/IosTile";
-import { useCopyState } from "../../hooks/useCopyState";
 import { api } from "../../lib/api";
 import { deliverAdminCsv } from "../../lib/download";
 import { fmtJalaliShortDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { AdminOverview, SupportTicketItem } from "../../types";
-import { copyToClipboard } from "../../lib/clipboard";
 
 interface Props {
   lang: Lang;
@@ -93,7 +93,6 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
   const [raffles, setRaffles] = useState<RaffleItem[]>([]);
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
   const [raffleModalOpen, setRaffleModalOpen] = useState(false);
-  const { copiedKey: copiedId, copy } = useCopyState<string>(1400);
 
   // TxID verification state
   const [txNetwork, setTxNetwork] = useState<BlockchainNetworkId>("auto");
@@ -177,13 +176,6 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
     }
   }
 
-  async function copyCampaignLink(item: CampaignItem) {
-    const url = item.share_url || "";
-    if (!url) return;
-    await copy(url, item.id);
-    hapticImpact("light");
-  }
-
   async function runConfirmAction() {
     if (!confirmAction || actionBusyKey) return;
     setActionBusyKey(`confirm_${confirmAction.kind}_${confirmAction.id}`);
@@ -252,7 +244,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
               hapticImpact("light");
               setSubtab("topups");
             }}
-            class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+            class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
               subtab === "topups"
                 ? "ios-segment-active text-primary"
                 : "text-secondary opacity-85 hover:opacity-100"
@@ -268,7 +260,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                 hapticImpact("light");
                 setSubtab("campaigns");
               }}
-              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+              class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
                 subtab === "campaigns"
                   ? "ios-segment-active text-primary"
                   : "text-secondary opacity-85 hover:opacity-100"
@@ -284,7 +276,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
               hapticImpact("light");
               setSubtab("txid");
             }}
-            class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
+            class={`rounded-card py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
               subtab === "txid"
                 ? "ios-segment-active text-primary"
                 : "text-secondary opacity-85 hover:opacity-100"
@@ -308,7 +300,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
               <IosTile color="green" icon={Receipt} size={13} compact solid />
               <span class="font-extrabold text-body truncate">فیش‌های در انتظار بررسی</span>
               {data.pending_topups.length > 0 && (
-                <span class="px-2 py-0.5 rounded-full badge-warning text-badge font-bold tabular-nums shrink-0">
+                <span class="badge-warning badge-pill tabular-nums shrink-0">
                   {data.pending_topups.length}
                 </span>
               )}
@@ -328,15 +320,15 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
 
           {data.pending_topups.length === 0 ? (
             <div class="glass-card rounded-card p-4">
-              <div class="empty-state-dashed p-5 text-center space-y-2">
+              <EmptyState size="md" class="space-y-2">
                 <div class="flex justify-center">
                   <IosTile color="green" icon={FileSpreadsheet} size={18} solid />
                 </div>
-                <div class="font-extrabold text-body">هیچ فیش واریزی در انتظاری وجود ندارد</div>
+                <div class="font-extrabold text-body text-primary">هیچ فیش واریزی در انتظاری وجود ندارد</div>
                 <div class="field-hint">
                   تمامی پرداخت‌های کارت‌به‌کارت بررسی شده‌اند.
                 </div>
-              </div>
+              </EmptyState>
             </div>
           ) : (
             <div class="glass-card rounded-card divide-y divide-subtle px-3.5 py-1">
@@ -399,7 +391,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   { value: "orders", label: "سفارشات" },
                   { value: "wallet", label: "کیف پول" },
                 ]}
-                class="w-full rounded-2xl py-2 px-2.5"
+                class="w-full rounded-card py-2 px-2.5"
               />
 
               <PickerField
@@ -415,7 +407,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   { value: "90", label: "90 روز اخیر" },
                   { value: "365", label: "1 سال اخیر" },
                 ]}
-                class="w-full rounded-2xl py-2 px-2.5"
+                class="w-full rounded-card py-2 px-2.5"
               />
             </div>
 
@@ -423,7 +415,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
               type="button"
               disabled={csvBusy}
               onClick={downloadCsv}
-              class="btn-teal-action w-full py-2.5"
+              class="btn-teal-action btn-md w-full"
             >
               <Download size={13} />
               <span>{csvBusy ? "در حال آماده‌سازی..." : "دانلود گزارش CSV"}</span>
@@ -481,7 +473,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                           type="button"
                           disabled={actionBusyKey === `ticket_${tk.id}`}
                           onClick={() => replyTicket(tk.id)}
-                          class="btn-teal-action px-3.5 py-2 shrink-0 flex items-center gap-1"
+                          class="btn-teal-action btn-md shrink-0"
                         >
                           <Send size={12} />
                           <span>{lang === "en" ? "Send" : "ارسال"}</span>
@@ -519,7 +511,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   hapticImpact("light");
                   setCampaignModalOpen(true);
                 }}
-                class="btn-teal-action px-3 py-1.5 text-meta shrink-0 inline-flex items-center gap-1"
+                class="btn-teal-action btn-sm shrink-0"
               >
                 <Plus size={12} />
                 <span>ساخت لینک</span>
@@ -527,15 +519,15 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
             </div>
 
             {campaigns.length === 0 ? (
-              <div class="empty-state-dashed p-5 text-center space-y-2">
+              <EmptyState size="md" class="space-y-2">
                 <div class="flex justify-center">
                   <IosTile color="amber" icon={Megaphone} size={17} solid />
                 </div>
-                <div class="font-extrabold text-body">هنوز هیچ کمپین یا لینکی ساخته نشده است</div>
+                <div class="font-extrabold text-body text-primary">هنوز هیچ کمپین یا لینکی ساخته نشده است</div>
                 <div class="field-hint leading-relaxed">
                   با ساخت اولین لینک تبلیغاتی، می‌توانید ورودی‌ها از کانال‌ها و افراد مختلف را ردیابی کنید.
                 </div>
-              </div>
+              </EmptyState>
             ) : (
               <div class="divide-y divide-subtle">
                 {campaigns.map((c) => (
@@ -545,7 +537,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                         <div class="font-bold text-body truncate">{c.title}</div>
                         <div class="text-badge text-secondary">منبع: {c.source}</div>
                       </div>
-                      <span class="badge-info px-2.5 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0">
+                      <span class="badge-info badge-pill-md tabular-nums shrink-0">
                         {c.clicks} ورودی
                       </span>
                     </div>
@@ -554,14 +546,14 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                       <div dir="ltr" class="inset-box px-2.5 py-1.5 text-badge font-mono truncate flex-1 text-left">
                         {c.share_url || c.slug}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => copyCampaignLink(c)}
-                        class="btn-icon-sm badge-accent"
-                        title="کپی لینک"
-                      >
-                        {copiedId === c.id ? <Check size={12} /> : <Copy size={12} />}
-                      </button>
+                      {c.share_url && (
+                        <CopyButton
+                          value={c.share_url}
+                          iconSize={12}
+                          ariaLabel="کپی لینک"
+                          class="btn-icon-sm badge-accent"
+                        />
+                      )}
                       <button
                         type="button"
                         disabled={actionBusyKey !== null}
@@ -596,7 +588,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   hapticImpact("light");
                   setRaffleModalOpen(true);
                 }}
-                class="bg-accent-solid text-on-accent px-3 py-1.5 rounded-2xl text-meta font-bold shrink-0 inline-flex items-center gap-1 shadow-sm"
+                class="bg-accent-solid text-on-accent px-3 py-1.5 rounded-card text-meta font-bold shrink-0 inline-flex items-center gap-1 shadow-sm"
               >
                 <Plus size={12} />
                 <span>جدید</span>
@@ -604,9 +596,9 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
             </div>
 
             {raffles.length === 0 ? (
-              <div class="empty-state-dashed p-5 text-center field-hint">
+              <EmptyState size="md" class="field-hint">
                 هنوز قرعه‌کشی زمان‌داری تعریف نشده است.
-              </div>
+              </EmptyState>
             ) : (
               <div class="divide-y divide-subtle">
                 {raffles.map((r) => (
@@ -635,7 +627,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                     {r.status === "drawn" && r.winners.length > 0 && (
                       <div class="flex flex-wrap gap-1">
                         {r.winners.map((w) => (
-                          <span key={w.telegram_id} class="badge-success px-2 py-0.5 rounded-full text-badge font-bold">
+                          <span key={w.telegram_id} class="badge-success badge-pill">
                             🏆 {w.label}
                           </span>
                         ))}
@@ -648,7 +640,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                           type="button"
                           disabled={actionBusyKey !== null}
                           onClick={() => setConfirmAction({ kind: "draw_raffle", id: r.id, label: r.title })}
-                          class="flex-1 py-1.5 rounded-xl badge-accent font-bold text-meta flex items-center justify-center gap-1"
+                          class="flex-1 py-1.5 rounded-control badge-accent font-bold text-meta flex items-center justify-center gap-1"
                         >
                           <Trophy size={12} />
                           <span>قرعه‌کشی و انتخاب برنده</span>
@@ -658,7 +650,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                         type="button"
                         disabled={actionBusyKey !== null}
                         onClick={() => setConfirmAction({ kind: "delete_raffle", id: r.id, label: r.title })}
-                        class="btn-danger px-3 py-1.5 rounded-xl text-meta"
+                        class="btn-danger btn-sm"
                       >
                         <Trash2 size={11} />
                         <span>حذف</span>
@@ -734,7 +726,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
               type="button"
               disabled={txBusy || !txidInput.trim()}
               onClick={verifyTxid}
-              class="btn-teal-action w-full py-2.5"
+              class="btn-teal-action btn-md w-full"
             >
               <Zap size={14} />
               <span>{txBusy ? "در حال استعلام..." : "استعلام آنی از بلاک‌چین و دیتابیس"}</span>

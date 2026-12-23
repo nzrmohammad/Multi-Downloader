@@ -1,10 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
+import { CopyButton } from "../../CopyButton";
+import { ProgressBar } from "../../ProgressBar";
 import {
   Activity,
   Cake,
   Calendar,
-  Check,
-  Copy,
   CreditCard,
   Crown,
   ExternalLink,
@@ -21,7 +21,6 @@ import { FieldLabel } from "../../FieldLabel";
 import { IosTile } from "../../IosTile";
 import { SheetModal } from "../../SheetModal";
 import { SegmentedBar } from "../../settings/SettingControls";
-import { useCopyState } from "../../../hooks/useCopyState";
 import { api } from "../../../lib/api";
 import { fmtBytes, fmtJalaliShortDate, fmtToman } from "../../../lib/format";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../../lib/telegram";
@@ -49,7 +48,6 @@ export function UserDossierModal({
   const [profileBusy, setProfileBusy] = useState(false);
   const [txFilter, setTxFilter] = useState<"all" | "success" | "pending">("all");
   const [editing, setEditing] = useState(false);
-  const { copiedKey, copy } = useCopyState<string>(1400);
   const [form, setForm] = useState({
     full_name: "",
     username: "",
@@ -91,11 +89,6 @@ export function UserDossierModal({
       cancelled = true;
     };
   }, [user]);
-
-  async function copyValue(key: string, val: string) {
-    await copy(val, key);
-    hapticImpact("light");
-  }
 
   async function saveProfile() {
     if (!user || profileBusy) return;
@@ -151,7 +144,7 @@ export function UserDossierModal({
             <button
               type="button"
               onClick={() => onOpenDelete(u)}
-              class="btn-danger px-3.5 py-2.5 rounded-xl border border-status-danger shrink-0"
+              class="btn-danger btn-md px-3.5 border border-status-danger shrink-0"
             >
               <Trash2 size={14} />
               <span>حذف کاربر</span>
@@ -159,7 +152,7 @@ export function UserDossierModal({
             <button
               type="button"
               onClick={() => onOpenMessage(u)}
-              class="btn-teal-action flex-1 py-2.5"
+              class="btn-teal-action btn-md flex-1"
             >
               <Send size={14} />
               <span>ارسال پیام در تلگرام</span>
@@ -189,10 +182,10 @@ export function UserDossierModal({
                   {u.plan_name}
                 </span>
                 {u.is_banned && (
-                  <span class="px-2 py-0.5 rounded-full badge-danger font-bold text-badge">مسدود</span>
+                  <span class="badge-danger badge-pill">مسدود</span>
                 )}
                 {(u.commission_percent || 0) > 0 && (
-                  <span class="px-2 py-0.5 rounded-full badge-info font-bold text-badge">
+                  <span class="badge-info badge-pill">
                     معرف {u.commission_percent}%
                   </span>
                 )}
@@ -262,7 +255,7 @@ export function UserDossierModal({
                 <button type="button" disabled={profileBusy} onClick={() => setEditing(false)} class="btn-secondary flex-1">
                   انصراف
                 </button>
-                <button type="button" disabled={profileBusy} onClick={saveProfile} class="btn-teal-action flex-1 py-2.5">
+                <button type="button" disabled={profileBusy} onClick={saveProfile} class="btn-teal-action btn-md flex-1">
                   {profileBusy ? "در حال ذخیره..." : "ذخیره تغییرات"}
                 </button>
               </div>
@@ -281,14 +274,12 @@ export function UserDossierModal({
                   </span>
                   {u.username && (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => copyValue("uname", `@${u.username}`)}
-                        aria-label="کپی نام کاربری"
+                      <CopyButton
+                        value={`@${u.username}`}
+                        iconSize={12}
+                        ariaLabel="کپی نام کاربری"
                         class="btn-icon-sm badge-muted"
-                      >
-                        {copiedKey === "uname" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
-                      </button>
+                      />
                       <button
                         type="button"
                         onClick={() => openTelegramUrl(`https://t.me/${u.username}`)}
@@ -309,14 +300,12 @@ export function UserDossierModal({
                 </span>
                 <div class="flex items-center gap-1.5">
                   <span dir="ltr" class="font-mono font-bold tabular-nums">{u.telegram_id}</span>
-                  <button
-                    type="button"
-                    onClick={() => copyValue("uid", String(u.telegram_id))}
-                    aria-label="کپی شناسه عددی"
+                  <CopyButton
+                    value={String(u.telegram_id)}
+                    iconSize={12}
+                    ariaLabel="کپی شناسه عددی"
                     class="btn-icon-sm badge-muted"
-                  >
-                    {copiedKey === "uid" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
-                  </button>
+                  />
                   <button
                     type="button"
                     onClick={() => openTelegramUrl(`tg://user?id=${u.telegram_id}`)}
@@ -336,14 +325,12 @@ export function UserDossierModal({
                   </span>
                   <div class="flex items-center gap-1.5">
                     <span dir="ltr" class="font-mono font-bold text-status-success tabular-nums">{u.phone_number}</span>
-                    <button
-                      type="button"
-                      onClick={() => copyValue("phone", u.phone_number || "")}
-                      aria-label="کپی شماره تماس"
+                    <CopyButton
+                      value={u.phone_number || ""}
+                      iconSize={12}
+                      ariaLabel="کپی شماره تماس"
                       class="btn-icon-sm badge-muted"
-                    >
-                      {copiedKey === "phone" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
-                    </button>
+                    />
                   </div>
                 </div>
               )}
@@ -356,14 +343,12 @@ export function UserDossierModal({
                   </span>
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span dir="ltr" class="font-bold text-accent truncate">{u.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => copyValue("email", u.email || "")}
-                      aria-label="کپی ایمیل"
+                    <CopyButton
+                      value={u.email || ""}
+                      iconSize={12}
+                      ariaLabel="کپی ایمیل"
                       class="btn-icon-sm badge-muted"
-                    >
-                      {copiedKey === "email" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
-                    </button>
+                    />
                   </div>
                 </div>
               )}
@@ -417,9 +402,7 @@ export function UserDossierModal({
                 امروز: {u.used_today || 0} / {(u.daily_quota || 0) === 0 ? "نامحدود" : u.daily_quota} · کل: {fmtBytes(u.total_bytes || 0)}
               </span>
             </div>
-            <div class="h-1.5 rounded-full bg-gauge-track overflow-hidden">
-              <div class="h-full rounded-full bg-accent" style={{ width: `${quotaPct}%` }} />
-            </div>
+            <ProgressBar value={quotaPct} size="sm" tone="accent" />
           </div>
 
           {/* Recent Transactions Card (Remnabot Style) */}
@@ -429,7 +412,7 @@ export function UserDossierModal({
                 <IosTile color="green" icon={CreditCard} size={12} compact solid />
                 <span>تراکنش‌های اخیر</span>
               </div>
-              <span class="badge-muted px-2 py-0.5 rounded-lg text-badge font-bold tabular-nums">
+              <span class="badge-muted badge-tag tabular-nums">
                 {txs.length} مورد
               </span>
             </div>
@@ -451,7 +434,7 @@ export function UserDossierModal({
             ) : (
               <div class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">
                 {txs.map((tx) => (
-                  <div key={tx.id} class="border border-subtle rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                  <div key={tx.id} class="border border-subtle rounded-control px-2.5 py-2 flex items-center justify-between gap-2">
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
                         <span class="font-bold text-meta truncate">{tx.title}</span>
@@ -492,22 +475,22 @@ export function UserDossierModal({
               <IosTile color="blue" icon={Users} size={12} compact solid />
               <span>شبکه دعوت و همکاری</span>
             </div>
-            <div class="border border-subtle rounded-xl px-3 py-2 flex items-center justify-between text-meta">
+            <div class="border border-subtle rounded-control px-3 py-2 flex items-center justify-between text-meta">
               <span class="text-secondary">معرف کاربر:</span>
               <span class="font-bold">{detail?.referral.referrer_label || "بدون معرف (مستقیم)"}</span>
             </div>
             <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="border border-subtle rounded-xl p-2">
+              <div class="border border-subtle rounded-control p-2">
                 <div class="text-badge text-secondary">دعوت‌ها</div>
                 <div class="font-extrabold text-body tabular-nums mt-0.5">{detail?.referral.invited_count ?? 0}</div>
               </div>
-              <div class="border border-subtle rounded-xl p-2">
+              <div class="border border-subtle rounded-control p-2">
                 <div class="text-badge text-secondary">فروش کل</div>
                 <div class="font-extrabold text-body text-accent tabular-nums mt-0.5">
                   {fmtToman(detail?.referral.referred_sales_toman ?? 0)} ت
                 </div>
               </div>
-              <div class="border border-subtle rounded-xl p-2">
+              <div class="border border-subtle rounded-control p-2">
                 <div class="text-badge text-secondary">پورسانت</div>
                 <div class="font-extrabold text-body text-status-success tabular-nums mt-0.5">
                   {fmtToman(detail?.referral.commission_earned_toman ?? 0)} ت

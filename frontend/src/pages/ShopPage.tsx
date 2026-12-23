@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { ProgressBar } from "../components/ProgressBar";
 import {
   AlertTriangle,
   Award,
@@ -296,7 +297,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                 hapticImpact("light");
                 setTab(id);
               }}
-              class={`rounded-2xl py-2 px-2 flex flex-col items-center gap-1 transition text-meta font-bold min-w-0 ${
+              class={`rounded-card py-2 px-2 flex flex-col items-center gap-1 transition text-meta font-bold min-w-0 ${
                 active ? "ios-segment-active text-primary" : "text-secondary"
               }`}
             >
@@ -334,20 +335,17 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                     </div>
                   </div>
                 </div>
-                <span class="badge-warning px-2.5 py-1 rounded-full text-meta font-black shrink-0 tabular-nums">
+                <span class="badge-warning badge-pill-md font-black shrink-0 tabular-nums">
                   -{flash.discount_pct}%
                 </span>
               </div>
               {flashHoursLeft !== null && (
-                <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${Math.max(6, Math.min(100, Math.round((flashHoursLeft / 48) * 100)))}%`,
-                      backgroundColor: "var(--status-warning)",
-                    }}
-                  />
-                </div>
+                <ProgressBar
+                  value={Math.max(6, Math.round((flashHoursLeft / 48) * 100))}
+                  size="sm"
+                  tone="warning"
+                  durationClass="duration-500"
+                />
               )}
             </div>
           )}
@@ -368,11 +366,11 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
               </span>
               <div class="flex items-center gap-1.5 shrink-0">
                 {(me.loyalty?.discount_percent || 0) > 0 && (
-                  <span class="px-2 py-0.5 rounded-full badge-success text-meta font-bold tabular-nums">
+                  <span class="badge-success badge-pill-md tabular-nums">
                     {t("shop_loyalty_live", { pct: me.loyalty!.discount_percent })}
                   </span>
                 )}
-                <span class="btn-icon-xs inset-box  text-secondary">
+                <span class="btn-icon-xs badge-muted  text-secondary">
                   <ChevronDown size={13} class={`transition-transform duration-200 ${compareOpen ? "rotate-180" : ""}`} />
                 </span>
               </div>
@@ -500,7 +498,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                       <div class="flex items-center gap-1.5">
                         {isCurrent && (
-                          <span class="px-2.5 py-0.5 rounded-full badge-success text-badge font-bold inline-flex items-center gap-1">
+                          <span class="badge-success badge-pill-md">
                             <CheckCircle2 size={10} />
                             <span>{t("shop_current_plan")}</span>
                           </span>
@@ -510,7 +508,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         </span>
                       </div>
                       {discountPct > 0 && (
-                        <span class="px-2 py-0.5 rounded-full badge-danger text-badge font-bold tabular-nums">
+                        <span class="badge-danger badge-pill tabular-nums">
                           {t("shop_discount_off", { pct: discountPct })}
                         </span>
                       )}
@@ -519,7 +517,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
 
                   <div dir="ltr" class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <span class={`w-7 h-7 rounded-xl flex items-center justify-center text-on-accent shrink-0 shadow-sm ${tierMeta.ring}`}>
+                      <span class={`w-7 h-7 rounded-control flex items-center justify-center text-on-accent shrink-0 shadow-sm ${tierMeta.ring}`}>
                         <TierIcon size={14} strokeWidth={2.2} />
                       </span>
                       <div class="min-w-0">
@@ -581,21 +579,14 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                           </span>
                         )}
                       </div>
-                      {hasLimit && (
-                        <div class="h-1.5 w-full rounded-full bg-surface overflow-hidden">
-                          <div
-                            class="h-full rounded-full bg-accent transition-all"
-                            style={{ width: `${stockPct}%` }}
-                          />
-                        </div>
-                      )}
+                      {hasLimit && <ProgressBar value={stockPct} size="sm" tone="accent" />}
                     </div>
                   )}
 
                   {/* 4 Key Plan Specs in 1 Single Horizontal Remnabot Line (No /روز) */}
                   {!isCurrent && (p.daily_quota === 0 && me.entitlements.daily_quota > 0 || p.daily_quota > me.entitlements.daily_quota) && (
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="badge-success px-2 py-0.5 rounded-full text-badge font-bold tabular-nums inline-flex items-center gap-1">
+                      <span class="badge-success badge-pill tabular-nums">
                         {p.daily_quota === 0 ? (
                           <span>{lang === "en" ? "Unlimited daily quota" : "سهمیه روزانه نامحدود"}</span>
                         ) : lang === "en" ? (
@@ -608,7 +599,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         )}
                       </span>
                       {p.max_file_mb > me.entitlements.max_file_mb && (
-                        <span class="badge-info px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
+                        <span class="badge-info badge-pill tabular-nums">
                           {lang === "en"
                             ? `Up to ${fmtMbLimit(p.max_file_mb)}`
                             : `تا ${fmtMbLimit(p.max_file_mb)}`}
@@ -661,7 +652,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                         hapticImpact("light");
                         setDetailPlan(p);
                       }}
-                      class="px-3.5 py-2.5 rounded-full inset-box text-body font-bold flex items-center justify-center gap-1 shrink-0 transition active:scale-[0.98]"
+                      class="px-3.5 py-2.5 rounded-full inset-box text-body font-bold flex items-center justify-center gap-1 shrink-0 transition active:scale-95"
                     >
                       <span>{t("shop_features_btn")}</span>
                       <ChevronDown
@@ -712,7 +703,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   }
                 }}
                 placeholder={t("shop_coupon_ph")}
-                class={`input-base rounded-2xl flex-1 text-body text-start ${couponInput ? "font-mono" : ""}`}
+                class={`input-base flex-1 text-body text-start ${couponInput ? "font-mono" : ""}`}
               />
               {appliedCoupon ? (
                 <button
@@ -722,7 +713,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                     setCouponInput("");
                     setCouponPreview(null);
                   }}
-                  class="btn-danger px-3 py-2.5 rounded-full shrink-0"
+                  class="btn-danger btn-md btn-pill px-3 shrink-0"
                 >
                   <X size={13} />
                   <span>{appliedCoupon}</span>
@@ -732,7 +723,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                   type="button"
                   disabled={!couponInput.trim() || busy}
                   onClick={() => applyCouponCode(couponInput)}
-                  class="btn-teal-action px-4 py-2.5 btn-pill flex items-center gap-1 shrink-0"
+                  class="btn-teal-action btn-md btn-pill gap-1 shrink-0"
                 >
                   <Zap size={13} />
                   <span>{t("shop_coupon_apply")}</span>
@@ -806,21 +797,21 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                             <div class="flex items-start justify-between gap-2">
                               <div class="font-extrabold text-title leading-snug">{packTitle}</div>
                               {isBest && (
-                                <span class="px-2 py-0.5 rounded-full badge-warning text-badge font-extrabold shrink-0">
+                                <span class="badge-warning badge-pill font-extrabold shrink-0">
                                   {lang === "en" ? "Best Value" : "به‌صرفه‌ترین"}
                                 </span>
                               )}
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5">
-                              <span class="px-2.5 py-0.5 rounded-full badge-info text-badge font-bold inline-flex items-center gap-1 tabular-nums">
+                              <span class="badge-info badge-pill-md tabular-nums">
                                 <span dir="ltr">+{pack.downloads_count}</span>
                                 <span>{lang === "en" ? "DL" : "دانلود"}</span>
                               </span>
-                              <span class="px-2 py-0.5 rounded-full badge-muted text-badge font-bold">
+                              <span class="badge-muted badge-pill">
                                 {t("addon_no_expiry")}
                               </span>
                               {savePct >= 5 && (
-                                <span class="px-2 py-0.5 rounded-full badge-success text-badge font-bold tabular-nums">
+                                <span class="badge-success badge-pill tabular-nums">
                                   {lang === "en" ? `${savePct}% off` : `${savePct}% صرفه‌جویی`}
                                 </span>
                               )}
@@ -854,7 +845,7 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
                           }}
                           class={`${
                             isBest ? "btn-emerald-instant" : "btn-teal-action"
-                          } px-4 py-2 rounded-2xl font-bold text-body inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50`}
+                          } px-4 py-2 rounded-card font-bold text-body inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50`}
                         >
                           <Zap size={13} />
                           <span>{lang === "en" ? "Buy Pack" : "خرید بسته"}</span>

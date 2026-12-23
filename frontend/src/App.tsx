@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronDown, Clock, Crown, Headphones, Lock, RefreshCw, 
 import { LanguageToggleButton, ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { IosTile } from "./components/IosTile";
+import { ProgressBar } from "./components/ProgressBar";
 import { PlatformBrandTile } from "./components/PlatformThumb";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
@@ -490,7 +491,7 @@ export function App() {
             hapticImpact("light");
             setProfileQuickOpen(true);
           }}
-          class="app-header-profile glass-card h-9 rounded-xl ps-1 pe-2 flex items-center gap-2 min-w-0 transition active:scale-[0.98]"
+          class="app-header-profile glass-card h-9 rounded-control ps-1 pe-2 flex items-center gap-2 min-w-0 transition active:scale-95"
         >
           {photoUrl ? (
             <img
@@ -840,7 +841,7 @@ export function App() {
                   hapticImpact("light");
                   selectTab("home");
                 }}
-                class="live-activity-pill fixed inset-x-4 z-overlay max-w-sm mx-auto ios-glass-pill px-3.5 py-2 flex flex-col gap-1.5 overflow-hidden text-start anim-pop active:scale-[0.98]"
+                class="live-activity-pill fixed inset-x-4 z-overlay max-w-sm mx-auto ios-glass-pill px-3.5 py-2 flex flex-col gap-1.5 overflow-hidden text-start anim-pop active:scale-95"
               >
                 <div class="flex items-center justify-between gap-2 w-full min-w-0">
                   <span class="flex items-center gap-2 min-w-0">
@@ -851,7 +852,7 @@ export function App() {
                   </span>
                   <span class="flex items-center gap-1.5 shrink-0">
                     {activeJobs.length > 1 && (
-                      <span dir="ltr" class="badge-accent px-1.5 py-0.5 rounded-full text-badge font-bold tabular-nums">
+                      <span dir="ltr" class="badge-accent badge-pill tabular-nums">
                         +{activeJobs.length - 1}
                       </span>
                     )}
@@ -860,15 +861,13 @@ export function App() {
                     </span>
                   </span>
                 </div>
-                <div class="h-1 w-full rounded-full bg-gauge-track overflow-hidden">
-                  <div
-                    class="h-full rounded-full progress-shimmer transition-all duration-300"
-                    style={{
-                      width: `${Math.max(6, Math.min(100, Math.round(leadJob.progress || 0)))}%`,
-                      background: "linear-gradient(90deg, var(--accent-solid), var(--accent))",
-                    }}
-                  />
-                </div>
+                <ProgressBar
+                  value={Math.max(6, Math.round(leadJob.progress || 0))}
+                  size="xs"
+                  tone="accent"
+                  shimmer
+                  durationClass="duration-300"
+                />
               </button>
             )}
             <BottomNav
