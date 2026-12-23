@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
+import { AccordionGroup } from "../../components/AccordionGroup";
 import { EmptyState } from "../../components/EmptyState";
 import { StatusDot } from "../../components/StatusDot";
 import {
@@ -71,13 +72,7 @@ export function AdminPoolsTab({
   const [optimisticEnabled, setOptimisticEnabled] = useState<Record<string, boolean>>({});
   const [pendingToggleIds, setPendingToggleIds] = useState<Record<string, boolean>>({});
 
-  const [warpInfo, setWarpInfo] = useState<{
-    configured: boolean;
-    active: boolean;
-    ip?: string;
-    colo?: string;
-    warp?: string;
-  } | null>(null);
+  const [sidecarsOpen, setSidecarsOpen] = useState(false);
   const [nativeTunnels, setNativeTunnels] = useState<NativeTunnelItem[]>([]);
   const [tunnelsBusy, setTunnelsBusy] = useState(false);
   const [proxyBusy, setProxyBusy] = useState(false);
@@ -93,13 +88,6 @@ export function AdminPoolsTab({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionBusyKey, setActionBusyKey] = useState<string | null>(null);
   const [resultModal, setResultModal] = useState<PoolResultModalState | null>(null);
-
-  useEffect(() => {
-    api
-      .get<{ configured: boolean; active: boolean; ip?: string; colo?: string; warp?: string }>("/api/admin/proxies/warp-status")
-      .then((res) => setWarpInfo(res))
-      .catch(() => {});
-  }, []);
 
   const [addProxyOpen, setAddProxyOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
@@ -373,7 +361,7 @@ export function AdminPoolsTab({
           <div class="flex items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
               <IosTile color="cyan" icon={Globe} size={13} compact solid />
-              <span class="font-extrabold text-body">استخر پروکسی و WARP</span>
+              <span class="font-extrabold text-body">استخر پروکسی</span>
             </div>
             <button
               type="button"
@@ -403,9 +391,7 @@ export function AdminPoolsTab({
                     total_pool: number;
                     sources?: string[];
                     proxies: ProxyItem[];
-                    warp?: { configured: boolean; active: boolean; ip?: string; colo?: string; warp?: string };
                   }>("/api/admin/proxies/auto-fetch");
-                  if (res.warp) setWarpInfo(res.warp);
                   hapticNotify("success");
                   setResultModal({
                     kind: "auto_fetch",
@@ -488,105 +474,94 @@ export function AdminPoolsTab({
             </button>
           </div>
 
-          {/* Native Sidecars — grid for all 11 tunnels */}
-          <div class="glass-card rounded-card p-3 space-y-2.5">
-            {(() => {
-              const items =
-                nativeTunnels.length > 0
-                  ? nativeTunnels
-                  : [
-                      { id: "warp", label: "WARP", configured: false, active: false, url: "", default_url: "socks5://warp:1080" },
-                      { id: "opera", label: "Opera", configured: false, active: false, url: "", default_url: "http://opera-proxy:18080" },
-                      { id: "psiphon", label: "Psiphon", configured: false, active: false, url: "", default_url: "socks5://psiphon:1080" },
-                      { id: "windscribe", label: "Windscribe", configured: false, active: false, url: "", default_url: "http://windscribe:8888" },
-                      { id: "nordvpn", label: "NordVPN", configured: false, active: false, url: "", default_url: "http://nordvpn:8888" },
-                      { id: "hideme", label: "Hide.me 1", configured: false, active: false, url: "", default_url: "socks5://hideme:1080" },
-                      { id: "hideme2", label: "Hide.me 2", configured: false, active: false, url: "", default_url: "socks5://hideme-2:1080" },
-                      { id: "lantern", label: "Lantern", configured: false, active: false, url: "", default_url: "socks5://lantern:1080" },
-                      { id: "geph", label: "Geph5", configured: false, active: false, url: "", default_url: "socks5://geph:9909" },
-                      { id: "gluetun", label: "Gluetun 1", configured: false, active: false, url: "", default_url: "http://gluetun:8888" },
-                      { id: "gluetun2", label: "Gluetun 2", configured: false, active: false, url: "", default_url: "http://gluetun-2:8888" },
-                    ];
-              const activeCount = items.filter((t) => t.active).length;
-              return (
-                <>
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="text-meta font-extrabold truncate">تونل‌های بومی (Sidecars)</div>
-                    <span
-                      dir="ltr"
-                      class={`px-2 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0 ${
-                        activeCount > 0 ? "badge-success" : "badge-muted"
-                      }`}
-                    >
-                      {activeCount} / {items.length}
-                    </span>
-                  </div>
-                  <div class="grid grid-cols-3 gap-1.5">
-                    {items.map((tun) => {
-                      const alreadyInPool = proxies.some(
-                        (px) => px.url === (tun.url || tun.default_url) || px.url === tun.default_url,
-                      );
-                      return (
-                        <button
-                          key={tun.id}
-                          type="button"
-                          disabled={actionBusyKey === `tunnel_${tun.id}`}
-                          onClick={async () => {
-                            if (actionBusyKey) return;
-                            setActionBusyKey(`tunnel_${tun.id}`);
-                            hapticImpact("light");
-                            try {
-                              await api.post("/api/admin/proxies/quick-add-tunnel", { tunnel_id: tun.id });
-                              hapticNotify("success");
-                              onNotify(`✅ ${tun.label} به استخر چرخشی اضافه و تست شد.`);
-                              await onReload();
-                            } catch (err) {
-                              onNotify((err as Error).message, true);
-                            } finally {
-                              setActionBusyKey(null);
-                            }
-                          }}
-                          class={`inset-box p-2 text-center space-y-0.5 transition disabled:opacity-60 ${
-                            tun.active ? "border-status-success" : ""
-                          }`}
-                        >
-                          <div class="text-meta font-extrabold truncate">{tun.label}</div>
-                          <div class="text-badge font-bold">
-                            {tun.active ? (
-                              <span class="text-status-success tabular-nums" dir="ltr">
-                                {tun.latency_ms != null ? `${tun.latency_ms}ms` : "فعال"}
-                              </span>
-                            ) : alreadyInPool ? (
-                              <span class="text-accent">در استخر</span>
-                            ) : (
-                              <span class="text-secondary">+ افزودن</span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
+          {/* Native Sidecars — collapsed accordion for 1-click Docker VPN tunnels */}
+          {(() => {
+            const items =
+              nativeTunnels.length > 0
+                ? nativeTunnels
+                : [
+                    { id: "warp", label: "WARP", configured: false, active: false, url: "", default_url: "socks5://warp:1080" },
+                    { id: "opera", label: "Opera", configured: false, active: false, url: "", default_url: "http://opera-proxy:18080" },
+                    { id: "psiphon", label: "Psiphon", configured: false, active: false, url: "", default_url: "socks5://psiphon:1080" },
+                    { id: "windscribe", label: "Windscribe", configured: false, active: false, url: "", default_url: "http://windscribe:8888" },
+                    { id: "nordvpn", label: "NordVPN", configured: false, active: false, url: "", default_url: "http://nordvpn:8888" },
+                    { id: "hideme", label: "Hide.me 1", configured: false, active: false, url: "", default_url: "socks5://hideme:1080" },
+                    { id: "hideme2", label: "Hide.me 2", configured: false, active: false, url: "", default_url: "socks5://hideme-2:1080" },
+                    { id: "lantern", label: "Lantern", configured: false, active: false, url: "", default_url: "socks5://lantern:1080" },
+                    { id: "geph", label: "Geph5", configured: false, active: false, url: "", default_url: "socks5://geph:9909" },
+                    { id: "gluetun", label: "Gluetun 1", configured: false, active: false, url: "", default_url: "http://gluetun:8888" },
+                    { id: "gluetun2", label: "Gluetun 2", configured: false, active: false, url: "", default_url: "http://gluetun-2:8888" },
+                  ];
+            const activeCount = items.filter((t) => t.active).length;
+            const inPoolCount = items.filter((t) =>
+              proxies.some((px) => px.url === (t.url || t.default_url) || px.url === t.default_url),
+            ).length;
+            return (
+              <AccordionGroup
+                title="تونل‌های بومی (Sidecars)"
+                subtitle="افزودن سریع کانتینرهای آماده سرور (Docker)"
+                badge={activeCount > 0 ? `${activeCount} / ${items.length}` : `${inPoolCount} در استخر`}
+                badgeTone={activeCount > 0 ? "success" : inPoolCount > 0 ? "accent" : "muted"}
+                color="amber"
+                icon={Shield}
+                open={sidecarsOpen}
+                onToggle={() => setSidecarsOpen((v) => !v)}
+              >
+                <div class="grid grid-cols-3 gap-1.5">
+                  {items.map((tun) => {
+                    const alreadyInPool = proxies.some(
+                      (px) => px.url === (tun.url || tun.default_url) || px.url === tun.default_url,
+                    );
+                    return (
+                      <button
+                        key={tun.id}
+                        type="button"
+                        disabled={actionBusyKey === `tunnel_${tun.id}`}
+                        onClick={async () => {
+                          if (actionBusyKey) return;
+                          setActionBusyKey(`tunnel_${tun.id}`);
+                          hapticImpact("light");
+                          try {
+                            await api.post("/api/admin/proxies/quick-add-tunnel", { tunnel_id: tun.id });
+                            hapticNotify("success");
+                            onNotify(`✅ ${tun.label} به استخر چرخشی اضافه و تست شد.`);
+                            await onReload();
+                          } catch (err) {
+                            onNotify((err as Error).message, true);
+                          } finally {
+                            setActionBusyKey(null);
+                          }
+                        }}
+                        class={`inset-box p-2 text-center space-y-0.5 transition disabled:opacity-60 ${
+                          tun.active ? "border-status-success" : ""
+                        }`}
+                      >
+                        <div class="text-meta font-extrabold truncate">{tun.label}</div>
+                        <div class="text-badge font-bold">
+                          {tun.active ? (
+                            <span class="text-status-success tabular-nums" dir="ltr">
+                              {tun.latency_ms != null ? `${tun.latency_ms}ms` : "فعال"}
+                            </span>
+                          ) : alreadyInPool ? (
+                            <span class="text-accent">در استخر</span>
+                          ) : (
+                            <span class="text-secondary">+ افزودن</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </AccordionGroup>
+            );
+          })()}
 
-          {/* WARP & Auto-Rotation Config Card (Single Frame, Flat Toggle) */}
+          {/* Auto-Fetch Config Card (Single Frame, Flat Toggle) */}
           <div class="glass-card rounded-card px-3 py-1">
             <IosToggleRow
               flat
               title="به‌روزرسانی خودکار پروکسی (هر 6 ساعت)"
-              subtitle={
-                warpInfo
-                  ? `WARP: ${
-                      warpInfo.active
-                        ? `متصل (${warpInfo.colo || warpInfo.ip || "Active"})`
-                        : warpInfo.configured
-                          ? warpInfo.warp || "قطع"
-                          : "تنظیم نشده"
-                    }`
-                  : "بررسی خودکار و جایگزینی پروکسی‌های سالم"
-              }
+              subtitle="بررسی خودکار و جایگزینی پروکسی‌های سالم"
               checked={autoProxyEnabled}
               onToggle={async () => {
                 if (actionBusyKey === "auto_config") return;

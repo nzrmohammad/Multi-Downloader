@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { FlaskConical, Globe, RefreshCw, Shield, Zap } from "lucide-preact";
 import { CopyButton } from "../../CopyButton";
+import { PlatformBrandTile } from "../../PlatformThumb";
 import { SheetModal } from "../../SheetModal";
 import { StatusDot } from "../../StatusDot";
 import { api } from "../../../lib/api";
@@ -320,22 +321,29 @@ export function PoolActionResultModal({ state, onClose }: PoolActionResultModalP
               const matrixErr = matrixErrByPlatform[pid];
               return (
                 <div key={pid} class="inset-box px-3 py-2.5 space-y-2">
-                  <div class="flex items-center justify-between gap-2">
+                  <div dir="ltr" class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                      <PlatformBrandTile
+                        platform={pid}
+                        sizeClass="w-6 h-6"
+                        radiusClass="rounded-md"
+                        iconSize={13}
+                      />
+                      <span class="font-mono font-bold text-body truncate">
+                        {pid}
+                      </span>
+                      <CopyChip
+                        value={`${pid}: ${info.ok ? "OK" : "FAIL"} | ${info.method || ""} | ${info.route || ""} | ${info.detail || ""}`}
+                      />
+                    </div>
                     <span
-                      class={`px-2 py-0.5 rounded-full text-badge font-bold shrink-0 ${
+                      dir="rtl"
+                      class={`px-2 py-0.5 rounded-md text-badge font-bold shrink-0 ${
                         info.ok ? "badge-success" : "badge-danger"
                       }`}
                     >
                       {info.ok ? "سالم" : "خطا"}
                     </span>
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <CopyChip
-                        value={`${pid}: ${info.ok ? "OK" : "FAIL"} | ${info.method || ""} | ${info.route || ""} | ${info.detail || ""}`}
-                      />
-                      <span dir="ltr" class="font-mono font-bold text-body truncate">
-                        {pid}
-                      </span>
-                    </div>
                   </div>
                   {info.method && (
                     <div class="text-badge text-secondary select-text">
