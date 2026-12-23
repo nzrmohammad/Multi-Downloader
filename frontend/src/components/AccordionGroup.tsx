@@ -35,7 +35,7 @@ export function AccordionGroup({
   children,
 }: Props) {
   return (
-    <div class="glass-card rounded-2xl overflow-hidden transition-all">
+    <div class="glass-card rounded-[var(--radius-card)] overflow-hidden transition-all">
       <button
         type="button"
         aria-expanded={open}
@@ -50,7 +50,7 @@ export function AccordionGroup({
           <div class="min-w-0 flex-1">
             <div class="font-bold text-[12px] leading-snug">{title}</div>
             {subtitle && (
-              <div class="text-[10.5px] font-normal leading-relaxed text-[var(--text-secondary)] mt-0.5">
+              <div class="text-[10.5px] font-normal leading-tight text-[var(--text-secondary)] mt-0.5 truncate">
                 {subtitle}
               </div>
             )}

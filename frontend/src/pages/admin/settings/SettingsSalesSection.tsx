@@ -112,7 +112,7 @@ export function SettingsSalesSection({
       {matchesSearch("رفرال referral دعوت پورسانت همکار زیرمجموعه کمیسیون") && (
         <AccordionGroup
           title="سیستم دعوت از دوستان (رفرال)"
-          subtitle="پورسانت نقدی کیف پول، پاداش دانلود و سطوح همکاران فروش"
+          subtitle="پورسانت نقدی، پاداش دانلود و سطح همکاران"
           color="indigo"
           icon={Users}
           open={openBox === "referral"}
@@ -122,7 +122,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="فعالسازی سیستم رفرال"
-              subtitle="نمایش لینک دعوت، اعطای پاداش ثبت‌نام و محاسبه پورسانت خرید"
+              subtitle="نمایش لینک دعوت و محاسبه پورسانت"
               checked={settings.referral_enabled}
               onToggle={() => onPatch({ referral_enabled: !settings.referral_enabled })}
             />
@@ -167,7 +167,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="پورسانت در تمدید و خریدهای بعدی"
-              subtitle="اگر خاموش باشد فقط در اولین خرید زیرمجموعه پورسانت واریز می‌شود"
+              subtitle="خاموش = فقط اولین خرید زیرمجموعه"
               checked={settings.referral_renew_commission_enabled}
               onToggle={() =>
                 onPatch({ referral_renew_commission_enabled: !settings.referral_renew_commission_enabled })
@@ -178,7 +178,7 @@ export function SettingsSalesSection({
               <IosToggleRow
                 flat
                 title="سیستم پورسانت پلکانی همکاران"
-                subtitle="افزایش خودکار درصد پورسانت با بیشتر شدن تعداد زیرمجموعه‌های فعال"
+                subtitle="افزایش درصد با تعداد زیرمجموعه‌های فعال"
                 checked={settings.referral_partner_tiers_enabled}
                 onToggle={() =>
                   onPatch({ referral_partner_tiers_enabled: !settings.referral_partner_tiers_enabled })
@@ -190,7 +190,7 @@ export function SettingsSalesSection({
                   <IosToggleRow
                     flat
                     title="فقط شمارش زیرمجموعه‌های خریدار"
-                    subtitle="تنها دعوت‌هایی که حداقل یک خرید موفق داشته‌اند در ارتقای سطح همکار حساب شوند"
+                    subtitle="فقط دعوت‌های دارای خرید موفق محاسبه شود"
                     checked={settings.referral_partner_only_paying}
                     onToggle={() =>
                       onPatch({ referral_partner_only_paying: !settings.referral_partner_only_paying })
@@ -256,7 +256,7 @@ export function SettingsSalesSection({
       {matchesSearch("تولد birthday هدیه جشن پیام تبریک کوپن") && (
         <AccordionGroup
           title="جشن تولد و هدیه هوشمند"
-          subtitle="دانلود رایگان، کد تخفیف و پیام شخصی‌سازی‌شده در روز تولد کاربر"
+          subtitle="هدیه، کد تخفیف و پیام خودکار روز تولد"
           color="pink"
           icon={Cake}
           open={openBox === "birthday"}
@@ -266,7 +266,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="فعالسازی هدیه خودکار تولد"
-              subtitle="ارسال پیام تبریک و هدایای تولد برای کاربرانی که تاریخ تولدشان را ثبت کرده‌اند"
+              subtitle="ارسال خودکار هدیه در روز تولد کاربر"
               checked={bday.enabled}
               onToggle={() => patchBirthday({ enabled: !bday.enabled })}
             />
@@ -313,7 +313,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="الزام داشتن حداقل یک خرید موفق"
-              subtitle="هدیه تولد فقط به مشتریانی تعلق گیرد که قبلاً اشتراک خریده‌اند"
+              subtitle="فقط برای کاربران دارای سابقه خرید"
               checked={bday.require_paid_order}
               onToggle={() => patchBirthday({ require_paid_order: !bday.require_paid_order })}
             />
@@ -371,7 +371,7 @@ export function SettingsSalesSection({
       {matchesSearch("باشگاه مشتریان loyalty وفاداری سطح برنزی نقره‌ای طلایی الماس تخفیف") && (
         <AccordionGroup
           title="باشگاه مشتریان و سطوح وفاداری"
-          subtitle="تنظیم حد آستانه امتیاز و درصد تخفیف سطوح وفاداری کاربران"
+          subtitle="آستانه امتیاز و درصد تخفیف هر سطح"
           color="amber"
           icon={Crown}
           open={openBox === "loyalty"}
@@ -381,7 +381,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="فعالسازی باشگاه مشتریان"
-              subtitle="محاسبه خودکار امتیاز فعالیت و اعمال تخفیف سطح وفاداری روی سفارش‌ها"
+              subtitle="محاسبه امتیاز و اعمال تخفیف خودکار"
               checked={settings.loyalty_enabled}
               onToggle={() => onPatch({ loyalty_enabled: !settings.loyalty_enabled })}
             />
@@ -438,7 +438,7 @@ export function SettingsSalesSection({
       {matchesSearch("فروش ویژه flash sale شگفت انگیز تخفیف بنر زمان دار حراج") && (
         <AccordionGroup
           title="فروش ویژه"
-          subtitle="پنجره تخفیف شگفت‌انگیز ساعتی روی بسته‌های فروشگاه"
+          subtitle="تخفیف زمان‌دار روی بسته‌های فروشگاه"
           color="amber"
           icon={Zap}
           open={openBox === "flash_sale"}
@@ -448,7 +448,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="فروش شگفت‌انگیز زمان‌دار"
-              subtitle="اعمال تخفیف خودکار با شمارشگر معکوس روی پلن‌های فروشگاه"
+              subtitle="تخفیف خودکار با شمارنده روی پلن‌ها"
               checked={settings.flash_sale_enabled}
               onToggle={() => onPatch({ flash_sale_enabled: !settings.flash_sale_enabled })}
             />
@@ -550,7 +550,7 @@ export function SettingsSalesSection({
       {matchesSearch("ساعت طلایی شارژ کیف پول هدیه شارژ wallet bonus بونوس") && (
         <AccordionGroup
           title="ساعت طلایی شارژ کیف پول"
-          subtitle="هدیه درصدی خودکار روی همه درگاه‌های واریز کیف پول (کارت، استارز و کریپتو)"
+          subtitle="هدیه درصدی روی همه درگاه‌های واریز"
           color="pink"
           icon={Gift}
           open={openBox === "wallet_bonus"}
@@ -560,7 +560,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="فعالسازی هدیه شارژ"
-              subtitle="واریز درصد هدیه اضافه بلافاصله پس از تایید شارژ کیف پول"
+              subtitle="واریز خودکار هدیه پس از تایید شارژ"
               checked={settings.wallet_bonus_enabled}
               onToggle={() => onPatch({ wallet_bonus_enabled: !settings.wallet_bonus_enabled })}
             />
@@ -632,8 +632,8 @@ export function SettingsSalesSection({
       {/* 6. Nightly Free Download Happy Hour */}
       {matchesSearch("ساعت آزاد شبانه نیم بها happy hour دانلود رایگان") && (
         <AccordionGroup
-          title="ساعت آزاد دانلود شبانه (Happy Hour)"
-          subtitle="فعال‌سازی دانلود رایگان یا سهمیه دو برابر در ساعات کم‌ترافیک شبانه"
+          title="ساعت آزاد دانلود شبانه"
+          subtitle="دانلود رایگان یا سهمیه دو برابر شبانه"
           color="indigo"
           icon={Moon}
           open={openBox === "happy_hour"}
@@ -643,7 +643,7 @@ export function SettingsSalesSection({
             <IosToggleRow
                 flat
               title="فعال‌سازی ساعت آزاد شبانه"
-              subtitle="کاربران در این بازه بدون کسر سهمیه دانلود می‌کنند"
+              subtitle="دانلود بدون کسر سهمیه در بازه مشخص"
               checked={happyHour.enabled}
               onToggle={() => setHappyHour({ ...happyHour, enabled: !happyHour.enabled })}
             />
@@ -693,14 +693,14 @@ export function SettingsSalesSection({
             <div class="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px]">
               <div class="min-w-0">
                 <div class="font-bold text-[var(--accent)] truncate">
-                  {happyHour.enabled ? "پیش‌نمایش بنر فعال برای کاربران" : "پیش‌نمایش بنر (فعلاً غیرفعال)"}
+                  پیش‌نمایش بنر
                 </div>
                 <div class="text-[10.5px] text-[var(--text-secondary)] truncate tabular-nums">
                   {happyHour.mode === "free" ? "دانلود آزاد رایگان" : "سهمیه 2 برابر"} - {String(happyHour.start_hour).padStart(2, "0")}:00 تا {String(happyHour.end_hour).padStart(2, "0")}:00
                 </div>
               </div>
               <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${happyHour.enabled ? "badge-success" : "badge-muted"}`}>
-                {happyHour.enabled ? "فعال" : "خاموش"}
+                {happyHour.enabled ? "فعال" : "غیرفعال"}
               </span>
             </div>
             <button
@@ -722,7 +722,7 @@ export function SettingsSalesSection({
               }}
               class="btn-secondary w-full py-2 rounded-xl text-xs"
             >
-              {hhBusy ? "در حال ذخیره..." : "ذخیره تنظیمات Happy Hour"}
+              {hhBusy ? "در حال ذخیره..." : "ذخیره تنظیمات ساعت آزاد"}
             </button>
           </div>
         </AccordionGroup>
@@ -732,7 +732,7 @@ export function SettingsSalesSection({
       {matchesSearch("ریسلر reseller گیفت دراپ تعرفه قیمت api") && (
         <AccordionGroup
           title="تعرفه API همکاران و گیفت‌دراپ"
-          subtitle="هزینه هر درخواست وب‌سرویس ریسلر و قیمت پایه هر دانلود هدیه"
+          subtitle="کارمزد ریسلر و قیمت پایه گیفت‌دراپ"
           color="green"
           icon={Gift}
           open={openBox === "pricing"}

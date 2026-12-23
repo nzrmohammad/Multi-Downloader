@@ -288,3 +288,69 @@ async def run_synthetic_canary_check(
             if isinstance(new_msg_id, int) and admin_chat_id:
                 _LAST_CANARY_MSG_IDS[admin_chat_id] = new_msg_id
     return results
+
+
+async def run_platform_proxy_matrix(
+    session: AsyncSession,
+    platform_id: str,
+    *,
+    probe_fn=None,
+) -> dict:
+    """Probe a single canary target through Direct + every active proxy in the pool."""
+    import asyncio
+    import time
+
+    from bot.services.proxy_service import list_proxies
+
+    pid = (platform_id or "").strip().lower()
+    if pid not in _CANARY_TARGETS:
+        raise ValueError(f"Unsupported canary platform: {platform_id}")
+
+    target_url = _CANARY_TARGETS[pid]
+    probe = probe_fn or default_canary_probe
+    proxies = [p for p in await list_proxies(session) if p.get("is_active", True) and p.get("url")]
+    sem = asyncio.Semaphore(6)
+
+    async def _timed_probe(url: str | None) -> tuple[bool, str, int]:
+        async with sem:
+            t0 = time.perf_counter()
+            ok, detail = await probe(target_url, proxy_url=url)
+            ms = max(1, int((time.perf_counter() - t0) * 1000))
+            return ok, detail, ms
+
+    direct_task = _timed_probe(None)
+    proxy_tasks = [_timed_probe(str(p["url"])) for p in proxies]
+    all_results = await asyncio.gather(direct_task, *proxy_tasks)
+
+    d_ok, d_detail, d_ms = all_results[0]
+    routes: list[dict] = []
+    for proxy_item, (ok, detail, ms) in zip(proxies, all_results[1:], strict=False):
+        raw_url = str(proxy_item["url"])
+        display_url = raw_url.split("@")[-1]
+        routes.append(
+            {
+                "id": str(proxy_item.get("id") or display_url),
+                "label": str(proxy_item.get("label") or display_url),
+                "url": display_url,
+                "ok": ok,
+                "detail": detail,
+                "latency_ms": ms,
+                "reason": "" if ok else _classify_canary_failure(detail),
+            }
+        )
+
+    routes.sort(key=lambda r: (0 if r["ok"] else 1, r["latency_ms"]))
+    ok_count = sum(1 for r in routes if r["ok"])
+    return {
+        "platform_id": pid,
+        "target_url": target_url,
+        "ok_count": ok_count,
+        "total": len(routes),
+        "direct": {
+            "ok": d_ok,
+            "detail": d_detail,
+            "latency_ms": d_ms,
+            "reason": "" if d_ok else _classify_canary_failure(d_detail),
+        },
+        "routes": routes,
+    }

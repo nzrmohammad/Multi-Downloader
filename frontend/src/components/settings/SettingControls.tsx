@@ -21,7 +21,7 @@ export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color =
         {icon && <IosTile color={color} icon={icon} size={15} />}
         <div class="min-w-0 flex-1">
           <div class="font-bold text-xs leading-snug truncate">{title}</div>
-          {subtitle && <div class="text-[10.5px] text-[var(--text-secondary)] leading-tight mt-0.5">{subtitle}</div>}
+          {subtitle && <div class="text-[10.5px] text-[var(--text-secondary)] leading-tight mt-0.5 truncate">{subtitle}</div>}
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">

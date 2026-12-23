@@ -315,7 +315,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "general") && matchesSearch("عمومی زمان timezone تاریخچه صفحه‌بندی پشتیبانی تیکت support آیدی") && (
         <AccordionGroup
           title="تنظیمات عمومی و پشتیبانی"
-          subtitle="منطقه زمانی، صفحه‌بندی تاریخچه و پشتیبانی درون‌ربات"
+          subtitle="منطقه زمانی، تاریخچه و پشتیبانی"
           color="blue"
           icon={Settings}
           open={openBox === "general"}
@@ -408,7 +408,7 @@ export function SettingsGeneralSection({
                 icon={MessageSquare}
                 color="cyan"
                 title="چت پشتیبانی درون ربات"
-                subtitle="ارسال مستقیم پیام تیکت به تاپیک پشتیبانی ادمین"
+                subtitle="ارسال تیکت به تاپیک پشتیبانی ادمین"
                 checked={settings.support_direct_enabled}
                 onToggle={() => onPatch({ support_direct_enabled: !settings.support_direct_enabled })}
               />
@@ -434,7 +434,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "general") && matchesSearch("دسترسی تعمیرات دعوت waitlist vip عضویت اجباری کانال اسپانسر sponsor") && (
         <AccordionGroup
           title="کنترل دسترسی و عضویت اجباری"
-          subtitle="حالت ورود کاربران، گیت عضویت اصلی و کانال‌های اسپانسر"
+          subtitle="دسترسی ربات، کانال اصلی و اسپانسرها"
           badge={accessBadgeText}
           badgeTone={accessBadgeTone}
           color="green"
@@ -478,7 +478,7 @@ export function SettingsGeneralSection({
                 icon={Send}
                 color="violet"
                 title="عضویت اجباری در کانال اصلی"
-                subtitle="اجبار عضویت جهت استفاده از ربات (ربات باید ادمین باشد)"
+                subtitle="ربات باید در کانال ادمین باشد"
                 checked={settings.join_gate_enabled}
                 onToggle={() => onPatch({ join_gate_enabled: !settings.join_gate_enabled })}
               />
@@ -598,7 +598,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "general") && matchesSearch("محدودیت پیش‌فرض رایگان سهمیه حجم mb کیفیت 480p 720p 1080p 4k قابلیت گروه بزرگسالان 18") && (
         <AccordionGroup
           title="محدودیت‌های پیش‌فرض و قابلیت‌ها"
-          subtitle="سهمیه روزانه، سقف حجم، کیفیت رایگان و قابلیت‌های عمومی"
+          subtitle="سهمیه، حجم، کیفیت و قابلیت‌های عمومی"
           badge={`${settings.free_max_file_mb}MB · ${selectedQuality.label}`}
           badgeTone="accent"
           color="cyan"
@@ -747,7 +747,7 @@ export function SettingsGeneralSection({
                   icon={Users}
                   color="blue"
                   title="پشتیبانی از دانلود در گروه‌ها"
-                  subtitle="امکان استفاده از دستورات دانلود در گروه‌های مجاز"
+                  subtitle="استفاده از ربات در گروه‌های مجاز"
                   checked={settings.group_mode_enabled}
                   onToggle={() => onPatch({ group_mode_enabled: !settings.group_mode_enabled })}
                 />
@@ -756,7 +756,7 @@ export function SettingsGeneralSection({
                   icon={ShieldAlert}
                   color="pink"
                   title="بخش محتوای بزرگسالان (+18)"
-                  subtitle="نیازمند احراز سن قانونی کاربر قبل از دسترسی"
+                  subtitle="نیازمند تایید سن قانونی کاربر"
                   checked={settings.adult_enabled}
                   onToggle={() => onPatch({ adult_enabled: !settings.adult_enabled })}
                 />
@@ -770,7 +770,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "general") && matchesSearch("تاپیک topic سوپرگروه فیش سفارش پشتیبانی هشدار بکاپ گزارش کریپتو خطا پیامک آرشیو") && (
         <AccordionGroup
           title="شناسه تاپیک‌های تلگرام"
-          subtitle="تفکیک فیش، سفارشات، تیکت، هشدار و خطا (همراه تست آنی)"
+          subtitle="تفکیک پیام‌های مدیریتی با تست آنی"
           color="amber"
           icon={Inbox}
           open={openBox === "topics"}
@@ -818,7 +818,7 @@ export function SettingsGeneralSection({
             <IosToggleRow
                 flat
               title="حذف خودکار گزارش قبلی"
-              subtitle="پس از ارسال هر گزارش جدید، پیام گزارش قبلی حذف شود تا تاپیک گزارش‌ها همیشه خلوت باشد."
+              subtitle="حذف گزارش قبلی پس از ارسال جدید"
               checked={settings.auto_clean_reports}
               onToggle={() => onPatch({ auto_clean_reports: !settings.auto_clean_reports })}
             />
@@ -880,7 +880,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "general") && matchesSearch("لوگو logo برند فروشگاه فاکتور شرکت نام app_name") && (
         <AccordionGroup
           title="لوگو و هویت برند فروشگاه"
-          subtitle="آپلود لوگوی باکیفیت برای نمایش در مینی‌اپ و رسیدهای رسمی"
+          subtitle="لوگو و نام برند در مینی‌اپ و رسید"
           color="violet"
           icon={Sparkles}
           open={openBox === "branding"}
@@ -972,7 +972,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "general") && matchesSearch("بنر نگهداری اختلال سرویس پلتفرم banner maintenance") && (
         <AccordionGroup
           title="بنر هوشمند نگهداری سرویس‌ها"
-          subtitle="نمایش اعلان اختلال یا نگهداری فقط برای سرویس‌ها یا کل کاربران"
+          subtitle="اعلان اختلال برای سرویس‌ها یا کل ربات"
           color="amber"
           icon={AlertTriangle}
           open={openBox === "banner"}
@@ -1019,7 +1019,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "infra") && matchesSearch("ادمین دسترسی نقش rbac متریک prometheus metrics لاگ بکاپ restore") && (
         <AccordionGroup
           title="تیم ادمین‌ها، متریک و بازیابی بکاپ"
-          subtitle="تفکیک دسترسی مالی/پشتیبانی، توکن /metrics و بازیابی امن دیتابیس"
+          subtitle="نقش ادمین، توکن metrics و بکاپ"
           color="green"
           icon={Shield}
           open={openBox === "rbac"}
@@ -1145,7 +1145,7 @@ export function SettingsGeneralSection({
       {(mode === "all" || mode === "infra") && matchesSearch("پروکسی warp opera psiphon windscribe nordvpn hideme hide.me gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (
         <AccordionGroup
           title="تونل‌های ضدتحریم و کلیدهای هوش مصنوعی"
-          subtitle="پراکسی Fallback، موتورهای کمکی دانلود، هشدار Canary و کلیدهای AI"
+          subtitle="پراکسی کمکی، هشدار و کلیدهای AI"
           color="cyan"
           icon={Globe}
           open={openBox === "infra_ai"}

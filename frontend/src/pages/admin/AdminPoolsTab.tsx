@@ -24,7 +24,6 @@ import {
 import { ConfirmActionModal } from "../../components/ConfirmActionModal";
 import { IosTile } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
-import { SearchPillInput } from "../../components/SearchPillInput";
 import { IosToggleRow } from "../../components/settings/SettingControls";
 import { api } from "../../lib/api";
 import { type Lang } from "../../lib/i18n";
@@ -66,7 +65,8 @@ export function AdminPoolsTab({
   const [subtab, setSubtab] = useState<PoolsSubtab>("network");
   const [sessionFilter, setSessionFilter] = useState<SessionFilter>("all");
   const [providerFilter, setProviderFilter] = useState<ProviderFilter>("all");
-  const [providerQuery, setProviderQuery] = useState("");
+  const [optimisticEnabled, setOptimisticEnabled] = useState<Record<string, boolean>>({});
+  const [pendingToggleIds, setPendingToggleIds] = useState<Record<string, boolean>>({});
 
   const [warpInfo, setWarpInfo] = useState<{
     configured: boolean;
@@ -105,10 +105,20 @@ export function AdminPoolsTab({
   const healthyProxies = proxies.filter((px) => px.healthy).length;
   const healthyIg = data.ig_sessions.filter((s) => s.status === "healthy").length;
   const totalIgRequests = data.ig_sessions.reduce((acc, s) => acc + (s.request_count || 0), 0);
-  const healthyProviders = data.providers.filter(
+  const effectiveProviders = useMemo(
+    () =>
+      data.providers.map((p) =>
+        Object.prototype.hasOwnProperty.call(optimisticEnabled, p.platform_id)
+          ? { ...p, is_enabled: optimisticEnabled[p.platform_id] }
+          : p,
+      ),
+    [data.providers, optimisticEnabled],
+  );
+
+  const healthyProviders = effectiveProviders.filter(
     (p) => p.is_enabled && (!p.health_status || p.health_status === "healthy"),
   ).length;
-  const enabledProviders = data.providers.filter((p) => p.is_enabled).length;
+  const enabledProviders = effectiveProviders.filter((p) => p.is_enabled).length;
 
   const avgLatencyMs = useMemo(() => {
     const valid = proxyHistory.slice(-16).filter((x) => x.latency_ms > 0);
@@ -117,9 +127,7 @@ export function AdminPoolsTab({
   }, [proxyHistory]);
 
   const filteredProviders = useMemo(() => {
-    const q = providerQuery.trim().toLowerCase();
-    return data.providers.filter((p) => {
-      if (q && !`${p.display_name} ${p.platform_id}`.toLowerCase().includes(q)) return false;
+    return effectiveProviders.filter((p) => {
       if (providerFilter === "active" && !p.is_enabled) return false;
       if (
         providerFilter === "issues" &&
@@ -130,20 +138,40 @@ export function AdminPoolsTab({
       }
       return true;
     });
-  }, [data.providers, providerFilter, providerQuery]);
+  }, [effectiveProviders, providerFilter]);
 
   async function toggleProvider(platformId: string) {
-    if (actionBusyKey) return;
-    setActionBusyKey(`provider_${platformId}`);
+    if (pendingToggleIds[platformId]) return;
+    const current = effectiveProviders.find((p) => p.platform_id === platformId);
+    if (!current) return;
+    const nextEnabled = !current.is_enabled;
+    setOptimisticEnabled((prev) => ({ ...prev, [platformId]: nextEnabled }));
+    setPendingToggleIds((prev) => ({ ...prev, [platformId]: true }));
     hapticImpact("light");
     try {
       await api.post(`/api/admin/providers/${platformId}/toggle`);
       hapticNotify("success");
-      await onReload();
+      void onReload().finally(() => {
+        setOptimisticEnabled((prev) => {
+          const copy = { ...prev };
+          delete copy[platformId];
+          return copy;
+        });
+      });
     } catch (err) {
+      setOptimisticEnabled((prev) => {
+        const copy = { ...prev };
+        delete copy[platformId];
+        return copy;
+      });
+      hapticNotify("error");
       onNotify((err as Error).message, true);
     } finally {
-      setActionBusyKey(null);
+      setPendingToggleIds((prev) => {
+        const copy = { ...prev };
+        delete copy[platformId];
+        return copy;
+      });
     }
   }
 
@@ -892,25 +920,18 @@ export function AdminPoolsTab({
               class="badge-accent px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1"
             >
               <FlaskConical size={12} class={canaryBusy ? "animate-pulse" : ""} />
-              <span>{canaryBusy ? "در حال بررسی..." : "تست سلامت Canary"}</span>
+              <span>{canaryBusy ? "در حال بررسی..." : "تست سرویس‌ها"}</span>
             </button>
           </div>
-
-          <SearchPillInput
-            value={providerQuery}
-            onInput={setProviderQuery}
-            placeholder="جستجوی پلتفرم (YouTube, Instagram, Spotify...)"
-            surface="inset"
-          />
 
           {/* Filter Segmented Control */}
           <div class="ios-segment-track p-0.5 grid grid-cols-3 gap-0.5">
             {[
-              { id: "all" as const, label: `همه (${data.providers.length})` },
+              { id: "all" as const, label: `همه (${effectiveProviders.length})` },
               { id: "active" as const, label: `روشن (${enabledProviders})` },
               {
                 id: "issues" as const,
-                label: `خطا/خاموش (${data.providers.filter((p) => !p.is_enabled || (p.health_status && p.health_status !== "healthy")).length})`,
+                label: `خطا/خاموش (${effectiveProviders.filter((p) => !p.is_enabled || (p.health_status && p.health_status !== "healthy")).length})`,
               },
             ].map((pill) => (
               <button
@@ -934,21 +955,22 @@ export function AdminPoolsTab({
               پلتفرمی با این فیلتر یافت نشد.
             </div>
           ) : (
-            <div class="grid grid-cols-2 gap-2">
+            <div dir="ltr" class="grid grid-cols-2 gap-2">
               {filteredProviders.map((p) => (
                 <div
                   key={p.platform_id}
+                  dir="rtl"
                   class="glass-card rounded-2xl p-2.5 flex flex-col justify-center gap-1.5"
                 >
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        disabled={actionBusyKey === `provider_${p.platform_id}`}
+                        disabled={Boolean(pendingToggleIds[p.platform_id])}
                         onClick={() => toggleProvider(p.platform_id)}
                         title={p.is_enabled ? "فعال (کلیک برای غیرفعال کردن)" : "غیرفعال (کلیک برای فعال کردن)"}
                         aria-label={p.is_enabled ? `${p.display_name}: فعال` : `${p.display_name}: غیرفعال`}
-                        class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
+                        class={`w-7 h-7 rounded-full flex items-center justify-center transition active:scale-90 ${
                           p.is_enabled ? "badge-success" : "badge-danger"
                         }`}
                       >

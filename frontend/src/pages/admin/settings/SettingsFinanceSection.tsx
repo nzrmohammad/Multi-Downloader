@@ -186,7 +186,7 @@ export function SettingsFinanceSection({
             <IosToggleRow
                 flat
               title="طراحی گرافیکی مدرن کارت"
-              subtitle="نمایش کارت بانکی به شکل کارت اعتباری سه‌بعدی و مدرن با قابلیت چرخش"
+              subtitle="نمایش سه‌بعدی کارت با قابلیت چرخش"
               checked={settings.card_graphical_view_enabled}
               onToggle={() =>
                 onPatch({ card_graphical_view_enabled: !settings.card_graphical_view_enabled })
@@ -254,7 +254,7 @@ export function SettingsFinanceSection({
             <IosToggleRow
                 flat
               title="احراز هویت شماره تماس"
-              subtitle="فقط کاربرانی که شماره تلفن خود را به اشتراک گذاشته‌اند مجاز به پرداخت کارت‌به‌کارت باشند"
+              subtitle="الزام اشتراک شماره برای کارت‌به‌کارت"
               checked={settings.card_require_phone_verification}
               onToggle={() =>
                 onPatch({ card_require_phone_verification: !settings.card_require_phone_verification })
@@ -264,7 +264,7 @@ export function SettingsFinanceSection({
             <IosToggleRow
                 flat
               title="محدودیت احراز فقط برای شماره ایران (+98)"
-              subtitle="تنها شماره‌های معتبر ایران مجاز به تأیید هویت و شارژ کارت به کارت باشند"
+              subtitle="فقط شماره‌های +98 مجاز به شارژ هستند"
               checked={settings.card_phone_iran_only}
               onToggle={() => onPatch({ card_phone_iran_only: !settings.card_phone_iran_only })}
             />
@@ -272,7 +272,7 @@ export function SettingsFinanceSection({
             <IosToggleRow
                 flat
               title="کارت‌به‌کارت هوشمند و آنی (پیامکی)"
-              subtitle="شارژ خودکار و لحظه‌ای کیف پول با پیامک واریز بانکی"
+              subtitle="شارژ خودکار با پیامک واریز بانکی"
               checked={settings.card_auto_enabled}
               onToggle={() => onPatch({ card_auto_enabled: !settings.card_auto_enabled })}
             />
@@ -280,7 +280,7 @@ export function SettingsFinanceSection({
             <IosToggleRow
                 flat
               title="ارسال دستی تصویر فیش واریزی"
-              subtitle="امکان باز کردن جزئیات کارت و ارسال دستی رسید توسط کاربران"
+              subtitle="نمایش کارت و ارسال رسید دستی"
               checked={settings.card_manual_receipt_enabled}
               onToggle={() =>
                 onPatch({ card_manual_receipt_enabled: !settings.card_manual_receipt_enabled })
@@ -446,7 +446,7 @@ export function SettingsFinanceSection({
       {matchesSearch("ارز دیجیتال کریپتو crypto تتر usdt تون ton ترون trx استارز stars کیف پول wallet نرخ نوبیتکس") && (
         <AccordionGroup
           title="قیمت ارزهای دیجیتال و کیف پول کریپتو"
-          subtitle="قیمت تتر، قیمت تون، ترون، استارز و استعلام آنلاین"
+          subtitle="قیمت تتر، تون، ترون و استارز"
           color="cyan"
           icon={Coins}
           open={openBox === "crypto"}
@@ -580,7 +580,7 @@ export function SettingsFinanceSection({
               <IosToggleRow
                 flat
                 title="همگام‌سازی خودکار نرخ ارزها با نوبیتکس"
-                subtitle="بروزرسانی خودکار نرخ‌های کریپتو/تتر هر 30 دقیقه"
+                subtitle="آپدیت خودکار نرخ‌ها هر ۳۰ دقیقه"
                 checked={settings.crypto_auto_rate_sync_enabled}
                 onToggle={() =>
                   onPatch({ crypto_auto_rate_sync_enabled: !settings.crypto_auto_rate_sync_enabled })

@@ -187,6 +187,7 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/telemetry/cleanup", handle_cleanup_temp)
     app.router.add_post("/api/admin/ops/cleanup-temp", handle_cleanup_temp)
     app.router.add_post("/api/admin/health/canary", handle_run_canary_check)
+    app.router.add_post("/api/admin/health/canary/{platform_id}/proxies", handle_run_canary_proxy_matrix)
     app.router.add_get("/api/admin/backup/download", handle_admin_backup_download)
     app.router.add_post("/api/admin/backup/preview", handle_admin_backup_preview)
     app.router.add_post("/api/admin/backup/restore", handle_admin_backup_restore)
@@ -1793,6 +1794,20 @@ async def handle_run_canary_check(request: web.Request) -> web.Response:
         results = await run_synthetic_canary_check(session, bot=None)
         await session.commit()
     return web.json_response({"ok": True, "results": results})
+
+
+async def handle_run_canary_proxy_matrix(request: web.Request) -> web.Response:
+    await require_admin_access(request, "superadmin_only")
+    from bot.services.provider_health import run_platform_proxy_matrix
+
+    platform_id = request.match_info.get("platform_id", "").strip().lower()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            report = await run_platform_proxy_matrix(session, platform_id)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+    return web.json_response({"ok": True, **report})
 
 
 async def _read_backup_multipart(request: web.Request) -> tuple[bytes, str, str]:

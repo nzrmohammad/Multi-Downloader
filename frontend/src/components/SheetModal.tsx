@@ -17,6 +17,7 @@ interface Props {
   tall?: boolean;
   maxWidthClass?: string;
   headerLtr?: boolean;
+  headerActions?: ComponentChildren;
   footer?: ComponentChildren;
   children: ComponentChildren;
 }
@@ -33,6 +34,7 @@ export function SheetModal({
   tall = false,
   maxWidthClass = "max-w-[420px]",
   headerLtr = false,
+  headerActions,
   footer,
   children,
 }: Props) {
@@ -95,7 +97,7 @@ export function SheetModal({
     <div
       role="dialog"
       aria-modal="true"
-      class={`fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto ${
+      class={`fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-hidden ${
         closing ? "mp-backdrop-out" : "mp-backdrop-in"
       }`}
       style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
@@ -159,18 +161,24 @@ export function SheetModal({
                 )}
               </div>
             </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onClose}
-              aria-label="Close"
-              class="w-9 h-9 rounded-full badge-muted flex items-center justify-center shrink-0"
-            >
-              <X size={15} />
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              {headerActions}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onClose}
+                aria-label="Close"
+                class="w-9 h-9 rounded-full badge-muted flex items-center justify-center shrink-0"
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
         </div>
-        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar space-y-3.5 select-text">
+        <div
+          class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar space-y-3.5 select-text"
+          style={{ overflowAnchor: "none" }}
+        >
           {children}
         </div>
         {footer && <div class="shrink-0 pt-3">{footer}</div>}

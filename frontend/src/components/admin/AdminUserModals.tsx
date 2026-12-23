@@ -135,13 +135,31 @@ export function UserDossierModal({
       title="مشخصات و شناسنامه کاربر"
       icon={UserIcon}
       iconColor="blue"
+      headerActions={
+        u && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setEditing((v) => !v);
+            }}
+            aria-label="ویرایش مشخصات"
+            title="ویرایش مشخصات"
+            class={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition active:scale-90 ${
+              editing ? "badge-accent border border-[var(--accent-border)]" : "badge-muted"
+            }`}
+          >
+            <Pencil size={14} />
+          </button>
+        )
+      }
       footer={
         u && (
           <div class="flex items-center gap-2">
             <button
               type="button"
               onClick={() => onOpenDelete(u)}
-              class="px-3.5 py-2.5 rounded-2xl badge-danger text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+              class="px-3.5 py-2.5 rounded-xl badge-danger border border-[var(--status-danger)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition active:scale-95"
             >
               <Trash2 size={14} />
               <span>حذف کاربر</span>
@@ -149,7 +167,7 @@ export function UserDossierModal({
             <button
               type="button"
               onClick={() => onOpenMessage(u)}
-              class="btn-primary rounded-2xl py-2.5 flex items-center justify-center gap-1.5 text-xs"
+              class="btn-teal-action flex-1 rounded-xl py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold"
             >
               <Send size={14} />
               <span>ارسال پیام در تلگرام</span>
@@ -160,97 +178,109 @@ export function UserDossierModal({
     >
       {u && (
         <div class="space-y-3 text-xs">
-          {/* Identity Banner + Edit Toggle */}
-          <div class="inset-box p-3 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="relative w-10 h-10 rounded-full ios-tile-indigo flex items-center justify-center font-extrabold text-sm shrink-0">
-                {(u.full_name || u.username || "U").slice(0, 1).toUpperCase()}
-                <span
-                  class={`w-2.5 h-2.5 rounded-full absolute -bottom-0.5 -end-0.5 border border-[var(--bg-surface)] ${
-                    u.is_banned ? "bg-status-danger" : u.is_paid ? "bg-status-success" : "bg-[var(--text-secondary)]"
-                  }`}
-                />
+          {/* Remnabot Hero Identity Card */}
+          <div class="inset-box rounded-2xl p-3 flex items-center gap-3">
+            <div class="relative w-12 h-12 rounded-full ios-tile-solid-indigo flex items-center justify-center font-black text-base shrink-0 shadow-md">
+              {(u.full_name || u.username || "U").slice(0, 1).toUpperCase()}
+              <span
+                class={`w-3 h-3 rounded-full absolute -bottom-0.5 -end-0.5 border-2 border-[var(--bg-surface)] ${
+                  u.is_banned ? "bg-status-danger" : u.is_paid ? "bg-status-success" : "bg-[var(--text-secondary)]"
+                }`}
+              />
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="font-extrabold text-[14px] leading-tight truncate">
+                {u.full_name || u.username || `#${u.telegram_id}`}
               </div>
-              <div class="min-w-0">
-                <div class="font-bold text-[13px] truncate">{u.full_name || u.username || `#${u.telegram_id}`}</div>
-                <div class="text-[10.5px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
-                  <span class={`px-2 py-0.5 rounded-full font-bold text-[9.5px] ${u.is_paid ? "badge-success" : "badge-muted"}`}>
-                    {u.plan_name}
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class={`px-2 py-0.5 rounded-full font-bold text-[10px] ${u.is_paid ? "badge-success" : "badge-muted"}`}>
+                  {u.plan_name}
+                </span>
+                {u.is_banned && (
+                  <span class="px-2 py-0.5 rounded-full badge-danger font-bold text-[10px]">مسدود</span>
+                )}
+                {(u.commission_percent || 0) > 0 && (
+                  <span class="px-2 py-0.5 rounded-full badge-info font-bold text-[10px]">
+                    معرف {u.commission_percent}%
                   </span>
-                  {(u.commission_percent || 0) > 0 && (
-                    <span class="px-2 py-0.5 rounded-full badge-info font-bold text-[9.5px]">
-                      معرف {u.commission_percent}%
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setEditing((v) => !v)}
-              class={`p-2 rounded-xl transition ${editing ? "badge-accent" : "glass-card"}`}
-              title="ویرایش مشخصات"
-            >
-              <Pencil size={14} />
-            </button>
           </div>
 
           {editing ? (
-            <div class="inset-box p-3 space-y-2">
-              <input
-                type="text"
-                value={form.full_name}
-                onInput={(e) => setForm({ ...form, full_name: (e.target as HTMLInputElement).value })}
-                placeholder="نام نمایشی"
-                class="input-base text-xs"
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={form.username}
-                onInput={(e) => setForm({ ...form, username: (e.target as HTMLInputElement).value })}
-                placeholder="username"
-                class="input-base text-xs"
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={form.phone_number}
-                onInput={(e) => setForm({ ...form, phone_number: (e.target as HTMLInputElement).value })}
-                placeholder="+989..."
-                class="input-base text-xs"
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={form.email}
-                onInput={(e) => setForm({ ...form, email: (e.target as HTMLInputElement).value })}
-                placeholder="email@example.com"
-                class="input-base text-xs"
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={form.birth_date_jalali}
-                onInput={(e) => setForm({ ...form, birth_date_jalali: (e.target as HTMLInputElement).value })}
-                placeholder="1377/01/14"
-                class="input-base text-xs"
-              />
+            <div class="inset-box rounded-2xl p-3 space-y-2.5">
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">نام نمایشی</label>
+                <input
+                  type="text"
+                  value={form.full_name}
+                  onInput={(e) => setForm({ ...form, full_name: (e.target as HTMLInputElement).value })}
+                  placeholder="نام نمایشی"
+                  class="input-base text-xs"
+                />
+              </div>
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">نام کاربری</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={form.username}
+                  onInput={(e) => setForm({ ...form, username: (e.target as HTMLInputElement).value })}
+                  placeholder="username"
+                  class="input-base text-xs font-mono text-start"
+                />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">شماره تماس</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={form.phone_number}
+                    onInput={(e) => setForm({ ...form, phone_number: (e.target as HTMLInputElement).value })}
+                    placeholder="+989..."
+                    class="input-base text-xs font-mono text-start"
+                  />
+                </div>
+                <div>
+                  <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">تاریخ تولد</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={form.birth_date_jalali}
+                    onInput={(e) => setForm({ ...form, birth_date_jalali: (e.target as HTMLInputElement).value })}
+                    placeholder="1377/01/14"
+                    class="input-base text-xs font-mono text-start"
+                  />
+                </div>
+              </div>
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">ایمیل</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={form.email}
+                  onInput={(e) => setForm({ ...form, email: (e.target as HTMLInputElement).value })}
+                  placeholder="email@example.com"
+                  class="input-base text-xs font-mono text-start"
+                />
+              </div>
               <div class="flex gap-2 pt-1">
                 <button type="button" disabled={profileBusy} onClick={() => setEditing(false)} class="btn-secondary flex-1 rounded-xl text-xs">
                   انصراف
                 </button>
-                <button type="button" disabled={profileBusy} onClick={saveProfile} class="btn-primary flex-1 rounded-xl text-xs">
+                <button type="button" disabled={profileBusy} onClick={saveProfile} class="btn-teal-action flex-1 rounded-xl py-2.5 text-xs font-bold">
                   {profileBusy ? "در حال ذخیره..." : "ذخیره تغییرات"}
                 </button>
               </div>
             </div>
           ) : (
             <div class="space-y-1.5">
-              {/* Info Key/Value Rows */}
-              <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
-                <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                  <IosTile color="blue" icon={UserIcon} size={12} compact />
+              {/* Remnabot Pill Key/Value Rows */}
+              <div class="inset-box rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold shrink-0">
+                  <IosTile color="blue" icon={UserIcon} size={13} compact solid />
                   <span>نام کاربری:</span>
                 </span>
                 <div class="flex items-center gap-1.5 min-w-0">
@@ -261,48 +291,65 @@ export function UserDossierModal({
                     <>
                       <button
                         type="button"
+                        onClick={() => copyValue("uname", `@${u.username}`)}
+                        aria-label="کپی نام کاربری"
+                        class="w-7 h-7 rounded-lg badge-muted flex items-center justify-center shrink-0 transition active:scale-90"
+                      >
+                        {copiedKey === "uname" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => openTelegramUrl(`https://t.me/${u.username}`)}
-                        class="text-[var(--text-secondary)] p-0.5"
+                        aria-label="باز کردن در تلگرام"
+                        class="w-7 h-7 rounded-lg badge-muted flex items-center justify-center shrink-0 transition active:scale-90"
                       >
                         <ExternalLink size={12} />
-                      </button>
-                      <button type="button" onClick={() => copyValue("uname", `@${u.username}`)} class="p-0.5">
-                        {copiedKey === "uname" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
                       </button>
                     </>
                   )}
                 </div>
               </div>
 
-              <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
-                <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                  <IosTile color="green" icon={ShieldIconFallback} size={12} compact />
+              <div class="inset-box rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold shrink-0">
+                  <IosTile color="green" icon={ShieldIconFallback} size={13} compact solid />
                   <span>شناسه عددی تلگرام:</span>
                 </span>
                 <div class="flex items-center gap-1.5">
                   <span dir="ltr" class="font-mono font-bold tabular-nums">{u.telegram_id}</span>
                   <button
                     type="button"
+                    onClick={() => copyValue("uid", String(u.telegram_id))}
+                    aria-label="کپی شناسه عددی"
+                    class="w-7 h-7 rounded-lg badge-muted flex items-center justify-center shrink-0 transition active:scale-90"
+                  >
+                    {copiedKey === "uid" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => openTelegramUrl(`tg://user?id=${u.telegram_id}`)}
-                    class="text-[var(--text-secondary)] p-0.5"
+                    aria-label="باز کردن پروفایل"
+                    class="w-7 h-7 rounded-lg badge-muted flex items-center justify-center shrink-0 transition active:scale-90"
                   >
                     <ExternalLink size={12} />
-                  </button>
-                  <button type="button" onClick={() => copyValue("uid", String(u.telegram_id))} class="p-0.5">
-                    {copiedKey === "uid" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
                   </button>
                 </div>
               </div>
 
               {u.phone_number && (
-                <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
-                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <IosTile color="cyan" icon={Phone} size={12} compact />
+                <div class="inset-box rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold shrink-0">
+                    <IosTile color="cyan" icon={Phone} size={13} compact solid />
                     <span>شماره تماس:</span>
                   </span>
                   <div class="flex items-center gap-1.5">
-                    <span dir="ltr" class="font-bold text-status-success tabular-nums">{u.phone_number}</span>
-                    <button type="button" onClick={() => copyValue("phone", u.phone_number || "")} class="p-0.5">
+                    <span dir="ltr" class="font-mono font-bold text-status-success tabular-nums">{u.phone_number}</span>
+                    <button
+                      type="button"
+                      onClick={() => copyValue("phone", u.phone_number || "")}
+                      aria-label="کپی شماره تماس"
+                      class="w-7 h-7 rounded-lg badge-muted flex items-center justify-center shrink-0 transition active:scale-90"
+                    >
                       {copiedKey === "phone" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
                     </button>
                   </div>
@@ -310,14 +357,19 @@ export function UserDossierModal({
               )}
 
               {u.email && (
-                <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
-                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <IosTile color="blue" icon={Mail} size={12} compact />
+                <div class="inset-box rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold shrink-0">
+                    <IosTile color="indigo" icon={Mail} size={13} compact solid />
                     <span>ایمیل:</span>
                   </span>
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span dir="ltr" class="font-bold text-[var(--accent)] truncate">{u.email}</span>
-                    <button type="button" onClick={() => copyValue("email", u.email || "")} class="p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => copyValue("email", u.email || "")}
+                      aria-label="کپی ایمیل"
+                      class="w-7 h-7 rounded-lg badge-muted flex items-center justify-center shrink-0 transition active:scale-90"
+                    >
                       {copiedKey === "email" ? <Check size={12} class="text-status-success" /> : <Copy size={12} />}
                     </button>
                   </div>
@@ -325,43 +377,45 @@ export function UserDossierModal({
               )}
 
               {u.birth_date_jalali && (
-                <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
-                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <IosTile color="pink" icon={Cake} size={12} compact />
+                <div class="inset-box rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold shrink-0">
+                    <IosTile color="pink" icon={Cake} size={13} compact solid />
                     <span>تاریخ تولد:</span>
                   </span>
-                  <span dir="ltr" class="font-bold text-brand-ig tabular-nums">{u.birth_date_jalali}</span>
+                  <span dir="ltr" class="font-mono font-bold text-brand-ig tabular-nums">{u.birth_date_jalali}</span>
                 </div>
               )}
 
-              <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
-                <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                  <IosTile color="green" icon={Wallet} size={12} compact />
+              <div class="inset-box rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold shrink-0">
+                  <IosTile color="green" icon={Wallet} size={13} compact solid />
                   <span>موجودی کیف پول:</span>
                 </span>
-                <span class="font-bold text-status-success tabular-nums">{fmtToman(u.balance)} تومان</span>
+                <span class="font-extrabold text-status-success tabular-nums">{fmtToman(u.balance)} تومان</span>
               </div>
 
               {u.created_at && (
-                <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
-                  <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <IosTile color="cyan" icon={Calendar} size={12} compact />
+                <div class="inset-box rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2 text-[var(--text-secondary)] font-semibold shrink-0">
+                    <IosTile color="blue" icon={Calendar} size={13} compact solid />
                     <span>تاریخ عضویت در ربات:</span>
                   </span>
-                  <span dir="ltr" class="font-bold tabular-nums">{fmtJalaliShortDate(u.created_at)}</span>
+                  <span dir="ltr" class="font-mono font-bold tabular-nums">{fmtJalaliShortDate(u.created_at)}</span>
                 </div>
               )}
             </div>
           )}
 
           {/* Subscription & Quota Card */}
-          <div class="inset-box p-3 space-y-2">
+          <div class="inset-box rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 font-bold">
-                <IosTile color="amber" icon={Crown} size={12} compact />
+                <IosTile color="amber" icon={Crown} size={12} compact solid />
                 <span>سرویس و اشتراک پنل</span>
               </div>
-              <span class="badge-muted px-2 py-0.5 rounded-lg text-[10px] font-bold">{u.plan_name}</span>
+              <span class={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${u.is_paid ? "badge-success" : "badge-muted"}`}>
+                {u.plan_name}
+              </span>
             </div>
             <div class="flex items-center justify-between text-[11px] tabular-nums">
               <span class="text-[var(--accent)] font-bold">
@@ -376,14 +430,14 @@ export function UserDossierModal({
             </div>
           </div>
 
-          {/* Recent Transactions Card (Screenshot #7) */}
-          <div class="inset-box p-3 space-y-2.5">
+          {/* Recent Transactions Card (Remnabot Style) */}
+          <div class="inset-box rounded-2xl p-3 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 font-bold">
-                <IosTile color="green" icon={CreditCard} size={12} compact />
+                <IosTile color="green" icon={CreditCard} size={12} compact solid />
                 <span>تراکنش‌های اخیر</span>
               </div>
-              <span class="glass-card px-2 py-0.5 rounded-lg text-[10px] font-bold tabular-nums">
+              <span class="badge-muted px-2 py-0.5 rounded-lg text-[10px] font-bold tabular-nums">
                 {txs.length} مورد
               </span>
             </div>
@@ -412,7 +466,7 @@ export function UserDossierModal({
             ) : (
               <div class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">
                 {txs.map((tx) => (
-                  <div key={tx.id} class="glass-card rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2">
+                  <div key={tx.id} class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
                         <span class="font-bold text-[11px] truncate">{tx.title}</span>
@@ -428,7 +482,7 @@ export function UserDossierModal({
                           {tx.status_label}
                         </span>
                       </div>
-                      <div dir="ltr" class="text-[9.5px] text-[var(--text-secondary)] truncate mt-0.5 text-start tabular-nums">
+                      <div dir="ltr" class="text-[9.5px] font-mono text-[var(--text-secondary)] truncate mt-0.5 text-start tabular-nums">
                         {fmtJalaliShortDate(tx.created_at)} · {tx.ref}
                       </div>
                     </div>
@@ -447,34 +501,39 @@ export function UserDossierModal({
             )}
           </div>
 
-          {/* Referral Network Card (Screenshot #7) */}
-          <div class="inset-box p-3 space-y-2.5">
+          {/* Referral Network Card (Remnabot Style) */}
+          <div class="inset-box rounded-2xl p-3 space-y-2.5">
             <div class="flex items-center gap-2 font-bold">
-              <IosTile color="blue" icon={Users} size={12} compact />
+              <IosTile color="blue" icon={Users} size={12} compact solid />
               <span>شبکه دعوت و همکاری</span>
             </div>
-            <div class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between text-[11px]">
+            <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
               <span class="text-[var(--text-secondary)]">معرف کاربر:</span>
               <span class="font-bold">{detail?.referral.referrer_label || "بدون معرف (مستقیم)"}</span>
             </div>
             <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="glass-card rounded-2xl p-2">
+              <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl p-2">
                 <div class="text-[10px] text-[var(--text-secondary)]">دعوت‌ها</div>
                 <div class="font-extrabold text-xs tabular-nums mt-0.5">{detail?.referral.invited_count ?? 0}</div>
               </div>
-              <div class="glass-card rounded-2xl p-2">
+              <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl p-2">
                 <div class="text-[10px] text-[var(--text-secondary)]">فروش کل</div>
                 <div class="font-extrabold text-xs text-[var(--accent)] tabular-nums mt-0.5">
                   {fmtToman(detail?.referral.referred_sales_toman ?? 0)} ت
                 </div>
               </div>
-              <div class="glass-card rounded-2xl p-2">
+              <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl p-2">
                 <div class="text-[10px] text-[var(--text-secondary)]">پورسانت</div>
                 <div class="font-extrabold text-xs text-status-success tabular-nums mt-0.5">
                   {fmtToman(detail?.referral.commission_earned_toman ?? 0)} ت
                 </div>
               </div>
             </div>
+            {(detail?.referral.invited_count ?? 0) === 0 && (
+              <div class="text-center text-[10.5px] text-[var(--text-secondary)] pt-0.5">
+                هنوز کاربری را دعوت نکرده است.
+              </div>
+            )}
           </div>
         </div>
       )}
