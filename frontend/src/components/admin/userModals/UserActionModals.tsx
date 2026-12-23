@@ -324,23 +324,25 @@ export function UserDownloadsModal({
         ) : items.length === 0 ? (
           <div class="inset-box p-5 text-center text-secondary">هنوز دانلودی ثبت نشده است.</div>
         ) : (
-          items.map((dl) => (
-            <div key={dl.job_uid} class="inset-box p-2.5 flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="font-bold truncate">{dl.title}</div>
-                <div dir="ltr" class="text-badge text-secondary truncate mt-0.5 text-start">
-                  {dl.platform.toUpperCase()} · {dl.quality} · {fmtBytes(dl.file_size_bytes)}
+          <div class="divide-y divide-subtle">
+            {items.map((dl) => (
+              <div key={dl.job_uid} dir="ltr" class="py-2.5 flex items-center justify-between gap-2.5">
+                <div class="min-w-0 flex-1 text-left">
+                  <div dir="auto" class="font-bold text-body truncate text-left">{dl.title}</div>
+                  <div class="text-meta text-secondary truncate mt-0.5 tabular-nums">
+                    {dl.platform.toUpperCase()} · {dl.quality} · {fmtBytes(dl.file_size_bytes)}
+                  </div>
                 </div>
+                <span
+                  class={`px-2 py-0.5 rounded-md text-badge font-bold shrink-0 ${
+                    dl.status === "done" ? "badge-success" : dl.status === "failed" ? "badge-danger" : "badge-warning"
+                  }`}
+                >
+                  {dl.status}
+                </span>
               </div>
-              <span
-                class={`px-2 py-0.5 rounded-full text-badge font-bold shrink-0 ${
-                  dl.status === "done" ? "badge-success" : dl.status === "failed" ? "badge-danger" : "badge-warning"
-                }`}
-              >
-                {dl.status}
-              </span>
-            </div>
-          ))
+            ))}
+          </div>
         )}
       </div>
     </SheetModal>

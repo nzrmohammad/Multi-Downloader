@@ -353,11 +353,13 @@ export function AdminUsersTab({
                         >
                           {u.full_name || u.username || `#${u.telegram_id}`}
                         </button>
-                        {u.is_paid && (
-                          <span class="badge-success px-2 py-0.5 rounded-md text-badge font-bold">
-                            {u.plan_name}
-                          </span>
-                        )}
+                        <span
+                          class={`px-2 py-0.5 rounded-md text-badge font-bold ${
+                            u.is_paid ? "badge-success" : "badge-muted"
+                          }`}
+                        >
+                          {u.is_paid ? u.plan_name : "Free"}
+                        </span>
                         {(u.commission_percent || 0) > 0 && (u.invited_count || 0) > 0 && (
                           <span dir="rtl" class="badge-info px-1.5 py-0.5 rounded-md text-badge font-bold inline-flex items-center gap-0.5">
                             <Handshake size={10} />
@@ -417,8 +419,7 @@ export function AdminUsersTab({
                     </div>
                   </div>
                 ) : (
-                  <div class="pt-2.5 border-t border-subtle flex items-center justify-between gap-2 text-meta">
-                    <span class="badge-muted px-2.5 py-0.5 rounded-md font-bold">رایگان</span>
+                  <div class="pt-2.5 border-t border-subtle flex items-center justify-end gap-2 text-meta">
                     <span class="text-secondary tabular-nums font-semibold">
                       {u.total_downloads || 0} دانلود · <span dir="ltr">{fmtBytes(u.total_bytes || 0)}</span>
                     </span>
