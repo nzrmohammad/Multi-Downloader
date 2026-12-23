@@ -104,7 +104,7 @@ export function SheetModal({
       }}
     >
       <div
-        class={`relative w-full ${resolvedMaxWidth} ${tall ? "min-h-[68vh] max-h-[92vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-4 sm:p-5 my-auto overflow-hidden ${
+        class={`relative w-full ${resolvedMaxWidth} ${tall ? "min-h-[82vh] max-h-[95vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-3.5 sm:p-5 my-auto overflow-hidden ${
           dragging ? "" : closing ? "mp-sheet-out" : "mp-sheet-in"
         }`}
         style={
