@@ -314,7 +314,7 @@ export function ServiceEditorModal({
         </div>
       }
     >
-      <div class="space-y-2.5 text-body">
+      <div class="space-y-2 text-body">
         {!isEditing && (
           <SegmentedBar
             columns={2}
@@ -330,8 +330,8 @@ export function ServiceEditorModal({
         {kind === "plan" ? (
           <>
             {/* 1. Identity */}
-            <div class="inset-box p-3 space-y-2.5">
-              <div class="grid grid-cols-12 gap-2">
+            <div class="space-y-2">
+              <div class="grid grid-cols-12 gap-1.5">
                 <div class="col-span-7">
                   <FieldLabel label="نام تعرفه:" />
                   <input
@@ -375,7 +375,7 @@ export function ServiceEditorModal({
             </div>
 
             {/* 2. Pricing, Quota & Limits */}
-            <div class="inset-box p-3 space-y-2.5">
+            <div class="pt-2 border-t border-subtle space-y-2">
               <div class="flex items-center justify-between text-meta font-bold text-secondary">
                 <span class="inline-flex items-center gap-1.5">
                   <Coins size={12} class="text-accent" />
@@ -481,7 +481,7 @@ export function ServiceEditorModal({
             </div>
 
             {/* 3. Features & Access */}
-            <div class="inset-box p-3 space-y-2">
+            <div class="pt-2 border-t border-subtle space-y-1.5">
               <div class="flex items-center justify-between text-meta font-bold text-secondary">
                 <span class="inline-flex items-center gap-1.5">
                   <Sparkles size={12} class="text-accent" />
@@ -538,7 +538,7 @@ export function ServiceEditorModal({
                 />
               </div>
 
-              <div class="pt-1.5 border-t border-subtle space-y-1.5">
+              <div class="pt-1.5 space-y-1.5">
                 <div class="flex items-center gap-1.5 text-badge font-bold text-secondary px-0.5">
                   <ShieldCheck size={11} class="text-accent" />
                   <span>دسترسی‌های ویژه و سرور</span>
@@ -555,8 +555,8 @@ export function ServiceEditorModal({
                   <FeatureToggleCard
                     icon={Zap}
                     color="blue"
-                    title="تلگرام خصوصی"
-                    subtitle="MTProto"
+                    title="تلگرام قفل‌شده"
+                    subtitle="کانال خصوصی و محدود"
                     checked={allowRestrictedTg}
                     onToggle={() => setAllowRestrictedTg((v) => !v)}
                   />
@@ -584,7 +584,7 @@ export function ServiceEditorModal({
             </div>
           </>
         ) : (
-          <div class="inset-box p-3 space-y-3">
+          <div class="space-y-3">
             <div>
               <FieldLabel label="نام بسته در فروشگاه:" />
               <input
@@ -629,14 +629,17 @@ export function ServiceEditorModal({
           </div>
         )}
 
-        <IosToggleRow
-          icon={Package}
-          color="green"
-          title="وضعیت فعال برای خرید"
-          subtitle="نمایش و امکان خرید توسط کاربران در فروشگاه"
-          checked={isActive}
-          onToggle={() => setIsActive((v) => !v)}
-        />
+        <div class="pt-1.5 border-t border-subtle">
+          <IosToggleRow
+            flat
+            icon={Package}
+            color="green"
+            title="وضعیت فعال برای خرید"
+            subtitle="نمایش و امکان خرید توسط کاربران در فروشگاه"
+            checked={isActive}
+            onToggle={() => setIsActive((v) => !v)}
+          />
+        </div>
       </div>
     </SheetModal>
   );

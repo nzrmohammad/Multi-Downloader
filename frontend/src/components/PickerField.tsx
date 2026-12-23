@@ -38,6 +38,7 @@ export function PickerField<T extends string>({
     <>
       <button
         type="button"
+        dir={ltr ? "ltr" : undefined}
         onClick={() => {
           hapticImpact("light");
           setOpen(true);
@@ -66,6 +67,7 @@ export function PickerField<T extends string>({
         options={options}
         value={value}
         onSelect={onChange}
+        ltr={ltr}
       />
     </>
   );

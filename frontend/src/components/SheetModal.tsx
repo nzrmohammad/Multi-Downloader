@@ -104,7 +104,7 @@ export function SheetModal({
       }}
     >
       <div
-        class={`relative w-full ${resolvedMaxWidth} ${tall ? "min-h-[82vh] max-h-[95vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-3.5 sm:p-5 my-auto overflow-hidden ${
+        class={`relative w-full ${resolvedMaxWidth} ${tall ? "min-h-[68vh] max-h-[88vh]" : "max-h-[86vh]"} flex flex-col remna-sheet p-3.5 sm:p-4 my-auto overflow-hidden ${
           dragging ? "" : closing ? "mp-sheet-out" : "mp-sheet-in"
         }`}
         style={
@@ -117,7 +117,7 @@ export function SheetModal({
       >
         {overlay}
         <div
-          class="shrink-0 space-y-3 pb-3 touch-none select-none cursor-grab"
+          class="shrink-0 space-y-2 pb-2.5 touch-none select-none cursor-grab"
           {...handleHandlers}
         >
           <div class="pt-0.5">
@@ -158,12 +158,12 @@ export function SheetModal({
           </div>
         </div>
         <div
-          class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar space-y-3.5 select-text"
+          class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar space-y-2.5 select-text"
           style={{ overflowAnchor: "none" }}
         >
           {children}
         </div>
-        {footer && <div class="shrink-0 pt-3">{footer}</div>}
+        {footer && <div class="shrink-0 pt-2.5">{footer}</div>}
       </div>
     </div>
   );

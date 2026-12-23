@@ -35,6 +35,7 @@ interface Props<T extends string> {
   options: readonly PickerOption<T>[];
   value: T;
   onSelect: (next: T) => void;
+  ltr?: boolean;
 }
 
 export function OptionPickerModal<T extends string>({
@@ -47,6 +48,7 @@ export function OptionPickerModal<T extends string>({
   options,
   value,
   onSelect,
+  ltr = false,
 }: Props<T>) {
   return (
     <SheetModal
@@ -67,6 +69,7 @@ export function OptionPickerModal<T extends string>({
               type="button"
               role="radio"
               aria-checked={selected}
+              dir={ltr || opt.ltr ? "ltr" : undefined}
               onClick={() => {
                 hapticImpact("light");
                 onSelect(opt.value);

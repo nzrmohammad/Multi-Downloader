@@ -21,7 +21,7 @@ html.light.card-solid {
   --card-alpha: 1;
   --elevated-rgb: 250, 252, 255;
   --elevated-alpha: 1;
-  --bg-modal: #dce3ee;
+  --bg-modal: #e5eaf2;
   --inset-rgb: 235, 240, 247;
   --inset-alpha: 1;
   --border-subtle: rgba(148, 163, 184, 0.45);
@@ -52,7 +52,7 @@ html.light.skin-aurora {
   --bg-surface: #dde5f4;
   --card-rgb: 245, 248, 254;
   --elevated-rgb: 248, 250, 255;
-  --bg-modal: #d0dbee;
+  --bg-modal: #e4ebf5;
   --inset-rgb: 224, 232, 246;
 }
 
@@ -83,7 +83,7 @@ html.light.skin-amoled {
   --bg-surface: #e8edf4;
   --card-rgb: 246, 248, 252;
   --elevated-rgb: 249, 250, 253;
-  --bg-modal: #d9e0ea;
+  --bg-modal: #e2e7ef;
   --inset-rgb: 231, 237, 245;
   --border-subtle: rgba(15, 23, 42, 0.12);
 }
@@ -109,7 +109,7 @@ html.light.skin-sunset {
   --bg-surface: #efe2d7;
   --card-rgb: 249, 243, 238;
   --elevated-rgb: 251, 246, 242;
-  --bg-modal: #e3d4c9;
+  --bg-modal: #ede4dc;
   --inset-rgb: 236, 223, 212;
 }
 
@@ -139,7 +139,7 @@ html.light.skin-paper {
   --bg-surface: #e4ddd0;
   --card-rgb: 246, 242, 235;
   --elevated-rgb: 249, 246, 240;
-  --bg-modal: #d7cebf;
+  --bg-modal: #e6dfd2;
   --inset-rgb: 231, 223, 210;
   --border-subtle: rgba(84, 70, 52, 0.16);
 }
@@ -160,7 +160,7 @@ html.light.skin-midnight {
   --bg-surface: #d9e2ee;
   --card-rgb: 242, 246, 252;
   --elevated-rgb: 246, 249, 254;
-  --bg-modal: #cbd6e4;
+  --bg-modal: #e0e7f0;
   --inset-rgb: 222, 231, 243;
   --border-subtle: rgba(15, 23, 42, 0.14);
 }
@@ -182,7 +182,7 @@ html.light.glass-clear:not(.card-solid) {
   --glass-pill-blur: 12px;
   --inset-rgb: 214, 228, 248;
   --inset-alpha: 0.36;
-  --bg-modal: color-mix(in srgb, var(--bg-surface) 97%, var(--text-primary));
+  --bg-modal: color-mix(in srgb, var(--bg-surface) 92%, var(--text-on-accent));
 }
 
 html.glass-frosted:not(.card-solid) {
@@ -200,7 +200,7 @@ html.light.glass-frosted:not(.card-solid) {
   --glass-pill-blur: 14px;
   --inset-rgb: 232, 240, 250;
   --inset-alpha: 0.84;
-  --bg-modal: color-mix(in srgb, var(--bg-surface) 96%, var(--text-primary));
+  --bg-modal: color-mix(in srgb, var(--bg-surface) 88%, var(--text-on-accent));
 }
 
 /* --- Classic Surface Overrides --- */
