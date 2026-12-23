@@ -258,15 +258,15 @@ html.scale-lg {
 }
 
 html.admin-mode {
-  font-size: 13px;
+  font-size: 14.5px;
 }
 
 html.admin-mode.scale-sm {
-  font-size: 12px;
+  font-size: 13.5px;
 }
 
 html.admin-mode.scale-lg {
-  font-size: 14px;
+  font-size: 15.5px;
 }
 
 html.admin-mode .font-normal {
@@ -537,7 +537,7 @@ html.theme-switching *::after {
     background: var(--bg-inset);
     border: 1px solid var(--border-subtle);
     box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
-    border-radius: 9999px;
+    border-radius: calc(var(--radius-control) + 0.15rem);
     padding: 0.25rem;
     width: 100%;
     display: flex;
@@ -549,9 +549,9 @@ html.theme-switching *::after {
   .ios-segment-btn {
     flex: 1 1 auto;
     min-width: 0;
-    border-radius: 9999px;
-    padding: 0.45rem 0.4rem;
-    font-size: var(--text-meta);
+    border-radius: calc(var(--radius-control) - 0.05rem);
+    padding: 0.5rem 0.55rem;
+    font-size: var(--text-body);
     font-weight: 700;
     color: var(--text-secondary);
     transition: background-color 180ms ease, color 180ms ease, transform 120ms ease;
