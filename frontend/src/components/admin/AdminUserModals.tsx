@@ -466,7 +466,7 @@ export function UserDossierModal({
             ) : (
               <div class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">
                 {txs.map((tx) => (
-                  <div key={tx.id} class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                  <div key={tx.id} class="border border-[var(--border-subtle)] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
                         <span class="font-bold text-[11px] truncate">{tx.title}</span>
@@ -507,22 +507,22 @@ export function UserDossierModal({
               <IosTile color="blue" icon={Users} size={12} compact solid />
               <span>شبکه دعوت و همکاری</span>
             </div>
-            <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
+            <div class="border border-[var(--border-subtle)] rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
               <span class="text-[var(--text-secondary)]">معرف کاربر:</span>
               <span class="font-bold">{detail?.referral.referrer_label || "بدون معرف (مستقیم)"}</span>
             </div>
             <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl p-2">
+              <div class="border border-[var(--border-subtle)] rounded-xl p-2">
                 <div class="text-[10px] text-[var(--text-secondary)]">دعوت‌ها</div>
                 <div class="font-extrabold text-xs tabular-nums mt-0.5">{detail?.referral.invited_count ?? 0}</div>
               </div>
-              <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl p-2">
+              <div class="border border-[var(--border-subtle)] rounded-xl p-2">
                 <div class="text-[10px] text-[var(--text-secondary)]">فروش کل</div>
                 <div class="font-extrabold text-xs text-[var(--accent)] tabular-nums mt-0.5">
                   {fmtToman(detail?.referral.referred_sales_toman ?? 0)} ت
                 </div>
               </div>
-              <div class="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] rounded-xl p-2">
+              <div class="border border-[var(--border-subtle)] rounded-xl p-2">
                 <div class="text-[10px] text-[var(--text-secondary)]">پورسانت</div>
                 <div class="font-extrabold text-xs text-status-success tabular-nums mt-0.5">
                   {fmtToman(detail?.referral.commission_earned_toman ?? 0)} ت

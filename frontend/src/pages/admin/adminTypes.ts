@@ -15,6 +15,10 @@ export interface AdminPlan {
   allow_ai_tools?: boolean;
   priority_queue?: boolean;
   remove_watermark_footer?: boolean;
+  allowed_platforms?: string[];
+  allow_pooled_cookies?: boolean;
+  allow_restricted_tg?: boolean;
+  allow_adult?: boolean;
   is_active: boolean;
   sort_order?: number;
   max_purchases?: number | null;

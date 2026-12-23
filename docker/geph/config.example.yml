@@ -1,0 +1,11 @@
+# Copy to docker/geph/config.yml before launching `docker compose --profile geph up -d`
+socks5_listen: 0.0.0.0:9909
+http_proxy_listen: 0.0.0.0:9910
+control_listen: 0.0.0.0:9809
+exit_constraint: auto
+broker:
+  direct: "https://broker.geph.io/"
+credentials:
+  legacy_username_password:
+    username: "YOUR_GEPH_USERNAME"
+    password: "YOUR_GEPH_PASSWORD"

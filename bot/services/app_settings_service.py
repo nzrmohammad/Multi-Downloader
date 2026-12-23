@@ -137,6 +137,10 @@ class StoreSettings:
     free_daily_quota: int = 3
     free_max_quality: str = "720p"
     free_max_file_mb: int = 50
+    free_allowed_platforms: list[str] = field(default_factory=list)
+    free_allow_pooled_cookies: bool = False
+    free_allow_restricted_tg: bool = False
+    free_allow_adult: bool = False
     group_mode_enabled: bool = True
     adult_enabled: bool = False
 
@@ -233,6 +237,8 @@ class StoreSettings:
     nordvpn_proxy_url: str = ""
     hideme_proxy_url: str = ""
     hideme2_proxy_url: str = ""
+    lantern_proxy_url: str = ""
+    geph_proxy_url: str = ""
     cobalt_api_url: str = ""
     piped_api_url: str = "https://pipedapi.kavin.rocks"
     ytdlp_sleep_requests: float = 0.75
@@ -370,6 +376,10 @@ def _defaults_from_env() -> dict[str, Any]:
         "free_daily_quota": env.FREE_DAILY_QUOTA,
         "free_max_quality": env.FREE_MAX_QUALITY,
         "free_max_file_mb": env.FREE_MAX_FILE_MB,
+        "free_allowed_platforms": [],
+        "free_allow_pooled_cookies": False,
+        "free_allow_restricted_tg": False,
+        "free_allow_adult": False,
         "group_mode_enabled": env.GROUP_MODE_ENABLED,
         "adult_enabled": env.ADULT_ENABLED,
         "topic_topups": env.ADMIN_TOPIC_TOPUPS,
@@ -446,6 +456,8 @@ def _defaults_from_env() -> dict[str, Any]:
         "nordvpn_proxy_url": env.NORDVPN_PROXY_URL,
         "hideme_proxy_url": env.HIDEME_PROXY_URL,
         "hideme2_proxy_url": env.HIDEME2_PROXY_URL,
+        "lantern_proxy_url": env.LANTERN_PROXY_URL,
+        "geph_proxy_url": env.GEPH_PROXY_URL,
         "cobalt_api_url": env.COBALT_API_URL,
         "piped_api_url": env.PIPED_API_URL,
         "ytdlp_sleep_requests": env.YTDLP_SLEEP_REQUESTS,
@@ -587,6 +599,14 @@ def _coerce_store_settings(merged: dict[str, Any]) -> StoreSettings:
     raw_targets = merged.get("platform_maintenance_targets") or []
     targets = [str(x).strip().lower() for x in raw_targets if str(x).strip()] if isinstance(raw_targets, list) else []
 
+    raw_free_plats = merged.get("free_allowed_platforms")
+    if isinstance(raw_free_plats, list):
+        free_allowed_platforms = [str(x).strip().lower() for x in raw_free_plats if str(x).strip()]
+    elif isinstance(raw_free_plats, str) and raw_free_plats.strip():
+        free_allowed_platforms = [x.strip().lower() for x in raw_free_plats.split(",") if x.strip()]
+    else:
+        free_allowed_platforms = []
+
     return StoreSettings(
         app_name=str(merged.get("app_name") or "MediaPulse").strip()[:64] or "MediaPulse",
         invoice_company_name=str(merged.get("invoice_company_name") or "").strip()[:96],
@@ -600,6 +620,10 @@ def _coerce_store_settings(merged: dict[str, Any]) -> StoreSettings:
         free_daily_quota=min(max(_as_int(merged.get("free_daily_quota"), 3), 0), 1000),
         free_max_quality=qual,
         free_max_file_mb=min(max(_as_int(merged.get("free_max_file_mb"), 50), 10), 4000),
+        free_allowed_platforms=free_allowed_platforms,
+        free_allow_pooled_cookies=_as_bool(merged.get("free_allow_pooled_cookies"), False),
+        free_allow_restricted_tg=_as_bool(merged.get("free_allow_restricted_tg"), False),
+        free_allow_adult=_as_bool(merged.get("free_allow_adult"), False),
         group_mode_enabled=_as_bool(merged.get("group_mode_enabled"), True),
         adult_enabled=_as_bool(merged.get("adult_enabled"), False),
         topic_topups=_as_opt_int(merged.get("topic_topups"), None),
@@ -676,6 +700,8 @@ def _coerce_store_settings(merged: dict[str, Any]) -> StoreSettings:
         nordvpn_proxy_url=str(merged.get("nordvpn_proxy_url") or "").strip()[:255],
         hideme_proxy_url=str(merged.get("hideme_proxy_url") or "").strip()[:255],
         hideme2_proxy_url=str(merged.get("hideme2_proxy_url") or "").strip()[:255],
+        lantern_proxy_url=str(merged.get("lantern_proxy_url") or "").strip()[:255],
+        geph_proxy_url=str(merged.get("geph_proxy_url") or "").strip()[:255],
         cobalt_api_url=str(merged.get("cobalt_api_url") or "").strip()[:500],
         piped_api_url=str(merged.get("piped_api_url") or "https://pipedapi.kavin.rocks").strip()[:500],
         ytdlp_sleep_requests=min(max(_as_float(merged.get("ytdlp_sleep_requests"), 0.75), 0.0), 5.0),

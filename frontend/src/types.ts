@@ -881,10 +881,14 @@ export interface AdminOverview {
   ig_sessions: {
     id: number;
     label: string;
+    platform?: string;
     username: string;
     proxy_url: string | null;
     status: string;
     request_count: number;
+    max_daily_requests?: number;
+    used_today?: number;
+    min_interval_seconds?: number;
     failure_count: number;
     last_error: string | null;
   }[];
@@ -1000,6 +1004,10 @@ export interface AdminStoreSettings {
   free_daily_quota: number;
   free_max_quality: string;
   free_max_file_mb: number;
+  free_allowed_platforms?: string[];
+  free_allow_pooled_cookies?: boolean;
+  free_allow_restricted_tg?: boolean;
+  free_allow_adult?: boolean;
   group_mode_enabled: boolean;
   adult_enabled: boolean;
   topic_topups: number | null;
@@ -1083,6 +1091,8 @@ export interface AdminStoreSettings {
   nordvpn_proxy_url: string;
   hideme_proxy_url: string;
   hideme2_proxy_url: string;
+  lantern_proxy_url: string;
+  geph_proxy_url: string;
   cobalt_api_url: string;
   piped_api_url: string;
   ytdlp_sleep_requests: number;

@@ -56,13 +56,20 @@ class SessionPoolRepository:
         username: str,
         encrypted_cookies: str,
         proxy_url: str | None = None,
+        *,
+        platform: str = "instagram",
+        max_daily_requests: int = 25,
+        min_interval_seconds: int = 45,
     ) -> IGSession:
         row = IGSession(
             label=label,
+            platform=(platform or "instagram").strip().lower()[:32],
             username=username,
             encrypted_cookies=encrypted_cookies,
             proxy_url=proxy_url or None,
             status="healthy",
+            max_daily_requests=max(0, int(max_daily_requests)),
+            min_interval_seconds=max(0, int(min_interval_seconds)),
         )
         self.session.add(row)
         await self.session.flush()
@@ -71,29 +78,52 @@ class SessionPoolRepository:
     async def pick_available_ig_session(
         self,
         *,
+        platform: str = "instagram",
         exclude_ids: set[int] | None = None,
     ) -> IGSession | None:
         now = utcnow()
+        today_str = now.date().isoformat()
+        target_platform = (platform or "instagram").strip().lower()
         stmt = select(IGSession).where(
+            IGSession.platform == target_platform,
             or_(
                 IGSession.status == "healthy",
                 (IGSession.status == "cooldown") & (IGSession.cooldown_until <= now),
-            )
+            ),
         )
         if exclude_ids:
             stmt = stmt.where(IGSession.id.not_in(exclude_ids))
         res = await self.session.execute(
-            stmt.order_by(IGSession.last_used_at.asc().nullsfirst(), IGSession.request_count.asc()).limit(1)
+            stmt.order_by(
+                IGSession.last_used_at.asc().nullsfirst(),
+                IGSession.failure_count.asc(),
+                IGSession.request_count.asc(),
+            )
         )
-        row = res.scalar_one_or_none()
-        if row is not None:
-            if row.status == "cooldown":
-                row.status = "healthy"
-                row.cooldown_until = None
-            row.last_used_at = now
-            row.request_count += 1
+        candidates = list(res.scalars().all())
+        chosen: IGSession | None = None
+        for row in candidates:
+            if row.last_reset_date != today_str:
+                row.used_today = 0
+                row.last_reset_date = today_str
+            if row.max_daily_requests > 0 and row.used_today >= row.max_daily_requests:
+                continue
+            if row.min_interval_seconds > 0 and row.last_used_at is not None:
+                last_ts = row.last_used_at
+                elapsed = (now - last_ts).total_seconds() if last_ts.tzinfo else (now.replace(tzinfo=None) - last_ts).total_seconds()
+                if elapsed < row.min_interval_seconds:
+                    continue
+            chosen = row
+            break
+        if chosen is not None:
+            if chosen.status == "cooldown":
+                chosen.status = "healthy"
+                chosen.cooldown_until = None
+            chosen.last_used_at = now
+            chosen.request_count += 1
+            chosen.used_today += 1
             await self.session.flush()
-        return row
+        return chosen
 
     async def mark_ig_session_error(
         self,

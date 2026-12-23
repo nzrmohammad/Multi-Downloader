@@ -399,7 +399,7 @@ export function GeneralSettingsModals(props: Props) {
           if (!sponsorBusy) setSponsorModalOpen(false);
         }}
         title="افزودن کانال اسپانسر جدید"
-        subtitle="ربات باید در کانال مقصد ادمین باشد تا عضویت بررسی شود"
+        subtitle="ربات باید در کانال ادمین باشد"
         icon={Megaphone}
         iconColor="cyan"
         busy={sponsorBusy}
@@ -447,7 +447,7 @@ export function GeneralSettingsModals(props: Props) {
               dir="ltr"
               value={sponsorChat}
               onInput={(e) => setSponsorChat((e.target as HTMLInputElement).value)}
-              placeholder="@MyChannel یا -1001234567890"
+              placeholder="@MyChannel / -1001234567890"
               class="input-base font-mono text-start"
             />
           </div>

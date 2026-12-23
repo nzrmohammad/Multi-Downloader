@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import logging
 import secrets
 import time
@@ -147,6 +148,7 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/plans", handle_create_plan)
     app.router.add_post("/api/admin/plans/bulk-toggle", handle_bulk_toggle_plans)
     app.router.add_post("/api/admin/plans/reorder", handle_reorder_plans)
+    app.router.add_post("/api/admin/plans/seed-7-tiers", handle_seed_seven_tiers)
     app.router.add_post("/api/admin/plans/{plan_id}/toggle", handle_toggle_plan)
     app.router.add_post("/api/admin/plans/{plan_id}/update", handle_update_plan)
     app.router.add_delete("/api/admin/plans/{plan_id}", handle_delete_plan)
@@ -270,10 +272,14 @@ async def handle_overview(request: web.Request) -> web.Response:
                 {
                     "id": s.id,
                     "label": s.label,
+                    "platform": getattr(s, "platform", "instagram") or "instagram",
                     "username": s.username,
                     "proxy_url": s.proxy_url,
                     "status": s.status,
                     "request_count": s.request_count,
+                    "max_daily_requests": getattr(s, "max_daily_requests", 25),
+                    "used_today": getattr(s, "used_today", 0),
+                    "min_interval_seconds": getattr(s, "min_interval_seconds", 45),
                     "failure_count": s.failure_count,
                     "last_error": s.last_error,
                 }
@@ -351,12 +357,23 @@ async def handle_add_ig_session(request: web.Request) -> web.Response:
     username = str(body.get("username") or "").strip()
     cookies = str(body.get("cookies") or "").strip()
     proxy_url = str(body.get("proxy_url") or "").strip() or None
+    platform = str(body.get("platform") or "instagram").strip().lower()[:32]
+    max_daily = max(0, int(body.get("max_daily_requests") or 25))
+    min_interval = max(0, int(body.get("min_interval_seconds") or 45))
     if not (label and username and cookies):
         return web.json_response({"ok": False, "error": "نام، یوزرنیم و کوکی الزامی است."}, status=400)
 
     sf = request.app["session_factory"]
     async with sf() as session:
-        row = await InstagramSessionManager(session).add_admin_session(label, username, cookies, proxy_url)
+        row = await InstagramSessionManager(session).add_admin_session(
+            label,
+            username,
+            cookies,
+            proxy_url,
+            platform=platform,
+            max_daily_requests=max_daily,
+            min_interval_seconds=min_interval,
+        )
         await session.commit()
     return web.json_response({"ok": True, "id": row.id})
 
@@ -514,6 +531,234 @@ async def handle_delete_tg_userbot(request: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
+def _parse_allowed_platforms(raw: str | None) -> list[str]:
+    text = (raw or "").strip()
+    if not text:
+        return []
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, list):
+            return [str(x).strip().lower() for x in parsed if str(x).strip()]
+    except Exception:
+        pass
+    return []
+
+
+def _dump_allowed_platforms(val: object) -> str:
+    if val is None or val == "" or val == []:
+        return ""
+    if isinstance(val, list):
+        cleaned = list(dict.fromkeys(str(x).strip().lower() for x in val if str(x).strip()))
+        return json.dumps(cleaned) if cleaned else ""
+    if isinstance(val, str):
+        items = list(dict.fromkeys(x.strip().lower() for x in val.split(",") if x.strip()))
+        return json.dumps(items) if items else ""
+    return ""
+
+
+_SEVEN_TIER_PRESETS: tuple[dict, ...] = (
+    {
+        "slug": "tier1-lite",
+        "name_fa": "سطح ۱ · لایت",
+        "name_en": "Tier 1 · Lite",
+        "price_toman": 49000,
+        "duration_days": 30,
+        "daily_quota": 10,
+        "max_file_mb": 150,
+        "max_quality": "480p",
+        "allow_playlist": False,
+        "allow_format_convert": False,
+        "allow_private_ig": False,
+        "allow_ai_tools": False,
+        "priority_queue": False,
+        "remove_watermark_footer": False,
+        "allowed_platforms": ["aparat", "instagram", "tiktok", "youtube", "direct_file"],
+        "allow_pooled_cookies": False,
+        "allow_restricted_tg": False,
+        "allow_adult": False,
+        "badge_text": "",
+        "sort_order": 1,
+    },
+    {
+        "slug": "tier2-basic",
+        "name_fa": "سطح ۲ · پایه",
+        "name_en": "Tier 2 · Basic",
+        "price_toman": 89000,
+        "duration_days": 30,
+        "daily_quota": 20,
+        "max_file_mb": 300,
+        "max_quality": "720p",
+        "allow_playlist": False,
+        "allow_format_convert": True,
+        "allow_private_ig": False,
+        "allow_ai_tools": False,
+        "priority_queue": False,
+        "remove_watermark_footer": True,
+        "allowed_platforms": ["aparat", "instagram", "tiktok", "youtube", "twitter", "pinterest", "direct_file", "soundcloud"],
+        "allow_pooled_cookies": False,
+        "allow_restricted_tg": False,
+        "allow_adult": False,
+        "badge_text": "اقتصادی",
+        "sort_order": 2,
+    },
+    {
+        "slug": "tier3-plus",
+        "name_fa": "سطح ۳ · پلاس",
+        "name_en": "Tier 3 · Plus",
+        "price_toman": 139000,
+        "duration_days": 30,
+        "daily_quota": 40,
+        "max_file_mb": 500,
+        "max_quality": "720p",
+        "allow_playlist": True,
+        "allow_format_convert": True,
+        "allow_private_ig": False,
+        "allow_ai_tools": False,
+        "priority_queue": False,
+        "remove_watermark_footer": True,
+        "allowed_platforms": [
+            "aparat", "instagram", "tiktok", "youtube", "ytmusic", "twitter",
+            "pinterest", "facebook", "threads", "soundcloud", "spotify", "direct_file",
+        ],
+        "allow_pooled_cookies": False,
+        "allow_restricted_tg": False,
+        "allow_adult": False,
+        "badge_text": "",
+        "sort_order": 3,
+    },
+    {
+        "slug": "tier4-pro",
+        "name_fa": "سطح ۴ · حرفه‌ای",
+        "name_en": "Tier 4 · Pro",
+        "price_toman": 199000,
+        "duration_days": 30,
+        "daily_quota": 75,
+        "max_file_mb": 1000,
+        "max_quality": "1080p",
+        "allow_playlist": True,
+        "allow_format_convert": True,
+        "allow_private_ig": True,
+        "allow_ai_tools": False,
+        "priority_queue": True,
+        "remove_watermark_footer": True,
+        "allowed_platforms": [],
+        "allow_pooled_cookies": False,
+        "allow_restricted_tg": False,
+        "allow_adult": False,
+        "badge_text": "پرطرفدار",
+        "sort_order": 4,
+    },
+    {
+        "slug": "tier5-vip",
+        "name_fa": "سطح ۵ · VIP",
+        "name_en": "Tier 5 · VIP",
+        "price_toman": 289000,
+        "duration_days": 30,
+        "daily_quota": 150,
+        "max_file_mb": 1500,
+        "max_quality": "1080p",
+        "allow_playlist": True,
+        "allow_format_convert": True,
+        "allow_private_ig": True,
+        "allow_ai_tools": True,
+        "priority_queue": True,
+        "remove_watermark_footer": True,
+        "allowed_platforms": [],
+        "allow_pooled_cookies": False,
+        "allow_restricted_tg": True,
+        "allow_adult": False,
+        "badge_text": "حرفه‌ای",
+        "sort_order": 5,
+    },
+    {
+        "slug": "tier6-super-vip",
+        "name_fa": "سطح ۶ · سوپر VIP",
+        "name_en": "Tier 6 · Super VIP",
+        "price_toman": 399000,
+        "duration_days": 30,
+        "daily_quota": 300,
+        "max_file_mb": 2000,
+        "max_quality": "4k",
+        "allow_playlist": True,
+        "allow_format_convert": True,
+        "allow_private_ig": True,
+        "allow_ai_tools": True,
+        "priority_queue": True,
+        "remove_watermark_footer": True,
+        "allowed_platforms": [],
+        "allow_pooled_cookies": False,
+        "allow_restricted_tg": True,
+        "allow_adult": True,
+        "badge_text": "",
+        "sort_order": 6,
+    },
+    {
+        "slug": "tier7-super-vip-plus",
+        "name_fa": "سطح ۷ · سوپر VIP+",
+        "name_en": "Tier 7 · Super VIP+",
+        "price_toman": 549000,
+        "duration_days": 30,
+        "daily_quota": 0,
+        "max_file_mb": 2000,
+        "max_quality": "4k",
+        "allow_playlist": True,
+        "allow_format_convert": True,
+        "allow_private_ig": True,
+        "allow_ai_tools": True,
+        "priority_queue": True,
+        "remove_watermark_footer": True,
+        "allowed_platforms": [],
+        "allow_pooled_cookies": True,
+        "allow_restricted_tg": True,
+        "allow_adult": True,
+        "badge_text": "پیشنهاد ویژه",
+        "sort_order": 7,
+    },
+)
+
+
+async def handle_seed_seven_tiers(request: web.Request) -> web.Response:
+    await require_admin_access(request, "plans")
+    sf = request.app["session_factory"]
+    created = 0
+    async with sf() as session:
+        existing_slugs = set((await session.execute(select(SubscriptionPlan.slug))).scalars().all())
+        for preset in _SEVEN_TIER_PRESETS:
+            if preset["slug"] in existing_slugs:
+                continue
+            session.add(
+                SubscriptionPlan(
+                    slug=preset["slug"],
+                    name_fa=preset["name_fa"],
+                    name_en=preset["name_en"],
+                    price_toman=preset["price_toman"],
+                    duration_days=preset["duration_days"],
+                    daily_quota=preset["daily_quota"],
+                    max_file_mb=preset["max_file_mb"],
+                    max_quality=preset["max_quality"],
+                    allow_playlist=preset["allow_playlist"],
+                    allow_format_convert=preset["allow_format_convert"],
+                    allow_private_ig=preset["allow_private_ig"],
+                    allow_ai_tools=preset["allow_ai_tools"],
+                    priority_queue=preset["priority_queue"],
+                    remove_watermark_footer=preset["remove_watermark_footer"],
+                    allowed_platforms_json=_dump_allowed_platforms(preset["allowed_platforms"]),
+                    allow_pooled_cookies=preset["allow_pooled_cookies"],
+                    allow_restricted_tg=preset["allow_restricted_tg"],
+                    allow_adult=preset["allow_adult"],
+                    badge_text=preset["badge_text"] or None,
+                    is_active=True,
+                    sort_order=preset["sort_order"],
+                )
+            )
+            created += 1
+        await session.commit()
+    cache = request.app.get("cache")
+    if cache is not None:
+        await cache.delete("catalog:v1")
+    return web.json_response({"ok": True, "created": created})
+
+
 async def handle_list_plans(request: web.Request) -> web.Response:
     await require_admin_access(request, "plans")
     sf = request.app["session_factory"]
@@ -540,6 +785,10 @@ async def handle_list_plans(request: web.Request) -> web.Response:
                     "allow_ai_tools": p.allow_ai_tools,
                     "priority_queue": p.priority_queue,
                     "remove_watermark_footer": p.remove_watermark_footer,
+                    "allowed_platforms": _parse_allowed_platforms(getattr(p, "allowed_platforms_json", "")),
+                    "allow_pooled_cookies": bool(getattr(p, "allow_pooled_cookies", False)),
+                    "allow_restricted_tg": bool(getattr(p, "allow_restricted_tg", False)),
+                    "allow_adult": bool(getattr(p, "allow_adult", False)),
                     "is_active": p.is_active,
                     "sort_order": p.sort_order,
                     "max_purchases": p.max_purchases,
@@ -589,6 +838,10 @@ async def handle_create_plan(request: web.Request) -> web.Response:
             allow_ai_tools=bool(body.get("allow_ai_tools", False)),
             priority_queue=bool(body.get("priority_queue", False)),
             remove_watermark_footer=bool(body.get("remove_watermark_footer", True)),
+            allowed_platforms_json=_dump_allowed_platforms(body.get("allowed_platforms")),
+            allow_pooled_cookies=bool(body.get("allow_pooled_cookies", False)),
+            allow_restricted_tg=bool(body.get("allow_restricted_tg", False)),
+            allow_adult=bool(body.get("allow_adult", False)),
             is_active=bool(body.get("is_active", True)),
             max_purchases=max_purchases,
             badge_text=badge_text,
@@ -661,6 +914,14 @@ async def handle_update_plan(request: web.Request) -> web.Response:
             plan.priority_queue = bool(body["priority_queue"])
         if "remove_watermark_footer" in body:
             plan.remove_watermark_footer = bool(body["remove_watermark_footer"])
+        if "allowed_platforms" in body:
+            plan.allowed_platforms_json = _dump_allowed_platforms(body.get("allowed_platforms"))
+        if "allow_pooled_cookies" in body:
+            plan.allow_pooled_cookies = bool(body["allow_pooled_cookies"])
+        if "allow_restricted_tg" in body:
+            plan.allow_restricted_tg = bool(body["allow_restricted_tg"])
+        if "allow_adult" in body:
+            plan.allow_adult = bool(body["allow_adult"])
         if "is_active" in body:
             plan.is_active = bool(body["is_active"])
         if "original_price_toman" in body:

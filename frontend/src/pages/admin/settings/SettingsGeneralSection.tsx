@@ -762,6 +762,41 @@ export function SettingsGeneralSection({
                 />
               </div>
             </div>
+
+            {/* Free Tier Allowed Platforms */}
+            <div class="pt-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+                  سرویس‌های مجاز کاربران رایگان
+                </span>
+                <span class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold">
+                  {(settings.free_allowed_platforms || []).length === 0
+                    ? "همه سرویس‌ها"
+                    : `${(settings.free_allowed_platforms || []).length} سرویس`}
+                </span>
+              </div>
+              <div dir="ltr" class="flex flex-wrap gap-1.5">
+                {providers.map((p) => {
+                  const list = settings.free_allowed_platforms || [];
+                  const active = list.includes(p.platform_id);
+                  return (
+                    <button
+                      key={p.platform_id}
+                      type="button"
+                      onClick={() => {
+                        const next = active ? list.filter((x) => x !== p.platform_id) : [...list, p.platform_id];
+                        onPatch({ free_allowed_platforms: next });
+                      }}
+                      class={`px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold transition ${
+                        active ? "badge-accent border border-[var(--accent-border)]" : "badge-muted"
+                      }`}
+                    >
+                      {p.platform_id}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </AccordionGroup>
       )}
@@ -1248,6 +1283,30 @@ export function SettingsGeneralSection({
                       value={settings.hideme2_proxy_url}
                       onInput={(e) => onPatch({ hideme2_proxy_url: (e.target as HTMLInputElement).value })}
                       placeholder="socks5://hideme-2:1080"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Lantern Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.lantern_proxy_url}
+                      onInput={(e) => onPatch({ lantern_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="socks5://lantern:1080"
+                      class="input-base py-1.5 text-[11px] font-mono text-start"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10.5px] text-[var(--text-secondary)] block mb-0.5">Geph5 Proxy URL</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settings.geph_proxy_url}
+                      onInput={(e) => onPatch({ geph_proxy_url: (e.target as HTMLInputElement).value })}
+                      placeholder="socks5://geph:9909"
                       class="input-base py-1.5 text-[11px] font-mono text-start"
                     />
                   </div>

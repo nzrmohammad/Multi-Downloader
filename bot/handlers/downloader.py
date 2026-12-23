@@ -74,6 +74,10 @@ async def _check_platform_gate(
     if cfg is not None and not cfg.is_enabled:
         return "⚠️ این سرویس موقتاً توسط مدیریت غیرفعال شده است."
 
+    if not ent.is_platform_allowed(platform_id):
+        label = prov.display_name if prov is not None else platform_id
+        return f"🔒 دانلود از {label} در پلن فعلی شما ({ent.plan_name}) فعال نیست."
+
     _, gate_err = await evaluate_download_access_gate(session, user.telegram_id, ent)
     return gate_err
 
@@ -597,12 +601,21 @@ async def handle_url_message(
             tg_api_id=settings.TG_API_ID,
             tg_api_hash=settings.TG_API_HASH,
         )
+        if not ent.is_platform_allowed(provider.platform_id):
+            await status_msg.edit_text(
+                f"🔒 دانلود از <b>{provider.display_name}</b> در پلن فعلی شما (<b>{ent.plan_name}</b>) فعال نیست.\n"
+                "برای دسترسی به این سرویس، از فروشگاه اشتراک خود را ارتقا دهید.",
+                parse_mode="HTML",
+            )
+            return
         meta, _ = await run_with_resilience(
             session=session,
             platform_id=provider.platform_id,
             work_dir=work_dir,
             user_id=user.telegram_id,
             allow_private_ig=ent.allow_private_ig,
+            allow_pooled_cookies=ent.allow_pooled_cookies,
+            allow_restricted_tg=ent.allow_restricted_tg,
             ctx=ctx,
             operation=lambda active_ctx: provider.extract(url, active_ctx),
         )

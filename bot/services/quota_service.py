@@ -128,10 +128,22 @@ class EffectiveEntitlements:
     allow_ai_tools: bool
     priority_queue: bool
     remove_watermark_footer: bool
+    allowed_platforms: list[str] | None = None  # None / [] = all enabled platforms
+    allow_pooled_cookies: bool = False
+    allow_restricted_tg: bool = False
+    allow_adult: bool = False
     expires_at: str | None = None
     is_team_member: bool = False
     happy_hour_active: bool = False
     happy_hour_mode: str = ""
+
+    def is_platform_allowed(self, platform_id: str) -> bool:
+        pid = (platform_id or "").strip().lower()
+        if pid in ("adult", "adult_18") and not self.allow_adult:
+            return False
+        if not self.allowed_platforms:
+            return True
+        return pid in self.allowed_platforms
 
     @property
     def remaining_today(self) -> int | None:
@@ -205,6 +217,10 @@ async def resolve_entitlements(
             allow_ai_tools=False,
             priority_queue=False,
             remove_watermark_footer=False,
+            allowed_platforms=list(store.free_allowed_platforms) if store.free_allowed_platforms else None,
+            allow_pooled_cookies=bool(store.free_allow_pooled_cookies),
+            allow_restricted_tg=bool(store.free_allow_restricted_tg),
+            allow_adult=bool(store.free_allow_adult),
             expires_at=None,
             happy_hour_active=hh_active,
             happy_hour_mode=hh_mode,
@@ -214,6 +230,17 @@ async def resolve_entitlements(
     daily = plan.daily_quota
     if hh_active and daily > 0:
         daily = 0 if hh_mode == "free" else (daily * 2)
+    raw_allowed = (getattr(plan, "allowed_platforms_json", "") or "").strip()
+    allowed_platforms: list[str] | None = None
+    if raw_allowed:
+        import json as _json
+
+        try:
+            parsed_plats = _json.loads(raw_allowed)
+            if isinstance(parsed_plats, list) and parsed_plats:
+                allowed_platforms = [str(x).strip().lower() for x in parsed_plats if str(x).strip()]
+        except Exception:
+            allowed_platforms = None
     return EffectiveEntitlements(
         plan_name=plan.name_fa,
         is_paid=True,
@@ -228,6 +255,10 @@ async def resolve_entitlements(
         allow_ai_tools=plan.allow_ai_tools,
         priority_queue=plan.priority_queue,
         remove_watermark_footer=plan.remove_watermark_footer,
+        allowed_platforms=allowed_platforms,
+        allow_pooled_cookies=bool(getattr(plan, "allow_pooled_cookies", False)),
+        allow_restricted_tg=bool(getattr(plan, "allow_restricted_tg", False)),
+        allow_adult=bool(getattr(plan, "allow_adult", False)),
         expires_at=sub.expires_at.isoformat(),
         is_team_member=is_team_member,
         happy_hour_active=hh_active,

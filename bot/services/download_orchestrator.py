@@ -126,14 +126,19 @@ async def run_with_resilience[T](
     work_dir: Path,
     user_id: int,
     allow_private_ig: bool,
+    allow_pooled_cookies: bool = True,
+    allow_restricted_tg: bool = True,
     ctx: DownloadContext,
     operation: Callable[[DownloadContext], Awaitable[T]],
     on_retry: Callable[[int, str], Awaitable[None]] | None = None,
     max_proxy_hops: int = 3,
 ) -> tuple[T, int | None]:
-    """Shared DRY proxy-rotation, IG cookie failover, and TG userbot failover wrapper for analyze & download."""
-    ig_mgr = InstagramSessionManager(session) if platform_id == "instagram" else None
-    ub_pool = TelegramUserbotPool(session) if platform_id == "telegram" else None
+    """Shared DRY proxy-rotation, multi-platform cookie failover, and TG userbot failover wrapper."""
+    from bot.downloaders.session_pool import PLATFORM_COOKIE_DOMAINS
+
+    supports_cookies = platform_id in PLATFORM_COOKIE_DOMAINS
+    ig_mgr = InstagramSessionManager(session) if supports_cookies else None
+    ub_pool = TelegramUserbotPool(session) if (platform_id == "telegram" and allow_restricted_tg) else None
     ig_session_id: int | None = None
     tg_session_id: int | None = None
     tried_ig_ids: set[int] = set()
@@ -141,7 +146,13 @@ async def run_with_resilience[T](
     tried_proxies: set[str] = set()
 
     if ig_mgr is not None and ctx.cookies_file is None:
-        auth = await ig_mgr.acquire_for_job(work_dir, user_id, prefer_personal=allow_private_ig)
+        auth = await ig_mgr.acquire_for_job(
+            work_dir,
+            user_id,
+            prefer_personal=(allow_private_ig and platform_id == "instagram"),
+            platform=platform_id,
+            allow_pooled=allow_pooled_cookies,
+        )
         if auth is not None:
             ig_session_id = auth.session_id
             ctx.cookies_file = auth.cookies_file
@@ -180,6 +191,8 @@ async def run_with_resilience[T](
                     user_id,
                     prefer_personal=False,
                     exclude_session_ids=tried_ig_ids,
+                    platform=platform_id,
+                    allow_pooled=allow_pooled_cookies,
                 )
                 if fallback_auth is not None:
                     ig_session_id = fallback_auth.session_id
@@ -710,6 +723,8 @@ async def execute_download_job(
                     work_dir=cur_ctx.work_dir,
                     user_id=user_id,
                     allow_private_ig=ent.allow_private_ig,
+                    allow_pooled_cookies=ent.allow_pooled_cookies,
+                    allow_restricted_tg=ent.allow_restricted_tg,
                     ctx=cur_ctx,
                     operation=lambda active_ctx: cur_provider.download(cur_req, active_ctx, _publish),
                     on_retry=_publish,

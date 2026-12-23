@@ -50,6 +50,10 @@ export function ServiceEditorModal({
   const [allowAiTools, setAllowAiTools] = useState(false);
   const [priorityQueue, setPriorityQueue] = useState(true);
   const [removeWatermark, setRemoveWatermark] = useState(true);
+  const [allowedPlatforms, setAllowedPlatforms] = useState<string[]>([]);
+  const [allowPooledCookies, setAllowPooledCookies] = useState(false);
+  const [allowRestrictedTg, setAllowRestrictedTg] = useState(false);
+  const [allowAdult, setAllowAdult] = useState(false);
   const [isActive, setIsActive] = useState(true);
   const [addonDownloads, setAddonDownloads] = useState("25");
   const [busy, setBusy] = useState(false);
@@ -75,6 +79,10 @@ export function ServiceEditorModal({
       setAllowAiTools(Boolean(editPlan.allow_ai_tools));
       setPriorityQueue(Boolean(editPlan.priority_queue));
       setRemoveWatermark(editPlan.remove_watermark_footer ?? true);
+      setAllowedPlatforms(editPlan.allowed_platforms || []);
+      setAllowPooledCookies(Boolean(editPlan.allow_pooled_cookies));
+      setAllowRestrictedTg(Boolean(editPlan.allow_restricted_tg));
+      setAllowAdult(Boolean(editPlan.allow_adult));
       setIsActive(editPlan.is_active);
     } else if (editAddon) {
       setKind("addon");
@@ -102,6 +110,10 @@ export function ServiceEditorModal({
       setAllowAiTools(false);
       setPriorityQueue(true);
       setRemoveWatermark(true);
+      setAllowedPlatforms([]);
+      setAllowPooledCookies(false);
+      setAllowRestrictedTg(false);
+      setAllowAdult(false);
       setIsActive(true);
       setAddonDownloads("25");
     }
@@ -134,6 +146,10 @@ export function ServiceEditorModal({
           allow_ai_tools: allowAiTools,
           priority_queue: priorityQueue,
           remove_watermark_footer: removeWatermark,
+          allowed_platforms: allowedPlatforms,
+          allow_pooled_cookies: allowPooledCookies,
+          allow_restricted_tg: allowRestrictedTg,
+          allow_adult: allowAdult,
           is_active: isActive,
         };
         if (editPlan) {
@@ -387,6 +403,7 @@ export function ServiceEditorModal({
                     value={maxQuality}
                     onChange={setMaxQuality}
                     options={[
+                      { value: "480p", label: "480p SD", badge: "SD", badgeTone: "muted", ltr: true },
                       { value: "720p", label: "720p HD", badge: "HD", badgeTone: "accent", ltr: true },
                       { value: "1080p", label: "1080p FHD", badge: "Full HD", badgeTone: "info", ltr: true },
                       { value: "4k", label: "4K UHD", badge: "4K", badgeTone: "warning", ltr: true },
@@ -468,6 +485,66 @@ export function ServiceEditorModal({
                     checked={removeWatermark}
                     onToggle={() => setRemoveWatermark((v) => !v)}
                   />
+                  <IosToggleRow
+                    flat
+                    icon={Lock}
+                    color="amber"
+                    title="دسترسی به استخر کوکی سرور"
+                    subtitle="مخصوص سوپر VIP+ (ضدبن چندپلتفرمه)"
+                    checked={allowPooledCookies}
+                    onToggle={() => setAllowPooledCookies((v) => !v)}
+                  />
+                  <IosToggleRow
+                    flat
+                    icon={Zap}
+                    color="blue"
+                    title="تلگرام خصوصی (MTProto)"
+                    subtitle="دریافت از کانال/گروه محدود"
+                    checked={allowRestrictedTg}
+                    onToggle={() => setAllowRestrictedTg((v) => !v)}
+                  />
+                  <IosToggleRow
+                    flat
+                    icon={Sparkles}
+                    color="pink"
+                    title="بخش محتوای بزرگسالان (+18)"
+                    checked={allowAdult}
+                    onToggle={() => setAllowAdult((v) => !v)}
+                  />
+                </div>
+                <div class="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10.5px] font-bold text-[var(--text-secondary)]">سرویس‌های مجاز این سطح</span>
+                    <span class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold">
+                      {allowedPlatforms.length === 0 ? "همه سرویس‌ها" : `${allowedPlatforms.length} سرویس`}
+                    </span>
+                  </div>
+                  <div dir="ltr" class="flex flex-wrap gap-1.5">
+                    {[
+                      "aparat", "instagram", "tiktok", "youtube", "ytmusic", "twitter",
+                      "facebook", "threads", "pinterest", "reddit", "twitch", "spotify",
+                      "apple_music", "soundcloud", "radiojavan", "podcasts", "clubhouse",
+                      "academy_edu", "documents", "telegram", "direct_file", "torrent",
+                    ].map((pid) => {
+                      const active = allowedPlatforms.includes(pid);
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          onClick={() =>
+                            setAllowedPlatforms((prev) =>
+                              prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid],
+                            )
+                          }
+                          class={`px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold transition ${
+                            active ? "badge-accent border border-[var(--accent-border)]" : "badge-muted"
+                          }`}
+                        >
+                          {pid}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </>
@@ -571,7 +648,7 @@ export function CreateCouponModal({
             dir="ltr"
             value={code}
             onInput={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase())}
-            placeholder="NOROOZ یا OFF20"
+            placeholder="NOROOZ / OFF20"
             class="input-base font-mono text-sm"
           />
         </div>

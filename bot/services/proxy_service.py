@@ -284,6 +284,8 @@ async def acquire_healthy_proxy(
         store.nordvpn_proxy_url.strip(),
         store.hideme_proxy_url.strip(),
         store.hideme2_proxy_url.strip(),
+        store.lantern_proxy_url.strip(),
+        store.geph_proxy_url.strip(),
     ):
         if fallback_url and fallback_url not in excluded:
             return fallback_url
@@ -462,6 +464,8 @@ NATIVE_TUNNEL_DEFAULTS: dict[str, tuple[str, str]] = {
     "nordvpn": ("NordVPN", "http://nordvpn:8888"),
     "hideme": ("Hide.me VPN 1", "socks5://hideme:1080"),
     "hideme2": ("Hide.me VPN 2", "socks5://hideme-2:1080"),
+    "lantern": ("Lantern", "socks5://lantern:1080"),
+    "geph": ("Geph5", "socks5://geph:9909"),
     "gluetun": ("Gluetun VPN (Proton/1)", "http://gluetun:8888"),
     "gluetun2": ("Gluetun VPN 2", "http://gluetun-2:8888"),
 }
@@ -474,6 +478,8 @@ _NATIVE_TUNNEL_MARKERS: dict[str, str] = {
     "nordvpn": "nordvpn:",
     "hideme": "hideme:",
     "hideme2": "hideme-2:",
+    "lantern": "lantern:",
+    "geph": "geph:",
     "gluetun": "gluetun:",
     "gluetun2": "gluetun-2:",
 }
@@ -488,6 +494,8 @@ def _store_tunnel_urls(store) -> dict[str, str]:
         "nordvpn": store.nordvpn_proxy_url.strip(),
         "hideme": store.hideme_proxy_url.strip(),
         "hideme2": store.hideme2_proxy_url.strip(),
+        "lantern": store.lantern_proxy_url.strip(),
+        "geph": store.geph_proxy_url.strip(),
         "gluetun": store.outbound_proxy_url.strip(),
         "gluetun2": "",
     }

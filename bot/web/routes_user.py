@@ -469,6 +469,15 @@ async def handle_analyze(request: web.Request) -> web.Response:
         if prov_err is not None:
             return web.json_response({"ok": False, "error": prov_err[1]}, status=prov_err[0])
         ent = await resolve_entitlements(session, tg_id)
+        if not ent.is_platform_allowed(provider.platform_id):
+            return web.json_response(
+                {
+                    "ok": False,
+                    "error": f"سرویس {provider.display_name} در پلن «{ent.plan_name}» در دسترس نیست. لطفاً اشتراک خود را ارتقا دهید.",
+                    "code": "plan_required",
+                },
+                status=403,
+            )
         if cache is not None and not provider.requires_age_verification:
             try:
                 cached_meta = await cache.get_json(cache_key)
@@ -489,6 +498,8 @@ async def handle_analyze(request: web.Request) -> web.Response:
                     work_dir=work_dir,
                     user_id=tg_id,
                     allow_private_ig=ent.allow_private_ig,
+                    allow_pooled_cookies=ent.allow_pooled_cookies,
+                    allow_restricted_tg=ent.allow_restricted_tg,
                     ctx=ctx,
                     operation=lambda active_ctx: provider.extract(url, active_ctx),
                 )
@@ -628,6 +639,15 @@ async def handle_download(request: web.Request) -> web.Response:
         )
         if gate_err:
             return web.json_response({"ok": False, "error": gate_err}, status=gate_status)
+        if not ent.is_platform_allowed(provider.platform_id):
+            return web.json_response(
+                {
+                    "ok": False,
+                    "error": f"سرویس {provider.display_name} در پلن «{ent.plan_name}» در دسترس نیست. لطفاً اشتراک خود را ارتقا دهید.",
+                    "code": "plan_required",
+                },
+                status=403,
+            )
 
         presets = user.presets_json or {}
         pred_mb = options_json.get("predicted_size_mb")
@@ -806,7 +826,7 @@ async def handle_download_batch(request: web.Request) -> web.Response:
                 cand_prov = get_registry().match_url(cand_url)
                 if cand_prov is not None:
                     prov_err = await _ensure_provider_allowed(session, cand_prov, user, settings)
-                    if prov_err is not None:
+                    if prov_err is not None or not ent.is_platform_allowed(cand_prov.platform_id):
                         continue
                 urls.append(cand_url)
             if urls:
@@ -845,7 +865,7 @@ async def handle_download_batch(request: web.Request) -> web.Response:
             if provider is None:
                 continue
             prov_err = await _ensure_provider_allowed(session, provider, user, settings)
-            if prov_err is not None:
+            if prov_err is not None or not cur_ent.is_platform_allowed(provider.platform_id):
                 continue
             uid = await enqueue_download(
                 bot=bot,

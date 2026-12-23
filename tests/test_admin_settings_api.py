@@ -860,6 +860,8 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
             "nordvpn",
             "hideme",
             "hideme2",
+            "lantern",
+            "geph",
             "gluetun",
             "gluetun2",
         }
@@ -888,8 +890,14 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
         r_hm2 = await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "hideme2"})
         assert r_hm2.status == 200
         assert (await r_hm2.json())["proxy"]["url"] == "socks5://hideme-2:1080"
+        r_ln = await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "lantern"})
+        assert r_ln.status == 200
+        assert (await r_ln.json())["proxy"]["url"] == "socks5://lantern:1080"
+        r_gp = await client.post("/api/admin/proxies/quick-add-tunnel", headers=admin_headers, json={"tunnel_id": "geph"})
+        assert r_gp.status == 200
+        assert (await r_gp.json())["proxy"]["url"] == "socks5://geph:9909"
         r_list = await client.get("/api/admin/proxies", headers=admin_headers)
-        assert len((await r_list.json())["proxies"]) == 5
+        assert len((await r_list.json())["proxies"]) == 7
 
     get_settings.cache_clear()
 
@@ -922,6 +930,8 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
                 "nordvpn_proxy_url": "http://nordvpn:8888",
                 "hideme_proxy_url": "socks5://hideme:1080",
                 "hideme2_proxy_url": "socks5://hideme-2:1080",
+                "lantern_proxy_url": "socks5://lantern:1080",
+                "geph_proxy_url": "socks5://geph:9909",
                 "toncenter_api_key": "ton_live_key",
                 "reseller_fee_toman": 1200,
                 "gift_drop_price_per_download_toman": 900,
@@ -940,6 +950,8 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
         assert saved["nordvpn_proxy_url"] == "http://nordvpn:8888"
         assert saved["hideme_proxy_url"] == "socks5://hideme:1080"
         assert saved["hideme2_proxy_url"] == "socks5://hideme-2:1080"
+        assert saved["lantern_proxy_url"] == "socks5://lantern:1080"
+        assert saved["geph_proxy_url"] == "socks5://geph:9909"
         assert saved["reseller_fee_toman"] == 1200
         assert saved["canary_alerts_enabled"] is True
 

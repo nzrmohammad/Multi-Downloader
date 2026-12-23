@@ -485,7 +485,7 @@ export function AdminPoolsTab({
             </button>
           </div>
 
-          {/* Native Sidecars — symmetric 3×3 grid for all 9 tunnels */}
+          {/* Native Sidecars — grid for all 11 tunnels */}
           <div class="glass-card rounded-3xl p-3 space-y-2.5">
             {(() => {
               const items =
@@ -499,6 +499,8 @@ export function AdminPoolsTab({
                       { id: "nordvpn", label: "NordVPN", configured: false, active: false, url: "", default_url: "http://nordvpn:8888" },
                       { id: "hideme", label: "Hide.me 1", configured: false, active: false, url: "", default_url: "socks5://hideme:1080" },
                       { id: "hideme2", label: "Hide.me 2", configured: false, active: false, url: "", default_url: "socks5://hideme-2:1080" },
+                      { id: "lantern", label: "Lantern", configured: false, active: false, url: "", default_url: "socks5://lantern:1080" },
+                      { id: "geph", label: "Geph5", configured: false, active: false, url: "", default_url: "socks5://geph:9909" },
                       { id: "gluetun", label: "Gluetun 1", configured: false, active: false, url: "", default_url: "http://gluetun:8888" },
                       { id: "gluetun2", label: "Gluetun 2", configured: false, active: false, url: "", default_url: "http://gluetun-2:8888" },
                     ];
@@ -774,9 +776,14 @@ export function AdminPoolsTab({
                       <div class="flex items-center gap-2 min-w-0">
                         <IosTile color="pink" icon={Camera} size={14} />
                         <div class="min-w-0">
-                          <div class="font-extrabold text-xs truncate">{s.label}</div>
-                          <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-start">
-                            @{s.username}
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="font-extrabold text-xs truncate">{s.label}</span>
+                            <span dir="ltr" class="badge-accent px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold shrink-0">
+                              {s.platform || "instagram"}
+                            </span>
+                          </div>
+                          <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-start tabular-nums">
+                            @{s.username} · {s.used_today ?? 0}/{s.max_daily_requests ?? 25} امروز
                           </div>
                         </div>
                       </div>

@@ -38,15 +38,16 @@
 
 - **🔌 Plugin-First Auto-Discovery Registry**: Every downloader inherits from `BaseDownloader` inside `bot/downloaders/providers/` and shares unified pipelines (`run_ytdlp_pipeline` & SSRF-safe HTTP validation). Dropping in a new provider automatically exposes it in Telegram routing, the Mini App, and Admin plugin controls.
 - **📱 iOS Liquid Glass Mini App (`Preact + TypeScript + Vite + Tailwind`)**:
-  - Strict `tokens.css` Single Source of Truth (Dark/Light themes, 5 accent color swatches, bilingual FA/EN UI with Vazirmatn typography, Jalali/Gregorian dates, and route-level lazy loading).
-  - Real-time Server-Sent Events (`SSE`) progress streaming, **Creative Studio**, **Music / Podcast / Academic Paper Search**, **Library & Community Mixes**, and an **Admin Command Center**.
+  - Strict `tokens.css` Single Source of Truth (Dark/Light themes, Remnabot-calibrated radii for Glass & Classic modes, authentic iOS 17 toggle switches, 5 accent color swatches, bilingual FA/EN UI with Vazirmatn typography, Jalali/Gregorian dates, and route-level lazy loading).
+  - Unified custom bottom-sheet pickers (`OptionPickerModal` & `PickerField`, zero native `<select>` dialogs), GPU-smooth enter/exit modal animations (zero full-tree `filter: blur` repaints, low-perf/mobile WebView optimized), live Iranian Shetab bank BIN detection (`bankBins.ts`, guarded in CI against `bot/services/bank_bins.py`), and instant optimistic provider toggles.
+  - Real-time Server-Sent Events (`SSE`) progress streaming, **Creative Studio**, **Music / Podcast / Academic Paper Search**, **Library & Community Mixes**, and an **Admin Command Center** (separate General / Access Control / Default Limits sections, sponsor channel modals, and Remnabot-style User Detail sheets).
 - **📡 Social-to-Channel Auto-Publisher & Monitoring**:
   - Monitor **Instagram Profiles** (`instagram.com/username/` or `ig:@username`), **X/Twitter Profiles**, **RSS/Atom Feeds**, and video channels with **per-username customization** (Posts/Reels, Stories, Live broadcast alerts, Bio changes, Notify-Only vs Auto-Download, and custom alert headers).
   - Built-in **Admin Moderation Queue** (`✅ Approve` / `❌ Reject`), **AI Auto-Translation**, **Scheduled Daily Digests**, **1-Click Channel Bundles**, and **n8n/Zapier Webhooks**.
 - **🔐 Access Governance & Crisis Controls**:
   - **Maintenance Mode + Notify-Me** (custom message, ETA, and automatic resume notifications when lifted), **Graceful Drain Mode**, **Invite-Only + Waitlist** (`INV-XXXXXX` codes & user invite quotas), **Emergency VIP-Only Gate**, and **Per-User Anti-Spam Cooldown**.
 - **🛡 Anti-Ban, Deduplication & Operational Resilience**:
-  - **Multi-Engine Fallback + Weighted Proxy Pool** with live speedtests, latency timeline charts, Canary health checks, **2-Level Cache & SHA-256 Deduplication**, and encrypted full-DB JSON/ZIP backups.
+  - **Multi-Engine Fallback + Weighted Proxy Pool** (11 isolated Docker sidecars including **WARP**, **Gluetun**, **Opera Proxy**, **Psiphon**, **Hide.me**, **Windscribe**, **NordVPN**, **Lantern**, and **Geph5**) with live speedtests, latency timeline charts, **per-service Canary proxy matrix testing** (`POST /api/admin/health/canary/{platform_id}/proxies`), **2-Level Cache & SHA-256 Deduplication**, and encrypted full-DB JSON/ZIP backups.
 
 ---
 
@@ -210,7 +211,7 @@ docker compose --profile warp --profile gluetun up -d --build
 
 ## 🛡 Anti-Ban, Gluetun, WARP, Opera Proxy & Psiphon Isolation
 
-Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429 Too Many Requests`, `"Sign in to confirm you're not a bot"`) by **YouTube**, **Instagram**, **Reddit**, **Adult/18+ sites**, and **X/Twitter**. MediaPulse never downloads blocked streams directly from your host IP when proxies are configured and supports **nine isolated VPN/proxy sidecars** that run side-by-side:
+Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429 Too Many Requests`, `"Sign in to confirm you're not a bot"`) by **YouTube**, **Instagram**, **Reddit**, **Adult/18+ sites**, and **X/Twitter**. MediaPulse never downloads blocked streams directly from your host IP when proxies are configured and supports **eleven isolated VPN/proxy sidecars** that run side-by-side:
 
 | Sidecar Service | Profile | Internal Proxy Endpoint | Notes |
 | :--- | :--- | :--- | :--- |
@@ -219,13 +220,15 @@ Datacenter VPS IPs are frequently rate-limited or blocked (`403 Forbidden`, `429
 | **`nordvpn`** | `nordvpn` | `http://nordvpn:8888` | Dedicated NordVPN sidecar via Gluetun (WireGuard/NordLynx or OpenVPN) |
 | **`hideme`** | `hideme` | `socks5://hideme:1080` | Native `eventure/hide.client.linux` + `microsocks` (WireGuard, unlimited free data) |
 | **`hideme-2`** | `hideme2` | `socks5://hideme-2:1080` | Optional 2nd isolated Hide.me account/location |
+| **`lantern`** | `lantern` | `socks5://lantern:1080` | Official `getlantern/lantern-headless` (`http://lantern:18080` also exposed); free tier rate-limited |
+| **`geph`** | `geph` | `socks5://geph:9909` | Headless `geph5-client` (`http://geph:9910` also exposed); requires `docker/geph/config.yml` credentials |
 | **`gluetun`** | `gluetun` | `http://gluetun:8888` | ProtonVPN / 30+ VPN providers (WireGuard or OpenVPN) |
 | **`gluetun-2`** | `gluetun2` | `http://gluetun-2:8888` | Optional 2nd isolated VPN account (e.g. 2nd Proton or custom provider) |
 | **`opera-proxy`** | `opera` | `http://opera-proxy:18080` | Unlimited data native `opera-proxy` build (`-country EU/US/AS`) |
 | **`psiphon`** | `psiphon` | `socks5://psiphon:1080` | Native `psiphon-tunnel-core` build (`http://psiphon:8080` also exposed); best as censorship/analysis fallback (~2 Mbps free speed cap) |
 
 ### Host Isolation Guarantee (Co-Hosting Safe)
-All sidecars (`warp`, `windscribe`, `nordvpn`, `hideme`, `hideme-2`, `gluetun`, `gluetun-2`, `opera-proxy`, `psiphon`) in [`docker-compose.yml`](docker-compose.yml):
+All sidecars (`warp`, `windscribe`, `nordvpn`, `hideme`, `hideme-2`, `lantern`, `geph`, `gluetun`, `gluetun-2`, `opera-proxy`, `psiphon`) in [`docker-compose.yml`](docker-compose.yml):
 - Run strictly inside the private `mediapulse` Docker bridge network.
 - Do **NOT** use `network_mode: host` and do **NOT** expose proxy ports on your VPS public IP.
 - Leave SSH, Nginx, PostgreSQL, and co-hosted projects (such as **Remnawave** or **3x-ui**) **100% untouched**.
@@ -310,6 +313,21 @@ docker compose --profile hideme --profile hideme2 up -d --build
 Then register `Hide.me 1` / `Hide.me 2` with 1 click under **Admin -> Pools -> Native Sidecars**, or configure fallback URLs (`hideme_proxy_url`, `hideme2_proxy_url`) under **Admin -> Settings -> General -> Anti-Ban & AI**.
 
 *(Free Hide.me accounts have unlimited bandwidth with 1 simultaneous connection per account; Pro supports up to 10 simultaneous connections.)*
+
+### Setup Guide: Lantern & Geph5 Sidecars (`--profile lantern` / `--profile geph`)
+- **Lantern (`socks5://lantern:1080` / `http://lantern:18080`)**: Uses the official `getlantern/lantern-headless:latest` image with persistent state in `lantern_data:/data`. No credentials are required for the free tier (subject to Lantern's built-in speed/bandwidth limits).
+  ```bash
+  docker compose --profile lantern up -d
+  ```
+- **Geph5 (`socks5://geph:9909` / `http://geph:9910`)**: Uses `icealtria/geph5-client:latest` mounted with `docker/geph/config.yml`.
+  ```bash
+  cp docker/geph/config.example.yml docker/geph/config.yml
+  # Edit docker/geph/config.yml with your Geph username/password
+  docker compose --profile geph up -d
+  ```
+  *(Note: Geph free accounts are speed-capped; Geph Plus removes the throttle.)*
+
+Then register `Lantern` / `Geph5` with 1 click under **Admin -> Pools -> Native Sidecars**, or set fallback URLs (`lantern_proxy_url`, `geph_proxy_url`) under **Admin -> Settings -> Infra**.
 
 ### Running All 4 Tunnels Together (WARP + Gluetun + Opera + Psiphon)
 1. In `.env`, only enter VPN credentials/region options needed by the containers themselves (`PROTON_WG_PRIVATE_KEY`, optional `OPERA_PROXY_COUNTRY`, `PSIPHON_REGION`).

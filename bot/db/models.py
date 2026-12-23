@@ -75,6 +75,10 @@ class SubscriptionPlan(Base):
     allow_ai_tools: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     priority_queue: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     remove_watermark_footer: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    allowed_platforms_json: Mapped[str] = mapped_column(Text, default="", nullable=False)  # "" = all enabled platforms
+    allow_pooled_cookies: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    allow_restricted_tg: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    allow_adult: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     max_purchases: Mapped[int | None] = mapped_column(Integer, nullable=True)
     purchases_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     badge_text: Mapped[str | None] = mapped_column(String(48), nullable=True)
@@ -235,12 +239,17 @@ class IGSession(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     label: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    platform: Mapped[str] = mapped_column(String(32), default="instagram", index=True, nullable=False)
     username: Mapped[str] = mapped_column(String(64), nullable=False)
     encrypted_cookies: Mapped[str] = mapped_column(Text, nullable=False)
     proxy_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="healthy", index=True, nullable=False)  # healthy, cooldown, checkpoint, disabled
     cooldown_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     request_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_daily_requests: Mapped[int] = mapped_column(Integer, default=25, nullable=False)  # 0 = unlimited
+    used_today: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_reset_date: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    min_interval_seconds: Mapped[int] = mapped_column(Integer, default=45, nullable=False)
     failure_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

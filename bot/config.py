@@ -129,6 +129,8 @@ class Settings(BaseSettings):
     NORDVPN_PROXY_URL: str = ""
     HIDEME_PROXY_URL: str = ""
     HIDEME2_PROXY_URL: str = ""
+    LANTERN_PROXY_URL: str = ""
+    GEPH_PROXY_URL: str = ""
     AUTO_PROXY_FETCH_ENABLED: bool = False
     AUTO_PROXY_MAX_POOL: int = 12
     PROXY_FEED_URLS: str = (

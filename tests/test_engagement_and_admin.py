@@ -209,7 +209,10 @@ async def test_alembic_rebases_legacy_revision_gracefully(tmp_path, monkeypatch)
     rev = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
     conn.close()
     assert "email" in cols
-    assert rev == "0001_initial_schema"
+    from alembic.script import ScriptDirectory
+
+    expected_head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+    assert rev == expected_head
     get_settings.cache_clear()
 
 

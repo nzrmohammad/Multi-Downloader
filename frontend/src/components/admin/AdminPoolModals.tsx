@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Bot, Camera, Check, Copy, FlaskConical, Globe, Plus, RefreshCw, Shield, Trash2, Zap } from "lucide-preact";
+import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
@@ -87,6 +88,8 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
               { label: "NordVPN", url: "http://nordvpn:8888" },
               { label: "Hide.me 1", url: "socks5://hideme:1080" },
               { label: "Hide.me 2", url: "socks5://hideme-2:1080" },
+              { label: "Lantern", url: "socks5://lantern:1080" },
+              { label: "Geph5", url: "socks5://geph:9909" },
               { label: "Gluetun 1", url: "http://gluetun:8888" },
               { label: "Gluetun 2", url: "http://gluetun-2:8888" },
             ].map((preset) => (
@@ -115,7 +118,7 @@ export function AddProxyModal({ open, onClose, onReload, onNotify }: AddProxyMod
               dir="ltr"
               value={url}
               onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
-              placeholder="http://opera-proxy:18080 یا socks5://psiphon:1080"
+              placeholder="http://opera-proxy:18080 / socks5://psiphon:1080"
               class="input-base text-xs py-2"
             />
           </div>
@@ -162,21 +165,27 @@ export function AddPoolAccountModal({
     if (open) {
       setKind(initialKind);
     } else {
+      setIgPlatform("instagram");
       setIgLabel("");
       setIgUser("");
       setIgProxy("");
       setIgCookie("");
+      setIgMaxDaily("25");
+      setIgMinInterval("45");
       setUbLabel("");
       setUbPhone("");
       setUbSession("");
     }
   }, [open, initialKind]);
 
-  // IG fields
+  // Multi-platform Cookie fields
+  const [igPlatform, setIgPlatform] = useState("instagram");
   const [igLabel, setIgLabel] = useState("");
   const [igUser, setIgUser] = useState("");
   const [igProxy, setIgProxy] = useState("");
   const [igCookie, setIgCookie] = useState("");
+  const [igMaxDaily, setIgMaxDaily] = useState("25");
+  const [igMinInterval, setIgMinInterval] = useState("45");
 
   // TG fields
   const [ubLabel, setUbLabel] = useState("");
@@ -193,16 +202,22 @@ export function AddPoolAccountModal({
           return;
         }
         await api.post("/api/admin/ig-sessions", {
+          platform: igPlatform,
           label: igLabel.trim(),
           username: igUser.trim().replace(/^@/, ""),
           cookies: igCookie.trim(),
           proxy_url: igProxy.trim() || null,
+          max_daily_requests: Math.max(0, Number(igMaxDaily) || 0),
+          min_interval_seconds: Math.max(0, Number(igMinInterval) || 0),
         });
+        setIgPlatform("instagram");
         setIgLabel("");
         setIgUser("");
         setIgProxy("");
         setIgCookie("");
-        onNotify("✅ اکانت اینستاگرام به استخر اضافه شد.");
+        setIgMaxDaily("25");
+        setIgMinInterval("45");
+        onNotify("✅ اکانت/کوکی به استخر چندپلتفرمه اضافه شد.");
       } else {
         if (!ubLabel.trim() || !ubSession.trim()) {
           onNotify("نام و رشته سشن الزامی است.", true);
@@ -269,7 +284,7 @@ export function AddPoolAccountModal({
             class={`ios-segment-btn py-2 flex items-center justify-center gap-1.5 ${kind === "ig" ? "ios-segment-active" : ""}`}
           >
             <Camera size={13} class="text-brand-ig" />
-            <span>اکانت اینستاگرام</span>
+            <span>اکانت / کوکی</span>
           </button>
           <button
             type="button"
@@ -283,6 +298,35 @@ export function AddPoolAccountModal({
 
         {kind === "ig" ? (
           <div class="space-y-3">
+            <div>
+              <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                پلتفرم هدف (مخصوص کاربران سوپر VIP+)
+              </label>
+              <PickerField
+                ltr
+                title="انتخاب پلتفرم کوکی"
+                icon={Camera}
+                iconColor="pink"
+                value={igPlatform}
+                onChange={setIgPlatform}
+                options={[
+                  { value: "instagram", label: "Instagram", description: "استوری، پیج خصوصی و ریلز", ltr: true },
+                  { value: "youtube", label: "YouTube", description: "دور زدن خطای not a bot و کیفیت 4K", ltr: true },
+                  { value: "ytmusic", label: "YouTube Music", description: "موزیک و پلی‌لیست با کیفیت بالا", ltr: true },
+                  { value: "twitter", label: "X / Twitter", description: "پست‌های حساس و کاهش ریت‌لیمیت", ltr: true },
+                  { value: "tiktok", label: "TikTok", description: "پست‌های نیازمند لاگین", ltr: true },
+                  { value: "facebook", label: "Facebook", description: "ویدیوهای خصوصی و محدود", ltr: true },
+                  { value: "threads", label: "Threads", description: "محتوای محدود Meta", ltr: true },
+                  { value: "reddit", label: "Reddit", description: "پست‌های NSFW و محدود", ltr: true },
+                  { value: "twitch", label: "Twitch", description: "VODهای سابسکرایبر", ltr: true },
+                  { value: "spotify", label: "Spotify", description: "لینک‌های خصوصی", ltr: true },
+                  { value: "apple_music", label: "Apple Music", description: "ترک‌ها و متادیتا", ltr: true },
+                  { value: "soundcloud", label: "SoundCloud", description: "استریم با کیفیت بالاتر", ltr: true },
+                  { value: "adult_18", label: "Adult (+18)", description: "سایت‌های نیازمند نشست", ltr: true },
+                ]}
+                class="w-full"
+              />
+            </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
@@ -292,13 +336,13 @@ export function AddPoolAccountModal({
                   type="text"
                   value={igLabel}
                   onInput={(e) => setIgLabel((e.target as HTMLInputElement).value)}
-                  placeholder="مثلاً: acc-1"
+                  placeholder="مثلاً: yt-acc-1"
                   class="input-base py-2 text-xs"
                 />
               </div>
               <div>
                 <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
-                  یوزرنیم اینستاگرام <span class="text-status-danger">*</span>
+                  یوزرنیم / شناسه اکانت <span class="text-status-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -310,10 +354,38 @@ export function AddPoolAccountModal({
                 />
               </div>
             </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                  سقف روزانه ضدبن (0=نامحدود)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  dir="ltr"
+                  value={igMaxDaily}
+                  onInput={(e) => setIgMaxDaily((e.target as HTMLInputElement).value)}
+                  class="input-base py-2 text-xs font-mono text-start"
+                />
+              </div>
+              <div>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)] block mb-1">
+                  فاصله هر درخواست (ثانیه)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  dir="ltr"
+                  value={igMinInterval}
+                  onInput={(e) => setIgMinInterval((e.target as HTMLInputElement).value)}
+                  class="input-base py-2 text-xs font-mono text-start"
+                />
+              </div>
+            </div>
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
-                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)]">پروکسی اختصاصی</label>
-                <span class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold">اختیاری</span>
+                <label class="text-[10.5px] font-semibold text-[var(--text-secondary)]">پروکسی چسبان اختصاصی (Sticky)</label>
+                <span class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold">پیشنهادی</span>
               </div>
               <input
                 type="text"

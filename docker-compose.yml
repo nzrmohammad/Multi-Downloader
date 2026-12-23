@@ -269,6 +269,30 @@ services:
     volumes:
       - hideme2_data:/config
 
+  lantern:
+    image: getlantern/lantern-headless:latest
+    restart: unless-stopped
+    logging: *default-logging
+    profiles: ["lantern"]
+    command:
+      - "--data-path"
+      - "/data"
+      - "start"
+      - "--http-proxy-addr"
+      - "0.0.0.0:18080"
+      - "--socks-proxy-addr"
+      - "0.0.0.0:1080"
+    volumes:
+      - lantern_data:/data
+
+  geph:
+    image: icealtria/geph5-client:latest
+    restart: unless-stopped
+    logging: *default-logging
+    profiles: ["geph"]
+    volumes:
+      - ./docker/geph/config.yml:/config.yml:ro
+
 volumes:
   pg_data:
   redis_data:
@@ -283,3 +307,4 @@ volumes:
   psiphon_data:
   hideme_data:
   hideme2_data:
+  lantern_data:
