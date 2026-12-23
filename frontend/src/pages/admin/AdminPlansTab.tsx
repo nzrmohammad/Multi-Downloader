@@ -248,30 +248,6 @@ export function AdminPlansTab({
                 {plans.length > 0 ? `${activePlansCount} فعال · ${inactivePlansCount} غیرفعال` : "تعرفه‌ای ثبت نشده"}
               </span>
               <div class="flex items-center gap-1.5 flex-wrap">
-                {plans.length < 7 && (
-                  <button
-                    type="button"
-                    disabled={busyKey === "seed7"}
-                    onClick={async () => {
-                      setBusyKey("seed7");
-                      hapticImpact("medium");
-                      try {
-                        const res = await api.post<{ ok: boolean; created: number }>("/api/admin/plans/seed-7-tiers");
-                        hapticNotify("success");
-                        onNotify(`✅ ${res.created} سطح اشتراک پیش‌فرض ساخته شد (قابل ویرایش کامل).`);
-                        await onReload();
-                      } catch (err) {
-                        hapticNotify("error");
-                        onNotify((err as Error).message, true);
-                      } finally {
-                        setBusyKey(null);
-                      }
-                    }}
-                    class="px-2.5 py-1 rounded-control badge-accent font-bold disabled:opacity-50"
-                  >
-                    {busyKey === "seed7" ? "در حال ساخت..." : "ساخت ۷ سطح پیش‌فرض"}
-                  </button>
-                )}
                 {plans.length > 0 && (
                   <>
                     <button

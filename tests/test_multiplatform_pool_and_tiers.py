@@ -1,4 +1,4 @@
-"""Tests for multi-platform cookie pool anti-ban limits and 7-tier customizable plans."""
+"""Tests for multi-platform cookie pool anti-ban limits and customizable plans."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -130,7 +130,7 @@ def test_is_platform_allowed_blocks_adult_18_and_unlisted():
 
 
 @pytest.mark.asyncio
-async def test_seed_seven_tiers_and_free_settings_enforcement(db_session_factory, monkeypatch):
+async def test_custom_plan_fields_and_free_settings_enforcement(db_session_factory, monkeypatch):
     monkeypatch.setenv("BOT_TOKEN", "123456:TEST_TOKEN")
     monkeypatch.setenv("ADMIN_IDS", "[555]")
     get_settings.cache_clear()
@@ -154,27 +154,39 @@ async def test_seed_seven_tiers_and_free_settings_enforcement(db_session_factory
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
 
     async with TestClient(TestServer(app)) as client:
-        r1 = await client.post("/api/admin/plans/seed-7-tiers", headers=admin_headers)
-        assert r1.status == 200
-        assert (await r1.json())["created"] == 7
+        # Ensure removed seed-7-tiers endpoint is no longer exposed
+        r_removed = await client.post("/api/admin/plans/seed-7-tiers", headers=admin_headers)
+        assert r_removed.status in (404, 405)
 
-        # Idempotent second call
-        r2 = await client.post("/api/admin/plans/seed-7-tiers", headers=admin_headers)
-        assert r2.status == 200
-        assert (await r2.json())["created"] == 0
+        r_create = await client.post(
+            "/api/admin/plans",
+            headers=admin_headers,
+            json={
+                "slug": "custom_lite",
+                "name_fa": "لایت سفارشی",
+                "price_toman": 49000,
+                "duration_days": 30,
+                "daily_quota": 10,
+                "max_file_mb": 150,
+                "max_quality": "480p",
+                "allow_pooled_cookies": False,
+                "allowed_platforms": ["aparat", "instagram"],
+            },
+        )
+        assert r_create.status == 200
 
         # Verify listing returns custom tier fields
         r_list = await client.get("/api/admin/plans", headers=admin_headers)
         assert r_list.status == 200
         plans = (await r_list.json())["plans"]
-        assert len(plans) == 7
-        tier1 = plans[0]
-        assert tier1["max_quality"] == "480p"
-        assert tier1["allow_pooled_cookies"] is False
+        assert len(plans) == 1
+        plan = plans[0]
+        assert plan["max_quality"] == "480p"
+        assert plan["allow_pooled_cookies"] is False
 
-        # Update tier 1 live
+        # Update plan live
         r_upd = await client.post(
-            f"/api/admin/plans/{tier1['id']}/update",
+            f"/api/admin/plans/{plan['id']}/update",
             headers=admin_headers,
             json={
                 "allow_pooled_cookies": True,
@@ -184,6 +196,6 @@ async def test_seed_seven_tiers_and_free_settings_enforcement(db_session_factory
         assert r_upd.status == 200
 
         r_list2 = await client.get("/api/admin/plans", headers=admin_headers)
-        updated = next(p for p in (await r_list2.json())["plans"] if p["id"] == tier1["id"])
+        updated = next(p for p in (await r_list2.json())["plans"] if p["id"] == plan["id"])
         assert updated["allow_pooled_cookies"] is True
         assert updated["allowed_platforms"] == ["aparat", "youtube"]

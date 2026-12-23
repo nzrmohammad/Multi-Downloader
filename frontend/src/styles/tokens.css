@@ -198,7 +198,7 @@ html.light {
   --card-alpha: 0.52;
   --elevated-rgb: 236, 244, 255;
   --elevated-alpha: 0.64;
-  --bg-modal: rgba(224, 234, 248, 0.94);
+  --bg-modal: #dce5f2;
   --inset-rgb: 214, 228, 248;
   --inset-alpha: 0.52;
   --border-subtle: rgba(15, 23, 42, 0.12);
@@ -1080,26 +1080,35 @@ html.theme-switching *::after {
 
   .remna-sheet {
     background: var(--bg-modal);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--border-subtle);
     border-radius: 1.375rem;
-    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 54px -12px rgba(0, 0, 0, 0.48);
+    box-shadow: 0 24px 54px -12px rgba(0, 0, 0, 0.52);
   }
 
   html.card-solid .remna-sheet {
     border-radius: var(--radius-outer);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 
   html.light .remna-sheet {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 22px 48px -12px rgba(15, 23, 42, 0.18);
+    box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.22);
   }
 
-  /* Light-mode Remna sheets keep subtle tonal depth instead of a flat bright wall */
+  /* Light-mode Remna sheets use calm opaque tonal layers with zero glare or ghosting */
+  html.light .remna-sheet .glass-card {
+    background: color-mix(in srgb, var(--bg-surface) 45%, var(--bg-modal));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: var(--border-subtle);
+    border-top-color: var(--border-subtle);
+    box-shadow: none;
+  }
+
+  html.light .remna-sheet .glass-card::before {
+    display: none;
+  }
+
   html.light .remna-sheet .inset-box {
-    background: color-mix(in srgb, var(--bg-inset) 58%, transparent);
+    background: color-mix(in srgb, var(--bg-surface) 58%, var(--bg-modal));
     border-color: var(--border-subtle);
     box-shadow: none;
   }
@@ -1107,32 +1116,38 @@ html.theme-switching *::after {
   html.light .remna-sheet .input-base,
   html.light .remna-sheet .input-shell,
   html.light .remna-sheet .btn-secondary {
-    background: color-mix(in srgb, var(--bg-card) 70%, var(--bg-inset));
+    background: color-mix(in srgb, #ffffff 42%, var(--bg-modal));
     border-color: var(--border-subtle);
     box-shadow: none;
   }
 
   html.light .remna-sheet .input-base:focus,
   html.light .remna-sheet .input-shell:focus-within {
-    background: var(--bg-card);
+    background: color-mix(in srgb, #ffffff 64%, var(--bg-modal));
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
   html.light .remna-sheet .ios-segment-track {
-    background: color-mix(in srgb, var(--bg-inset) 70%, transparent);
+    background: color-mix(in srgb, var(--bg-surface) 74%, var(--bg-modal));
+    box-shadow: none;
+  }
+
+  html.light .remna-sheet .ios-segment-active {
+    background: color-mix(in srgb, var(--accent-soft) 92%, var(--bg-modal));
+    border: 1px solid var(--accent-border);
     box-shadow: none;
   }
 
   html.light .remna-sheet .badge-muted {
-    background: color-mix(in srgb, var(--bg-inset) 65%, transparent);
+    background: color-mix(in srgb, var(--bg-surface) 64%, var(--bg-modal));
   }
 
   .feature-toggle-card {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.6rem 0.65rem;
+    padding: 0.65rem 0.7rem;
     border-radius: var(--radius-control);
     border: 1px solid var(--border-subtle);
     background: var(--bg-inset);
@@ -1151,12 +1166,12 @@ html.theme-switching *::after {
   }
 
   html.light .remna-sheet .feature-toggle-card {
-    background: color-mix(in srgb, var(--bg-card) 62%, var(--bg-inset));
+    background: color-mix(in srgb, #ffffff 34%, var(--bg-modal));
   }
 
   html.light .remna-sheet .feature-toggle-card-active {
     border-color: var(--accent-border);
-    background: color-mix(in srgb, var(--accent-soft) 88%, var(--bg-card));
+    background: color-mix(in srgb, var(--accent-soft) 92%, var(--bg-modal));
   }
 
   .ig-logo-tile {

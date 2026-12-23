@@ -14,16 +14,13 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-preact";
-import { AccordionGroup } from "../AccordionGroup";
 import { CopyButton } from "../CopyButton";
 import { IosTile, type IosTileColor } from "../IosTile";
 import { PickerField } from "../PickerField";
 import { IosToggleRow, SegmentedBar } from "../settings/SettingControls";
 import { SheetModal } from "../SheetModal";
-import { StatusDot } from "../StatusDot";
 import { PlatformMultiPicker } from "./PlatformMultiPicker";
 import { api } from "../../lib/api";
-import { fmtMbLimit, fmtToman } from "../../lib/format";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { AdminAddonPack, AdminPlan } from "../../pages/admin/adminTypes";
 import { FieldLabel } from "../FieldLabel";
@@ -142,14 +139,12 @@ export function ServiceEditorModal({
   const [isActive, setIsActive] = useState(true);
   const [addonDownloads, setAddonDownloads] = useState("25");
   const [tab, setTab] = useState<ServiceEditorTab>("specs");
-  const [showOptional, setShowOptional] = useState(false);
   const [nameError, setNameError] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setTab("specs");
-    setShowOptional(false);
     setNameError(false);
     if (editPlan) {
       setKind("plan");
@@ -283,7 +278,6 @@ export function ServiceEditorModal({
   const priceNum = Math.max(0, Number(price || 0));
   const origNum = originalPrice.trim() ? Math.max(0, Number(originalPrice)) : 0;
   const discountPct = origNum > priceNum ? Math.round(((origNum - priceNum) / origNum) * 100) : 0;
-  const qualityLabel = QUALITY_OPTIONS.find((q) => q.value === maxQuality)?.badge || maxQuality.toUpperCase();
   const enabledFeaturesCount = [
     allowPlaylist,
     allowFormatConvert,
@@ -295,20 +289,15 @@ export function ServiceEditorModal({
     allowRestrictedTg,
     allowAdult,
   ].filter(Boolean).length;
-  const optionalCount = (slug.trim() ? 1 : 0) + (descFa.trim() ? 1 : 0);
 
   return (
     <SheetModal
       open={open}
       onClose={onClose}
       title={isEditing ? "ویرایش تعرفه" : "ایجاد تعرفه جدید"}
-      subtitle={
-        kind === "plan"
-          ? "تنظیمات در ۳ بخش کوتاه دسته‌بندی شده است"
-          : "بسته دانلود دائمی اضافه برای افزایش سهمیه"
-      }
       icon={Package}
       iconColor="amber"
+      tall
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
@@ -327,45 +316,7 @@ export function ServiceEditorModal({
         </div>
       }
     >
-      <div class="space-y-3 text-body">
-        {/* Compact live preview strip */}
-        <div class="inset-box px-3 py-2.5 flex items-center justify-between gap-2.5">
-          <div class="min-w-0 flex-1 space-y-0.5">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <StatusDot color={isActive ? "var(--status-success)" : "var(--text-secondary)"} />
-              <span class="font-bold text-title truncate">
-                {nameFa.trim() || (kind === "plan" ? "نام تعرفه..." : "نام بسته اضافه...")}
-              </span>
-              {kind === "plan" && badgeText && (
-                <span class="badge-accent badge-pill shrink-0">{badgeText}</span>
-              )}
-            </div>
-            <div class="text-badge text-secondary truncate tabular-nums">
-              {kind === "plan"
-                ? `${qualityLabel} · ${durationDays || 0} روز · ${
-                    Number(dailyQuota || 0) === 0 ? "نامحدود" : `${dailyQuota}/روز`
-                  } · ${fmtMbLimit(Number(maxFileMb || 0))} · ${enabledFeaturesCount}/9 امکان`
-                : `+${addonDownloads || 0} دانلود دائمی بدون تغییر پلن`}
-            </div>
-          </div>
-          <div class="text-end shrink-0 tabular-nums">
-            <div class="flex items-center justify-end gap-1">
-              {kind === "plan" && discountPct > 0 && (
-                <span class="badge-success badge-pill" dir="ltr">
-                  -{discountPct}%
-                </span>
-              )}
-              <span class="font-bold text-title">{fmtToman(priceNum)}</span>
-            </div>
-            <div class="text-badge text-secondary flex items-center justify-end gap-1">
-              {kind === "plan" && origNum > priceNum && (
-                <span class="line-through opacity-75">{fmtToman(origNum)}</span>
-              )}
-              <span>تومان</span>
-            </div>
-          </div>
-        </div>
-
+      <div class="space-y-3.5 text-body">
         {kind === "plan" ? (
           <>
             <SegmentedBar
@@ -380,7 +331,7 @@ export function ServiceEditorModal({
             />
 
             {tab === "specs" && (
-              <div class="space-y-2.5 tab-panel-enter">
+              <div class="space-y-3 tab-panel-enter">
                 {!isEditing && (
                   <SegmentedBar
                     options={[
@@ -392,8 +343,8 @@ export function ServiceEditorModal({
                   />
                 )}
 
-                <div class="inset-box p-3 space-y-2.5">
-                  <div class="grid grid-cols-2 gap-2">
+                <div class="inset-box p-3.5 space-y-3">
+                  <div class="grid grid-cols-2 gap-2.5">
                     <div>
                       <FieldLabel label="نام تعرفه در فروشگاه:" />
                       <input
@@ -424,42 +375,18 @@ export function ServiceEditorModal({
                       />
                     </div>
                   </div>
-                </div>
 
-                <AccordionGroup
-                  title="شناسه و توضیحات تکمیلی"
-                  subtitle="slug خودکار ساخته می‌شود و توضیحات اختیاری است"
-                  badge={optionalCount > 0 ? `${optionalCount}/2` : "اختیاری"}
-                  badgeTone={optionalCount > 0 ? "accent" : "muted"}
-                  color="indigo"
-                  icon={FileText}
-                  open={showOptional}
-                  onToggle={() => setShowOptional((v) => !v)}
-                >
-                  <div class="space-y-2.5">
-                    <div>
-                      <FieldLabel label="شناسه یکتا (slug):" optional />
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={slug}
-                        onInput={(e) => setSlug((e.target as HTMLInputElement).value)}
-                        placeholder="silver_30d"
-                        class="input-base font-mono"
-                      />
-                    </div>
-                    <div>
-                      <FieldLabel label="توضیحات کوتاه فروشگاه:" optional />
-                      <input
-                        type="text"
-                        value={descFa}
-                        onInput={(e) => setDescFa((e.target as HTMLInputElement).value)}
-                        placeholder="مناسب دانلود 4K، استوری خصوصی و صف اولویت"
-                        class="input-base"
-                      />
-                    </div>
+                  <div>
+                    <FieldLabel label="توضیحات کوتاه فروشگاه:" optional />
+                    <input
+                      type="text"
+                      value={descFa}
+                      onInput={(e) => setDescFa((e.target as HTMLInputElement).value)}
+                      placeholder="مناسب دانلود 4K، استوری خصوصی و صف اولویت"
+                      class="input-base"
+                    />
                   </div>
-                </AccordionGroup>
+                </div>
 
                 <IosToggleRow
                   icon={Package}
@@ -473,9 +400,9 @@ export function ServiceEditorModal({
             )}
 
             {tab === "pricing" && (
-              <div class="space-y-2.5 tab-panel-enter">
-                <div class="inset-box p-3 space-y-2.5">
-                  <div class="grid grid-cols-2 gap-2">
+              <div class="space-y-3 tab-panel-enter">
+                <div class="inset-box p-3.5 space-y-3">
+                  <div class="grid grid-cols-2 gap-2.5">
                     <div>
                       <FieldLabel label="قیمت فروش (تومان):" />
                       <input
@@ -511,8 +438,8 @@ export function ServiceEditorModal({
                   )}
                 </div>
 
-                <div class="inset-box p-3 space-y-2.5">
-                  <div class="grid grid-cols-2 gap-2">
+                <div class="inset-box p-3.5 space-y-3">
+                  <div class="grid grid-cols-2 gap-2.5">
                     <div>
                       <FieldLabel label="سهمیه روزانه (0 = ∞):" />
                       <input
@@ -578,8 +505,8 @@ export function ServiceEditorModal({
             )}
 
             {tab === "features" && (
-              <div class="space-y-2.5 tab-panel-enter">
-                <div class="space-y-1.5">
+              <div class="space-y-3 tab-panel-enter">
+                <div class="space-y-2">
                   <div class="flex items-center justify-between px-0.5 text-meta font-bold text-secondary">
                     <span class="inline-flex items-center gap-1.5">
                       <Sparkles size={12} class="text-accent" />
@@ -597,7 +524,7 @@ export function ServiceEditorModal({
                       /6
                     </span>
                   </div>
-                  <div class="grid grid-cols-2 gap-1.5">
+                  <div class="grid grid-cols-2 gap-2">
                     <FeatureToggleCard
                       icon={ListMusic}
                       color="indigo"
@@ -644,7 +571,7 @@ export function ServiceEditorModal({
                   </div>
                 </div>
 
-                <div class="space-y-1.5">
+                <div class="space-y-2">
                   <div class="flex items-center justify-between px-0.5 text-meta font-bold text-secondary">
                     <span class="inline-flex items-center gap-1.5">
                       <ShieldCheck size={12} class="text-status-warning" />
@@ -654,7 +581,7 @@ export function ServiceEditorModal({
                       {[allowPooledCookies, allowRestrictedTg, allowAdult].filter(Boolean).length}/3
                     </span>
                   </div>
-                  <div class="grid grid-cols-2 gap-1.5">
+                  <div class="grid grid-cols-2 gap-2">
                     <FeatureToggleCard
                       icon={Lock}
                       color="amber"
@@ -696,7 +623,7 @@ export function ServiceEditorModal({
             )}
           </>
         ) : (
-          <div class="space-y-2.5 tab-panel-enter">
+          <div class="space-y-3 tab-panel-enter">
             {!isEditing && (
               <SegmentedBar
                 options={[
@@ -708,36 +635,25 @@ export function ServiceEditorModal({
               />
             )}
 
-            <div class="inset-box p-3 space-y-2.5">
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <FieldLabel label="نام بسته در فروشگاه:" />
-                  <input
-                    type="text"
-                    aria-invalid={nameError}
-                    value={nameFa}
-                    onInput={(e) => {
-                      setNameFa((e.target as HTMLInputElement).value);
-                      if (nameError) setNameError(false);
-                    }}
-                    placeholder="مثلاً: بسته 25 عددی"
-                    class="input-base"
-                  />
-                  {nameError && (
-                    <div class="text-badge text-status-danger mt-1">نام بسته الزامی است.</div>
-                  )}
-                </div>
-                <div>
-                  <FieldLabel label="شناسه یکتا (slug):" optional />
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={slug}
-                    onInput={(e) => setSlug((e.target as HTMLInputElement).value)}
-                    placeholder="addon_25"
-                    class="input-base font-mono"
-                  />
-                </div>
+            <div class="inset-box p-3.5 space-y-3">
+              <div>
+                <FieldLabel label="نام بسته در فروشگاه:" />
+                <input
+                  type="text"
+                  aria-invalid={nameError}
+                  value={nameFa}
+                  onInput={(e) => {
+                    setNameFa((e.target as HTMLInputElement).value);
+                    if (nameError) setNameError(false);
+                  }}
+                  placeholder="مثلاً: بسته 25 عددی"
+                  class="input-base"
+                />
+                {nameError && (
+                  <div class="text-badge text-status-danger mt-1">نام بسته الزامی است.</div>
+                )}
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <FieldLabel label="قیمت فروش (تومان):" />
                   <input
