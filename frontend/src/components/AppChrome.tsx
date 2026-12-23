@@ -1,9 +1,7 @@
 import { AlertTriangle, CheckCircle2, Moon, Sun } from "lucide-preact";
 import type { ToastState } from "../hooks/useToast";
 import { api } from "../lib/api";
-import type { Lang } from "../lib/i18n";
 import { hapticImpact, setWebSessionToken } from "../lib/telegram";
-import { LanguageFlag } from "./LanguageFlag";
 
 export const UI_BOOT_KEY = "mp_ui_boot";
 
@@ -57,20 +55,6 @@ export function ThemeToggleButton({ theme, lightLabel, darkLabel, onToggle }: Th
       ) : (
         <Moon size={15} class="text-accent" />
       )}
-    </button>
-  );
-}
-
-export function LanguageToggleButton({ lang, onToggle }: { lang: Lang; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      title={lang === "fa" ? "فارسی / English" : "English / فارسی"}
-      aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
-      class="glass-card h-9 px-2.5 rounded-control inline-flex items-center justify-center hover:opacity-85 transition"
-    >
-      <LanguageFlag lang={lang} />
     </button>
   );
 }

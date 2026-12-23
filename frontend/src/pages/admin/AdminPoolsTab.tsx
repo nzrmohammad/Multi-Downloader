@@ -3,7 +3,6 @@ import { AccordionGroup } from "../../components/AccordionGroup";
 import { EmptyState } from "../../components/EmptyState";
 import { StatusDot } from "../../components/StatusDot";
 import {
-  Bot,
   Camera,
   FlaskConical,
   Globe,
@@ -94,8 +93,6 @@ export function AdminPoolsTab({
   const [addAccountKind, setAddAccountKind] = useState<"ig" | "tg">("ig");
 
   const healthyProxies = proxies.filter((px) => px.healthy).length;
-  const healthyIg = data.ig_sessions.filter((s) => s.status === "healthy").length;
-  const totalIgRequests = data.ig_sessions.reduce((acc, s) => acc + (s.request_count || 0), 0);
   const effectiveProviders = useMemo(
     () =>
       data.providers.map((p) =>
@@ -214,7 +211,7 @@ export function AdminPoolsTab({
 
   return (
     <div class="space-y-3">
-      {/* 1. 2x2 Infrastructure Health Bento Grid (Solid Jewel Tiles) */}
+      {/* 1. 2-Card Infrastructure Health Summary */}
       <div class="grid grid-cols-2 gap-2.5">
         <button
           type="button"
@@ -236,48 +233,6 @@ export function AdminPoolsTab({
           <div class="text-badge font-semibold text-secondary tabular-nums truncate">
             {avgLatencyMs > 0 ? `پینگ: ${avgLatencyMs}ms` : autoProxyEnabled ? "چرخش خودکار" : "چرخش دستی"}
           </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setSubtab("sessions");
-            setSessionFilter("ig");
-          }}
-          class={`glass-card rounded-card p-3.5 space-y-1.5 text-start transition ${
-            subtab === "sessions" && sessionFilter !== "tg" ? "ring-1 ring-accent" : ""
-          }`}
-        >
-          <div class="flex items-center gap-2 min-w-0">
-            <IosTile color="pink" icon={Camera} size={13} compact solid />
-            <span class="text-meta font-bold text-secondary truncate">سشن اینستاگرام</span>
-          </div>
-          <div class="font-black text-lead tabular-nums text-start" dir="ltr">
-            {healthyIg}/{data.ig_sessions.length}
-          </div>
-          <div class="text-badge font-semibold text-secondary tabular-nums truncate">
-            {totalIgRequests} درخواست
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            setSubtab("sessions");
-            setSessionFilter("tg");
-          }}
-          class={`glass-card rounded-card p-3.5 space-y-1.5 text-start transition ${
-            subtab === "sessions" && sessionFilter === "tg" ? "ring-1 ring-accent" : ""
-          }`}
-        >
-          <div class="flex items-center gap-2 min-w-0">
-            <IosTile color="blue" icon={Bot} size={13} compact solid />
-            <span class="text-meta font-bold text-secondary truncate">یوزربات MTProto</span>
-          </div>
-          <div class="font-black text-lead tabular-nums">{data.tg_userbots.length} سشن</div>
-          <div class="text-badge font-semibold text-secondary truncate">لینک‌های خصوصی</div>
         </button>
 
         <button

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { ClipboardList, ShieldCheck } from "lucide-preact";
 import { AdminBottomNav, allowedAdminTabs, type AdminSubTab } from "./components/AdminBottomNav";
-import { LanguageToggleButton, ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
+import { ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
 import { IosTile } from "./components/IosTile";
 import { SheetModal } from "./components/SheetModal";
 import { SkeletonCard } from "./components/SkeletonCard";
@@ -93,14 +93,6 @@ export function AdminApp() {
     writeStorageJson(UI_BOOT_KEY, { ...prev, theme, lang });
   }, [theme, lang, me]);
 
-  function toggleLang() {
-    if (!me) return;
-    hapticImpact("light");
-    const next: Lang = lang === "fa" ? "en" : "fa";
-    setMe((prev) => (prev ? { ...prev, user: { ...prev.user, language: next } } : prev));
-    api.post("/api/user/settings", { language: next }).catch(() => {});
-  }
-
   if (error && !me) {
     return (
       <WebLoginCard
@@ -169,7 +161,6 @@ export function AdminApp() {
               });
             }}
           />
-          <LanguageToggleButton lang={lang} onToggle={toggleLang} />
         </div>
       </header>
 
@@ -223,24 +214,42 @@ export function AdminApp() {
                   </EmptyState>
                 ) : (
                   <div class="divide-y divide-subtle">
-                    {auditLogs.slice(0, 30).map((log) => (
-                      <div key={log.id} class="py-2.5 flex items-center justify-between gap-2.5 text-meta">
-                        <div class="flex items-center gap-2 min-w-0">
-                          <IosTile color="pink" icon={ClipboardList} size={11} compact solid />
-                          <div class="min-w-0">
-                            <div class="font-bold truncate">
-                              {log.action} {log.target ? `· ${log.target}` : ""}
-                            </div>
-                            <div dir="ltr" class="text-badge text-secondary text-start tabular-nums mt-0.5">
-                              {fmtJalaliShortDate(log.created_at, lang)}
+                    {auditLogs.slice(0, 30).map((log) => {
+                      const actionLow = (log.action || "").toLowerCase();
+                      const tileColor =
+                        actionLow.includes("delete") || actionLow.includes("ban")
+                          ? "pink"
+                          : actionLow.includes("provider") || actionLow.includes("toggle")
+                            ? "violet"
+                            : actionLow.includes("quota") || actionLow.includes("plan") || actionLow.includes("wallet")
+                              ? "green"
+                              : actionLow.includes("proxy") || actionLow.includes("tunnel")
+                                ? "cyan"
+                                : "blue";
+                      return (
+                        <div key={log.id} dir="ltr" class="py-2.5 flex items-center justify-between gap-2.5 text-meta">
+                          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <IosTile color={tileColor} icon={ClipboardList} size={12} compact solid />
+                            <div class="min-w-0 text-left">
+                              <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="font-mono font-bold text-primary truncate">{log.action}</span>
+                                {log.target && (
+                                  <span class="font-mono text-accent font-semibold truncate">
+                                    · {log.target}
+                                  </span>
+                                )}
+                              </div>
+                              <div class="text-badge text-secondary tabular-nums mt-0.5">
+                                {fmtJalaliShortDate(log.created_at, lang)}
+                              </div>
                             </div>
                           </div>
+                          <span class="badge-muted px-2 py-0.5 rounded-md text-badge font-mono font-bold shrink-0 tabular-nums">
+                            #{log.admin_telegram_id}
+                          </span>
                         </div>
-                        <span dir="ltr" class="badge-muted badge-pill font-mono shrink-0 tabular-nums">
-                          #{log.admin_telegram_id}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

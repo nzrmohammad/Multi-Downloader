@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { AlertTriangle, ChevronDown, Clock, Crown, Headphones, Lock, RefreshCw, WifiOff, Wrench } from "lucide-preact";
-import { LanguageToggleButton, ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
+import { ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { IosTile } from "./components/IosTile";
 import { ProgressBar } from "./components/ProgressBar";
@@ -14,7 +14,6 @@ import { WebLoginCard } from "./components/WebLoginCard";
 import { useToast } from "./hooks/useToast";
 import { useWebCodeLogin } from "./hooks/useWebCodeLogin";
 import { api } from "./lib/api";
-import { cleanProviderName } from "./lib/format";
 import { createT, type Lang } from "./lib/i18n";
 import { readStorageJson, writeStorageJson } from "./lib/storage";
 import {
@@ -433,10 +432,6 @@ export function App() {
     });
   }
 
-  function toggleQuickLanguage() {
-    changeLanguage(lang === "fa" ? "en" : "fa");
-  }
-
   if (error && !me) {
     return (
       <WebLoginCard
@@ -534,7 +529,6 @@ export function App() {
               updateUiPref({ theme: next });
             }}
           />
-          <LanguageToggleButton lang={lang} onToggle={toggleQuickLanguage} />
         </div>
       </header>
 
@@ -580,39 +574,57 @@ export function App() {
             )}
             {me.system_status.platform_maintenance_enabled && (() => {
               const targets = me.system_status.platform_maintenance_targets || [];
-              const firstTarget = targets[0];
-              const targetLabels = targets.map((tid) => {
-                const found = me.providers.find((p) => p.platform_id === tid);
-                return found ? cleanProviderName(found.display_name) : tid;
-              });
-              return (
-                <div class="flex items-center gap-2.5 font-bold text-status-warning">
-                  {firstTarget ? (
-                    <span class="flex items-center shrink-0">
-                      {targets.slice(0, 3).map((tid, idx) => {
-                        const found = me.providers.find((p) => p.platform_id === tid);
-                        return (
-                          <span key={tid} class={idx > 0 ? "-ms-1.5 ring-1 ring-card rounded-lg inline-flex" : "inline-flex"}>
-                            <PlatformBrandTile
-                              platform={tid}
-                              accentColor={found?.accent_color}
-                              sizeClass="w-6 h-6"
-                              radiusClass="rounded-lg"
-                              iconSize={13}
-                            />
-                          </span>
-                        );
-                      })}
-                    </span>
-                  ) : (
-                    <IosTile color="amber" icon={AlertTriangle} size={13} compact solid />
-                  )}
-                  <span class="min-w-0 leading-snug">
-                    {me.system_status.platform_maintenance_message || t("sys_maintenance_fallback")}
-                    {targetLabels.length > 0 && (
-                      <span dir="ltr" class="ms-1 text-meta opacity-90">
-                        ({targetLabels.join("، ")})
+              const customMsg = (me.system_status.platform_maintenance_message || "").trim();
+              const isDefaultMsg =
+                !customMsg ||
+                customMsg === "حالت تعمیرات فعال است." ||
+                customMsg === "حالت تعمیرات فعال است" ||
+                customMsg === t("sys_maintenance_fallback");
+              const targetIcons = (
+                <span class="inline-flex items-center align-middle mx-1">
+                  {targets.slice(0, 3).map((tid, idx) => {
+                    const found = me.providers.find((p) => p.platform_id === tid);
+                    return (
+                      <span
+                        key={tid}
+                        class={idx > 0 ? "-ms-1.5 ring-1 ring-card rounded-md inline-flex" : "inline-flex"}
+                      >
+                        <PlatformBrandTile
+                          platform={tid}
+                          accentColor={found?.accent_color}
+                          sizeClass="w-5 h-5"
+                          radiusClass="rounded-md"
+                          iconSize={11}
+                        />
                       </span>
+                    );
+                  })}
+                </span>
+              );
+              return (
+                <div class="flex items-center gap-2 font-bold text-status-warning">
+                  <IosTile color="amber" icon={AlertTriangle} size={13} compact solid />
+                  <span class="min-w-0 leading-relaxed flex items-center flex-wrap gap-y-0.5">
+                    {targets.length > 0 && isDefaultMsg ? (
+                      lang === "en" ? (
+                        <>
+                          <span>Maintenance mode is active for</span>
+                          {targetIcons}
+                        </>
+                      ) : (
+                        <>
+                          <span>حالت تعمیرات برای</span>
+                          {targetIcons}
+                          <span>فعال است.</span>
+                        </>
+                      )
+                    ) : targets.length > 0 ? (
+                      <>
+                        <span>{customMsg}</span>
+                        {targetIcons}
+                      </>
+                    ) : (
+                      <span>{customMsg || t("sys_maintenance_fallback")}</span>
                     )}
                   </span>
                 </div>

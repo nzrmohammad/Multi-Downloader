@@ -379,7 +379,6 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
 
             <div class="grid grid-cols-2 gap-2">
               <PickerField
-                compact
                 title="نوع خروجی گزارش CSV"
                 icon={FileSpreadsheet}
                 iconColor="green"
@@ -391,11 +390,10 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   { value: "orders", label: "سفارشات" },
                   { value: "wallet", label: "کیف پول" },
                 ]}
-                class="w-full rounded-card py-2 px-2.5"
+                class="w-full py-2 px-2.5"
               />
 
               <PickerField
-                compact
                 title="بازه زمانی گزارش"
                 icon={FileSpreadsheet}
                 iconColor="blue"
@@ -407,7 +405,7 @@ export function AdminFinanceTab({ lang, adminRole, data, tickets, onReload, onNo
                   { value: "90", label: "90 روز اخیر" },
                   { value: "365", label: "1 سال اخیر" },
                 ]}
-                class="w-full rounded-card py-2 px-2.5"
+                class="w-full py-2 px-2.5"
               />
             </div>
 
