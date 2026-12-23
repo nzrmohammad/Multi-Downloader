@@ -198,7 +198,7 @@ html.light {
   --card-alpha: 0.52;
   --elevated-rgb: 236, 244, 255;
   --elevated-alpha: 0.64;
-  --bg-modal: rgba(248, 250, 255, 0.97);
+  --bg-modal: rgba(224, 234, 248, 0.94);
   --inset-rgb: 214, 228, 248;
   --inset-alpha: 0.52;
   --border-subtle: rgba(15, 23, 42, 0.12);
@@ -651,6 +651,11 @@ html.theme-switching *::after {
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
+  .input-base[aria-invalid="true"],
+  html.light .remna-sheet .input-base[aria-invalid="true"] {
+    border-color: var(--status-danger);
+  }
+
   .input-shell {
     background: var(--bg-inset);
     border: 1px solid var(--glass-inset-border);
@@ -1089,33 +1094,69 @@ html.theme-switching *::after {
   }
 
   html.light .remna-sheet {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 22px 48px -12px rgba(15, 23, 42, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 22px 48px -12px rgba(15, 23, 42, 0.18);
   }
 
-  /* Light-mode Remna sheets keep inner controls outlined & transparent for clean visual contrast */
-  html.light .remna-sheet .inset-box,
+  /* Light-mode Remna sheets keep subtle tonal depth instead of a flat bright wall */
+  html.light .remna-sheet .inset-box {
+    background: color-mix(in srgb, var(--bg-inset) 58%, transparent);
+    border-color: var(--border-subtle);
+    box-shadow: none;
+  }
+
   html.light .remna-sheet .input-base,
   html.light .remna-sheet .input-shell,
   html.light .remna-sheet .btn-secondary {
-    background: transparent;
+    background: color-mix(in srgb, var(--bg-card) 70%, var(--bg-inset));
     border-color: var(--border-subtle);
     box-shadow: none;
   }
 
   html.light .remna-sheet .input-base:focus,
   html.light .remna-sheet .input-shell:focus-within {
-    background: transparent;
+    background: var(--bg-card);
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
   html.light .remna-sheet .ios-segment-track {
-    background: transparent;
+    background: color-mix(in srgb, var(--bg-inset) 70%, transparent);
     box-shadow: none;
   }
 
   html.light .remna-sheet .badge-muted {
-    background: transparent;
+    background: color-mix(in srgb, var(--bg-inset) 65%, transparent);
+  }
+
+  .feature-toggle-card {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.65rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-inset);
+    color: var(--text-primary);
+    text-align: start;
+    transition: border-color 160ms ease, background-color 160ms ease, transform 140ms ease;
+  }
+
+  .feature-toggle-card:active {
+    transform: scale(0.97);
+  }
+
+  .feature-toggle-card-active {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+  }
+
+  html.light .remna-sheet .feature-toggle-card {
+    background: color-mix(in srgb, var(--bg-card) 62%, var(--bg-inset));
+  }
+
+  html.light .remna-sheet .feature-toggle-card-active {
+    border-color: var(--accent-border);
+    background: color-mix(in srgb, var(--accent-soft) 88%, var(--bg-card));
   }
 
   .ig-logo-tile {
