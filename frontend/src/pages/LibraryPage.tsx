@@ -32,11 +32,19 @@ import { SearchPillInput } from "../components/SearchPillInput";
 import { SheetModal } from "../components/SheetModal";
 import { SkeletonCard } from "../components/SkeletonCard";
 import { ArchiveJobCard, type ArchiveViewMode } from "../components/library/ArchiveJobCard";
+import {
+  LibraryCloudExportModal,
+  LibraryJobErrorModal,
+  LibraryPlaylistPickerModal,
+  LibraryScheduleModal,
+} from "../components/library/LibraryModals";
 import { LibraryReportsSection } from "../components/library/LibraryReportsSection";
 import { PlaylistCollectionsView } from "../components/library/PlaylistCollectionsView";
+import { SegmentedBar } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
 import { triggerBlobDownload } from "../lib/download";
 import { cleanMediaTitle, cleanProviderName, fmtChartDayLabel, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
+import { readStorage, writeStorage } from "../lib/storage";
 import { createT, type Lang } from "../lib/i18n";
 import { downloadTelegramFile, getInitData, getWebSessionToken, hapticImpact, hapticNotify, isTelegramWebView, openExternalLink } from "../lib/telegram";
 import type { BadgeSideId } from "../lib/themePresets";
@@ -50,6 +58,7 @@ import type {
   UserReportsHubPayload,
   WheelStatusPayload,
 } from "../types";
+import { copyToClipboard, copyWithToast } from "../lib/clipboard";
 
 interface Props {
   me?: MePayload | null;
@@ -105,13 +114,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [downloadingUid, setDownloadingUid] = useState<string | null>(null);
   const [retryingUid, setRetryingUid] = useState<string | null>(null);
   const [playingJob, setPlayingJob] = useState<DownloadJobItem | null>(null);
-  const [lastPlayedUid, setLastPlayedUid] = useState<string>(() => {
-    try {
-      return localStorage.getItem("mp_last_played_uid") || "";
-    } catch {
-      return "";
-    }
-  });
+  const [lastPlayedUid, setLastPlayedUid] = useState<string>(() => readStorage("mp_last_played_uid") || "");
   const [queueUids, setQueueUids] = useState<string[]>([]);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedUids, setSelectedUids] = useState<Set<string>>(new Set());
@@ -304,7 +307,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       const res = await api.post<{ download_url: string }>(`/api/user/jobs/${jobUid}/export`);
       if (res.download_url) {
         setCloudLinkUrl(res.download_url);
-        await navigator.clipboard.writeText(res.download_url).catch(() => {});
+        await copyToClipboard(res.download_url);
       }
       hapticNotify("success");
       onNotify(t("export_copied"));
@@ -347,9 +350,11 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           onNotify(lang === "en" ? "Opened direct download link ✓" : "لینک مستقیم دانلود باز شد ✓");
         } else {
           openExternalLink(exp.download_url);
-          await navigator.clipboard.writeText(exp.download_url).catch(() => {});
-          hapticNotify("success");
-          onNotify(lang === "en" ? "Download link copied to clipboard." : "لینک مستقیم دانلود کپی شد.");
+          await copyWithToast(
+            exp.download_url,
+            onNotify,
+            lang === "en" ? "Download link copied to clipboard." : "لینک مستقیم دانلود کپی شد.",
+          );
         }
         return;
       }
@@ -442,12 +447,12 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <IosTile color="blue" icon={FolderHeart} size={15} />
-          <h2 class="font-bold text-sm truncate">{t("library_title")}</h2>
+          <h2 class="font-bold text-subhead truncate">{t("library_title")}</h2>
         </div>
         <button
           type="button"
           onClick={onRefresh}
-          class="w-9 h-9 rounded-2xl glass-card text-[var(--text-secondary)] hover:text-[var(--accent)] flex items-center justify-center shrink-0 transition"
+          class="w-9 h-9 rounded-2xl glass-card text-secondary hover:text-accent flex items-center justify-center shrink-0 transition"
           aria-label="Refresh"
         >
           <RefreshCw size={15} />
@@ -455,7 +460,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       </div>
 
       {/* Icon Segmented Control (Screenshot 2 style) */}
-      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-4 gap-1">
+      <div class="glass-card rounded-card p-1.5 grid grid-cols-4 gap-1">
         {(
           [
             ["archive", t("lib_tab_archive"), FolderHeart, "blue"],
@@ -476,8 +481,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                 if (!reportsHub) loadReportsHub();
               }
             }}
-            class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1 transition text-[10px] font-bold ${
-              section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+            class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1 transition text-badge font-bold ${
+              section === id ? "ios-segment-active text-primary" : "text-secondary"
             }`}
           >
             <IosTile color={color} icon={Icon} size={13} />
@@ -523,23 +528,23 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       )}
 
       {section === "scheduled" && (
-        <div class="glass-card rounded-3xl p-4 space-y-3 anim-fade-up">
+        <div class="glass-card rounded-card p-4 space-y-3 anim-fade-up">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <IosTile color="green" icon={CalendarClock} size={14} compact solid />
-              <span class="text-xs font-extrabold truncate">{t("scheduled_list_title")}</span>
+              <span class="text-body font-extrabold truncate">{t("scheduled_list_title")}</span>
             </div>
             <button
               type="button"
               onClick={loadScheduled}
               aria-label="Refresh scheduled"
-              class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0 transition active:scale-95"
+              class="btn-icon-sm badge-muted transition active:scale-95"
             >
               <RefreshCw size={12} />
             </button>
           </div>
           {scheduledPosts.length === 0 ? (
-            <div class="empty-state-dashed py-6 px-4 text-center text-xs text-[var(--text-secondary)]">
+            <div class="empty-state-dashed py-6 px-4 text-center text-body text-secondary">
               {t("library_empty")}
             </div>
           ) : (
@@ -567,28 +572,28 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   <div
                     key={sp.id}
                     dir={lang === "en" ? "ltr" : "rtl"}
-                    class="inset-box rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-xs"
+                    class="inset-box px-3 py-2.5 flex items-center justify-between gap-2.5 text-body"
                   >
                     {isPending ? (
                       <button
                         type="button"
                         onClick={() => cancelSchedule(sp.id)}
                         aria-label="Cancel schedule"
-                        class="w-8 h-8 rounded-full badge-danger flex items-center justify-center shrink-0 transition active:scale-95"
+                        class="btn-icon badge-danger transition active:scale-95"
                       >
                         <Trash2 size={13} />
                       </button>
                     ) : (
-                      <span class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 opacity-60">
+                      <span class="btn-icon badge-muted opacity-60">
                         <CheckCircle2 size={13} />
                       </span>
                     )}
                     <div class="min-w-0 flex-1 text-end space-y-1">
                       <div class="flex items-center justify-end gap-2">
-                        <span class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${stBadge}`}>
+                        <span class={`px-2 py-0.5 rounded-full text-badge font-bold shrink-0 ${stBadge}`}>
                           {stLabel}
                         </span>
-                        <span dir="ltr" class="font-extrabold truncate text-[var(--text-primary)]">
+                        <span dir="ltr" class="font-extrabold truncate text-primary">
                           {displayTarget}
                         </span>
                       </div>
@@ -698,7 +703,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         return (
         <>
           {/* Compact Search + Collapsible Filter Drawer + 3-Way View Switcher */}
-          <div class="glass-card rounded-3xl p-2.5 space-y-2.5">
+          <div class="glass-card rounded-card p-2.5 space-y-2.5">
             <div class="flex items-center gap-1.5">
               <div class="flex-1 min-w-0">
                 <SearchPillInput
@@ -714,15 +719,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   setFiltersOpen((v) => !v);
                 }}
                 aria-label="Toggle filters"
-                class={`relative w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition ${
+                class={`relative btn-icon-lg-round shrink-0 transition ${
                   filtersOpen || activeFilterCount > 0
-                    ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
-                    : "inset-box text-[var(--text-secondary)]"
+                    ? "bg-accent-solid text-on-accent shadow-sm"
+                    : "inset-box text-secondary"
                 }`}
               >
                 <SlidersHorizontal size={14} />
                 {activeFilterCount > 0 && !filtersOpen && (
-                  <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full badge-warning text-[8.5px] font-extrabold flex items-center justify-center tabular-nums">
+                  <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full badge-warning text-badge font-extrabold flex items-center justify-center tabular-nums">
                     {activeFilterCount}
                   </span>
                 )}
@@ -743,10 +748,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                       setViewMode(vm);
                     }}
                     aria-label={`${vm} view`}
-                    class={`w-7 h-7 rounded-full flex items-center justify-center transition ${
+                    class={`btn-icon-sm transition ${
                       viewMode === vm
-                        ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]"
-                        : "text-[var(--text-secondary)]"
+                        ? "bg-accent-solid text-on-accent"
+                        : "text-secondary"
                     }`}
                   >
                     <VIcon size={12} />
@@ -756,7 +761,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             </div>
 
             {filtersOpen && (
-              <div class="space-y-2.5 pt-2.5 border-t border-[var(--border-subtle)] anim-pop">
+              <div class="space-y-2.5 pt-2.5 border-t border-subtle anim-pop">
                 {/* Media Type Row */}
                 <div class="grid grid-cols-5 gap-1">
                   {(
@@ -775,10 +780,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                         hapticImpact("light");
                         setMediaFilter(mId);
                       }}
-                      class={`py-1.5 px-1 rounded-xl text-[10.5px] font-bold text-center truncate transition ${
+                      class={`py-1.5 px-1 rounded-xl text-meta font-bold text-center truncate transition ${
                         mediaFilter === mId
-                          ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
-                          : "inset-box text-[var(--text-secondary)]"
+                          ? "bg-accent-solid text-on-accent shadow-sm"
+                          : "inset-box text-secondary"
                       }`}
                     >
                       {mLabel}
@@ -787,7 +792,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                 </div>
 
                 {/* Actions + Sort Bar */}
-                <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] flex-wrap">
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-subtle flex-wrap">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     {jobs.some((j) => j.status === "failed") && (
                       <button
@@ -812,7 +817,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                             setRetryingFailed(false);
                           }
                         }}
-                        class="badge-danger px-2.5 py-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
+                        class="btn-danger px-2.5 py-1.5 rounded-full text-meta"
                       >
                         <RefreshCw size={10} class={retryingFailed ? "animate-spin" : ""} />
                         <span>{lang === "en" ? "Retry failed" : "تلاش مجدد"}</span>
@@ -829,7 +834,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                             setPlayingJob(playable[0]);
                           }
                         }}
-                        class="badge-music px-2.5 py-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
+                        class="badge-music px-2.5 py-1.5 rounded-full text-meta font-bold inline-flex items-center gap-1"
                       >
                         <Play size={10} />
                         <span>{lang === "en" ? "Play all" : "پخش همه"}</span>
@@ -843,40 +848,31 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                           setSelectMode((v) => !v);
                           setSelectedUids(new Set());
                         }}
-                        class={`px-2.5 py-1.5 rounded-full text-[10.5px] font-bold transition ${
-                          selectMode ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+                        class={`px-2.5 py-1.5 rounded-full text-meta font-bold transition ${
+                          selectMode ? "bg-accent-solid text-on-accent" : "badge-muted"
                         }`}
                       >
                         {selectMode ? (lang === "en" ? "Done" : "بستن") : (lang === "en" ? "Select" : "انتخاب")}
                       </button>
                     )}
                   </div>
-                  <div class="ios-segment-track p-0.5 w-full grid grid-cols-2 gap-0.5">
-                    {(
-                      [
-                        ["recent", t("lib_sort_recent")],
-                        ["size", t("lib_sort_size")],
-                      ] as const
-                    ).map(([sId, sLbl]) => (
-                      <button
-                        key={sId}
-                        type="button"
-                        onClick={() => setSortBy(sId)}
-                        class={`py-1.5 px-2 rounded-full text-[10.5px] font-bold text-center transition ${
-                          sortBy === sId ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        {sLbl}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedBar
+                    columns={2}
+                    compact
+                    options={[
+                      { id: "recent" as const, label: t("lib_sort_recent") },
+                      { id: "size" as const, label: t("lib_sort_size") },
+                    ]}
+                    value={sortBy}
+                    onChange={setSortBy}
+                  />
                 </div>
               </div>
             )}
 
             {selectMode && selectedUids.size > 0 && (
-              <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
-                <span class="font-bold text-[var(--accent)] tabular-nums">
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-subtle text-meta">
+                <span class="font-bold text-accent tabular-nums">
                   {selectedUids.size} {lang === "en" ? "selected" : "انتخاب‌شده"}
                 </span>
                 <button
@@ -913,8 +909,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           </div>
 
           {dateFilter && (
-            <div class="flex items-center justify-between gap-2 glass-card rounded-2xl px-3 py-2 text-[11px]">
-              <span class="font-bold text-[var(--accent)]">
+            <div class="flex items-center justify-between gap-2 glass-card rounded-card px-3 py-2 text-meta">
+              <span class="font-bold text-accent">
                 {t("reports_day_filter_chip", {
                   date: fmtChartDayLabel(dateFilter, dateFilter, lang, "short"),
                 })}
@@ -944,8 +940,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             <button
               type="button"
               onClick={() => setFilter("all")}
-              class={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition tabular-nums ${
-                filter === "all" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
+              class={`shrink-0 px-3 py-1.5 rounded-full text-body font-bold transition tabular-nums ${
+                filter === "all" ? "bg-accent-solid text-on-accent shadow-sm" : "glass-card text-secondary"
               }`}
             >
               {t("filter_all")} ({jobs.length})
@@ -958,8 +954,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   type="button"
                   dir="ltr"
                   onClick={() => setFilter(p.platform_id)}
-                  class={`shrink-0 ps-1.5 pe-3 py-1 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 tabular-nums ${
-                    filter === p.platform_id ? "text-[var(--text-on-accent)] shadow-sm" : "glass-card text-[var(--text-secondary)]"
+                  class={`shrink-0 ps-1.5 pe-3 py-1 rounded-full text-body font-semibold transition inline-flex items-center gap-1.5 tabular-nums ${
+                    filter === p.platform_id ? "text-on-accent shadow-sm" : "glass-card text-secondary"
                   }`}
                   style={filter === p.platform_id ? { backgroundColor: p.accent_color } : undefined}
                 >
@@ -971,7 +967,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                     iconSize={11}
                   />
                   <span dir="ltr">{cleanProviderName(p.display_name)}</span>
-                  {cnt > 0 && <span class="opacity-75 text-[10.5px]">({cnt})</span>}
+                  {cnt > 0 && <span class="opacity-75 text-meta">({cnt})</span>}
                 </button>
               );
             })}
@@ -991,26 +987,24 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
               setQueueUids([]);
               setPlayingJob(resumeJob);
             }}
-            class="w-full glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start anim-fade-up active:scale-[0.98]"
+            class="w-full glass-card rounded-card px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start anim-fade-up active:scale-[0.98]"
           >
             <span
               aria-label={lang === "en" ? "Resume" : "پخش"}
-              class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
+              class="btn-icon badge-accent"
             >
               <Play size={13} />
             </span>
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="min-w-0 text-end">
-                <div class="text-[10px] font-bold text-[var(--text-secondary)]">
+                <div class="text-badge font-bold text-secondary">
                   {lang === "en" ? "Continue listening" : "ادامه پخش"}
                 </div>
-                <div dir="auto" class="text-[11.5px] font-bold truncate">
+                <div dir="auto" class="text-meta font-bold truncate">
                   {cleanMediaTitle(resumeJob.title)}
                 </div>
               </div>
-              <span class="ios-tile ios-tile-sm ios-tile-green shrink-0">
-                <Play size={12} />
-              </span>
+              <IosTile color="green" icon={Play} size={12} compact />
             </div>
           </button>
         );
@@ -1040,7 +1034,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                   setSearchQuery("");
                   setDateFilter(null);
                 }}
-                class="px-4 py-1.5 rounded-full badge-accent text-xs font-bold"
+                class="px-4 py-1.5 rounded-full badge-accent text-body font-bold"
               >
                 {t("lib_clear_filters")}
               </button>
@@ -1089,11 +1083,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                     setQueueUids([]);
                     if (!isPlayingThis) {
                       setLastPlayedUid(job.job_uid);
-                      try {
-                        localStorage.setItem("mp_last_played_uid", job.job_uid);
-                      } catch {
-                        // ignore storage quota errors
-                      }
+                      writeStorage("mp_last_played_uid", job.job_uid);
                     }
                     setPlayingJob(isPlayingThis ? null : job);
                   }}
@@ -1148,10 +1138,10 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
               return (
                 <div key={`grp-${job.job_uid}`} class="space-y-2">
                   <div class="sticky top-12 z-10 flex items-center gap-2 px-1 py-0.5">
-                    <span class="px-2.5 py-0.5 rounded-full ios-glass-pill text-[10px] font-extrabold text-[var(--text-secondary)]">
+                    <span class="px-2.5 py-0.5 rounded-full ios-glass-pill text-badge font-extrabold text-secondary">
                       {groupLbl}
                     </span>
-                    <span class="flex-1 border-t border-[var(--border-subtle)]" />
+                    <span class="flex-1 border-t border-subtle" />
                   </div>
                   {cardEl}
                 </div>
@@ -1162,7 +1152,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
             <button
               type="button"
               onClick={() => setVisibleLimit((v) => v + pageSize)}
-              class={`btn-secondary w-full py-2.5 rounded-2xl text-xs font-bold ${viewMode === "grid" ? "col-span-2" : ""}`}
+              class={`btn-secondary w-full py-2.5 text-body font-bold ${viewMode === "grid" ? "col-span-2" : ""}`}
             >
               {lang === "en" ? `Show more (${visible.length - visibleLimit})` : `نمایش بیشتر (${visible.length - visibleLimit})`}
             </button>
@@ -1173,79 +1163,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         );
       })()}
 
-      <SheetModal
-        open={Boolean(errorJob)}
+      <LibraryJobErrorModal
+        errorJob={errorJob}
+        isAdmin={Boolean(me?.is_admin)}
+        lang={lang}
         onClose={() => setErrorJob(null)}
-        title={t("lib_error_modal_title")}
-        icon={AlertTriangle}
-        iconColor="pink"
-        maxWidthClass="max-w-[400px]"
-      >
-        {errorJob && (
-          <div class="space-y-3">
-            <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-center gap-3">
-              <PlatformThumb
-                platform={errorJob.platform}
-                thumbnailUrl={errorJob.thumbnail_url}
-                title={cleanMediaTitle(errorJob.title)}
-                sizeClass="w-11 h-11"
-                iconSize={20}
-              />
-              <div class="min-w-0 flex-1 text-left">
-                <div class="font-bold text-xs leading-snug line-clamp-2 break-words text-[var(--text-primary)]">
-                  <bdi>{cleanMediaTitle(errorJob.title)}</bdi>
-                </div>
-              </div>
-            </div>
-            <div class="notice-danger-box p-3.5 space-y-2">
-              <div class="flex items-center gap-1.5 text-[11px] font-bold text-status-danger">
-                <AlertTriangle size={13} />
-                <span>{t("analyze_err_detail_label")}</span>
-              </div>
-              <div dir="auto" class="flex items-center justify-start gap-1.5 text-xs font-bold text-status-danger leading-relaxed break-words">
-                <AlertTriangle size={14} class="shrink-0" />
-                <span>{errorJob.error_message || "Error"}</span>
-              </div>
-              {me?.is_admin && errorJob.admin_error && (
-                <details class="inset-box rounded-xl p-2 text-[10.5px]">
-                  <summary class="cursor-pointer font-bold text-[var(--text-secondary)]">
-                    {lang === "fa" ? "جزئیات فنی (ادمین)" : "Admin Details"}
-                  </summary>
-                  <div
-                    dir="ltr"
-                    class="mt-1.5 font-mono text-[var(--text-secondary)] break-words max-h-28 overflow-y-auto no-scrollbar select-all"
-                  >
-                    {errorJob.admin_error}
-                  </div>
-                </details>
-              )}
-            </div>
-            <div class={`grid gap-2 ${me?.is_admin && (errorJob.admin_error || errorJob.error_message) ? "grid-cols-2" : "grid-cols-1"}`}>
-              {me?.is_admin && (errorJob.admin_error || errorJob.error_message) && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText((errorJob.admin_error || errorJob.error_message)!).catch(() => {});
-                    hapticNotify("success");
-                    onNotify(t("copied_toast"));
-                  }}
-                  class="btn-secondary py-2.5 px-3 flex items-center justify-center gap-1.5"
-                >
-                  <Copy size={13} />
-                  <span>{t("copy_error_btn")}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setErrorJob(null)}
-                class="btn-secondary rounded-2xl text-xs"
-              >
-                {t("analyze_err_close_btn")}
-              </button>
-            </div>
-          </div>
-        )}
-      </SheetModal>
+        onNotify={onNotify}
+      />
 
       <ConfirmActionModal
         open={Boolean(confirmDeleteCol)}
@@ -1291,261 +1215,41 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         }}
       />
 
-      {/* Scheduled Channel Publisher Modal */}
-      <SheetModal
+      <LibraryScheduleModal
         open={Boolean(schedulingUid)}
-        onClose={() => {
-          if (!schedBusy) setSchedulingUid(null);
-        }}
-        title={t("schedule_title")}
-        icon={CalendarClock}
-        iconColor="amber"
+        lang={lang}
         busy={schedBusy}
-      >
-        <div class="space-y-3 text-xs">
-          <div class="notice-warning-box px-3 py-2 text-[10.5px] leading-relaxed flex items-start gap-2">
-            <AlertTriangle size={13} class="text-status-warning shrink-0 mt-0.5" />
-            <span class="text-[var(--text-primary)]">
-              {lang === "en"
-                ? "The bot must be an admin in the target channel/group with permission to post messages, and you must be an admin of that chat."
-                : "ربات باید در کانال/گروه مقصد ادمین بوده و دسترسی ارسال پیام داشته باشد. همچنین فقط ادمین‌های همان کانال می‌توانند پست زمان‌بندی کنند."}
-            </span>
-          </div>
-          <div class="space-y-1.5">
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
-              <AtSign size={11} class="shrink-0" />
-              <span>{lang === "en" ? "Target Channel" : "کانال مقصد"}</span>
-            </label>
-            <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
-              <Send size={14} class="text-[var(--accent)] shrink-0" />
-              <input
-                type="text"
-                dir="ltr"
-                value={targetChannel}
-                onInput={(e) => setTargetChannel((e.target as HTMLInputElement).value)}
-                placeholder="@mychannel"
-                class="flex-1 min-w-0 bg-transparent text-xs text-left text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
-              />
-            </div>
-          </div>
+        targetChannel={targetChannel}
+        delayMin={delayMin}
+        onTargetChange={setTargetChannel}
+        onDelayChange={setDelayMin}
+        onSubmit={submitSchedule}
+        onClose={() => setSchedulingUid(null)}
+      />
 
-          <div class="space-y-1.5">
-            <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 flex items-center gap-1">
-              <Clock size={11} class="shrink-0" />
-              <span>{lang === "en" ? "Send Delay (minutes)" : "تاخیر ارسال (دقیقه)"}</span>
-            </label>
-            <div class="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  ["15", lang === "en" ? "15 min" : "15 دقیقه"],
-                  ["30", lang === "en" ? "30 min" : "30 دقیقه"],
-                  ["60", lang === "en" ? "60 min" : "60 دقیقه"],
-                  ["180", lang === "en" ? "180 min" : "180 دقیقه"],
-                ] as const
-              ).map(([mins, lbl]) => (
-                <button
-                  key={mins}
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setDelayMin(mins);
-                  }}
-                  class={`py-2 rounded-2xl text-[11px] font-bold transition tabular-nums ${
-                    delayMin === mins
-                      ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
-                      : "inset-box text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-            <div class="flex items-center gap-2 pt-1">
-              <span class="text-[10.5px] font-semibold text-[var(--text-secondary)] shrink-0">
-                {lang === "en" ? "Custom minutes:" : "زمان دلخواه (دقیقه):"}
-              </span>
-              <input
-                type="number"
-                min={1}
-                dir="ltr"
-                value={delayMin}
-                onInput={(e) => setDelayMin((e.target as HTMLInputElement).value)}
-                class="input-base flex-1 text-center text-xs font-bold tabular-nums py-2"
-              />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={schedBusy || !targetChannel.trim()}
-            onClick={submitSchedule}
-            class="btn-teal-action w-full py-2.5 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
-          >
-            {schedBusy ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
-            <span>{schedBusy ? t("loading") : t("schedule_submit")}</span>
-          </button>
-        </div>
-      </SheetModal>
-
-      {/* Playlist Picker Modal (when user has 2+ playlists) */}
-      <SheetModal
-        open={Boolean(playlistPickerJob)}
-        onClose={() => {
-          if (!colBusy) setPlaylistPickerJob(null);
-        }}
-        title={lang === "en" ? "Save to Playlist" : "ذخیره در پلی‌لیست"}
-        icon={ListMusic}
-        iconColor="violet"
+      <LibraryPlaylistPickerModal
+        job={playlistPickerJob}
+        collections={collections}
+        lang={lang}
         busy={colBusy}
-      >
-        <div class="divide-y divide-[var(--border-subtle)]">
-          {collections.map((col) => {
-            const inside = Boolean(playlistPickerJob && col.job_uids.includes(playlistPickerJob.job_uid));
-            return (
-              <button
-                key={col.id}
-                type="button"
-                disabled={colBusy}
-                onClick={async () => {
-                  if (!playlistPickerJob || colBusy) return;
-                  setColBusy(true);
-                  try {
-                    await api.post(`/api/user/collections/${col.id}/toggle`, {
-                      job_uid: playlistPickerJob.job_uid,
-                    });
-                    hapticNotify("success");
-                    onNotify(
-                      inside
-                        ? lang === "en"
-                          ? `Removed from "${col.name}"`
-                          : `از «${col.name}» حذف شد.`
-                        : lang === "en"
-                          ? `Saved to "${col.name}" ✓`
-                          : `در «${col.name}» ذخیره شد ✓`,
-                    );
-                    await loadCollections();
-                    setPlaylistPickerJob(null);
-                  } catch (err) {
-                    hapticNotify("error");
-                    onNotify((err as Error).message, true);
-                  } finally {
-                    setColBusy(false);
-                  }
-                }}
-                class="w-full py-2.5 flex items-center justify-between gap-2.5 text-xs transition active:scale-[0.99] disabled:opacity-50"
-              >
-                {inside ? (
-                  <span class="badge-success px-2.5 py-1 rounded-full text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
-                    <CheckCircle2 size={11} />
-                    <span>{lang === "en" ? "Saved" : "ذخیره‌شده"}</span>
-                  </span>
-                ) : (
-                  <span class="badge-accent px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0">
-                    {lang === "en" ? "+ Add" : "+ افزودن"}
-                  </span>
-                )}
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="min-w-0 text-end">
-                    <div class="font-bold truncate">{col.name}</div>
-                    <div class="field-hint tabular-nums">
-                      {col.job_uids.length} {lang === "en" ? "items" : "فایل"}
-                    </div>
-                  </div>
-                  <IosTile color={inside ? "green" : "violet"} icon={ListMusic} size={14} compact solid={inside} />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </SheetModal>
+        onBusyChange={setColBusy}
+        onReloadCollections={loadCollections}
+        onClose={() => setPlaylistPickerJob(null)}
+        onNotify={onNotify}
+      />
 
-      {/* Cloud Export Guide & Direct Link Modal */}
-      <SheetModal
-        open={Boolean(cloudModalJob)}
-        onClose={() => {
-          if (!cloudBusy) {
-            setCloudModalJob(null);
-            setCloudLinkUrl("");
-          }
-        }}
-        title={lang === "en" ? "Cloud Link & Export" : "لینک مستقیم و فضای ابری"}
-        subtitle={cloudModalJob ? cleanMediaTitle(cloudModalJob.title) : undefined}
-        icon={CloudUpload}
-        iconColor="blue"
+      <LibraryCloudExportModal
+        job={cloudModalJob}
+        lang={lang}
         busy={cloudBusy}
-      >
-        <div class="space-y-3 text-xs">
-          <div class="inset-box rounded-2xl p-3 space-y-2 leading-relaxed text-[var(--text-secondary)]">
-            <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
-              <span class="text-[11px] font-bold text-[var(--text-primary)]">
-                {lang === "en" ? "Temporary Direct Link" : "لینک مستقیم و موقت"}
-              </span>
-              <span class="px-2 py-0.5 rounded-full badge-warning text-[10px] font-bold shrink-0">
-                {lang === "en" ? "Valid for 1 hour" : "اعتبار: ۱ ساعت"}
-              </span>
-            </div>
-            <p>
-              {lang === "en"
-                ? "This creates a temporary direct download link (valid for 1 hour) and copies it to your clipboard so you can save it in a browser, download manager, or another device."
-                : "این گزینه یک لینک دانلود مستقیم (با اعتبار ۱ ساعت) می‌سازد و در کلیپ‌بورد کپی می‌کند تا بتوانید فایل را در مرورگر، دانلود منیجر یا دستگاه دیگر ذخیره کنید."}
-            </p>
-            <p class="text-[11px] pt-1 border-t border-[var(--border-subtle)]">
-              {lang === "en"
-                ? "Note: Links are not stored permanently; regenerate anytime from this modal. For automatic webhooks, set your URL in Account → Automation."
-                : "نکته: لینک‌ها دائمی ذخیره نمی‌شوند و هر زمان از همین بخش می‌توانید لینک جدید بسازید. اگر وب‌هوک را در «حساب من ← خودکار» ثبت کرده باشید، به‌صورت خودکار ارسال می‌شود."}
-            </p>
-          </div>
-
-          {cloudLinkUrl && (
-            <div dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2">
-              <code class="text-[11px] truncate text-[var(--accent)] flex-1 min-w-0 text-left">
-                {cloudLinkUrl}
-              </code>
-              <button
-                type="button"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(cloudLinkUrl).catch(() => {});
-                  hapticNotify("success");
-                  onNotify(t("copied_toast"));
-                }}
-                aria-label={t("copied_toast")}
-                class="p-1.5 rounded-lg badge-accent shrink-0"
-              >
-                <Copy size={13} />
-              </button>
-              <a
-                href={cloudLinkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="p-1.5 rounded-lg badge-success shrink-0"
-                aria-label="Open"
-              >
-                <ExternalLink size={13} />
-              </a>
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={cloudBusy || !cloudModalJob}
-            onClick={() => {
-              if (cloudModalJob) return exportCloud(cloudModalJob.job_uid);
-            }}
-            class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
-          >
-            {cloudBusy ? <Loader2 size={14} class="animate-spin" /> : <CloudUpload size={14} />}
-            <span>
-              {cloudLinkUrl
-                ? lang === "en"
-                  ? "Regenerate & Copy Link"
-                  : "ساخت مجدد و کپی لینک"
-                : lang === "en"
-                  ? "Generate & Copy Link"
-                  : "ساخت و کپی لینک دانلود"}
-            </span>
-          </button>
-        </div>
-      </SheetModal>
+        cloudLinkUrl={cloudLinkUrl}
+        onGenerate={exportCloud}
+        onClose={() => {
+          setCloudModalJob(null);
+          setCloudLinkUrl("");
+        }}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

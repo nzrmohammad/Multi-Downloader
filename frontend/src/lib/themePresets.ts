@@ -15,6 +15,8 @@ export interface AccentSwatch {
   label_en: string;
 }
 
+export const DEFAULT_ACCENT_HEX = "#0284c7";
+
 export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
   {
     id: "ocean",

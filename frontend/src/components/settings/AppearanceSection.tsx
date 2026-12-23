@@ -16,6 +16,7 @@ import {
   Type,
 } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
+import { IosTile } from "../IosTile";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
 import {
@@ -143,8 +144,8 @@ export function AppearanceSection(props: Props) {
     <div class="space-y-2.5">
       {/* Header Row: Personalization Title + Instant Language Switch */}
       <div class="flex items-center justify-between gap-2 px-1 pt-0.5">
-        <div class="text-xs font-bold flex items-center gap-1.5 min-w-0">
-          <Settings2 size={14} class="text-[var(--accent)] shrink-0" />
+        <div class="text-body font-bold flex items-center gap-1.5 min-w-0">
+          <Settings2 size={14} class="text-accent shrink-0" />
           <span class="truncate">{t("account_personalize_header")}</span>
         </div>
         <div class="w-36 shrink-0">
@@ -169,15 +170,15 @@ export function AppearanceSection(props: Props) {
         open={openGroup === "colors"}
         onToggle={() => onToggleGroup("colors")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           {/* Theme Accent Color Swatches */}
           <div class="pb-3 space-y-2.5">
-            <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center justify-between text-body">
               <span class="font-bold flex items-center gap-1.5">
-                <Palette size={14} class="text-[var(--accent)]" />
+                <Palette size={14} class="text-accent" />
                 <span>{t("accent_label")}</span>
               </span>
-              <span class="text-[11px] font-bold text-[var(--accent)]">
+              <span class="text-meta font-bold text-accent">
                 {lang === "en" ? currentSwatch.label_en : currentSwatch.label_fa}
               </span>
             </div>
@@ -193,12 +194,12 @@ export function AppearanceSection(props: Props) {
                       hapticImpact("light");
                       onChangeAccent(s.hex);
                     }}
-                    class={`w-6 h-6 rounded-full transition flex items-center justify-center ${
-                      selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-85 hover:opacity-100"
+                    class={`btn-icon-xs transition  ${
+                      selected ? "ring-2 ring-offset-2 ring-offset-card ring-accent scale-105" : "opacity-85 hover:opacity-100"
                     }`}
                     style={{ backgroundColor: theme === "light" ? s.lightHex : s.darkHex }}
                   >
-                    {selected && <Check size={11} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
+                    {selected && <Check size={11} strokeWidth={3} class="text-on-accent" />}
                   </button>
                 );
               })}
@@ -229,10 +230,10 @@ export function AppearanceSection(props: Props) {
         open={openGroup === "layout"}
         onToggle={() => onToggleGroup("layout")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           <div class="pb-3.5 space-y-2">
-            <div class="flex items-center gap-2 text-xs font-bold">
-              <Layers size={14} class="text-[var(--accent)] shrink-0" />
+            <div class="flex items-center gap-2 text-body font-bold">
+              <Layers size={14} class="text-accent shrink-0" />
               <span>{t("card_style_label")}</span>
             </div>
             <SegmentedBar value={cardStyle} onChange={onChangeCardStyle} options={labelOf(CARD_STYLES)} />
@@ -241,7 +242,7 @@ export function AppearanceSection(props: Props) {
           {cardStyle !== "solid" && (
             <div class="py-3.5 space-y-2">
               <div class="space-y-0.5">
-                <div class="flex items-center gap-2 text-xs font-bold">
+                <div class="flex items-center gap-2 text-body font-bold">
                   <SunMedium size={14} class="text-status-warning shrink-0" />
                   <span>{t("glass_level_label")}</span>
                 </div>
@@ -256,15 +257,15 @@ export function AppearanceSection(props: Props) {
           )}
 
           <div class="py-3.5 space-y-2">
-            <div class="flex items-center gap-2 text-xs font-bold">
-              <Gauge size={14} class="text-[var(--accent)] shrink-0" />
+            <div class="flex items-center gap-2 text-body font-bold">
+              <Gauge size={14} class="text-accent shrink-0" />
               <span>{t("quota_style_label")}</span>
             </div>
             <SegmentedBar value={quotaStyle} onChange={onChangeQuotaStyle} options={labelOf(QUOTA_STYLES)} />
           </div>
 
           <div class="py-3.5 space-y-2">
-            <div class="flex items-center gap-2 text-xs font-bold">
+            <div class="flex items-center gap-2 text-body font-bold">
               <Percent size={14} class="text-status-success shrink-0" />
               <span>{t("quota_mode_label")}</span>
             </div>
@@ -272,8 +273,8 @@ export function AppearanceSection(props: Props) {
           </div>
 
           <div class="pt-3.5 space-y-2">
-            <div class="flex items-center gap-2 text-xs font-bold">
-              <AlignHorizontalJustifyStart size={14} class="text-[var(--text-secondary)] shrink-0" />
+            <div class="flex items-center gap-2 text-body font-bold">
+              <AlignHorizontalJustifyStart size={14} class="text-secondary shrink-0" />
               <span>{t("badge_side_label")}</span>
             </div>
             <SegmentedBar value={badgeSide} onChange={onChangeBadgeSide} options={labelOf(BADGE_SIDES)} />
@@ -290,10 +291,10 @@ export function AppearanceSection(props: Props) {
         open={openGroup === "typography"}
         onToggle={() => onToggleGroup("typography")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           <div class="pb-3.5 space-y-2">
-            <div class="flex items-center gap-2 text-xs font-bold">
-              <Type size={14} class="text-[var(--accent)] shrink-0" />
+            <div class="flex items-center gap-2 text-body font-bold">
+              <Type size={14} class="text-accent shrink-0" />
               <span>{t("font_label")}</span>
             </div>
             <SegmentedBar value={font} onChange={onChangeFont} options={labelOf(FONT_OPTIONS)} />
@@ -321,7 +322,7 @@ export function AppearanceSection(props: Props) {
         open={openGroup === "wallet_card"}
         onToggle={() => onToggleGroup("wallet_card")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           <IosToggleRow
             flat
             title={t("wallet_card_3d_title")}
@@ -332,11 +333,9 @@ export function AppearanceSection(props: Props) {
             color="green"
           />
 
-          <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div class="py-2.5 flex items-center justify-between gap-2 text-body">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-7 h-7 rounded-xl ios-tile-solid-amber inline-flex items-center justify-center shrink-0">
-                <Gauge size={13} />
-              </span>
+              <IosTile color="amber" icon={Gauge} size={13} compact solid />
               <div class="min-w-0">
                 <div class="font-bold truncate">
                   {lang === "en" ? "Display Currency" : "واحد پول نمایش کیف پول"}
@@ -346,16 +345,16 @@ export function AppearanceSection(props: Props) {
                 </div>
               </div>
             </div>
-            <span class="px-2.5 py-1 rounded-full badge-muted text-[11px] font-bold shrink-0">
+            <span class="px-2.5 py-1 rounded-full badge-muted text-meta font-bold shrink-0">
               {t("toman")}
             </span>
           </div>
 
           {walletCard3d && (
             <div class="pt-3 space-y-2.5">
-              <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center justify-between text-body">
                 <span class="font-bold">{t("wallet_card_color_title")}</span>
-                <span class="text-[11px] font-bold text-[var(--accent)]">
+                <span class="text-meta font-bold text-accent">
                   {(() => {
                     const cur = WALLET_CARD_COLORS.find((c) => c.id === walletCardColor) || WALLET_CARD_COLORS[0];
                     return lang === "en" ? cur.label_en : cur.label_fa;
@@ -374,11 +373,11 @@ export function AppearanceSection(props: Props) {
                         hapticImpact("light");
                         onChangeWalletCardColor(c.id);
                       }}
-                      class={`w-8 h-8 rounded-full transition flex items-center justify-center ${c.className || ""} ${
-                        selected ? "ring-2 ring-offset-2 ring-offset-[var(--bg-card)] ring-[var(--accent)] scale-105" : "opacity-90 hover:opacity-100"
+                      class={`btn-icon transition  ${c.className || ""} ${
+                        selected ? "ring-2 ring-offset-2 ring-offset-card ring-accent scale-105" : "opacity-90 hover:opacity-100"
                       }`}
                     >
-                      {selected && <Check size={13} strokeWidth={3} class="text-[var(--text-on-accent)]" />}
+                      {selected && <Check size={13} strokeWidth={3} class="text-on-accent" />}
                     </button>
                   );
                 })}
@@ -392,7 +391,7 @@ export function AppearanceSection(props: Props) {
       <button
         type="button"
         onClick={resetAppearance}
-        class="glass-card w-full py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.99]"
+        class="glass-card w-full py-3 rounded-card text-body font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
       >
         <RotateCcw size={13} />
         <span>{t("settings_reset_btn")}</span>

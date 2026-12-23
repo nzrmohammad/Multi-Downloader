@@ -123,7 +123,7 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
             type="button"
             disabled={busy || !title.trim()}
             onClick={submit}
-            class="btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5"
+            class="btn-accent py-2.5"
           >
             <Plus size={14} />
             <span>{busy ? "در حال ساخت..." : "ایجاد لینک"}</span>
@@ -131,26 +131,26 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
         </div>
       }
     >
-      <div class="inset-box p-3 space-y-2.5 text-xs">
+      <div class="inset-box p-3 space-y-2.5 text-body">
         <div>
-          <label class="form-label">عنوان کمپین:</label>
+          <FieldLabel label="عنوان کمپین:" />
           <input
             type="text"
             value={title}
             onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
             placeholder="مثلاً: کمپین تابستانی کانال اصلی"
-            class="input-base py-2 text-xs"
+            class="input-base py-2 text-body"
           />
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="form-label">منبع تبلیغ:</label>
+            <FieldLabel label="منبع تبلیغ:" />
             <input
               type="text"
               value={source}
               onInput={(e) => setSource((e.target as HTMLInputElement).value)}
               placeholder="تلگرام / اینستاگرام"
-              class="input-base py-2 text-xs"
+              class="input-base py-2 text-body"
             />
           </div>
           <div>
@@ -161,7 +161,7 @@ export function CreateCampaignModal({ open, onClose, onCreated, onNotify }: Camp
               value={slug}
               onInput={(e) => setSlug((e.target as HTMLInputElement).value)}
               placeholder="summer26"
-              class="input-base py-2 text-xs"
+              class="input-base py-2 text-body"
             />
           </div>
         </div>
@@ -240,28 +240,28 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
             type="button"
             disabled={busy || !title.trim()}
             onClick={submit}
-            class="btn-primary py-2.5 text-xs"
+            class="btn-accent py-2.5"
           >
             {busy ? "در حال ثبت..." : "ایجاد و انتشار"}
           </button>
         </div>
       }
     >
-      <div class="space-y-3 text-xs">
+      <div class="space-y-3 text-body">
         <div>
-          <label class="form-label">عنوان قرعه‌کشی:</label>
+          <FieldLabel label="عنوان قرعه‌کشی:" />
           <input
             type="text"
             value={title}
             onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
             placeholder="مثلاً: قرعه‌کشی شبانه کانال"
-            class="input-base py-2 text-xs"
+            class="input-base py-2 text-body"
           />
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="form-label">نوع جایزه:</label>
+            <FieldLabel label="نوع جایزه:" />
             <PickerField
               title="نوع جایزه قرعه‌کشی"
               icon={Gift}
@@ -277,18 +277,18 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
             />
           </div>
           <div>
-            <label class="form-label">مقدار جایزه هر نفر:</label>
+            <FieldLabel label="مقدار جایزه هر نفر:" />
             <input
               type="number"
               dir="ltr"
               min={1}
               value={rewardAmount}
               onInput={(e) => setRewardAmount(Math.max(1, Number((e.target as HTMLInputElement).value) || 1))}
-              class="input-base py-2 text-xs tabular-nums"
+              class="input-base py-2 text-body tabular-nums"
             />
           </div>
           <div>
-            <label class="form-label">تعداد برندگان:</label>
+            <FieldLabel label="تعداد برندگان:" />
             <input
               type="number"
               dir="ltr"
@@ -296,11 +296,11 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
               max={50}
               value={winnersCount}
               onInput={(e) => setWinnersCount(Math.max(1, Number((e.target as HTMLInputElement).value) || 1))}
-              class="input-base py-2 text-xs tabular-nums"
+              class="input-base py-2 text-body tabular-nums"
             />
           </div>
           <div>
-            <label class="form-label">مهلت زمانی (ساعت):</label>
+            <FieldLabel label="مهلت زمانی (ساعت):" />
             <input
               type="number"
               dir="ltr"
@@ -308,7 +308,7 @@ export function CreateRaffleModal({ open, onClose, onCreated, onNotify }: Raffle
               max={720}
               value={durationHours}
               onInput={(e) => setDurationHours(Math.max(1, Number((e.target as HTMLInputElement).value) || 1))}
-              class="input-base py-2 text-xs tabular-nums"
+              class="input-base py-2 text-body tabular-nums"
             />
           </div>
         </div>
@@ -340,14 +340,14 @@ export function BlockchainNetworkPickerModal({ open, value, onSelect, onClose }:
                 onClose();
               }}
               class={`w-full rounded-2xl p-3 flex items-center justify-between gap-2 text-start transition ${
-                active ? "glass-card border-[var(--accent)]" : "inset-box"
+                active ? "glass-card border-accent" : "inset-box"
               }`}
             >
               <div class="flex items-center gap-2.5 min-w-0">
                 <IosTile color={net.color} icon={Globe} size={14} />
                 <div class="min-w-0">
-                  <div class="font-bold text-xs">{net.title}</div>
-                  <div class="text-[10px] text-[var(--text-secondary)] mt-0.5">{net.subtitle}</div>
+                  <div class="font-bold text-body">{net.title}</div>
+                  <div class="text-badge text-secondary mt-0.5">{net.subtitle}</div>
                 </div>
               </div>
               {active && (

@@ -99,6 +99,14 @@ export interface AdminUserDownloadItem {
   created_at: string;
 }
 
+export const JOB_STATUS_LABELS: Record<string, string> = {
+  pending: "در صف",
+  running: "در حال اجرا",
+  done: "انجام‌شده",
+  failed: "ناموفق",
+  cancelled: "لغو شده",
+};
+
 export interface AdminUserDetailPayload {
   user: AdminUser;
   recent_downloads: AdminUserDownloadItem[];

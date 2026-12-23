@@ -26,6 +26,7 @@ import { EqualizerBars } from "./ArchiveJobCard";
 import { api } from "../../lib/api";
 import { cleanMediaTitle, fmtBytes } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
+import { readStorageJson, writeStorageJson } from "../../lib/storage";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { DownloadJobItem, LibraryCollectionItem, ProviderItem } from "../../types";
 
@@ -35,20 +36,11 @@ const MOOD_STORAGE_KEY = "mp_col_moods_v1";
 const ORDER_STORAGE_KEY = "mp_col_order_v1";
 
 function readOrderMap(): Record<string, string[]> {
-  try {
-    const raw = localStorage.getItem(ORDER_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
-  } catch {
-    return {};
-  }
+  return readStorageJson<Record<string, string[]>>(ORDER_STORAGE_KEY) || {};
 }
 
 function saveOrderMap(map: Record<string, string[]>): void {
-  try {
-    localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage errors
-  }
+  writeStorageJson(ORDER_STORAGE_KEY, map);
 }
 
 const MOOD_OPTIONS: { id: MoodId; labelFa: string; labelEn: string; icon: typeof Music2; color: IosTileColor }[] = [
@@ -60,20 +52,11 @@ const MOOD_OPTIONS: { id: MoodId; labelFa: string; labelEn: string; icon: typeof
 ];
 
 function readMoodMap(): Record<string, MoodId> {
-  try {
-    const raw = localStorage.getItem(MOOD_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, MoodId>) : {};
-  } catch {
-    return {};
-  }
+  return readStorageJson<Record<string, MoodId>>(MOOD_STORAGE_KEY) || {};
 }
 
 function saveMoodMap(map: Record<string, MoodId>): void {
-  try {
-    localStorage.setItem(MOOD_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage quota errors
-  }
+  writeStorageJson(MOOD_STORAGE_KEY, map);
 }
 
 function PlaylistCollageCover({
@@ -96,7 +79,7 @@ function PlaylistCollageCover({
 
   if (thumbs.length >= 4) {
     return (
-      <div class={`${sizeClass} rounded-2xl overflow-hidden grid grid-cols-2 grid-rows-2 gap-[1px] bg-[var(--bg-card)]`}>
+      <div class={`${sizeClass} rounded-2xl overflow-hidden grid grid-cols-2 grid-rows-2 gap-[1px] bg-card`}>
         {thumbs.map((src, i) => (
           <img key={i} src={src} alt="" class="w-full h-full object-cover" />
         ))}
@@ -105,7 +88,7 @@ function PlaylistCollageCover({
   }
   if (thumbs.length >= 1) {
     return (
-      <div class={`${sizeClass} rounded-2xl overflow-hidden relative bg-[var(--bg-inset)]`}>
+      <div class={`${sizeClass} rounded-2xl overflow-hidden relative bg-inset`}>
         <img src={thumbs[0]} alt="" class="w-full h-full object-cover" />
         <div class="absolute inset-0 playlist-cover-scrim pointer-events-none" />
       </div>
@@ -209,7 +192,7 @@ export function PlaylistCollectionsView({
 
     return (
       <div class="space-y-3 anim-fade-up">
-        <div class="playlist-hero-blur glass-card rounded-3xl p-4 space-y-3.5">
+        <div class="playlist-hero-blur glass-card rounded-card p-4 space-y-3.5">
           {heroThumb && (
             <div class="playlist-hero-bg" style={{ backgroundImage: `url(${heroThumb})` }} aria-hidden="true" />
           )}
@@ -222,7 +205,7 @@ export function PlaylistCollectionsView({
                   hapticImpact("light");
                   onSelectCollection(null);
                 }}
-                class="badge-muted px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1"
+                class="badge-muted px-2.5 py-1 rounded-full text-meta font-bold inline-flex items-center gap-1"
               >
                 <ChevronRight size={13} />
                 <span>{lang === "en" ? "All Playlists" : "همه پلی‌لیست‌ها"}</span>
@@ -233,7 +216,7 @@ export function PlaylistCollectionsView({
                   type="button"
                   disabled={colBusy}
                   onClick={() => onTogglePublish(activeCol)}
-                  class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 ${
+                  class={`px-2.5 py-1 rounded-full text-meta font-bold inline-flex items-center gap-1 ${
                     activeCol.is_public ? "badge-accent" : "badge-muted"
                   }`}
                 >
@@ -249,7 +232,7 @@ export function PlaylistCollectionsView({
                   disabled={colBusy}
                   onClick={() => onDeleteCollection(activeCol)}
                   aria-label={lang === "en" ? "Delete playlist" : "حذف پلی‌لیست"}
-                  class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
+                  class="btn-icon-sm badge-danger"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -258,7 +241,7 @@ export function PlaylistCollectionsView({
 
             <div dir={lang === "en" ? "ltr" : "rtl"} class="flex items-stretch justify-between gap-3">
               <div class="min-w-0 flex-1 pt-1 text-start flex flex-col justify-between">
-                <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-extrabold text-base leading-snug line-clamp-2">
+                <div dir="auto" class="font-extrabold text-heading leading-snug line-clamp-2 bidi-plain">
                   {activeCol.name}
                 </div>
               </div>
@@ -266,11 +249,11 @@ export function PlaylistCollectionsView({
                 <div class="flex flex-col items-end gap-1.5 pb-1">
                   <div class="flex items-center gap-1.5 whitespace-nowrap">
                     {totalBytes > 0 && (
-                      <span dir="ltr" class="px-2.5 py-0.5 rounded-full badge-info text-[10.5px] font-bold tabular-nums">
+                      <span dir="ltr" class="px-2.5 py-0.5 rounded-full badge-info text-meta font-bold tabular-nums">
                         {fmtBytes(totalBytes)}
                       </span>
                     )}
-                    <span class="px-2.5 py-0.5 rounded-full badge-muted text-[10.5px] font-bold tabular-nums">
+                    <span class="px-2.5 py-0.5 rounded-full badge-muted text-meta font-bold tabular-nums">
                       {colJobs.length} {lang === "en" ? "items" : "فایل"}
                     </span>
                   </div>
@@ -281,7 +264,7 @@ export function PlaylistCollectionsView({
                         return (
                           <span
                             key={pid}
-                            class="ring-1 ring-[var(--border-subtle)] rounded-md inline-flex"
+                            class="ring-1 ring-subtle rounded-md inline-flex"
                           >
                             <PlatformBrandTile
                               platform={pid}
@@ -296,7 +279,7 @@ export function PlaylistCollectionsView({
                     </div>
                   )}
                 </div>
-                <div class="w-24 h-24 shrink-0 shadow-lg rounded-2xl overflow-hidden ring-1 ring-[var(--border-subtle)]">
+                <div class="w-24 h-24 shrink-0 shadow-lg rounded-2xl overflow-hidden ring-1 ring-subtle">
                   <PlaylistCollageCover
                     items={colJobs}
                     mood={mood}
@@ -308,7 +291,7 @@ export function PlaylistCollectionsView({
             </div>
 
             {/* Clean Full-Width Playlist Type Picker */}
-            <div class="grid grid-cols-5 gap-1 p-1 rounded-2xl inset-box">
+            <div class="grid grid-cols-5 gap-1 p-1 inset-box">
               {MOOD_OPTIONS.map((m) => {
                 const Icon = m.icon;
                 const active = mood === m.id;
@@ -320,10 +303,10 @@ export function PlaylistCollectionsView({
                       hapticImpact("light");
                       setMoodForId(activeCol.id, m.id);
                     }}
-                    class={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-[9.5px] font-bold transition ${
+                    class={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-badge font-bold transition ${
                       active
-                        ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
-                        : "text-[var(--text-secondary)] hover:opacity-100"
+                        ? "bg-accent-solid text-on-accent shadow-sm"
+                        : "text-secondary hover:opacity-100"
                     }`}
                   >
                     <Icon size={13} />
@@ -341,7 +324,7 @@ export function PlaylistCollectionsView({
                     hapticImpact("medium");
                     onPlayQueue(playable, false);
                   }}
-                  class="bg-[var(--accent-solid)] text-[var(--text-on-accent)] py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                  class="bg-accent-solid text-on-accent py-2.5 rounded-2xl font-bold text-body flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   <Play size={14} />
                   <span>{lang === "en" ? "Play All" : "پخش همه"}</span>
@@ -352,7 +335,7 @@ export function PlaylistCollectionsView({
                     hapticImpact("light");
                     onPlayQueue(playable, true);
                   }}
-                  class="btn-secondary py-2.5 flex items-center justify-center gap-1.5"
+                  class="btn-secondary py-2.5"
                 >
                   <Shuffle size={14} />
                   <span>{lang === "en" ? "Shuffle" : "پخش تصادفی"}</span>
@@ -405,7 +388,7 @@ export function PlaylistCollectionsView({
                     setZipBusy(false);
                   }
                 }}
-                class="w-full py-2.5 rounded-2xl inset-box text-[11px] font-bold flex items-center justify-center gap-1.5 text-[var(--accent)] disabled:opacity-50"
+                class="w-full py-2.5 inset-box text-meta font-bold flex items-center justify-center gap-1.5 text-accent disabled:opacity-50"
               >
                 <Download size={13} />
                 <span>
@@ -420,13 +403,13 @@ export function PlaylistCollectionsView({
 
         {/* Clean Numbered Track List */}
         {colJobs.length === 0 ? (
-          <div class="glass-card rounded-3xl p-6 text-center text-xs text-[var(--text-secondary)]">
+          <div class="empty-state-dashed p-6 text-center text-body text-secondary">
             {lang === "en"
               ? "This playlist is empty. Add items from Archive."
               : "این پلی‌لیست هنوز خالی است؛ از تب آرشیو فایل اضافه کنید."}
           </div>
         ) : (
-          <div class="glass-card rounded-3xl divide-y divide-[var(--border-subtle)] px-3 py-1">
+          <div class="glass-card rounded-card divide-y divide-subtle px-3 py-1">
             {colJobs.map((job, idx) => {
               const isPlaying = playingJobUid === job.job_uid;
               const playableItem = isPlayableMedia(job);
@@ -436,9 +419,9 @@ export function PlaylistCollectionsView({
                 <div
                   key={job.job_uid}
                   dir="ltr"
-                  class="py-2.5 flex items-center gap-2.5 text-xs"
+                  class="py-2.5 flex items-center gap-2.5 text-body"
                 >
-                  <span class="w-5 text-center text-[10.5px] font-bold text-[var(--text-secondary)] tabular-nums shrink-0">
+                  <span class="w-5 text-center text-meta font-bold text-secondary tabular-nums shrink-0">
                     {isPlaying ? <EqualizerBars /> : String(idx + 1).padStart(2, "0")}
                   </span>
                   <div class="relative w-10 h-10 rounded-xl overflow-hidden shrink-0">
@@ -458,8 +441,8 @@ export function PlaylistCollectionsView({
                           onToggleSinglePlay(job);
                         }}
                         aria-label={t("player_play")}
-                        class="absolute inset-0 flex items-center justify-center text-[var(--text-on-accent)]"
-                        style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
+                        class="absolute inset-0 flex items-center justify-center text-on-accent"
+                        style={{ backgroundColor: "var(--overlay-scrim)" }}
                       >
                         {isPlaying ? <EqualizerBars /> : <Play size={13} />}
                       </button>
@@ -468,17 +451,16 @@ export function PlaylistCollectionsView({
                   <div class="min-w-0 flex-1 text-left">
                     <div
                       dir="auto"
-                      style={{ unicodeBidi: "plaintext" }}
-                      class={`font-bold truncate ${isPlaying ? "text-[var(--accent)]" : ""}`}
+                      class={`font-bold truncate bidi-plain ${isPlaying ? "text-accent" : ""}`}
                     >
                       {cleanTitle}
                     </div>
-                    <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5 tabular-nums">
+                    <div class="text-badge text-secondary flex items-center gap-1.5 mt-0.5 tabular-nums">
                       <PlatformBrandTile
                         platform={job.platform}
                         accentColor={prov?.accent_color}
                         sizeClass="w-3.5 h-3.5"
-                        radiusClass="rounded-[4px]"
+                        radiusClass="rounded"
                         iconSize={8}
                       />
                       {job.file_size_bytes > 0 && <span>{fmtBytes(job.file_size_bytes)}</span>}
@@ -492,7 +474,7 @@ export function PlaylistCollectionsView({
                           disabled={idx === 0}
                           onClick={() => moveTrack(idx, -1)}
                           aria-label="Move up"
-                          class="w-5 h-4 rounded-md inset-box flex items-center justify-center text-[var(--text-secondary)] disabled:opacity-30"
+                          class="w-5 h-4 rounded-md inset-box flex items-center justify-center text-secondary disabled:opacity-30"
                         >
                           <ArrowUp size={9} />
                         </button>
@@ -501,7 +483,7 @@ export function PlaylistCollectionsView({
                           disabled={idx === colJobs.length - 1}
                           onClick={() => moveTrack(idx, 1)}
                           aria-label="Move down"
-                          class="w-5 h-4 rounded-md inset-box flex items-center justify-center text-[var(--text-secondary)] disabled:opacity-30"
+                          class="w-5 h-4 rounded-md inset-box flex items-center justify-center text-secondary disabled:opacity-30"
                         >
                           <ArrowDown size={9} />
                         </button>
@@ -513,7 +495,7 @@ export function PlaylistCollectionsView({
                         disabled={sendingUid === job.job_uid}
                         onClick={() => onResendJob(job.job_uid)}
                         aria-label={t("resend_btn")}
-                        class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
+                        class="btn-icon badge-accent"
                       >
                         <Send size={12} />
                       </button>
@@ -527,7 +509,7 @@ export function PlaylistCollectionsView({
                           setConfirmRemoveTrack({ colId: activeCol.id, job });
                         }}
                         aria-label="Remove from playlist"
-                        class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
+                        class="btn-icon-sm badge-danger"
                       >
                         <X size={11} />
                       </button>
@@ -573,13 +555,13 @@ export function PlaylistCollectionsView({
   return (
     <div class="space-y-3 anim-fade-up">
       {/* Create New Playlist with Mood/Theme Filter & Selector */}
-      <div class="glass-card rounded-3xl p-3.5 space-y-2.5">
+      <div class="glass-card rounded-card p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 text-xs font-bold">
+          <div class="flex items-center gap-2 text-body font-bold">
             <IosTile color="violet" icon={ListMusic} size={13} />
             <span>{t("collections_title")}</span>
           </div>
-          <span class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
+          <span class="px-2 py-0.5 rounded-full badge-muted text-badge font-bold tabular-nums">
             {filteredCollections.length}
           </span>
         </div>
@@ -594,13 +576,13 @@ export function PlaylistCollectionsView({
               }
             }}
             placeholder={t("collection_new_ph")}
-            class="input-base rounded-2xl py-2 px-3 flex-1"
+            class="input-base py-2 px-3 flex-1"
           />
           <button
             type="button"
             disabled={colBusy || !newColName.trim()}
             onClick={() => onCreateCollection((id) => setMoodForId(id, createMood))}
-            class="btn-teal-action px-3.5 py-2 font-bold text-xs shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
+            class="btn-teal-action px-3.5 py-2 shrink-0 inline-flex items-center gap-1"
           >
             <Plus size={14} />
             <span>{t("collection_create_btn")}</span>
@@ -613,8 +595,8 @@ export function PlaylistCollectionsView({
               hapticImpact("light");
               setSelectedMood("all");
             }}
-            class={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 transition ${
-              selectedMood === "all" ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+            class={`shrink-0 px-2.5 py-1 rounded-full text-meta font-bold inline-flex items-center gap-1 transition ${
+              selectedMood === "all" ? "badge-accent shadow-sm" : "inset-box text-secondary"
             }`}
           >
             <span>{lang === "en" ? "All" : "همه"}</span>
@@ -631,13 +613,13 @@ export function PlaylistCollectionsView({
                   hapticImpact("light");
                   setSelectedMood(m.id);
                 }}
-                class={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 transition ${
-                  active ? "badge-accent shadow-sm" : "inset-box text-[var(--text-secondary)]"
+                class={`shrink-0 px-2.5 py-1 rounded-full text-meta font-bold inline-flex items-center gap-1 transition ${
+                  active ? "badge-accent shadow-sm" : "inset-box text-secondary"
                 }`}
               >
                 <Icon size={11} />
                 <span>{lang === "en" ? m.labelEn : m.labelFa}</span>
-                {count > 0 && <span class="opacity-70 text-[9.5px] tabular-nums">({count})</span>}
+                {count > 0 && <span class="opacity-70 text-badge tabular-nums">({count})</span>}
               </button>
             );
           })}
@@ -646,12 +628,12 @@ export function PlaylistCollectionsView({
 
       {/* 2-Column Spotify-Style Collage Cards */}
       {filteredCollections.length === 0 ? (
-        <div class="glass-card rounded-3xl p-4">
+        <div class="glass-card rounded-card p-4">
           <div class="empty-state-dashed py-7 px-4 text-center space-y-2">
             <div class="flex justify-center">
               <IosTile color="violet" icon={ListMusic} size={20} />
             </div>
-            <div class="font-bold text-xs">
+            <div class="font-bold text-body">
               {collections.length === 0
                 ? (lang === "en" ? "No playlists yet" : "هنوز پلی‌لیستی نساخته‌اید")
                 : (lang === "en" ? "No playlists in this category" : "پلی‌لیستی در این دسته وجود ندارد")}
@@ -684,7 +666,7 @@ export function PlaylistCollectionsView({
                   hapticImpact("light");
                   onSelectCollection(col.id);
                 }}
-                class="glass-card rounded-3xl p-2.5 space-y-2 cursor-pointer transition active:scale-[0.98]"
+                class="glass-card rounded-card p-2.5 space-y-2 cursor-pointer transition active:scale-[0.98]"
               >
                 <div class="relative">
                   <PlaylistCollageCover items={colJobs} mood={mood} providers={providers} />
@@ -697,7 +679,7 @@ export function PlaylistCollectionsView({
                         onPlayQueue(playable, false);
                       }}
                       aria-label={t("collection_play_all")}
-                      class="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center shadow-lg"
+                      class="btn-icon absolute bottom-2 right-2 bg-accent-solid text-on-accent shadow-lg"
                     >
                       <Play size={13} />
                     </button>
@@ -706,7 +688,7 @@ export function PlaylistCollectionsView({
                     <div
                       dir="ltr"
                       class="absolute bottom-2 left-2 flex items-center px-1 py-0.5 rounded-full backdrop-blur-md shadow-sm"
-                      style={{ backgroundColor: "rgba(15, 23, 42, 0.58)" }}
+                      style={{ backgroundColor: "var(--overlay-scrim-strong)" }}
                     >
                       {visiblePlats.map((pid, idx) => {
                         const prov = providers.find((p) => p.platform_id === pid);
@@ -726,23 +708,23 @@ export function PlaylistCollectionsView({
                         );
                       })}
                       {extraPlats > 0 && (
-                        <span class="ms-1 pe-0.5 text-[9px] font-bold text-white tabular-nums">
+                        <span class="ms-1 pe-0.5 text-badge font-bold text-white tabular-nums">
                           +{extraPlats}
                         </span>
                       )}
                     </div>
                   )}
                   {col.is_public && (
-                    <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full badge-accent text-[9px] font-bold">
+                    <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-full badge-accent text-badge font-bold">
                       🌐 {col.upvotes || 0}
                     </span>
                   )}
                 </div>
                 <div class="space-y-1 px-0.5">
-                  <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-xs font-extrabold truncate">
+                  <div dir="auto" class="text-body font-extrabold truncate bidi-plain">
                     {col.name}
                   </div>
-                  <div dir="ltr" class="flex items-center gap-1 text-[10.5px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+                  <div dir="ltr" class="flex items-center gap-1 text-meta font-semibold text-secondary tabular-nums truncate">
                     <span>×{colJobs.length}</span>
                     {totalBytes > 0 && (
                       <>

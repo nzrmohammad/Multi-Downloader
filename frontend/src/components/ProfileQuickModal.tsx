@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { useCopyState } from "../hooks/useCopyState";
 import { Activity, Check, Copy, RefreshCw, Settings2, User, Wallet } from "lucide-preact";
 import { loyaltyRingClass } from "./BadgeCard";
 import { ProfileAvatarModal } from "./ProfileAvatarModal";
@@ -33,7 +34,7 @@ export function ProfileQuickModal({
 }: Props) {
   const t = createT(lang);
   const [avatarOpen, setAvatarOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyState(1800);
   const photoUrl = getTelegramUserPhoto();
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const ringCls = loyaltyRingClass(me.loyalty?.points || 0);
@@ -56,14 +57,9 @@ export function ProfileQuickModal({
       `${t("today_quota")}: ${quotaLabel}`,
       `${t("profile_account_type")}: ${planBadge}`,
     ].join("\n");
-    navigator.clipboard
-      .writeText(lines)
-      .then(() => {
-        setCopied(true);
-        onNotify?.(t("copied_toast"));
-        window.setTimeout(() => setCopied(false), 1800);
-      })
-      .catch(() => {});
+    void copy(lines).then((ok) => {
+      if (ok) onNotify?.(t("copied_toast"));
+    });
   }
 
   return (
@@ -76,9 +72,9 @@ export function ProfileQuickModal({
         title={t("profile_quick_title")}
         icon={User}
         iconColor="blue"
-        maxWidthClass="max-w-[400px]"
+        size="md"
       >
-        <div class="inset-box p-4 rounded-2xl space-y-3.5 select-text">
+        <div class="inset-box p-4 space-y-3.5 select-text">
           <div dir="ltr" class="flex items-center gap-3">
             <button
               type="button"
@@ -92,21 +88,21 @@ export function ProfileQuickModal({
               {photoUrl ? (
                 <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
               ) : (
-                <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center font-bold text-base text-[var(--accent)]">
+                <div class="w-full h-full rounded-full bg-accent-soft flex items-center justify-center font-bold text-heading text-accent">
                   {displayName.slice(0, 1).toUpperCase()}
                 </div>
               )}
             </button>
             <div class="min-w-0 flex-1 text-left select-text">
-              <div class="font-bold text-sm truncate text-[var(--text-primary)]">
+              <div class="font-bold text-subhead truncate text-primary">
                 <span dir="auto">{displayName}</span>
                 {me.user.username ? (
                 <>
-                  <span class="text-[var(--text-secondary)]"> - </span>
-                  <span class="text-xs font-semibold text-[var(--accent)]">@{me.user.username}</span>
+                  <span class="text-secondary"> - </span>
+                  <span class="text-body font-semibold text-accent">@{me.user.username}</span>
                 </>
               ) : (
-                <span class="text-xs font-mono font-semibold text-[var(--text-secondary)]"> · #{me.user.telegram_id}</span>
+                <span class="text-body font-mono font-semibold text-secondary"> · #{me.user.telegram_id}</span>
               )}
             </div>
           </div>
@@ -123,22 +119,22 @@ export function ProfileQuickModal({
           </button>
         </div>
 
-        <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs tabular-nums select-text">
+        <div class="pt-3 border-t border-subtle space-y-2.5 text-body tabular-nums select-text">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[var(--text-secondary)] font-medium">{t("wallet_balance")}</span>
-            <span class="font-bold text-[13px] text-status-success">
+            <span class="text-secondary font-medium">{t("wallet_balance")}</span>
+            <span class="font-bold text-title text-status-success">
               {fmtToman(me.wallet.balance, lang)} {t("toman")}
             </span>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[var(--text-secondary)] font-medium">{t("today_quota")}</span>
-            <span class="font-bold text-[12.5px] text-[var(--text-primary)]">{quotaLabel}</span>
+            <span class="text-secondary font-medium">{t("today_quota")}</span>
+            <span class="font-bold text-title text-primary">{quotaLabel}</span>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[var(--text-secondary)] font-medium">{t("profile_account_type")}</span>
+            <span class="text-secondary font-medium">{t("profile_account_type")}</span>
             <span
-              class={`font-bold text-[12.5px] ${
-                me.entitlements.is_paid ? "text-[var(--accent)]" : "text-[var(--text-primary)]"
+              class={`font-bold text-title ${
+                me.entitlements.is_paid ? "text-accent" : "text-primary"
               }`}
             >
               {planBadge}
@@ -147,7 +143,7 @@ export function ProfileQuickModal({
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5 text-xs font-bold pb-1">
+      <div class="grid grid-cols-2 gap-2.5 text-body font-bold pb-1">
         <button
           type="button"
           onClick={() => {
@@ -155,7 +151,7 @@ export function ProfileQuickModal({
             onClose();
             onOpenWallet();
           }}
-          class="btn-emerald-instant py-3 rounded-2xl flex items-center justify-center gap-1.5"
+          class="btn-emerald-instant py-3 rounded-2xl"
         >
           <Wallet size={14} />
           <span>{t("profile_quick_topup")}</span>
@@ -167,9 +163,9 @@ export function ProfileQuickModal({
             onClose();
             onOpenHealth();
           }}
-          class="btn-secondary py-3 rounded-2xl flex items-center justify-center gap-1.5"
+          class="btn-secondary py-3"
         >
-          <Activity size={14} class="text-[var(--accent)]" />
+          <Activity size={14} class="text-accent" />
           <span>{t("profile_quick_servers")}</span>
         </button>
         <button
@@ -179,9 +175,9 @@ export function ProfileQuickModal({
             onSync();
             onClose();
           }}
-          class="inset-box py-3 rounded-2xl flex items-center justify-center gap-1.5"
+          class="inset-box py-3 flex items-center justify-center gap-1.5"
         >
-          <RefreshCw size={13} class="text-[var(--accent)]" />
+          <RefreshCw size={13} class="text-accent" />
           <span>{t("profile_quick_refresh")}</span>
         </button>
         <button
@@ -191,7 +187,7 @@ export function ProfileQuickModal({
             onClose();
             onOpenSettings();
           }}
-          class="btn-teal-action py-3 rounded-2xl flex items-center justify-center gap-1.5"
+          class="btn-teal-action py-3"
         >
           <Settings2 size={14} />
           <span>{t("profile_quick_full")}</span>

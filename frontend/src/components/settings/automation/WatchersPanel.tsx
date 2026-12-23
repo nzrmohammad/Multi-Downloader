@@ -26,6 +26,8 @@ import {
 } from "lucide-preact";
 import { AccordionGroup } from "../../AccordionGroup";
 import { PlatformBrandTile } from "../../PlatformThumb";
+import { FieldLabel } from "../../FieldLabel";
+import { SegmentedBar } from "../SettingControls";
 import { api } from "../../../lib/api";
 import { createT, type Lang } from "../../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
@@ -35,6 +37,7 @@ import type {
   WatchSubscriptionItem,
 } from "../../../types";
 import { IosToggleRow } from "../SettingControls";
+import { copyWithToast } from "../../../lib/clipboard";
 
 interface Props {
   lang: Lang;
@@ -204,19 +207,19 @@ export function WatchersPanel({
       open={open}
       onToggle={onToggle}
     >
-      <p class="text-[11px] leading-relaxed text-[var(--text-secondary)] px-0.5">
+      <p class="text-meta leading-relaxed text-secondary px-0.5">
         {t("watchers_desc")}
       </p>
 
       {/* Modern Add Watcher Form */}
       <div class="space-y-3 pt-1">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
-            <Sparkles size={14} class="text-[var(--accent)] shrink-0" />
+          <div class="flex items-center gap-1.5 text-body font-extrabold text-primary">
+            <Sparkles size={14} class="text-accent shrink-0" />
             <span>{t("automation_add_form")}</span>
           </div>
           {activeFlagsCount > 0 && (
-            <span class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-bold tabular-nums">
+            <span class="px-2 py-0.5 rounded-full badge-accent text-badge font-bold tabular-nums">
               {activeFlagsCount} {lang === "en" ? "enabled" : "گزینه فعال"}
             </span>
           )}
@@ -224,24 +227,22 @@ export function WatchersPanel({
 
         {/* Source URL with Paste Button */}
         <div class="space-y-1.5">
-          <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 block">
-            {lang === "en" ? "Source Link" : "لینک منبع"}
-          </label>
-          <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
-            <Link2 size={15} class="text-[var(--accent)] shrink-0" />
+          <FieldLabel label={lang === "en" ? "Source Link" : "لینک منبع"} inline />
+          <div class="input-shell px-2.5 py-2 flex items-center gap-2">
+            <Link2 size={15} class="text-accent shrink-0" />
             <input
               type="url"
               dir={watchUrl ? "ltr" : undefined}
               value={watchUrl}
               onInput={(e) => setWatchUrl((e.target as HTMLInputElement).value)}
               placeholder={t("watchers_url_ph")}
-              class="flex-1 min-w-0 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
+              class="input-shell-field"
             />
             <button
               type="button"
               onClick={pasteUrl}
               aria-label={lang === "en" ? "Paste URL" : "چسباندن لینک"}
-              class="p-1.5 rounded-xl badge-muted text-[var(--text-secondary)] hover:text-[var(--accent)] shrink-0 transition active:scale-90"
+              class="p-1.5 rounded-xl badge-muted text-secondary hover:text-accent shrink-0 transition active:scale-90"
             >
               <ClipboardPaste size={13} />
             </button>
@@ -250,57 +251,39 @@ export function WatchersPanel({
 
         {/* Optional Title */}
         <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 px-0.5">
-            <label class="form-label mb-0">
-              {lang === "en" ? "Custom Title" : "عنوان دلخواه"}
-            </label>
-            <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
-              {lang === "en" ? "Optional" : "اختیاری"}
-            </span>
-          </div>
-          <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
-            <Tag size={14} class="text-[var(--text-secondary)] shrink-0" />
+          <FieldLabel
+            label={lang === "en" ? "Custom Title" : "عنوان دلخواه"}
+            optional
+            optionalText={lang === "en" ? "Optional" : "اختیاری"}
+          />
+          <div class="input-shell px-2.5 py-2 flex items-center gap-2">
+            <Tag size={14} class="text-secondary shrink-0" />
             <input
               type="text"
               value={watchLabel}
               onInput={(e) => setWatchLabel((e.target as HTMLInputElement).value)}
               placeholder={lang === "en" ? "e.g. Tech News Page" : "مثلاً: پیج اخبار تکنولوژی"}
-              class="flex-1 min-w-0 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
+              class="input-shell-field"
             />
           </div>
         </div>
 
         {/* Interval Segmented Control (zero text truncation) */}
         <div class="space-y-1.5">
-          <div class="flex items-center gap-1.5 text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5">
+          <div class="flex items-center gap-1.5 text-meta font-bold text-secondary px-0.5">
             <Clock size={12} class="shrink-0" />
             <span>{lang === "en" ? "Check Interval" : "بازه بررسی خودکار"}</span>
           </div>
-          <div class="ios-segment-track">
-            {[6, 12, 24].map((h) => {
-              const active = watchInterval === h;
-              return (
-                <button
-                  key={h}
-                  type="button"
-                  onClick={() => {
-                    hapticImpact("light");
-                    setWatchInterval(h);
-                  }}
-                  class={`ios-segment-btn text-[11px] font-bold tabular-nums ${
-                    active ? "ios-segment-active" : "text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {t("watchers_every_h", { h })}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedBar
+            options={[6, 12, 24].map((h) => ({ id: String(h), label: t("watchers_every_h", { h }) }))}
+            value={String(watchInterval)}
+            onChange={(next) => setWatchInterval(Number(next))}
+          />
         </div>
 
         {/* Smart Behavior Chips */}
         <div class="space-y-1.5">
-          <div class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5">
+          <div class="text-meta font-bold text-secondary px-0.5">
             {lang === "en" ? "Smart Options" : "قابلیت‌های هوشمند"}
           </div>
           <div class="grid grid-cols-2 gap-1.5">
@@ -313,10 +296,10 @@ export function WatchersPanel({
                   hapticImpact("light");
                   toggleFlag();
                 }}
-                class={`px-2.5 py-2.5 rounded-2xl text-[11px] font-bold flex items-center justify-between gap-1.5 transition active:scale-[0.98] ${
+                class={`px-2.5 py-2.5 rounded-2xl text-meta font-bold flex items-center justify-between gap-1.5 transition active:scale-[0.98] ${
                   value
-                    ? "badge-accent border border-[var(--accent)]"
-                    : "inset-box text-[var(--text-secondary)]"
+                    ? "badge-accent border border-accent"
+                    : "inset-box text-secondary"
                 }`}
               >
                 <span class="flex items-center gap-1.5 min-w-0">
@@ -326,8 +309,8 @@ export function WatchersPanel({
                 <span
                   class={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition ${
                     value
-                      ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]"
-                      : "bg-[var(--gauge-track)] text-transparent"
+                      ? "bg-accent-solid text-on-accent"
+                      : "bg-gauge-track text-transparent"
                   }`}
                 >
                   <Check size={10} strokeWidth={3} />
@@ -338,7 +321,7 @@ export function WatchersPanel({
         </div>
 
         {/* Collapsible Advanced Filters & Target Channel */}
-        <div class="border-t border-[var(--border-subtle)] pt-2">
+        <div class="border-t border-subtle pt-2">
           <button
             type="button"
             aria-expanded={advancedOpen}
@@ -346,13 +329,13 @@ export function WatchersPanel({
               hapticImpact("light");
               setAdvancedOpen((prev) => !prev);
             }}
-            class="w-full flex items-center justify-between gap-2 px-1 py-1 text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+            class="w-full flex items-center justify-between gap-2 px-1 py-1 text-meta font-bold text-secondary hover:text-primary transition"
           >
             <span class="flex items-center gap-1.5">
-              <Filter size={12} class="text-[var(--accent)] shrink-0" />
+              <Filter size={12} class="text-accent shrink-0" />
               <span>{lang === "en" ? "Advanced Filters & Channel" : "تنظیمات پیشرفته، فیلتر و کانال مقصد"}</span>
               {advancedCount > 0 && (
-                <span class="px-1.5 py-0.5 rounded-full badge-success text-[9.5px] font-bold tabular-nums">
+                <span class="px-1.5 py-0.5 rounded-full badge-success text-badge font-bold tabular-nums">
                   {advancedCount}
                 </span>
               )}
@@ -368,11 +351,11 @@ export function WatchersPanel({
               {/* Target Channel */}
               <div class="space-y-1">
                 <div class="flex items-center justify-between gap-2 px-0.5">
-                  <label class="text-[10.5px] font-bold text-[var(--text-secondary)] flex items-center gap-1">
+                  <label class="text-meta font-bold text-secondary flex items-center gap-1">
                     <Send size={11} class="shrink-0" />
                     <span>{lang === "en" ? "Target Channel" : "کانال مقصد"}</span>
                   </label>
-                  <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
+                  <span class="pill-meta">
                     {lang === "en" ? "Optional" : "اختیاری"}
                   </span>
                 </div>
@@ -382,14 +365,14 @@ export function WatchersPanel({
                   value={watchTargetChat}
                   onInput={(e) => setWatchTargetChat((e.target as HTMLInputElement).value)}
                   placeholder="@mychannel"
-                  class="input-base rounded-2xl text-xs text-left"
+                  class="input-base text-body text-left"
                 />
               </div>
 
               {/* Keyword + Min Duration with proper labels */}
               <div class="grid grid-cols-2 gap-2">
                 <div class="space-y-1 min-w-0">
-                  <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 block truncate">
+                  <label class="text-meta font-bold text-secondary px-0.5 block truncate">
                     {lang === "en" ? "Keyword Filter" : "کلمه کلیدی فیلتر"}
                   </label>
                   <input
@@ -397,11 +380,11 @@ export function WatchersPanel({
                     value={watchKeyword}
                     onInput={(e) => setWatchKeyword((e.target as HTMLInputElement).value)}
                     placeholder={lang === "en" ? "Optional" : "اختیاری"}
-                    class="input-base rounded-2xl text-xs"
+                    class="input-base text-body"
                   />
                 </div>
                 <div class="space-y-1 min-w-0">
-                  <label class="text-[10.5px] font-bold text-[var(--text-secondary)] px-0.5 block truncate">
+                  <label class="text-meta font-bold text-secondary px-0.5 block truncate">
                     {lang === "en" ? "Min Duration (s)" : "حداقل مدت (ثانیه)"}
                   </label>
                   <input
@@ -411,13 +394,13 @@ export function WatchersPanel({
                     value={watchMinSec}
                     onInput={(e) => setWatchMinSec((e.target as HTMLInputElement).value)}
                     placeholder="0"
-                    class="input-base rounded-2xl text-xs tabular-nums"
+                    class="input-base text-body tabular-nums"
                   />
                 </div>
               </div>
 
               {/* Notify Only + Custom Alert Message */}
-              <div class="border-t border-[var(--border-subtle)] pt-1 space-y-2">
+              <div class="border-t border-subtle pt-1 space-y-2">
                 <IosToggleRow
                   flat
                   title={t("watcher_notify_only")}
@@ -427,20 +410,17 @@ export function WatchersPanel({
                   color="amber"
                 />
                 <div class="px-0.5 space-y-1.5">
-                  <div class="flex items-center justify-between gap-2 px-0.5">
-                    <label class="form-label mb-0">
-                      {lang === "en" ? "Custom Alert Text" : "متن اعلان اختصاصی"}
-                    </label>
-                    <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
-                      {lang === "en" ? "Optional" : "اختیاری"}
-                    </span>
-                  </div>
+                  <FieldLabel
+                    label={lang === "en" ? "Custom Alert Text" : "متن اعلان اختصاصی"}
+                    optional
+                    optionalText={lang === "en" ? "Optional" : "اختیاری"}
+                  />
                   <input
                     type="text"
                     value={watchCustomAlert}
                     onInput={(e) => setWatchCustomAlert((e.target as HTMLInputElement).value)}
                     placeholder={lang === "en" ? "Custom alert header..." : "متن اعلان دلخواه..."}
-                    class="input-base rounded-xl text-xs"
+                    class="input-base text-body"
                   />
                 </div>
               </div>
@@ -453,7 +433,7 @@ export function WatchersPanel({
           type="button"
           disabled={saving || !watchUrl.trim()}
           onClick={addWatcher}
-          class="btn-teal-action w-full py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45"
+          class="btn-teal-action w-full py-2.5"
         >
           {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.6} />}
           <span>{t("watchers_add_btn")}</span>
@@ -462,18 +442,18 @@ export function WatchersPanel({
 
       {/* Pending Moderation Queue */}
       {modItems.length > 0 && (
-        <div class="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-          <div class="flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)] px-0.5">
+        <div class="space-y-1.5 pt-2 border-t border-subtle">
+          <div class="flex items-center gap-1.5 text-meta font-bold text-secondary px-0.5">
             <ShieldCheck size={13} class="text-status-warning shrink-0" />
             <span>{lang === "en" ? "Pending Channel Moderation" : "صف تایید ارسال به کانال"}</span>
           </div>
           {modItems.map((m) => (
-            <div key={m.id} class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-[11px]">
+            <div key={m.id} class="inset-box px-3 py-2.5 flex items-center justify-between gap-2 text-meta">
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <PlatformBrandTile platform={m.platform} sizeClass="w-7 h-7" radiusClass="rounded-xl" iconSize={14} />
                 <div class="min-w-0 flex-1">
                   <div class="font-bold truncate">{m.title}</div>
-                  <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-start">
+                  <div dir="ltr" class="text-badge text-secondary truncate text-start">
                     {m.target_chat_id} · {m.platform}
                   </div>
                 </div>
@@ -496,7 +476,7 @@ export function WatchersPanel({
                       setSaving(false);
                     }
                   }}
-                  class="w-7 h-7 rounded-full badge-success flex items-center justify-center"
+                  class="btn-icon-sm badge-success"
                 >
                   <Check size={13} strokeWidth={2.5} />
                 </button>
@@ -516,7 +496,7 @@ export function WatchersPanel({
                       setSaving(false);
                     }
                   }}
-                  class="w-7 h-7 rounded-full badge-danger flex items-center justify-center"
+                  class="btn-icon-sm badge-danger"
                 >
                   <X size={13} strokeWidth={2.5} />
                 </button>
@@ -527,10 +507,10 @@ export function WatchersPanel({
       )}
 
       {/* Invite Codes */}
-      <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-        <div class="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)] px-0.5">
+      <div class="space-y-2 pt-2 border-t border-subtle">
+        <div class="flex items-center justify-between text-meta font-bold text-secondary px-0.5">
           <span class="flex items-center gap-1.5">
-            <Ticket size={13} class="text-[var(--accent)] shrink-0" />
+            <Ticket size={13} class="text-accent shrink-0" />
             <span>{lang === "en" ? "Invite Codes" : "کدهای دعوت دسترسی"}</span>
           </span>
           <button
@@ -549,7 +529,7 @@ export function WatchersPanel({
                 setSaving(false);
               }
             }}
-            class="badge-info px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1"
+            class="badge-info px-2.5 py-1 rounded-full text-badge font-bold flex items-center gap-1"
           >
             <Plus size={11} />
             <span>{lang === "en" ? "New" : "ساخت کد"}</span>
@@ -562,7 +542,7 @@ export function WatchersPanel({
             value={redeemCode}
             onInput={(e) => setRedeemCode((e.target as HTMLInputElement).value)}
             placeholder="INV-XXXXXX"
-            class="input-base rounded-full flex-1 py-2 text-xs px-3.5 font-mono"
+            class="input-base rounded-full flex-1 py-2 text-body px-3.5 font-mono"
           />
           <button
             type="button"
@@ -581,7 +561,7 @@ export function WatchersPanel({
                 setSaving(false);
               }
             }}
-            class="btn-secondary px-4 py-2 text-xs font-bold shrink-0"
+            class="btn-secondary px-4 py-2 shrink-0"
           >
             {lang === "en" ? "Redeem" : "ثبت کد"}
           </button>
@@ -592,14 +572,12 @@ export function WatchersPanel({
             type="button"
             dir="ltr"
             onClick={async () => {
-              await navigator.clipboard.writeText(ic.code).catch(() => {});
-              hapticImpact("light");
-              onNotify(t("copied_toast"));
+              await copyWithToast(ic.code, onNotify, t("copied_toast"));
             }}
-            class="w-full inset-box px-3 py-2 rounded-2xl flex items-center justify-between text-[11px] font-mono"
+            class="w-full inset-box px-3 py-2 flex items-center justify-between text-meta font-mono"
           >
             <span class="font-bold">{ic.code}</span>
-            <span class="badge-muted px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums">
+            <span class="badge-muted px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
               {ic.used_count}/{ic.max_uses}
             </span>
           </button>
@@ -608,25 +586,25 @@ export function WatchersPanel({
 
       {/* Active Watchers List */}
       {watchers.length === 0 ? (
-        <div class="inset-box rounded-2xl px-3 py-4 text-center space-y-1">
-          <Clock size={18} class="mx-auto text-[var(--text-secondary)] opacity-60" />
-          <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("watchers_empty")}</div>
+        <div class="inset-box px-3 py-4 text-center space-y-1">
+          <Clock size={18} class="mx-auto text-secondary opacity-60" />
+          <div class="text-meta font-bold text-secondary">{t("watchers_empty")}</div>
         </div>
       ) : (
         <div class="space-y-2 pt-1">
           {watchers.map((w) => (
-            <div key={w.id} class="inset-box px-3 py-2.5 rounded-2xl space-y-2 text-xs">
+            <div key={w.id} class="inset-box px-3 py-2.5 space-y-2 text-body">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
                   <PlatformBrandTile platform={w.platform} sizeClass="w-8 h-8" radiusClass="rounded-xl" iconSize={16} />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 min-w-0">
                       <span class="font-bold truncate">{w.label}</span>
-                      <span class="px-1.5 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0 tabular-nums">
+                      <span class="px-1.5 py-0.5 rounded-full badge-muted text-badge font-bold shrink-0 tabular-nums">
                         {t("watchers_every_h", { h: w.interval_hours })}
                       </span>
                     </div>
-                    <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-start mt-0.5">
+                    <div dir="ltr" class="text-badge text-secondary truncate text-start mt-0.5">
                       {w.source_url}
                     </div>
                   </div>
@@ -637,7 +615,7 @@ export function WatchersPanel({
                       type="button"
                       aria-label={lang === "en" ? "Watcher filters" : "فیلتر دیده‌بان"}
                       onClick={() => setEditingWatcherId(editingWatcherId === w.id ? null : w.id)}
-                      class="w-8 h-8 rounded-full badge-info flex items-center justify-center"
+                      class="btn-icon badge-info"
                     >
                       <Sliders size={13} />
                     </button>
@@ -658,14 +636,14 @@ export function WatchersPanel({
                         setSaving(false);
                       }
                     }}
-                    class="w-8 h-8 rounded-full badge-danger flex items-center justify-center"
+                    class="btn-icon badge-danger"
                   >
                     <Trash2 size={13} />
                   </button>
                 </div>
               </div>
               {editingWatcherId === w.id && w.platform === "instagram" && (
-                <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-[var(--border-subtle)] text-[10.5px]">
+                <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-subtle text-meta">
                   {(
                     [
                       ["ig_watch_posts", lang === "en" ? "Posts/Reels" : "پست/ریلز"],

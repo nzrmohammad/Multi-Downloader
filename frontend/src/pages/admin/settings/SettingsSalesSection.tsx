@@ -4,6 +4,7 @@ import { AccordionGroup } from "../../../components/AccordionGroup";
 import { PickerField } from "../../../components/PickerField";
 import { IosToggleRow } from "../../../components/settings/SettingControls";
 import { api } from "../../../lib/api";
+import { formatExpiryLabel } from "../../../lib/format";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type {
   AdminBirthdayConfig,
@@ -12,6 +13,7 @@ import type {
   LoyaltyTierConfig,
   PartnerTierConfig,
 } from "../../../types";
+import { FieldLabel } from "../../../components/FieldLabel";
 
 export type SalesBoxId = "referral" | "birthday" | "loyalty" | "flash_sale" | "wallet_bonus" | "happy_hour" | "pricing";
 
@@ -54,17 +56,6 @@ function toDatetimeLocalValue(iso: string): string {
   if (Number.isNaN(d.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function formatExpiryLabel(iso: string): string {
-  if (!iso) return "بدون محدودیت زمانی";
-  const ms = new Date(iso).getTime() - Date.now();
-  if (Number.isNaN(ms) || ms <= 0) return "منقضی شده";
-  const totalMin = Math.ceil(ms / 60000);
-  if (totalMin < 60) return `${totalMin} دقیقه باقی‌مانده`;
-  const hrs = Math.floor(totalMin / 60);
-  const mins = totalMin % 60;
-  return mins > 0 ? `${hrs} ساعت و ${mins} دقیقه باقی‌مانده` : `${hrs} ساعت باقی‌مانده`;
 }
 
 export function SettingsSalesSection({
@@ -118,7 +109,7 @@ export function SettingsSalesSection({
           open={openBox === "referral"}
           onToggle={() => onToggleBox("referral")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <IosToggleRow
                 flat
               title="فعالسازی سیستم رفرال"
@@ -129,9 +120,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="form-label">
-                  درصد پورسانت معرف (%)
-                </label>
+                <FieldLabel label="درصد پورسانت معرف (%)" />
                 <input
                   type="number"
                   min={0}
@@ -143,13 +132,11 @@ export function SettingsSalesSection({
                       referral_commission_percent: Math.min(50, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
                     })
                   }
-                  class="input-base py-2 text-xs font-mono"
+                  class="input-base py-2 text-body font-mono"
                 />
               </div>
               <div>
-                <label class="form-label">
-                  پاداش دانلود هر دعوت
-                </label>
+                <FieldLabel label="پاداش دانلود هر دعوت" />
                 <input
                   type="number"
                   min={0}
@@ -159,7 +146,7 @@ export function SettingsSalesSection({
                   onInput={(e) =>
                     onPatch({ referral_bonus_downloads: Number((e.target as HTMLInputElement).value) || 0 })
                   }
-                  class="input-base py-2 text-xs font-mono"
+                  class="input-base py-2 text-body font-mono"
                 />
               </div>
             </div>
@@ -174,7 +161,7 @@ export function SettingsSalesSection({
               }
             />
 
-            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
+            <div class="pt-2 border-t border-subtle space-y-2.5">
               <IosToggleRow
                 flat
                 title="سیستم پورسانت پلکانی همکاران"
@@ -197,11 +184,11 @@ export function SettingsSalesSection({
                     }
                   />
 
-                  <div class="divide-y divide-[var(--border-subtle)] pt-1 border-t border-[var(--border-subtle)]">
+                  <div class="divide-y divide-subtle pt-1 border-t border-subtle">
                     {(settings.referral_partner_tiers || []).map((tier, idx) => (
                       <div key={idx} class="py-2.5 last:pb-0 space-y-2">
                         <div class="flex items-center justify-between gap-2">
-                          <span class="badge-accent px-2 py-0.5 rounded-lg text-[10px] font-bold">
+                          <span class="badge-accent px-2 py-0.5 rounded-lg text-badge font-bold">
                             سطح همکار {idx + 1}
                           </span>
                           <span class="field-hint">
@@ -210,7 +197,7 @@ export function SettingsSalesSection({
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                           <div>
-                            <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">حداقل دعوت</label>
+                            <label class="text-badge text-secondary block mb-0.5">حداقل دعوت</label>
                             <input
                               type="number"
                               min={1}
@@ -222,11 +209,11 @@ export function SettingsSalesSection({
                                   min_invites: Math.max(1, Number((e.target as HTMLInputElement).value) || 1),
                                 })
                               }
-                              class="input-base py-1.5 text-[11px] font-mono"
+                              class="input-base py-1.5 text-meta font-mono"
                             />
                           </div>
                           <div>
-                            <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">درصد پورسانت (%)</label>
+                            <label class="text-badge text-secondary block mb-0.5">درصد پورسانت (%)</label>
                             <input
                               type="number"
                               min={0}
@@ -238,7 +225,7 @@ export function SettingsSalesSection({
                                   percent: Math.min(50, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
                                 })
                               }
-                              class="input-base py-1.5 text-[11px] font-mono"
+                              class="input-base py-1.5 text-meta font-mono"
                             />
                           </div>
                         </div>
@@ -262,7 +249,7 @@ export function SettingsSalesSection({
           open={openBox === "birthday"}
           onToggle={() => onToggleBox("birthday")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <IosToggleRow
                 flat
               title="فعالسازی هدیه خودکار تولد"
@@ -273,7 +260,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-3 gap-2">
               <div>
-                <label class="form-label">دانلود هدیه</label>
+                <FieldLabel label="دانلود هدیه" />
                 <input
                   type="number"
                   min={0}
@@ -281,11 +268,11 @@ export function SettingsSalesSection({
                   dir="ltr"
                   value={bday.bonus_downloads}
                   onInput={(e) => patchBirthday({ bonus_downloads: Number((e.target as HTMLInputElement).value) || 0 })}
-                  class="input-base py-2 text-[11px] font-mono"
+                  class="input-base py-2 text-meta font-mono"
                 />
               </div>
               <div>
-                <label class="form-label">تخفیف (%)</label>
+                <FieldLabel label="تخفیف (%)" />
                 <input
                   type="number"
                   min={0}
@@ -293,11 +280,11 @@ export function SettingsSalesSection({
                   dir="ltr"
                   value={bday.discount_percent}
                   onInput={(e) => patchBirthday({ discount_percent: Number((e.target as HTMLInputElement).value) || 0 })}
-                  class="input-base py-2 text-[11px] font-mono"
+                  class="input-base py-2 text-meta font-mono"
                 />
               </div>
               <div>
-                <label class="form-label">کیف پول</label>
+                <FieldLabel label="کیف پول" />
                 <input
                   type="number"
                   min={0}
@@ -305,7 +292,7 @@ export function SettingsSalesSection({
                   dir="ltr"
                   value={bday.wallet_bonus_toman}
                   onInput={(e) => patchBirthday({ wallet_bonus_toman: Number((e.target as HTMLInputElement).value) || 0 })}
-                  class="input-base py-2 text-[11px] font-mono"
+                  class="input-base py-2 text-meta font-mono"
                 />
               </div>
             </div>
@@ -320,7 +307,7 @@ export function SettingsSalesSection({
 
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <label class="form-label mb-0">متن پیام تبریک تولد</label>
+                <FieldLabel label="متن پیام تبریک تولد" inline />
                 {settings.default_birthday_template && (
                   <button
                     type="button"
@@ -328,7 +315,7 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       patchBirthday({ custom_message: settings.default_birthday_template || "" });
                     }}
-                    class="badge-info px-2 py-1 rounded-lg text-[10px] font-bold inline-flex items-center gap-1"
+                    class="badge-info px-2 py-1 rounded-lg text-badge font-bold inline-flex items-center gap-1"
                   >
                     <RotateCcw size={11} />
                     <span>بازگردانی به پیش‌فرض</span>
@@ -340,7 +327,7 @@ export function SettingsSalesSection({
                 value={bday.custom_message}
                 onInput={(e) => patchBirthday({ custom_message: (e.target as HTMLTextAreaElement).value })}
                 placeholder="تولدت مبارک {first_name} عزیز! ..."
-                class="input-base py-2 text-xs leading-relaxed resize-y"
+                class="input-base py-2 text-body leading-relaxed resize-y"
               />
               <div class="flex flex-wrap items-center gap-1.5">
                 {BIRTHDAY_TAGS.map((item) => (
@@ -355,13 +342,13 @@ export function SettingsSalesSection({
                       patchBirthday({ custom_message: `${cur}${cur && !cur.endsWith(" ") ? " " : ""}${item.tag}` });
                       setBirthdayTagHint(`${item.tag} (${item.label}) اضافه شد`);
                     }}
-                    class="badge-muted px-2 py-0.5 rounded-lg text-[10px] font-mono"
+                    class="badge-muted px-2 py-0.5 rounded-lg text-badge font-mono"
                   >
                     {item.tag}
                   </button>
                 ))}
               </div>
-              {birthdayTagHint && <div class="text-[10px] text-status-info">{birthdayTagHint}</div>}
+              {birthdayTagHint && <div class="text-badge text-status-info">{birthdayTagHint}</div>}
             </div>
           </div>
         </AccordionGroup>
@@ -377,7 +364,7 @@ export function SettingsSalesSection({
           open={openBox === "loyalty"}
           onToggle={() => onToggleBox("loyalty")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <IosToggleRow
                 flat
               title="فعالسازی باشگاه مشتریان"
@@ -386,18 +373,18 @@ export function SettingsSalesSection({
               onToggle={() => onPatch({ loyalty_enabled: !settings.loyalty_enabled })}
             />
 
-            <div class="pt-1 border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+            <div class="pt-1 border-t border-subtle divide-y divide-subtle">
               {(settings.loyalty_tiers || []).map((tier, idx) => (
                 <div key={tier.id} class="py-2.5 last:pb-0 space-y-2">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-xs">{tier.label_fa}</span>
-                    <span class="badge-warning px-2 py-0.5 rounded-lg text-[10px] font-bold" dir="ltr">
+                    <span class="font-bold text-body">{tier.label_fa}</span>
+                    <span class="badge-warning px-2 py-0.5 rounded-lg text-badge font-bold" dir="ltr">
                       {tier.id}
                     </span>
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
-                      <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">حداقل امتیاز</label>
+                      <label class="text-badge text-secondary block mb-0.5">حداقل امتیاز</label>
                       <input
                         type="number"
                         min={0}
@@ -407,11 +394,11 @@ export function SettingsSalesSection({
                         onInput={(e) =>
                           updateLoyaltyTier(idx, { min_points: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
                         }
-                        class="input-base py-1.5 text-[11px] font-mono"
+                        class="input-base py-1.5 text-meta font-mono"
                       />
                     </div>
                     <div>
-                      <label class="text-[10px] text-[var(--text-secondary)] block mb-0.5">درصد تخفیف (%)</label>
+                      <label class="text-badge text-secondary block mb-0.5">درصد تخفیف (%)</label>
                       <input
                         type="number"
                         min={0}
@@ -423,7 +410,7 @@ export function SettingsSalesSection({
                             discount_percent: Math.min(50, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
                           })
                         }
-                        class="input-base py-1.5 text-[11px] font-mono"
+                        class="input-base py-1.5 text-meta font-mono"
                       />
                     </div>
                   </div>
@@ -444,7 +431,7 @@ export function SettingsSalesSection({
           open={openBox === "flash_sale"}
           onToggle={() => onToggleBox("flash_sale")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <IosToggleRow
                 flat
               title="فروش شگفت‌انگیز زمان‌دار"
@@ -455,7 +442,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="form-label">درصد تخفیف (%)</label>
+                <FieldLabel label="درصد تخفیف (%)" />
                 <input
                   type="number"
                   min={0}
@@ -467,13 +454,11 @@ export function SettingsSalesSection({
                       flash_sale_discount_pct: Math.min(80, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)),
                     })
                   }
-                  class="input-base py-2 text-xs font-mono"
+                  class="input-base py-2 text-body font-mono"
                 />
               </div>
               <div>
-                <label class="form-label">
-                  حداقل قیمت پلن (تومان)
-                </label>
+                <FieldLabel label="حداقل قیمت پلن (تومان)" />
                 <input
                   type="number"
                   min={0}
@@ -483,29 +468,29 @@ export function SettingsSalesSection({
                   onInput={(e) =>
                     onPatch({ flash_sale_min_price_toman: Number((e.target as HTMLInputElement).value) || 0 })
                   }
-                  class="input-base py-2 text-xs font-mono"
+                  class="input-base py-2 text-body font-mono"
                 />
               </div>
             </div>
 
             <div>
-              <label class="form-label">عنوان بنر فروش ویژه</label>
+              <FieldLabel label="عنوان بنر فروش ویژه" />
               <input
                 type="text"
                 value={settings.flash_sale_title}
                 onInput={(e) => onPatch({ flash_sale_title: (e.target as HTMLInputElement).value })}
                 placeholder="مثال: حراج جمعه طلایی"
-                class="input-base py-2 text-xs"
+                class="input-base py-2 text-body"
               />
             </div>
 
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <label class="text-[11px] font-semibold text-[var(--text-secondary)] flex items-center gap-1">
+                <label class="text-meta font-semibold text-secondary flex items-center gap-1">
                   <Clock size={12} />
                   <span>زمان پایان</span>
                 </label>
-                <span class="text-[10.5px] font-semibold text-status-warning">
+                <span class="text-meta font-semibold text-status-warning">
                   {formatExpiryLabel(settings.flash_sale_ends_at)}
                 </span>
               </div>
@@ -524,7 +509,7 @@ export function SettingsSalesSection({
                     onPatch({ flash_sale_ends_at: d.toISOString() });
                   }
                 }}
-                class="input-base py-2 text-xs font-mono"
+                class="input-base py-2 text-body font-mono"
               />
               <div class="flex flex-wrap gap-1.5">
                 {DURATION_PRESETS.map((p) => (
@@ -535,7 +520,7 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       onPatch({ flash_sale_ends_at: futureIsoFromHours(p.hours) });
                     }}
-                    class="border border-[var(--border-subtle)] bg-transparent px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold transition active:scale-95"
+                    class="border border-subtle bg-transparent px-2.5 py-1.5 rounded-xl text-meta font-bold transition active:scale-95"
                   >
                     {p.label}
                   </button>
@@ -556,7 +541,7 @@ export function SettingsSalesSection({
           open={openBox === "wallet_bonus"}
           onToggle={() => onToggleBox("wallet_bonus")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <IosToggleRow
                 flat
               title="فعالسازی هدیه شارژ"
@@ -567,7 +552,7 @@ export function SettingsSalesSection({
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="form-label">درصد هدیه (0 تا 100)</label>
+                <FieldLabel label="درصد هدیه (0 تا 100)" />
                 <input
                   type="number"
                   min={0}
@@ -577,13 +562,11 @@ export function SettingsSalesSection({
                   onInput={(e) =>
                     onPatch({ wallet_bonus_percent: Number((e.target as HTMLInputElement).value) || 0 })
                   }
-                  class="input-base py-2 text-xs font-mono"
+                  class="input-base py-2 text-body font-mono"
                 />
               </div>
               <div>
-                <label class="form-label">
-                  حداقل شارژ مشمول (تومان)
-                </label>
+                <FieldLabel label="حداقل شارژ مشمول (تومان)" />
                 <input
                   type="number"
                   min={0}
@@ -593,15 +576,15 @@ export function SettingsSalesSection({
                   onInput={(e) =>
                     onPatch({ wallet_bonus_min_amount: Number((e.target as HTMLInputElement).value) || 0 })
                   }
-                  class="input-base py-2 text-xs font-mono"
+                  class="input-base py-2 text-body font-mono"
                 />
               </div>
             </div>
 
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold text-[var(--text-secondary)]">مدت اعتبار از الان:</span>
-                <span class="text-[10.5px] font-semibold text-status-warning">
+                <span class="text-meta font-semibold text-secondary">مدت اعتبار از الان:</span>
+                <span class="text-meta font-semibold text-status-warning">
                   {formatExpiryLabel(settings.wallet_bonus_ends_at)}
                 </span>
               </div>
@@ -614,10 +597,10 @@ export function SettingsSalesSection({
                       hapticImpact("light");
                       onPatch({ wallet_bonus_ends_at: futureIsoFromHours(p.hours) });
                     }}
-                    class={`py-2 rounded-xl text-[10.5px] font-bold transition active:scale-95 ${
+                    class={`py-2 rounded-xl text-meta font-bold transition active:scale-95 ${
                       p.hours === 0 && !settings.wallet_bonus_ends_at
-                        ? "badge-accent border border-[var(--accent-border)]"
-                        : "border border-[var(--border-subtle)] bg-transparent"
+                        ? "badge-accent border border-accent-border"
+                        : "border border-subtle bg-transparent"
                     }`}
                   >
                     {p.label}
@@ -639,7 +622,7 @@ export function SettingsSalesSection({
           open={openBox === "happy_hour"}
           onToggle={() => onToggleBox("happy_hour")}
         >
-          <div class="space-y-2.5 text-xs">
+          <div class="space-y-2.5 text-body">
             <IosToggleRow
                 flat
               title="فعال‌سازی ساعت آزاد شبانه"
@@ -649,7 +632,7 @@ export function SettingsSalesSection({
             />
             <div class="grid grid-cols-3 gap-2">
               <div>
-                <label class="form-label">شروع (ساعت)</label>
+                <FieldLabel label="شروع (ساعت)" />
                 <input
                   type="number"
                   min={0}
@@ -661,7 +644,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="form-label">پایان (ساعت)</label>
+                <FieldLabel label="پایان (ساعت)" />
                 <input
                   type="number"
                   min={0}
@@ -673,7 +656,7 @@ export function SettingsSalesSection({
                 />
               </div>
               <div>
-                <label class="form-label">حالت</label>
+                <FieldLabel label="حالت" />
                 <PickerField
                   compact
                   title="حالت ساعت آزاد شبانه"
@@ -690,16 +673,16 @@ export function SettingsSalesSection({
               </div>
             </div>
             {/* Live User-Facing Preview of Happy Hour Banner */}
-            <div class="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px]">
+            <div class="pt-2.5 border-t border-subtle flex items-center justify-between gap-2 text-meta">
               <div class="min-w-0">
-                <div class="font-bold text-[var(--accent)] truncate">
+                <div class="font-bold text-accent truncate">
                   پیش‌نمایش بنر
                 </div>
                 <div class="field-hint truncate tabular-nums">
                   {happyHour.mode === "free" ? "دانلود آزاد رایگان" : "سهمیه 2 برابر"} - {String(happyHour.start_hour).padStart(2, "0")}:00 تا {String(happyHour.end_hour).padStart(2, "0")}:00
                 </div>
               </div>
-              <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${happyHour.enabled ? "badge-success" : "badge-muted"}`}>
+              <span class={`px-2 py-0.5 rounded-full text-badge font-bold shrink-0 ${happyHour.enabled ? "badge-success" : "badge-muted"}`}>
                 {happyHour.enabled ? "فعال" : "غیرفعال"}
               </span>
             </div>
@@ -720,7 +703,7 @@ export function SettingsSalesSection({
                   setHhBusy(false);
                 }
               }}
-              class="btn-secondary w-full py-2 rounded-xl text-xs"
+              class="btn-secondary w-full py-2"
             >
               {hhBusy ? "در حال ذخیره..." : "ذخیره تنظیمات ساعت آزاد"}
             </button>
@@ -738,9 +721,9 @@ export function SettingsSalesSection({
           open={openBox === "pricing"}
           onToggle={() => onToggleBox("pricing")}
         >
-          <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="grid grid-cols-2 gap-2 text-body">
             <div>
-              <label class="form-label">کارمزد هر درخواست ریسلر (تومان)</label>
+              <FieldLabel label="کارمزد هر درخواست ریسلر (تومان)" />
               <input
                 type="number"
                 min={0}
@@ -753,7 +736,7 @@ export function SettingsSalesSection({
               />
             </div>
             <div>
-              <label class="form-label">قیمت هر دانلود گیفت‌دراپ (تومان)</label>
+              <FieldLabel label="قیمت هر دانلود گیفت‌دراپ (تومان)" />
               <input
                 type="number"
                 min={0}

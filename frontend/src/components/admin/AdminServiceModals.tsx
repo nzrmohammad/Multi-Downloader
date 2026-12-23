@@ -2,12 +2,15 @@ import { useEffect, useState } from "preact/hooks";
 import { Check, Copy, ListMusic, Lock, Package, Repeat, Sparkles, TicketPercent, Wand2, Zap } from "lucide-preact";
 import { IosTile } from "../IosTile";
 import { PickerField } from "../PickerField";
-import { IosToggleRow } from "../settings/SettingControls";
+import { IosToggleRow, SegmentedBar } from "../settings/SettingControls";
 import { SheetModal } from "../SheetModal";
 import { PlatformMultiPicker } from "./PlatformMultiPicker";
+import { useCopyState } from "../../hooks/useCopyState";
 import { api } from "../../lib/api";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { AdminAddonPack, AdminPlan } from "../../pages/admin/adminTypes";
+import { copyToClipboard } from "../../lib/clipboard";
+import { FieldLabel } from "../FieldLabel";
 
 interface CommonProps {
   onReload: () => Promise<void>;
@@ -195,14 +198,14 @@ export function ServiceEditorModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !nameFa.trim()}
             onClick={save}
-            class="btn-teal-action flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action flex-1 py-2.5"
           >
             <Check size={14} />
             <span>{busy ? "در حال ذخیره..." : "ذخیره تعرفه"}</span>
@@ -210,27 +213,19 @@ export function ServiceEditorModal({
         </div>
       }
     >
-      <div class="space-y-3 text-xs">
+      <div class="space-y-3 text-body">
         {!isEditing && (
-          <div class="ios-segment-track">
-            <button
-              type="button"
-              onClick={() => setKind("plan")}
-              class={`ios-segment-btn ${kind === "plan" ? "ios-segment-active" : ""}`}
-            >
-              💎 دوره کامل (اشتراک)
-            </button>
-            <button
-              type="button"
-              onClick={() => setKind("addon")}
-              class={`ios-segment-btn ${kind === "addon" ? "ios-segment-active" : ""}`}
-            >
-              ⚡ بسته دانلود اضافه
-            </button>
-          </div>
+          <SegmentedBar
+            options={[
+              { id: "plan" as const, label: "💎 دوره کامل (اشتراک)" },
+              { id: "addon" as const, label: "⚡ بسته دانلود اضافه" },
+            ]}
+            value={kind}
+            onChange={setKind}
+          />
         )}
 
-        <div class="badge-info rounded-2xl px-3 py-2 text-[11px] leading-relaxed">
+        <div class="badge-info rounded-2xl px-3 py-2 text-meta leading-relaxed">
           {kind === "plan"
             ? "💎 سرویس دوره کامل: اشتراک دارای سهمیه روزانه، کیفیت و مدت اعتبار مشخص است."
             : "⚡ بسته دانلود اضافه: دانلود دائمی اضافه برای افزایش سهمیه بدون تغییر پلن فعلی."}
@@ -239,9 +234,7 @@ export function ServiceEditorModal({
         <div class="inset-box p-3 space-y-2.5">
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="form-label">
-                نام تعرفه در فروشگاه:
-              </label>
+              <FieldLabel label="نام تعرفه در فروشگاه:" />
               <input
                 type="text"
                 value={nameFa}
@@ -251,9 +244,7 @@ export function ServiceEditorModal({
               />
             </div>
             <div>
-              <label class="form-label">
-                شناسه یکتا (slug):
-              </label>
+              <FieldLabel label="شناسه یکتا (slug):" />
               <input
                 type="text"
                 dir="ltr"
@@ -267,10 +258,7 @@ export function ServiceEditorModal({
 
           {kind === "plan" && (
             <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="form-label mb-0">توضیحات کوتاه:</label>
-                <span class="badge-muted px-1.5 py-0.5 rounded-md text-[9.5px]">اختیاری</span>
-              </div>
+              <FieldLabel label="توضیحات کوتاه:" optional />
               <input
                 type="text"
                 value={descFa}
@@ -283,10 +271,10 @@ export function ServiceEditorModal({
         </div>
 
         <div class="inset-box p-3 space-y-2.5">
-          <div class="font-bold text-[11.5px]">قیمت و سهمیه منابع</div>
+          <div class="font-bold text-meta">قیمت و سهمیه منابع</div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="form-label">قیمت فروش (تومان):</label>
+              <FieldLabel label="قیمت فروش (تومان):" />
               <input
                 type="number"
                 min={0}
@@ -299,9 +287,7 @@ export function ServiceEditorModal({
 
             {kind === "plan" ? (
               <div>
-                <label class="form-label">
-                  سهمیه روزانه (0 = نامحدود):
-                </label>
+                <FieldLabel label="سهمیه روزانه (0 = نامحدود):" />
                 <input
                   type="number"
                   min={0}
@@ -313,7 +299,7 @@ export function ServiceEditorModal({
               </div>
             ) : (
               <div>
-                <label class="form-label">تعداد دانلود اضافه:</label>
+                <FieldLabel label="تعداد دانلود اضافه:" />
                 <input
                   type="number"
                   min={1}
@@ -330,7 +316,7 @@ export function ServiceEditorModal({
             <>
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="form-label">مدت اعتبار (روز):</label>
+                  <FieldLabel label="مدت اعتبار (روز):" />
                   <input
                     type="number"
                     min={1}
@@ -341,7 +327,7 @@ export function ServiceEditorModal({
                   />
                 </div>
                 <div>
-                  <label class="form-label">سقف حجم فایل (MB):</label>
+                  <FieldLabel label="سقف حجم فایل (MB):" />
                   <input
                     type="number"
                     min={10}
@@ -358,7 +344,7 @@ export function ServiceEditorModal({
                   <label class="field-hint">
                     سقف تعداد فروش (خالی = نامحدود):
                   </label>
-                  <span class="badge-muted px-1.5 py-0.5 rounded-md text-[9.5px]">اختیاری</span>
+                  <span class="badge-muted px-1.5 py-0.5 rounded-md text-badge">اختیاری</span>
                 </div>
                 <input
                   type="number"
@@ -374,13 +360,13 @@ export function ServiceEditorModal({
           )}
         </div>
 
-        <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
+        <div class="pt-2 border-t border-subtle space-y-2.5">
           {kind === "plan" && (
             <>
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="field-hint">قیمت اصلی قبل از تخفیف (تومان):</label>
-                  <span class="badge-muted px-1.5 py-0.5 rounded-full text-[9.5px] font-bold">اختیاری</span>
+                  <span class="badge-muted px-1.5 py-0.5 rounded-full text-badge font-bold">اختیاری</span>
                 </div>
                 <input
                   type="number"
@@ -395,7 +381,7 @@ export function ServiceEditorModal({
 
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="form-label">حداکثر کیفیت:</label>
+                  <FieldLabel label="حداکثر کیفیت:" />
                   <PickerField
                     ltr
                     title="حداکثر کیفیت اشتراک"
@@ -413,7 +399,7 @@ export function ServiceEditorModal({
                   />
                 </div>
                 <div>
-                  <label class="form-label">نشان بازاریابی:</label>
+                  <FieldLabel label="نشان بازاریابی:" />
                   <PickerField
                     title="نشان بازاریابی پلن"
                     icon={TicketPercent}
@@ -432,12 +418,12 @@ export function ServiceEditorModal({
                 </div>
               </div>
 
-              <div class="pt-2 border-t border-[var(--border-subtle)] space-y-0.5">
-                <div class="flex items-center gap-2 pb-1 text-[11px] font-extrabold text-[var(--accent)]">
+              <div class="pt-2 border-t border-subtle space-y-0.5">
+                <div class="flex items-center gap-2 pb-1 text-meta font-extrabold text-accent">
                   <IosTile color="violet" icon={Sparkles} size={11} compact solid />
                   <span>امکانات و دسترسی‌های بسته</span>
                 </div>
-                <div class="divide-y divide-[var(--border-subtle)]">
+                <div class="divide-y divide-subtle">
                   <IosToggleRow
                     flat
                     icon={ListMusic}
@@ -513,7 +499,7 @@ export function ServiceEditorModal({
                     onToggle={() => setAllowAdult((v) => !v)}
                   />
                 </div>
-                <div class="pt-1.5 border-t border-[var(--border-subtle)]">
+                <div class="pt-1.5 border-t border-subtle">
                   <PlatformMultiPicker
                     title="سرویس‌های مجاز این سطح"
                     value={allowedPlatforms}
@@ -526,7 +512,7 @@ export function ServiceEditorModal({
             </>
           )}
 
-          <div class="pt-1 border-t border-[var(--border-subtle)]">
+          <div class="pt-1 border-t border-subtle">
             <IosToggleRow
               flat
               icon={Package}
@@ -602,35 +588,35 @@ export function CreateCouponModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1">
             انصراف
           </button>
           <button
             type="button"
             disabled={busy || !code.trim()}
             onClick={submit}
-            class="btn-primary flex-1 text-xs"
+            class="btn-accent flex-1"
           >
             ایجاد کد تخفیف
           </button>
         </div>
       }
     >
-      <div class="space-y-3 text-xs">
+      <div class="space-y-3 text-body">
         <div>
-          <label class="form-label">کد تخفیف:</label>
+          <FieldLabel label="کد تخفیف:" />
           <input
             type="text"
             dir="ltr"
             value={code}
             onInput={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase())}
             placeholder="NOROOZ / OFF20"
-            class="input-base font-mono text-sm"
+            class="input-base font-mono text-subhead"
           />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="form-label">درصد تخفیف (%):</label>
+            <FieldLabel label="درصد تخفیف (%):" />
             <input
               type="number"
               min={0}
@@ -642,7 +628,7 @@ export function CreateCouponModal({
             />
           </div>
           <div>
-            <label class="form-label">یا مبلغ ثابت (تومان):</label>
+            <FieldLabel label="یا مبلغ ثابت (تومان):" />
             <input
               type="number"
               min={0}
@@ -653,7 +639,7 @@ export function CreateCouponModal({
             />
           </div>
           <div>
-            <label class="form-label">سقف استفاده (تعداد):</label>
+            <FieldLabel label="سقف استفاده (تعداد):" />
             <input
               type="number"
               min={1}
@@ -664,7 +650,7 @@ export function CreateCouponModal({
             />
           </div>
           <div>
-            <label class="form-label">اعتبار (تعداد روز):</label>
+            <FieldLabel label="اعتبار (تعداد روز):" />
             <input
               type="number"
               min={0}
@@ -697,7 +683,7 @@ export function BatchGiftModal({
   const [expDays, setExpDays] = useState("0");
   const [busy, setBusy] = useState(false);
   const [generated, setGenerated] = useState<string[]>([]);
-  const [copiedAll, setCopiedAll] = useState(false);
+  const { copied: copiedAll, copy } = useCopyState(1500);
 
   useEffect(() => {
     if (open) {
@@ -708,7 +694,7 @@ export function BatchGiftModal({
       setMaxUses("1");
       setExpDays("0");
       setGenerated([]);
-      setCopiedAll(false);
+      // reset copy state implicitly on new open
     }
   }, [open]);
 
@@ -744,19 +730,19 @@ export function BatchGiftModal({
       busy={busy}
       footer={
         <div class="flex items-center gap-2">
-          <button type="button" onClick={onClose} class="btn-secondary flex-1 text-xs">
+          <button type="button" onClick={onClose} class="btn-secondary flex-1">
             بستن
           </button>
-          <button type="button" disabled={busy} onClick={submit} class="btn-primary flex-1 text-xs">
+          <button type="button" disabled={busy} onClick={submit} class="btn-accent flex-1">
             {busy ? "در حال تولید..." : "تولید و ثبت"}
           </button>
         </div>
       }
     >
-      <div class="space-y-3 text-xs">
+      <div class="space-y-3 text-body">
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="form-label">دانلود هدیه هر کد:</label>
+            <FieldLabel label="دانلود هدیه هر کد:" />
             <input
               type="number"
               min={0}
@@ -767,7 +753,7 @@ export function BatchGiftModal({
             />
           </div>
           <div>
-            <label class="form-label">روز اشتراک هدیه:</label>
+            <FieldLabel label="روز اشتراک هدیه:" />
             <input
               type="number"
               min={0}
@@ -778,7 +764,7 @@ export function BatchGiftModal({
             />
           </div>
           <div>
-            <label class="form-label">تعداد کدها:</label>
+            <FieldLabel label="تعداد کدها:" />
             <input
               type="number"
               min={1}
@@ -790,7 +776,7 @@ export function BatchGiftModal({
             />
           </div>
           <div>
-            <label class="form-label">پیشوند کد:</label>
+            <FieldLabel label="پیشوند کد:" />
             <input
               type="text"
               dir="ltr"
@@ -800,7 +786,7 @@ export function BatchGiftModal({
             />
           </div>
           <div>
-            <label class="form-label">حداکثر دفعات استفاده:</label>
+            <FieldLabel label="حداکثر دفعات استفاده:" />
             <input
               type="number"
               min={1}
@@ -811,7 +797,7 @@ export function BatchGiftModal({
             />
           </div>
           <div>
-            <label class="form-label">انقضا (روز · 0 = نامحدود):</label>
+            <FieldLabel label="انقضا (روز · 0 = نامحدود):" />
             <input
               type="number"
               min={0}
@@ -830,17 +816,15 @@ export function BatchGiftModal({
               <button
                 type="button"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(generated.join("\n")).catch(() => {});
-                  setCopiedAll(true);
-                  setTimeout(() => setCopiedAll(false), 1500);
+                  await copy(generated.join("\n"));
                 }}
-                class="badge-accent px-2.5 py-1 rounded-lg text-[10px] font-bold inline-flex items-center gap-1"
+                class="badge-accent px-2.5 py-1 rounded-lg text-badge font-bold inline-flex items-center gap-1"
               >
                 {copiedAll ? <Check size={11} /> : <Copy size={11} />}
                 <span>{copiedAll ? "کپی شد" : "کپی همه"}</span>
               </button>
             </div>
-            <pre dir="ltr" class="text-[10.5px] font-mono max-h-36 overflow-y-auto no-scrollbar select-all">
+            <pre dir="ltr" class="text-meta font-mono max-h-36 overflow-y-auto no-scrollbar select-all">
               {generated.join("\n")}
             </pre>
           </div>

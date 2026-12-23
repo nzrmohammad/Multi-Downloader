@@ -50,6 +50,7 @@ export function initTelegramApp(): void {
   wa?.onEvent?.("viewportChanged", applyViewport);
 }
 
+import { readStorage, removeStorage, writeStorage } from "./storage";
 import { SKIN_SURFACE_HEX, type SkinId } from "./themePresets";
 
 export function syncTelegramChrome(theme: "dark" | "light", skin: SkinId = "default", overrideHex?: string): void {
@@ -135,20 +136,12 @@ export function setTelegramClosingConfirm(enabled: boolean): void {
 const WEB_TOKEN_KEY = "mp_web_session_token";
 
 export function getWebSessionToken(): string {
-  try {
-    return localStorage.getItem(WEB_TOKEN_KEY) || "";
-  } catch {
-    return "";
-  }
+  return readStorage(WEB_TOKEN_KEY) || "";
 }
 
 export function setWebSessionToken(token: string): void {
-  try {
-    if (token) localStorage.setItem(WEB_TOKEN_KEY, token);
-    else localStorage.removeItem(WEB_TOKEN_KEY);
-  } catch {
-    // ignore storage limits
-  }
+  if (token) writeStorage(WEB_TOKEN_KEY, token);
+  else removeStorage(WEB_TOKEN_KEY);
 }
 
 export function isTelegramWebView(): boolean {

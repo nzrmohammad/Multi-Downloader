@@ -58,7 +58,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             setBackupBusy(false);
           }
         }}
-        class="btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5"
+        class="btn-accent py-2.5"
       >
         <Download size={14} />
         <span>دانلود بکاپ کامل (.zip)</span>
@@ -70,10 +70,10 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
           value={backupPassword}
           onInput={(e) => setBackupPassword((e.target as HTMLInputElement).value)}
           placeholder="رمز دلخواه (اختیاری)"
-          class="input-base py-2 text-xs"
+          class="input-base py-2 text-body"
         />
-        <label class="input-base py-2 text-center cursor-pointer truncate text-xs flex items-center justify-center gap-1.5">
-          <Upload size={13} class="text-[var(--accent)] shrink-0" />
+        <label class="input-base py-2 text-center cursor-pointer truncate text-body flex items-center justify-center gap-1.5">
+          <Upload size={13} class="text-accent shrink-0" />
           <span class="truncate">{backupFile ? backupFile.name : "انتخاب فایل (.zip)"}</span>
           <input
             type="file"
@@ -110,7 +110,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
                 setBackupBusy(false);
               }
             }}
-            class="btn-secondary py-2 text-[11px]"
+            class="btn-secondary py-2 text-meta"
           >
             پیش‌نمایش
           </button>
@@ -118,7 +118,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             type="button"
             disabled={backupBusy}
             onClick={() => runRestore("merge")}
-            class="badge-success py-2 rounded-2xl text-[11px] font-bold"
+            class="badge-success py-2 rounded-2xl text-meta font-bold"
           >
             بازیابی Merge
           </button>
@@ -126,7 +126,7 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
             type="button"
             disabled={backupBusy}
             onClick={() => setConfirmReplaceOpen(true)}
-            class="badge-danger py-2 rounded-2xl text-[11px] font-bold"
+            class="btn-danger py-2 rounded-2xl text-meta"
           >
             جایگزینی کامل
           </button>
@@ -134,12 +134,12 @@ export function BackupRestorePanel({ onReload, onNotify }: Props) {
       )}
 
       {backupPreview && (
-        <div class="inset-box p-3 rounded-2xl text-[11px] space-y-1">
+        <div class="inset-box p-3 text-meta space-y-1">
           <div>
             تاریخ: <b>{backupPreview.exported_at}</b> · مجموع: <b class="tabular-nums">{backupPreview.total_records}</b> · SHA-256:{" "}
             {backupPreview.checksum_verified ? "✅" : "⚠️"}
           </div>
-          <div class="text-[var(--text-secondary)] truncate">
+          <div class="text-secondary truncate">
             کاربران: {backupPreview.counts.users || 0} · پلن‌ها: {backupPreview.counts.plans || 0} · سفارش‌ها:{" "}
             {backupPreview.counts.orders || 0}
           </div>

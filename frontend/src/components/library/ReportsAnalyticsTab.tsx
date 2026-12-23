@@ -13,6 +13,8 @@ import {
   Zap,
 } from "lucide-preact";
 import { IosTile } from "../IosTile";
+import { SegmentedBar } from "../settings/SettingControls";
+import { buildSmoothPath } from "../../lib/charts";
 import { fmtBytes } from "../../lib/format";
 import type { Lang } from "../../lib/i18n";
 import { hapticImpact } from "../../lib/telegram";
@@ -41,28 +43,15 @@ const TOD_META = {
   evening: { labelFa: "شب", labelEn: "Evening", range: "18-24", icon: Sunset, color: "pink" as const },
 };
 
-function buildSmoothPath(points: { x: number; y: number }[]): string {
-  if (points.length === 0) return "";
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i];
-    const p1 = points[i + 1];
-    const cx = (p0.x + p1.x) / 2;
-    d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
-  }
-  return d;
-}
-
 function PeakAreaChart({ bucket, lang }: { bucket: ReportsHubPeakBucket; lang: Lang }) {
   const hasData = bucket.series.some((p) => p.count > 0 || p.bytes > 0);
   if (!hasData) {
     return (
-      <div class="inset-box rounded-2xl py-8 px-4 text-center space-y-2">
+      <div class="inset-box py-8 px-4 text-center space-y-2">
         <div class="flex justify-center">
           <IosTile color="blue" icon={BarChart3} size={18} />
         </div>
-        <div class="text-xs font-bold text-[var(--text-primary)]">
+        <div class="text-body font-bold text-primary">
           {lang === "en" ? "No peak activity recorded yet" : "داده‌ای برای ساعات اوج مصرف ثبت نشده است"}
         </div>
         <div class="field-hint">
@@ -96,7 +85,7 @@ function PeakAreaChart({ bucket, lang }: { bucket: ReportsHubPeakBucket; lang: L
   return (
     <div dir="ltr" class="space-y-1.5">
       <div class="flex items-stretch gap-2">
-        <div class="flex flex-col justify-between text-[9px] text-[var(--text-secondary)] tabular-nums pb-1 pt-2 shrink-0 w-10 text-right">
+        <div class="flex flex-col justify-between text-badge text-secondary tabular-nums pb-1 pt-2 shrink-0 w-10 text-right">
           <span>{useBytes ? fmtBytes(maxVal) : maxVal}</span>
           <span>{useBytes ? fmtBytes(Math.round(maxVal / 2)) : Math.round(maxVal / 2)}</span>
           <span>{useBytes ? "0 B" : "0"}</span>
@@ -128,7 +117,7 @@ function PeakAreaChart({ bucket, lang }: { bucket: ReportsHubPeakBucket; lang: L
               ) : null,
             )}
           </svg>
-          <div class="flex items-center justify-between text-[9px] text-[var(--text-secondary)] tabular-nums px-0.5 mt-0.5">
+          <div class="flex items-center justify-between text-badge text-secondary tabular-nums px-0.5 mt-0.5">
             {tickLabels.map((hr) => (
               <span key={hr}>{`${String(hr).padStart(2, "0")}:00`}</span>
             ))}
@@ -154,49 +143,49 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
   return (
     <div class="space-y-3 anim-fade-up">
       {/* My Gifts & Streaks Card (Remna Hub Image 3 style) */}
-      <div class="glass-card rounded-3xl p-4 space-y-3">
+      <div class="glass-card rounded-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="pink" icon={Gift} size={14} />
-            <span class="font-extrabold text-xs truncate">
+            <span class="font-extrabold text-body truncate">
               {lang === "en" ? "My Rewards & Activity" : "هدایا و دستاوردهای من"}
             </span>
           </div>
-          <span class="badge-success px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0">
+          <span class="badge-success px-2 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0">
             {f.success_rate_pct}% {lang === "en" ? "success" : "موفق"}
           </span>
         </div>
 
         <div class="grid grid-cols-3 gap-2">
-          <div class="inset-box rounded-2xl p-2.5 text-center space-y-0.5">
-            <div class="text-[9.5px] text-[var(--text-secondary)]">
+          <div class="inset-box p-2.5 text-center space-y-0.5">
+            <div class="text-badge text-secondary">
               {lang === "en" ? "Bonus DL" : "دانلود اضافه"}
             </div>
-            <div dir="ltr" class="text-xs font-extrabold text-[var(--accent)] tabular-nums">
+            <div dir="ltr" class="text-body font-extrabold text-accent tabular-nums">
               {f.extra_quota_balance}
             </div>
           </div>
-          <div class="inset-box rounded-2xl p-2.5 text-center space-y-0.5">
-            <div class="text-[9.5px] text-[var(--text-secondary)]">
+          <div class="inset-box p-2.5 text-center space-y-0.5">
+            <div class="text-badge text-secondary">
               {lang === "en" ? "Total Volume" : "حجم کل"}
             </div>
-            <div dir="ltr" class="text-xs font-extrabold text-status-success tabular-nums">
+            <div dir="ltr" class="text-body font-extrabold text-status-success tabular-nums">
               {f.all_time_bytes > 0 ? fmtBytes(f.all_time_bytes) : "—"}
             </div>
           </div>
-          <div class="inset-box rounded-2xl p-2.5 text-center space-y-0.5">
-            <div class="text-[9.5px] text-[var(--text-secondary)]">
+          <div class="inset-box p-2.5 text-center space-y-0.5">
+            <div class="text-badge text-secondary">
               {lang === "en" ? "All Jobs" : "کل دانلودها"}
             </div>
-            <div dir="ltr" class="text-xs font-extrabold text-status-warning tabular-nums">
+            <div dir="ltr" class="text-body font-extrabold text-status-warning tabular-nums">
               {f.all_time_count}
             </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 text-[11px]">
-          <div class="inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 font-bold text-[var(--text-secondary)]">
+        <div class="grid grid-cols-2 gap-2 text-meta">
+          <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 font-bold text-secondary">
               <Flame size={13} class="text-status-warning shrink-0" />
               <span>{lang === "en" ? "Streak" : "تداوم روزانه"}</span>
             </span>
@@ -204,8 +193,8 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
               {f.streak_days} {lang === "en" ? "d" : "روز"}
             </span>
           </div>
-          <div class="inset-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 font-bold text-[var(--text-secondary)]">
+          <div class="inset-box px-3 py-2 flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 font-bold text-secondary">
               <Trophy size={13} class="text-status-info shrink-0" />
               <span>{lang === "en" ? "Best" : "بهترین رکورد"}</span>
             </span>
@@ -216,7 +205,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
         </div>
 
         {analytics.cache_savings && (
-          <div class="inset-box rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+          <div class="inset-box px-3 py-2.5 flex items-center justify-between gap-2 text-meta">
             <span class="inline-flex items-center gap-1.5 font-bold text-status-success min-w-0">
               <Zap size={13} class="shrink-0" />
               <span class="truncate">
@@ -230,32 +219,32 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
         )}
 
         {weeklyQuests.length > 0 && (
-          <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-            <div class="flex items-center justify-between text-[11px] font-bold">
+          <div class="space-y-2 pt-2 border-t border-subtle">
+            <div class="flex items-center justify-between text-meta font-bold">
               <span class="flex items-center gap-1.5">
-                <Sparkles size={12} class="text-[var(--accent)]" />
+                <Sparkles size={12} class="text-accent" />
                 <span>{lang === "en" ? "Weekly Quests" : "مأموریت‌های هفتگی"}</span>
               </span>
-              <span dir="ltr" class="badge-muted px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums">
+              <span dir="ltr" class="badge-muted px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
                 {weeklyQuests.filter((q) => q.done).length} / {weeklyQuests.length}
               </span>
             </div>
             {weeklyQuests.map((q) => {
               const pct = q.target > 0 ? Math.min(100, Math.round((q.progress / q.target) * 100)) : 0;
               return (
-                <div key={q.id} class="inset-box rounded-2xl p-2.5 space-y-1.5">
-                  <div class="flex items-center justify-between gap-2 text-[10.5px]">
+                <div key={q.id} class="inset-box p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-meta">
                     <span class="font-bold truncate">{lang === "en" ? q.title_en : q.title_fa}</span>
                     <span
                       dir="ltr"
-                      class={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums shrink-0 ${
+                      class={`px-1.5 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0 ${
                         q.done ? "badge-success" : "badge-muted"
                       }`}
                     >
                       {q.progress}/{q.target}
                     </span>
                   </div>
-                  <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                  <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden">
                     <div
                       class="h-full rounded-full transition-all"
                       style={{
@@ -272,41 +261,41 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
       </div>
 
       {/* Smart Usage Forecast Card (Remna Hub Image 4 style) */}
-      <div class="glass-card rounded-3xl p-4 space-y-3">
+      <div class="glass-card rounded-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="cyan" icon={Activity} size={14} />
-            <span class="font-extrabold text-xs truncate">
+            <span class="font-extrabold text-body truncate">
               {lang === "en" ? "Smart Usage Forecast" : "پیش‌بینی هوشمند مصرف"}
             </span>
           </div>
-          <span dir="ltr" class="text-[11px] font-extrabold text-[var(--accent)] tabular-nums">
+          <span dir="ltr" class="text-meta font-extrabold text-accent tabular-nums">
             {f.avg_3d_bytes > 0 ? fmtBytes(f.avg_3d_bytes) : `${f.avg_3d_count}×`}
           </span>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
-          <div class="inset-box rounded-2xl p-3 space-y-1">
-            <div class="text-[10px] text-[var(--text-secondary)]">
+          <div class="inset-box p-3 space-y-1">
+            <div class="text-badge text-secondary">
               {lang === "en" ? "3-day daily avg" : "میانگین 3 روز اخیر"}
             </div>
-            <div dir="ltr" class="font-extrabold text-sm text-[var(--accent)] tabular-nums text-start">
+            <div dir="ltr" class="font-extrabold text-subhead text-accent tabular-nums text-start">
               {f.avg_3d_bytes > 0 ? fmtBytes(f.avg_3d_bytes) : "—"}
             </div>
-            <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">
+            <div class="text-badge text-secondary tabular-nums">
               {f.avg_3d_count} {lang === "en" ? "downloads/day" : "دانلود در روز"}
             </div>
           </div>
-          <div class="inset-box rounded-2xl p-3 space-y-1">
-            <div class="text-[10px] text-[var(--text-secondary)]">
+          <div class="inset-box p-3 space-y-1">
+            <div class="text-badge text-secondary">
               {lang === "en" ? "Today quota left" : "سهمیه باقی‌مانده امروز"}
             </div>
-            <div class="font-extrabold text-sm text-status-success tabular-nums">
+            <div class="font-extrabold text-subhead text-status-success tabular-nums">
               {f.remaining_today === null
                 ? (lang === "en" ? "Unlimited" : "نامحدود")
                 : `${f.remaining_today} ${lang === "en" ? "DL" : "دانلود"}`}
             </div>
-            <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">
+            <div class="text-badge text-secondary tabular-nums">
               {lang === "en"
                 ? `Used today: ${f.used_today}`
                 : `مصرف امروز: ${f.used_today}${f.daily_quota > 0 ? ` از ${f.daily_quota}` : ""}`}
@@ -314,8 +303,8 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
           </div>
         </div>
 
-        <div class="inset-box rounded-2xl p-3 space-y-1">
-          <div class="flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent)]">
+        <div class="inset-box p-3 space-y-1">
+          <div class="flex items-center gap-1.5 text-meta font-bold text-accent">
             <Sparkles size={12} />
             <span>{lang === "en" ? "Personalized Insight" : "پیشنهاد متناسب با مصرف شما"}</span>
           </div>
@@ -336,51 +325,37 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
       </div>
 
       {/* Top Users Leaderboard (Remna Hub Images 1 & 4 style) */}
-      <div class="glass-card rounded-3xl p-4 space-y-3">
+      <div class="glass-card rounded-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="amber" icon={Trophy} size={14} />
-            <span class="font-extrabold text-xs truncate">
+            <span class="font-extrabold text-body truncate">
               {lang === "en" ? "Top Consumers" : "برترین مصرف‌کنندگان دوره"}
             </span>
           </div>
           {activeLb.total_participants > 0 && (
-            <span dir="ltr" class="badge-muted px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums">
+            <span dir="ltr" class="badge-muted px-2 py-0.5 rounded-full text-badge font-bold tabular-nums">
               {activeLb.total_participants}
             </span>
           )}
         </div>
 
-        <div class="grid grid-cols-5 gap-1 inset-box p-1 rounded-full">
-          {(
-            [
-              ["daily", lang === "en" ? "Today" : "روزانه"],
-              ["yesterday", lang === "en" ? "Night" : "شبانه"],
-              ["7d", lang === "en" ? "7d" : "7 روز"],
-              ["30d", lang === "en" ? "30d" : "30 روز"],
-              ["monthly", lang === "en" ? "Month" : "ماهانه"],
-            ] as const
-          ).map(([id, lbl]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                setLeaderPeriod(id);
-              }}
-              class={`py-1.5 rounded-full text-[10px] font-bold transition truncate ${
-                leaderPeriod === id
-                  ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
+        <SegmentedBar
+          options={[
+            { id: "daily" as const, label: lang === "en" ? "Today" : "روزانه" },
+            { id: "yesterday" as const, label: lang === "en" ? "Night" : "شبانه" },
+            { id: "7d" as const, label: lang === "en" ? "7d" : "7 روز" },
+            { id: "30d" as const, label: lang === "en" ? "30d" : "30 روز" },
+            { id: "monthly" as const, label: lang === "en" ? "Month" : "ماهانه" },
+          ]}
+          value={leaderPeriod}
+          onChange={setLeaderPeriod}
+          columns={5}
+          compact
+        />
 
         {activeLb.rank !== null && (
-          <div class="notice-success-box rounded-2xl px-3 py-2.5 flex items-center gap-2 text-[11px] font-bold">
+          <div class="notice-success-box rounded-2xl px-3 py-2.5 flex items-center gap-2 text-meta font-bold">
             <Trophy size={14} class="text-status-warning shrink-0" />
             <span class="leading-relaxed">
               {lang === "en"
@@ -391,7 +366,7 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
         )}
 
         {activeLb.entries.length === 0 ? (
-          <div class="inset-box rounded-2xl py-6 text-center text-xs text-[var(--text-secondary)]">
+          <div class="inset-box py-6 text-center text-body text-secondary">
             {lang === "en" ? "No downloads recorded in this period." : "در این بازه هنوز دانلودی ثبت نشده است."}
           </div>
         ) : (
@@ -420,8 +395,8 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
               {activeLb.entries.slice(0, 14).map((entry, idx) => (
                 <div
                   key={`lbl-${idx}`}
-                  class={`flex-1 min-w-0 text-center text-[8px] font-bold truncate ${
-                    entry.is_me ? "text-status-success" : "text-[var(--text-secondary)]"
+                  class={`flex-1 min-w-0 text-center text-badge font-bold truncate ${
+                    entry.is_me ? "text-status-success" : "text-secondary"
                   }`}
                 >
                   {entry.is_me ? (lang === "en" ? "You" : "شما") : entry.masked_name}
@@ -433,17 +408,17 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
       </div>
 
       {/* Peak Hours Smooth Area Chart + 4 Time-of-Day Quadrants (Remna Hub Image 2 style) */}
-      <div class="glass-card rounded-3xl p-4 space-y-3">
+      <div class="glass-card rounded-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="blue" icon={Zap} size={14} />
-            <span class="font-extrabold text-xs truncate">
+            <span class="font-extrabold text-body truncate">
               {lang === "en" ? "Peak Activity Hours" : "منحنی ساعات اوج مصرف"}
             </span>
           </div>
           <span
             dir="ltr"
-            class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
+            class={`px-2 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0 ${
               activePeak.peak_label ? "badge-info" : "badge-muted"
             }`}
           >
@@ -453,31 +428,17 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
           </span>
         </div>
 
-        <div class="grid grid-cols-3 gap-1 inset-box p-1 rounded-full">
-          {(
-            [
-              ["today", lang === "en" ? "Today" : "امروز"],
-              ["yesterday", lang === "en" ? "Yesterday" : "دیروز"],
-              ["combined", lang === "en" ? "Both Days" : "دیروز تا امروز"],
-            ] as const
-          ).map(([id, lbl]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                setPeakRange(id);
-              }}
-              class={`py-1.5 rounded-full text-[10.5px] font-bold transition truncate ${
-                peakRange === id
-                  ? "bg-[var(--status-warning)] text-[var(--text-on-accent)] shadow-sm"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
+        <SegmentedBar
+          options={[
+            { id: "today" as const, label: lang === "en" ? "Today" : "امروز" },
+            { id: "yesterday" as const, label: lang === "en" ? "Yesterday" : "دیروز" },
+            { id: "combined" as const, label: lang === "en" ? "Both Days" : "دیروز تا امروز" },
+          ]}
+          value={peakRange}
+          onChange={setPeakRange}
+          columns={3}
+          compact
+        />
 
         <PeakAreaChart bucket={activePeak} lang={lang} />
 
@@ -486,19 +447,19 @@ export function ReportsAnalyticsTab({ hub, me, weeklyQuests = [], lang }: Props)
             const meta = TOD_META[item.id];
             const TodIcon = meta.icon;
             return (
-              <div key={item.id} class="inset-box rounded-2xl p-3 space-y-2">
+              <div key={item.id} class="inset-box p-3 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="flex items-center gap-1.5 text-[11px] font-bold min-w-0">
+                  <span class="flex items-center gap-1.5 text-meta font-bold min-w-0">
                     <IosTile color={meta.color} icon={TodIcon} size={11} compact />
                     <span class="truncate">{lang === "en" ? meta.labelEn : meta.labelFa}</span>
                   </span>
-                  <span dir="ltr" class="text-[11px] font-extrabold text-[var(--accent)] tabular-nums">
+                  <span dir="ltr" class="text-meta font-extrabold text-accent tabular-nums">
                     {item.pct}%
                   </span>
                 </div>
-                <div dir="ltr" class="flex items-center justify-between text-[10.5px] tabular-nums">
-                  <span class="text-[var(--text-secondary)]">({meta.range})</span>
-                  <span class="font-extrabold text-[var(--text-primary)]">
+                <div dir="ltr" class="flex items-center justify-between text-meta tabular-nums">
+                  <span class="text-secondary">({meta.range})</span>
+                  <span class="font-extrabold text-primary">
                     {item.bytes > 0 ? fmtBytes(item.bytes) : `${item.count}×`}
                   </span>
                 </div>

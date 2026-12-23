@@ -94,11 +94,11 @@ export function DashboardQueueAndMixes({
   return (
     <>
       {communityMixes.length > 0 && (
-        <div class="glass-card rounded-3xl p-4 space-y-2.5">
-          <div class="font-bold text-xs">{t("community_mixes_title")}</div>
+        <div class="glass-card rounded-card p-4 space-y-2.5">
+          <div class="font-bold text-body">{t("community_mixes_title")}</div>
           <div class="space-y-1.5">
             {communityMixes.slice(0, 5).map((mix) => (
-              <div key={mix.id} class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
+              <div key={mix.id} class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-body">
                 <div class="min-w-0 flex-1">
                   <div class="font-bold truncate">{mix.name}</div>
                   <div class="field-hint">
@@ -124,7 +124,7 @@ export function DashboardQueueAndMixes({
                       setUpvotingMixId(null);
                     }
                   }}
-                  class={`px-2.5 py-1 rounded-xl text-[11px] font-bold ${
+                  class={`px-2.5 py-1 rounded-xl text-meta font-bold ${
                     mix.voted ? "badge-accent" : "badge-muted"
                   }`}
                 >
@@ -137,32 +137,32 @@ export function DashboardQueueAndMixes({
       )}
 
       {activeJobs.length > 0 ? (
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
+        <div class="glass-card rounded-card p-4 space-y-3">
+          <div class="flex items-center justify-between text-body font-bold text-secondary">
             <span>
               {t("queue_title")} ({activeJobs.length})
             </span>
             {priorityQueue && (
-              <span class="px-2 py-0.5 rounded-full text-[10.5px] badge-warning">{t("queue_vip")}</span>
+              <span class="px-2 py-0.5 rounded-full text-meta badge-warning">{t("queue_vip")}</span>
             )}
           </div>
           {activeJobs.map((job) => {
             const statusKey = STATUS_KEYS[job.status as keyof typeof STATUS_KEYS];
             const statusText = statusKey ? t(statusKey) : job.status;
             return (
-              <div key={job.job_uid} class="inset-box rounded-2xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2 text-xs">
+              <div key={job.job_uid} class="inset-box p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2 text-body">
                   <span class="font-semibold truncate flex-1 flex items-center gap-2 min-w-0">
                     <span class="status-dot-pulse status-dot-ok" />
                     <span class="truncate">{job.title}</span>
                   </span>
                   <div class="flex items-center gap-1.5 shrink-0">
                     {job.queue_position && (
-                      <span class="text-[10.5px] px-1.5 py-0.5 rounded-full badge-info font-bold tabular-nums">
+                      <span class="text-meta px-1.5 py-0.5 rounded-full badge-info font-bold tabular-nums">
                         {t("queue_position", { pos: job.queue_position })}
                       </span>
                     )}
-                    <span class="text-[var(--accent)] font-bold tabular-nums">{job.progress}%</span>
+                    <span class="text-accent font-bold tabular-nums">{job.progress}%</span>
                     {activeJobs.length > 1 && (job.status === "queued" || job.status === "pending") && (
                       <button
                         type="button"
@@ -191,13 +191,13 @@ export function DashboardQueueAndMixes({
                       platform={job.platform}
                       accentColor={providers.find((p) => p.platform_id === job.platform)?.accent_color}
                       sizeClass="w-4 h-4"
-                      radiusClass="rounded-[5px]"
+                      radiusClass="rounded-md"
                       iconSize={10}
                     />
                   </span>
                   <span dir="auto">{statusText}</span>
                 </div>
-                <div class="h-1.5 w-full bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-full overflow-hidden">
+                <div class="h-1.5 w-full bg-card border border-subtle rounded-full overflow-hidden">
                   <div
                     class="h-full rounded-full transition-all duration-300 progress-shimmer"
                     style={{ width: `${Math.max(8, job.progress)}%`, backgroundColor: activeColor }}
@@ -208,9 +208,9 @@ export function DashboardQueueAndMixes({
           })}
         </div>
       ) : recentJobs.length > 0 && (
-        <div class="glass-card rounded-3xl p-4 space-y-2.5">
+        <div class="glass-card rounded-card p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <div class="font-bold text-xs flex items-center gap-2">
+            <div class="font-bold text-body flex items-center gap-2">
               <IosTile color="blue" icon={History} size={13} />
               <span>{t("dash_recent_title")}</span>
             </div>
@@ -221,13 +221,13 @@ export function DashboardQueueAndMixes({
                   hapticImpact("light");
                   onOpenArchive();
                 }}
-                class="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full badge-accent"
+                class="text-meta font-bold px-2.5 py-0.5 rounded-full badge-accent"
               >
                 {t("dash_view_all")}
               </button>
             )}
           </div>
-          <div class="divide-y divide-[var(--border-subtle)]">
+          <div class="divide-y divide-subtle">
             {recentJobs.slice(0, 3).map((job) => {
               const cleanTitle = cleanMediaTitle(job.title);
               const matchedProv = providers.find((p) => p.platform_id === job.platform);
@@ -247,7 +247,7 @@ export function DashboardQueueAndMixes({
                       onOpenArchive();
                     }
                   }}
-                  class={`py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs ${
+                  class={`py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-body ${
                     onOpenArchive ? "cursor-pointer active:opacity-80 transition" : ""
                   }`}
                 >
@@ -260,7 +260,7 @@ export function DashboardQueueAndMixes({
                     iconSize={18}
                   />
                   <div class="min-w-0 flex-1 text-left">
-                    <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="font-bold truncate text-left">
+                    <div dir="auto" class="font-bold truncate text-left bidi-plain">
                       {cleanTitle}
                     </div>
                     <div class="field-hint flex items-center gap-1.5 flex-wrap mt-0.5 tabular-nums">
@@ -269,7 +269,7 @@ export function DashboardQueueAndMixes({
                           platform={job.platform}
                           accentColor={platformColor}
                           sizeClass="w-4 h-4"
-                          radiusClass="rounded-[5px]"
+                          radiusClass="rounded-md"
                           iconSize={10}
                         />
                       </span>
@@ -288,11 +288,11 @@ export function DashboardQueueAndMixes({
                       {fmtChip && (
                         <>
                           <span>-</span>
-                          <span class="font-bold text-[var(--accent)] whitespace-nowrap">{fmtChip}</span>
+                          <span class="font-bold text-accent whitespace-nowrap">{fmtChip}</span>
                         </>
                       )}
                       {!job.has_file_id && job.platform === "adult" && (
-                        <span class="px-1.5 py-0.5 rounded-full badge-warning text-[10px] font-bold">
+                        <span class="px-1.5 py-0.5 rounded-full badge-warning text-badge font-bold">
                           {lang === "en" ? "Auto-removed" : "حذف خودکار"}
                         </span>
                       )}
@@ -308,7 +308,7 @@ export function DashboardQueueAndMixes({
                       }}
                       title={t("resend_btn")}
                       aria-label={t("resend_btn")}
-                      class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 transition active:scale-[0.95]"
+                      class="btn-icon badge-accent"
                     >
                       <Send size={13} />
                     </button>
@@ -322,12 +322,12 @@ export function DashboardQueueAndMixes({
                       }}
                       title={lang === "en" ? "Re-download" : "دانلود مجدد"}
                       aria-label={lang === "en" ? "Re-download" : "دانلود مجدد"}
-                      class="w-8 h-8 rounded-full badge-warning flex items-center justify-center shrink-0 transition active:scale-[0.95]"
+                      class="btn-icon badge-warning"
                     >
                       <RefreshCw size={13} />
                     </button>
                   ) : (
-                    <span class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 opacity-45">
+                    <span class="btn-icon badge-muted opacity-45">
                       <Send size={13} />
                     </span>
                   )}

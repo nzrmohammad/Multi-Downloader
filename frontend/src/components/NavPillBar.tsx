@@ -17,7 +17,14 @@ interface Props<T extends string> {
 }
 
 export function NavPillBar<T extends string>({ items, active, onSelect, iconSize = 18 }: Props<T>) {
-  const gridClass = items.length >= 6 ? "nav-grid-6" : "nav-grid-5";
+  const gridClass =
+    items.length >= 6
+      ? "nav-grid-6"
+      : items.length === 5
+        ? "nav-grid-5"
+        : items.length === 4
+          ? "nav-grid-4"
+          : "nav-grid-3";
   const activeIdx = Math.max(0, items.findIndex((i) => i.id === active));
   const widthPct = 100 / Math.max(1, items.length);
   return (
@@ -46,19 +53,19 @@ export function NavPillBar<T extends string>({ items, active, onSelect, iconSize
               }}
               class={`app-bottom-nav-btn relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all duration-200 ${
                 isActive
-                  ? "text-[var(--accent)] font-bold scale-[1.03]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  ? "text-accent font-bold scale-[1.03]"
+                  : "text-secondary hover:text-primary"
               }`}
             >
               <Icon size={iconSize} strokeWidth={isActive ? 2.3 : 1.8} />
-              <span class={`${items.length >= 6 ? "text-[9.5px] px-0.5" : "text-[10.5px] px-1"} truncate max-w-full`}>
+              <span class={`${items.length >= 6 ? "text-badge px-0.5" : "text-meta px-1"} truncate max-w-full`}>
                 {item.label}
               </span>
               {item.dot && (
                 <span class="absolute top-1.5 end-3.5 status-dot-pulse status-dot-ok" />
               )}
               {item.badge && item.badge > 0 ? (
-                <span class="absolute top-0.5 end-2 min-w-[15px] h-[15px] px-1 rounded-full bg-status-warning text-[var(--text-on-warning)] text-[9.5px] font-bold tabular-nums flex items-center justify-center">
+                <span class="absolute top-0.5 end-2 min-w-[15px] h-[15px] px-1 rounded-full bg-status-warning text-on-warning text-badge font-bold tabular-nums flex items-center justify-center">
                   {item.badge > 99 ? "99+" : item.badge}
                 </span>
               ) : null}

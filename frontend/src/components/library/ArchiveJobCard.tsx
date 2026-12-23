@@ -136,14 +136,14 @@ export function ArchiveJobCard({
   if (viewMode === "grid") {
     return (
       <div
-        class={`glass-card rounded-3xl overflow-hidden flex flex-col min-w-0 transition ${
+        class={`glass-card rounded-card overflow-hidden flex flex-col min-w-0 transition ${
           isPlayingThis ? "archive-playing-ring" : ""
-        } ${selectMode && isSelected ? "ring-2 ring-[var(--accent)]" : ""}`}
+        } ${selectMode && isSelected ? "ring-2 ring-accent" : ""}`}
         onClick={() => {
           if (selectMode && job.has_file_id) onToggleSelect();
         }}
       >
-        <div class="relative aspect-square w-full bg-[var(--bg-inset)] overflow-hidden">
+        <div class="relative aspect-square w-full bg-inset overflow-hidden">
           {job.thumbnail_url ? (
             <img src={job.thumbnail_url} alt={cleanTitle} loading="lazy" decoding="async" class="w-full h-full object-cover" />
           ) : (
@@ -177,8 +177,8 @@ export function ArchiveJobCard({
           {/* Top-right select check or error icon */}
           {selectMode && job.has_file_id ? (
             <span
-              class={`absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${
-                isSelected ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+              class={`absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-badge font-extrabold ${
+                isSelected ? "bg-accent-solid text-on-accent" : "badge-muted"
               }`}
             >
               {isSelected ? "✓" : ""}
@@ -191,21 +191,21 @@ export function ArchiveJobCard({
                 onOpenError();
               }}
               aria-label="Error details"
-              class="absolute top-2 right-2 w-6 h-6 rounded-full badge-danger flex items-center justify-center"
+              class="absolute top-2 right-2 btn-icon-xs badge-danger "
             >
               <AlertTriangle size={11} />
             </button>
           ) : isCancelled ? (
             <span
               aria-label="Cancelled"
-              class="absolute top-2 right-2 w-6 h-6 rounded-full badge-warning flex items-center justify-center"
+              class="absolute top-2 right-2 btn-icon-xs badge-warning "
             >
               <Ban size={11} />
             </span>
           ) : isAutoDeleted ? (
             <span
               aria-label="Auto-Deleted"
-              class="absolute top-2 right-2 w-6 h-6 rounded-full badge-info flex items-center justify-center"
+              class="absolute top-2 right-2 btn-icon-xs badge-info "
             >
               <Trash2 size={11} />
             </span>
@@ -221,8 +221,8 @@ export function ArchiveJobCard({
                 onTogglePlay();
               }}
               aria-label={t("player_play")}
-              class="absolute bottom-2 right-2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-on-accent)] shadow-md"
-              style={{ backgroundColor: isPlayingThis ? "var(--accent-solid)" : "rgba(15, 23, 42, 0.72)" }}
+              class="absolute bottom-2 right-2 btn-icon text-on-accent shadow-md"
+              style={{ backgroundColor: isPlayingThis ? "var(--accent-solid)" : "var(--overlay-scrim-strong)" }}
             >
               {isPlayingThis ? <EqualizerBars /> : <Play size={13} />}
             </button>
@@ -231,19 +231,19 @@ export function ArchiveJobCard({
           {/* Bottom-left compact type chip */}
           <span
             dir="auto"
-            class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-lg text-[10px] font-bold text-[var(--text-on-accent)] max-w-[65%] truncate"
-            style={{ backgroundColor: "rgba(15, 23, 42, 0.65)" }}
+            class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-lg text-badge font-bold text-on-accent max-w-[65%] truncate"
+            style={{ backgroundColor: "var(--overlay-scrim-strong)" }}
           >
             {typeLabel}
           </span>
         </div>
 
         <div class="p-2.5 flex-1 flex flex-col justify-between gap-2">
-          <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-[11px] font-bold truncate text-left">
+          <div dir="auto" class="text-meta font-bold truncate text-left bidi-plain">
             {cleanTitle}
           </div>
           <div dir="ltr" class="flex items-center justify-between gap-1.5">
-            <span class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+            <span class="text-badge font-semibold text-secondary tabular-nums truncate">
               {job.file_size_bytes > 0 ? fmtBytes(job.file_size_bytes) : "—"}
             </span>
             {job.has_file_id && (
@@ -255,7 +255,7 @@ export function ArchiveJobCard({
                   onResend();
                 }}
                 aria-label={t("resend_btn")}
-                class="w-7 h-7 rounded-full badge-accent flex items-center justify-center shrink-0"
+                class="btn-icon-sm badge-accent"
               >
                 <Send size={11} />
               </button>
@@ -280,8 +280,8 @@ export function ArchiveJobCard({
         <span class="archive-accent-spine" style={{ backgroundColor: platformColor }} aria-hidden="true" />
         {selectMode && job.has_file_id && (
           <span
-            class={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-[10px] font-extrabold ${
-              isSelected ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
+            class={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-badge font-extrabold ${
+              isSelected ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
             }`}
           >
             {isSelected ? "✓" : ""}
@@ -305,8 +305,8 @@ export function ArchiveJobCard({
                 onTogglePlay();
               }}
               aria-label={t("player_play")}
-              class="absolute inset-0 flex items-center justify-center text-[var(--text-on-accent)]"
-              style={{ backgroundColor: isPlayingThis ? "rgba(2, 132, 199, 0.55)" : "rgba(15, 23, 42, 0.4)" }}
+              class="absolute inset-0 flex items-center justify-center text-on-accent"
+              style={{ backgroundColor: isPlayingThis ? "var(--accent-scrim)" : "var(--overlay-scrim)" }}
             >
               {isPlayingThis ? <EqualizerBars /> : <Play size={13} />}
             </button>
@@ -314,15 +314,15 @@ export function ArchiveJobCard({
         </div>
 
         <div class="min-w-0 flex-1 text-left">
-          <div dir="auto" style={{ unicodeBidi: "plaintext" }} class="text-xs font-bold truncate">
+          <div dir="auto" class="text-body font-bold truncate bidi-plain">
             {cleanTitle}
           </div>
-          <div class="text-[10px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5 tabular-nums truncate">
+          <div class="text-badge text-secondary flex items-center gap-1.5 mt-0.5 tabular-nums truncate">
             <PlatformBrandTile
               platform={job.platform}
               accentColor={platformColor}
               sizeClass="w-3.5 h-3.5"
-              radiusClass="rounded-[4px]"
+              radiusClass="rounded"
               iconSize={9}
             />
             {job.file_size_bytes > 0 && <span>{fmtBytes(job.file_size_bytes)}</span>}
@@ -338,17 +338,17 @@ export function ArchiveJobCard({
               e.stopPropagation();
               onOpenError();
             }}
-            class="px-2 py-1 rounded-full badge-danger text-[10px] font-bold shrink-0"
+            class="px-2 py-1 rounded-full badge-danger text-badge font-bold shrink-0"
           >
             {job.error_message || "Error"}
           </button>
         ) : isCancelled ? (
-          <span class="px-2 py-1 rounded-full badge-warning text-[10px] font-bold shrink-0 inline-flex items-center gap-1">
+          <span class="px-2 py-1 rounded-full badge-warning text-badge font-bold shrink-0 inline-flex items-center gap-1">
             <Ban size={10} class="shrink-0" />
             <span>Cancelled</span>
           </span>
         ) : isAutoDeleted ? (
-          <span class="px-2 py-1 rounded-full badge-info text-[10px] font-bold shrink-0 inline-flex items-center gap-1">
+          <span class="px-2 py-1 rounded-full badge-info text-badge font-bold shrink-0 inline-flex items-center gap-1">
             <Trash2 size={10} class="shrink-0" />
             <span>Auto-Deleted</span>
           </span>
@@ -361,7 +361,7 @@ export function ArchiveJobCard({
               onResend();
             }}
             aria-label={t("resend_btn")}
-            class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0"
+            class="btn-icon badge-accent"
           >
             <Send size={12} />
           </button>
@@ -373,7 +373,7 @@ export function ArchiveJobCard({
   // Default Refined "card" mode with sleek 3px accent spine + clean simplified action bar
   return (
     <div
-      class={`archive-spine-card glass-card rounded-3xl ps-4 pe-3.5 py-3 space-y-2.5 transition ${
+      class={`archive-spine-card glass-card rounded-card ps-4 pe-3.5 py-3 space-y-2.5 transition ${
         isPlayingThis ? "archive-playing-ring" : ""
       } ${isFailed || isCancelled || isAutoDeleted ? "pb-8" : ""}`}
       style={swipeX !== 0 ? { transform: `translateX(${swipeX}px)`, transition: "none" } : undefined}
@@ -410,7 +410,7 @@ export function ArchiveJobCard({
               onOpenError();
             }}
             dir="auto"
-            class="shop-ribbon-bottom-left shop-ribbon-danger z-10 shadow-sm transition active:scale-[0.97]"
+            class="shop-ribbon-bottom-left shop-ribbon-danger z-10 shadow-sm transition active:scale-[0.98]"
           >
             <AlertTriangle size={10} class="shrink-0" />
             <span>{job.error_message || "Error"}</span>
@@ -424,7 +424,7 @@ export function ArchiveJobCard({
                 onTryMp3();
               }}
               dir="ltr"
-              class="absolute bottom-1 right-3 z-10 px-3 py-1 rounded-full badge-info text-[10px] font-bold inline-flex items-center gap-1 transition active:scale-[0.97] disabled:opacity-50"
+              class="absolute bottom-1 right-3 z-10 px-3 py-1 rounded-full badge-info text-badge font-bold inline-flex items-center gap-1 transition active:scale-[0.98] disabled:opacity-50"
             >
               <RefreshCw size={10} class={retryingUid === job.job_uid ? "animate-spin" : ""} />
               <span>Try MP3</span>
@@ -438,7 +438,7 @@ export function ArchiveJobCard({
                 onRetry();
               }}
               dir="ltr"
-              class="absolute bottom-1 right-3 z-10 px-3 py-1 rounded-full badge-accent text-[10px] font-bold inline-flex items-center gap-1 transition active:scale-[0.97] disabled:opacity-50"
+              class="absolute bottom-1 right-3 z-10 px-3 py-1 rounded-full badge-accent text-badge font-bold inline-flex items-center gap-1 transition active:scale-[0.98] disabled:opacity-50"
             >
               <RefreshCw size={10} class={retryingUid === job.job_uid ? "animate-spin" : ""} />
               <span>Retry</span>
@@ -469,8 +469,8 @@ export function ArchiveJobCard({
       >
         {selectMode && job.has_file_id && (
           <span
-            class={`mt-4 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-extrabold ${
-              isSelected ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
+            class={`mt-4 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-badge font-extrabold ${
+              isSelected ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
             }`}
           >
             {isSelected ? "✓" : ""}
@@ -496,28 +496,28 @@ export function ArchiveJobCard({
                 onTogglePlay();
               }}
               aria-label={t("player_play")}
-              class="absolute inset-0 rounded-2xl flex items-center justify-center text-[var(--text-on-accent)]"
-              style={{ backgroundColor: isPlayingThis ? "rgba(2, 132, 199, 0.55)" : "rgba(15, 23, 42, 0.42)" }}
+              class="absolute inset-0 rounded-2xl flex items-center justify-center text-on-accent"
+              style={{ backgroundColor: isPlayingThis ? "var(--accent-scrim)" : "var(--overlay-scrim)" }}
             >
               {isPlayingThis ? <EqualizerBars /> : <Play size={16} />}
             </button>
           )}
           <span
             title={platformLabel}
-            class="absolute -bottom-1 -right-1 ring-2 ring-[var(--bg-card)] rounded-md inline-flex"
+            class="absolute -bottom-1 -right-1 ring-2 ring-card rounded-md inline-flex"
           >
             <PlatformBrandTile
               platform={job.platform}
               accentColor={platformColor}
               sizeClass="w-4 h-4"
-              radiusClass="rounded-[5px]"
+              radiusClass="rounded-md"
               iconSize={10}
             />
           </span>
         </div>
 
         <div class="min-w-0 flex-1 space-y-1 text-left pt-0.5">
-          <div class="font-bold text-xs leading-snug line-clamp-2 break-words">
+          <div class="font-bold text-body leading-snug line-clamp-2 break-words">
             <bdi>{cleanTitle}</bdi>
           </div>
           <div class="field-hint flex items-center gap-1.5 flex-wrap tabular-nums">
@@ -530,7 +530,7 @@ export function ArchiveJobCard({
                     <span class="line-through opacity-70">{fmtBytes(job.original_size_bytes)}</span>
                     <span>→</span>
                     <span>{fmtBytes(job.file_size_bytes)}</span>
-                    <span class="px-1.5 py-0.5 rounded-full badge-success text-[10px] font-bold">-{savedPct}%</span>
+                    <span class="px-1.5 py-0.5 rounded-full badge-success text-badge font-bold">-{savedPct}%</span>
                   </span>
                 ) : (
                   <span>{fmtBytes(job.file_size_bytes)}</span>
@@ -540,12 +540,12 @@ export function ArchiveJobCard({
             <span>-</span>
             <span dir={lang === "en" ? "ltr" : "rtl"}>{typeLabel}</span>
             {job.from_cache && (
-              <span class="px-1.5 py-0.5 rounded-full badge-success text-[10px] font-bold">
+              <span class="px-1.5 py-0.5 rounded-full badge-success text-badge font-bold">
                 {lang === "en" ? "Cached" : "آنی"}
               </span>
             )}
             {job.duration_sec && job.duration_sec > 0 && (
-              <span dir="ltr" class="px-1.5 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
+              <span dir="ltr" class="px-1.5 py-0.5 rounded-full badge-muted text-badge font-bold tabular-nums">
                 {fmtDuration(job.duration_sec)}
               </span>
             )}
@@ -555,7 +555,7 @@ export function ArchiveJobCard({
 
       {/* Simplified Action Bar: Play + Download + More (•••) on Left, Resend on Right */}
       {(playable || job.has_file_id) && (
-        <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+        <div class="space-y-2 pt-2 border-t border-subtle">
           <div dir="ltr" class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               {playable && (
@@ -567,8 +567,8 @@ export function ArchiveJobCard({
                   }}
                   title={t("player_play")}
                   aria-label={t("player_play")}
-                  class={`w-8 h-8 rounded-full flex items-center justify-center ${
-                    isPlayingThis ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-music"
+                  class={`btn-icon ${
+                    isPlayingThis ? "bg-accent-solid text-on-accent" : "badge-music"
                   }`}
                 >
                   {isPlayingThis ? <Pause size={13} /> : <Play size={13} />}
@@ -581,7 +581,7 @@ export function ArchiveJobCard({
                   onClick={onDownload}
                   title={t("download_start_btn")}
                   aria-label={t("download_start_btn")}
-                  class="w-8 h-8 rounded-full badge-success flex items-center justify-center disabled:opacity-50"
+                  class="btn-icon badge-success disabled:opacity-50"
                 >
                   <Download size={13} />
                 </button>
@@ -594,8 +594,8 @@ export function ArchiveJobCard({
                     setMenuOpen((v) => !v);
                   }}
                   aria-label="More actions"
-                  class={`w-8 h-8 rounded-full flex items-center justify-center transition ${
-                    menuOpen ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+                  class={`btn-icon transition ${
+                    menuOpen ? "bg-accent-solid text-on-accent" : "badge-muted"
                   }`}
                 >
                   <MoreHorizontal size={14} />
@@ -608,7 +608,7 @@ export function ArchiveJobCard({
                 type="button"
                 disabled={sendingUid === job.job_uid}
                 onClick={onResend}
-                class="px-3 py-1.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-bold flex items-center gap-1 shrink-0"
+                class="px-3 py-1.5 rounded-xl bg-accent-soft text-accent text-meta font-bold flex items-center gap-1 shrink-0"
               >
                 <Send size={12} />
                 <span>{t("resend_btn")}</span>
@@ -617,7 +617,7 @@ export function ArchiveJobCard({
           </div>
 
           {menuOpen && job.has_file_id && (
-            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2 anim-pop">
+            <div class="pt-2 border-t border-subtle space-y-2 anim-pop">
               <div class={`grid gap-1.5 ${canQuickAddCol ? "grid-cols-3" : "grid-cols-2"}`}>
                 {canQuickAddCol && (
                   <button
@@ -627,7 +627,7 @@ export function ArchiveJobCard({
                       setMenuOpen(false);
                       onQuickAddCol();
                     }}
-                    class="rounded-2xl py-2 px-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 badge-accent transition active:scale-[0.97]"
+                    class="rounded-2xl py-2 px-2 text-meta font-bold flex items-center justify-center gap-1.5 badge-accent transition active:scale-[0.98]"
                   >
                     <FolderPlus size={13} class="shrink-0" />
                     <span class="truncate">{lang === "en" ? "Playlist" : "پلی‌لیست"}</span>
@@ -639,7 +639,7 @@ export function ArchiveJobCard({
                     setMenuOpen(false);
                     onSchedule();
                   }}
-                  class="rounded-2xl py-2 px-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 badge-warning transition active:scale-[0.97]"
+                  class="rounded-2xl py-2 px-2 text-meta font-bold flex items-center justify-center gap-1.5 badge-warning transition active:scale-[0.98]"
                 >
                   <CalendarClock size={13} class="shrink-0" />
                   <span class="truncate">{lang === "en" ? "Schedule" : "زمان‌بندی"}</span>
@@ -650,7 +650,7 @@ export function ArchiveJobCard({
                     setMenuOpen(false);
                     onExportCloud();
                   }}
-                  class="rounded-2xl py-2 px-2 text-[10.5px] font-bold flex items-center justify-center gap-1.5 badge-info transition active:scale-[0.97]"
+                  class="rounded-2xl py-2 px-2 text-meta font-bold flex items-center justify-center gap-1.5 badge-info transition active:scale-[0.98]"
                 >
                   <CloudUpload size={13} class="shrink-0" />
                   <span class="truncate">{lang === "en" ? "Cloud Link" : "فضای ابری"}</span>
@@ -658,7 +658,7 @@ export function ArchiveJobCard({
               </div>
               {onReconvert && (
                 <div class="space-y-1">
-                  <div class="text-[9.5px] font-bold text-[var(--text-secondary)] px-0.5">
+                  <div class="text-badge font-bold text-secondary px-0.5">
                     {lang === "en" ? "Quick Convert" : "تبدیل سریع"}
                   </div>
                   <div class="grid grid-cols-4 gap-1.5">
@@ -677,7 +677,7 @@ export function ArchiveJobCard({
                           setMenuOpen(false);
                           onReconvert(fmtId);
                         }}
-                        class="inset-box rounded-xl py-1.5 text-[10.5px] font-bold text-center truncate text-[var(--text-primary)] hover:border-[var(--accent)] transition active:scale-[0.96]"
+                        class="inset-box py-1.5 text-meta font-bold text-center truncate text-primary hover:border-accent transition active:scale-[0.98]"
                       >
                         {fmtLbl}
                       </button>

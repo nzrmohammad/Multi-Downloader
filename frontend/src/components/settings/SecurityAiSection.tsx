@@ -1,11 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { Check, CheckCircle2, Copy, Download, Film, Image, Key, KeyRound, Loader2, Mic, Plus, Scissors, ShieldCheck, Sparkles, Trash2, Zap } from "lucide-preact";
 import { AccordionGroup } from "../AccordionGroup";
+import { FieldLabel } from "../FieldLabel";
 import { api } from "../../lib/api";
 import { triggerBlobDownload } from "../../lib/download";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
 import type { MePayload } from "../../types";
+import { copyWithToast } from "../../lib/clipboard";
 
 interface Props {
   me: MePayload;
@@ -116,8 +118,8 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               hapticImpact("light");
               setStudioTab(studioTab === "podcast" ? null : "podcast");
             }}
-            class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
-              studioTab === "podcast" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-info"
+            class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold transition ${
+              studioTab === "podcast" ? "bg-accent-solid text-on-accent" : "badge-info"
             }`}
           >
             <Mic size={15} />
@@ -130,15 +132,15 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               hapticImpact("light");
               setStudioTab(studioTab === "cover" ? null : "cover");
             }}
-            class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold transition ${
-              studioTab === "cover" ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-accent"
+            class={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold transition ${
+              studioTab === "cover" ? "bg-accent-solid text-on-accent" : "badge-accent"
             }`}
           >
             <Image size={15} />
             <span class="truncate max-w-full">{t("studio_cover_short")}</span>
           </button>
 
-          <label class="badge-music rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-[10.5px] font-bold cursor-pointer">
+          <label class="badge-music rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 text-meta font-bold cursor-pointer">
             <Film size={15} />
             <span class="truncate max-w-full">{t("studio_reel_short")}</span>
             <input
@@ -172,7 +174,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
         </div>
 
         {studioBusy && (
-          <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
+          <div class="inset-box px-3 py-2 flex items-center gap-2 text-body font-bold text-accent">
             <Loader2 size={14} class="animate-spin shrink-0" />
             <span>{t("ai_processing_label")}</span>
           </div>
@@ -185,7 +187,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               value={podcastInput}
               onInput={(e) => setPodcastInput((e.target as HTMLInputElement).value)}
               placeholder={t("studio_podcast_ph")}
-              class="input-base rounded-2xl flex-1 py-2 text-[11px]"
+              class="input-base flex-1 py-2 text-meta"
             />
             <button
               type="button"
@@ -203,7 +205,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                   setStudioBusy(false);
                 }
               }}
-              class="btn-teal-action px-4 py-2 rounded-full text-[11px] font-bold shrink-0"
+              class="btn-teal-action px-4 py-2 btn-pill text-meta shrink-0"
             >
               {t("submit_btn")}
             </button>
@@ -217,9 +219,9 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               value={coverTitle}
               onInput={(e) => setCoverTitle((e.target as HTMLInputElement).value)}
               placeholder={lang === "en" ? "Cover title (optional)" : "تیتر کاور (اختیاری)"}
-              class="input-base rounded-2xl flex-1 py-2 text-[11px]"
+              class="input-base flex-1 py-2 text-meta"
             />
-            <label class="btn-teal-action px-4 py-2 rounded-full text-[11px] font-bold shrink-0 cursor-pointer flex items-center">
+            <label class="btn-teal-action px-4 py-2 btn-pill text-meta shrink-0 cursor-pointer flex items-center">
               <span>{t("studio_cover_short")}</span>
               <input
                 type="file"
@@ -263,20 +265,18 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
         open={openGroup === "aiguide"}
         onToggle={() => onToggleGroup("aiguide")}
       >
-        <div dir="ltr" class="grid grid-cols-2 gap-2 text-xs font-mono font-bold">
+        <div dir="ltr" class="grid grid-cols-2 gap-2 text-body font-mono font-bold">
           {["/shazam", "/transcript", "/summary", "/watermark"].map((cmd) => (
             <button
               key={cmd}
               type="button"
               onClick={async () => {
-                await navigator.clipboard.writeText(cmd).catch(() => {});
-                hapticNotify("success");
-                onNotify(t("ai_cmd_copied", { cmd }));
+                await copyWithToast(cmd, onNotify, t("ai_cmd_copied", { cmd }));
               }}
-              class="inset-box px-3 py-2.5 rounded-2xl flex items-center justify-between gap-1.5 hover:opacity-85 active:scale-[0.97] transition"
+              class="inset-box px-3 py-2.5 flex items-center justify-between gap-1.5 hover:opacity-85 active:scale-[0.98] transition"
             >
               <span>{cmd}</span>
-              <Copy size={12} class="text-[var(--text-secondary)] shrink-0" />
+              <Copy size={12} class="text-secondary shrink-0" />
             </button>
           ))}
         </div>
@@ -295,7 +295,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
       >
         <p class="field-hint">{t("image_tools_desc")}</p>
         <div class="grid grid-cols-2 gap-2">
-          <label class="btn-secondary rounded-full py-2.5 px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+          <label class="btn-secondary btn-pill py-2.5 px-3 cursor-pointer">
             <Scissors size={13} class="shrink-0" />
             <span class="truncate">{t("tool_removebg_btn")}</span>
             <input
@@ -311,7 +311,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
               }}
             />
           </label>
-          <label class="btn-teal-action rounded-full py-2.5 px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+          <label class="btn-teal-action btn-pill py-2.5 px-3 cursor-pointer">
             <Image size={13} class="shrink-0" />
             <span class="truncate">{t("tool_ocr_btn")}</span>
             <input
@@ -330,38 +330,36 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
         </div>
 
         {imageBusy && (
-          <div class="inset-box px-3 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
+          <div class="inset-box px-3 py-2 flex items-center gap-2 text-body font-bold text-accent">
             <Loader2 size={14} class="animate-spin shrink-0" />
             <span>{t("ai_processing_label")}</span>
           </div>
         )}
         {cutoutUrl && (
-          <div class="inset-box p-2.5 rounded-2xl flex items-center justify-between gap-2">
-            <img src={cutoutUrl} alt="PNG Cutout" class="w-14 h-14 object-contain rounded-2xl checkerboard-bg border border-[var(--border-subtle)]" />
-            <a href={cutoutUrl} download="transparent.png" class="btn-secondary rounded-full text-xs inline-flex items-center gap-1.5">
+          <div class="inset-box p-2.5 flex items-center justify-between gap-2">
+            <img src={cutoutUrl} alt="PNG Cutout" class="w-14 h-14 object-contain rounded-2xl checkerboard-bg border border-subtle" />
+            <a href={cutoutUrl} download="transparent.png" class="btn-secondary btn-pill inline-flex items-center gap-1.5">
               <Download size={13} />
               <span>{t("ai_cutout_download")}</span>
             </a>
           </div>
         )}
         {ocrText !== null && (
-          <div class="inset-box p-2.5 rounded-2xl space-y-2">
+          <div class="inset-box p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[10.5px] font-bold text-[var(--text-secondary)]">OCR</span>
+              <span class="text-meta font-bold text-secondary">OCR</span>
               <button
                 type="button"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(ocrText).catch(() => {});
-                  hapticNotify("success");
-                  onNotify(t("copied_toast"));
+                  await copyWithToast(ocrText, onNotify, t("copied_toast"));
                 }}
-                class="px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-bold flex items-center gap-1"
+                class="px-2.5 py-1 rounded-full badge-accent text-meta font-bold flex items-center gap-1"
               >
                 <Copy size={11} />
                 <span>{t("ocr_copy_btn")}</span>
               </button>
             </div>
-            <pre class="text-[11px] whitespace-pre-wrap break-words font-sans">{ocrText}</pre>
+            <pre class="text-meta whitespace-pre-wrap break-words font-sans">{ocrText}</pre>
           </div>
         )}
       </AccordionGroup>
@@ -379,15 +377,15 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
           open={openGroup === "privacy"}
           onToggle={() => onToggleGroup("privacy")}
         >
-          <div class="divide-y divide-[var(--border-subtle)]">
+          <div class="divide-y divide-subtle">
             {me.entitlements.allow_private_ig && (
               <div class="pb-3 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-bold flex items-center gap-1.5">
-                    <KeyRound size={13} class="text-[var(--accent)] shrink-0" />
+                  <span class="text-body font-bold flex items-center gap-1.5">
+                    <KeyRound size={13} class="text-accent shrink-0" />
                     <span>{t("ig_cookie_title")}</span>
                   </span>
-                  <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">
+                  <span class="pill-meta">
                     {lang === "en" ? "Optional" : "اختیاری"}
                   </span>
                 </div>
@@ -398,13 +396,13 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                   value={igCookie}
                   onInput={(e) => setIgCookie((e.target as HTMLTextAreaElement).value)}
                   placeholder={t("ig_cookie_ph")}
-                  class="input-base rounded-2xl text-xs resize-none"
+                  class="input-base text-body resize-none"
                 />
                 <button
                   type="button"
                   disabled={saving || !igCookie.trim()}
                   onClick={savePersonalCookie}
-                  class="w-full py-2.5 rounded-full btn-gift-pink font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-45"
+                  class="btn-gift-pink w-full py-2.5 rounded-full disabled:opacity-45"
                 >
                   {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={14} />}
                   <span>{t("ig_cookie_save")}</span>
@@ -421,7 +419,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                       class={me.user.is_age_verified ? "text-status-success shrink-0" : "text-status-warning shrink-0"}
                     />
                     <div class="min-w-0">
-                      <div class="font-bold text-xs truncate">{t("age_verify_title")}</div>
+                      <div class="font-bold text-body truncate">{t("age_verify_title")}</div>
                       <div class="field-hint truncate">
                         {me.user.is_age_verified
                           ? lang === "en"
@@ -434,7 +432,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                     </div>
                   </div>
                   <span
-                    class={`text-[10.5px] px-2.5 py-1 rounded-full font-bold shrink-0 inline-flex items-center gap-1 ${
+                    class={`text-meta px-2.5 py-1 rounded-full font-bold shrink-0 inline-flex items-center gap-1 ${
                       me.user.is_age_verified ? "badge-success" : "badge-warning"
                     }`}
                   >
@@ -450,7 +448,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                       value={birthDate}
                       onInput={(e) => setBirthDate((e.target as HTMLInputElement).value)}
                       placeholder="1380/04/15"
-                      class="input-base rounded-2xl flex-1 text-xs font-mono tabular-nums"
+                      class="input-base flex-1 text-body font-mono tabular-nums"
                     />
                     <button
                       type="button"
@@ -472,7 +470,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                           setSaving(false);
                         }
                       }}
-                      class="btn-teal-action px-4 rounded-full font-bold text-xs shrink-0 disabled:opacity-50"
+                      class="btn-teal-action px-4 btn-pill shrink-0"
                     >
                       {t("submit_btn")}
                     </button>
@@ -504,22 +502,20 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
           </p>
 
           {newApiKey && (
-            <div class="inset-box p-3 rounded-2xl space-y-1.5 border border-[var(--status-success)]">
-              <div class="text-[11px] text-status-success font-bold flex items-center gap-1">
+            <div class="inset-box p-3 space-y-1.5 border border-status-success">
+              <div class="text-meta text-status-success font-bold flex items-center gap-1">
                 <CheckCircle2 size={13} />
                 <span>{t("reseller_new_key")}</span>
               </div>
               <div class="flex items-center justify-between gap-2">
-                <code dir="ltr" class="text-[11px] break-all flex-1 text-left">
+                <code dir="ltr" class="text-meta break-all flex-1 text-left">
                   {newApiKey}
                 </code>
                 <button
                   type="button"
                   aria-label={t("copied_toast")}
                   onClick={async () => {
-                    await navigator.clipboard.writeText(newApiKey).catch(() => {});
-                    hapticNotify("success");
-                    onNotify(t("copied_toast"));
+                    await copyWithToast(newApiKey, onNotify, t("copied_toast"));
                   }}
                   class="p-1.5 rounded-lg badge-accent shrink-0"
                 >
@@ -530,26 +526,23 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
           )}
 
           <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2 px-0.5">
-              <label class="form-label mb-0">
-                {lang === "en" ? "Key Name" : "نام سرویس / کلید"}
-              </label>
-              <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
-                {lang === "en" ? "Optional" : "اختیاری"}
-              </span>
-            </div>
+            <FieldLabel
+              label={lang === "en" ? "Key Name" : "نام سرویس / کلید"}
+              optional
+              optionalText={lang === "en" ? "Optional" : "اختیاری"}
+            />
             <input
               type="text"
               value={keyName}
               onInput={(e) => setKeyName((e.target as HTMLInputElement).value)}
               placeholder={t("reseller_name_ph")}
-              class="input-base rounded-2xl text-xs"
+              class="input-base text-body"
             />
             <button
               type="button"
               disabled={saving}
               onClick={generateKey}
-              class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+              class="btn-teal-action w-full py-2.5 btn-pill"
             >
               {saving ? <Loader2 size={14} class="animate-spin" /> : <Plus size={15} strokeWidth={2.5} />}
               <span>{t("reseller_create")}</span>
@@ -557,9 +550,9 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
           </div>
 
           {me.reseller_keys && me.reseller_keys.length > 0 && (
-            <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+            <div class="divide-y divide-subtle border-t border-subtle">
               {me.reseller_keys.map((k) => (
-                <div key={k.id} class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div key={k.id} class="py-2.5 flex items-center justify-between gap-2 text-body">
                   <div class="min-w-0">
                     <div class="font-bold truncate">{k.name}</div>
                     <div class="field-hint flex items-center gap-1.5 mt-0.5">
@@ -582,7 +575,7 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                         onNotify((err as Error).message, true);
                       }
                     }}
-                    class="w-7 h-7 rounded-full badge-danger flex items-center justify-center shrink-0"
+                    class="btn-icon-sm badge-danger"
                   >
                     <Trash2 size={12} />
                   </button>

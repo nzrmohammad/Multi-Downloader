@@ -78,7 +78,7 @@ export function SupportModal({
       icon={LifeBuoy}
       iconColor="green"
       busy={busy}
-      maxWidthClass="max-w-[410px]"
+      size="lg"
     >
       <SegmentedBar<SupportTab>
         compact
@@ -102,7 +102,7 @@ export function SupportModal({
                   hapticImpact("light");
                   setSubject(topic);
                 }}
-                class={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
+                class={`px-2.5 py-1 rounded-full text-meta font-semibold transition ${
                   subject === topic ? "badge-accent" : "badge-muted"
                 }`}
               >
@@ -111,25 +111,25 @@ export function SupportModal({
             ))}
           </div>
 
-          <div class="inset-box rounded-2xl p-3 space-y-2.5">
+          <div class="inset-box p-3 space-y-2.5">
             <input
               type="text"
               value={subject}
               onInput={(e) => setSubject((e.target as HTMLInputElement).value)}
               placeholder={t("ticket_subject_ph")}
-              class="input-base rounded-2xl"
+              class="input-base"
             />
             <textarea
               rows={4}
               value={message}
               onInput={(e) => setMessage((e.target as HTMLTextAreaElement).value)}
               placeholder={t("ticket_msg_ph")}
-              class="input-base rounded-2xl"
+              class="input-base"
             />
           </div>
 
-          <div class="inset-box rounded-2xl px-3 py-2.5 flex items-start gap-2 field-hint leading-relaxed">
-            <Headphones size={14} class="text-[var(--accent)] shrink-0 mt-0.5" />
+          <div class="inset-box px-3 py-2.5 flex items-start gap-2 field-hint leading-relaxed">
+            <Headphones size={14} class="text-accent shrink-0 mt-0.5" />
             <span>{t("support_hint")}</span>
           </div>
 
@@ -141,7 +141,7 @@ export function SupportModal({
                 const href = raw.startsWith("http") ? raw : `https://t.me/${raw.replace(/^@/, "")}`;
                 openTelegramUrl(href);
               }}
-              class="inset-box w-full py-2 px-3 rounded-2xl text-[11px] font-bold flex items-center justify-between gap-2 text-[var(--accent)]"
+              class="inset-box w-full py-2 px-3 text-meta font-bold flex items-center justify-between gap-2 text-accent"
             >
               <span>{lang === "en" ? "Direct Telegram Support" : "پشتیبانی مستقیم تلگرام"}</span>
               <span dir="ltr" class="font-mono">{supportContact.trim()}</span>
@@ -152,7 +152,7 @@ export function SupportModal({
             type="button"
             disabled={busy || !subject.trim() || !message.trim()}
             onClick={submitTicket}
-            class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action w-full py-2.5 btn-pill"
           >
             {busy ? <Loader2 size={14} class="animate-spin" /> : <Send size={13} />}
             <span>{t("ticket_submit")}</span>
@@ -160,13 +160,13 @@ export function SupportModal({
         </div>
       ) : tickets.length === 0 ? (
         <div class="empty-state-dashed p-6 text-center space-y-2.5">
-          <MessageSquarePlus size={24} class="mx-auto text-[var(--accent)] opacity-75" />
-          <div class="text-xs font-bold">{t("support_empty_title")}</div>
+          <MessageSquarePlus size={24} class="mx-auto text-accent opacity-75" />
+          <div class="text-body font-bold">{t("support_empty_title")}</div>
           <p class="field-hint">{t("support_empty_sub")}</p>
           <button
             type="button"
             onClick={() => setTab("new")}
-            class="px-4 py-1.5 rounded-full badge-accent text-xs font-bold"
+            class="px-4 py-1.5 rounded-full badge-accent text-body font-bold"
           >
             {t("support_tab_new")}
           </button>
@@ -176,11 +176,11 @@ export function SupportModal({
           {tickets.slice(0, 10).map((tk) => {
             const answered = tk.status === "answered";
             return (
-              <div key={tk.id} class="inset-box p-3.5 rounded-2xl text-xs space-y-2.5">
+              <div key={tk.id} class="inset-box p-3.5 text-body space-y-2.5">
                 <div class="flex items-center justify-between gap-2 font-semibold">
                   <span class="truncate">#{tk.id} · {tk.subject}</span>
                   <span
-                    class={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 shrink-0 ${
+                    class={`px-2 py-0.5 rounded-full text-badge font-bold inline-flex items-center gap-1 shrink-0 ${
                       answered ? "badge-success" : "badge-warning"
                     }`}
                   >
@@ -188,14 +188,14 @@ export function SupportModal({
                     <span>{answered ? t("support_status_answered") : t("support_status_open")}</span>
                   </span>
                 </div>
-                <div class="chat-bubble-user p-2.5 text-[11.5px] space-y-1">
-                  <div class="text-[10px] font-bold text-[var(--accent)]">{t("support_you_label")}</div>
-                  <div class="text-[var(--text-primary)] leading-relaxed">{tk.message}</div>
+                <div class="chat-bubble-user p-2.5 text-meta space-y-1">
+                  <div class="text-badge font-bold text-accent">{t("support_you_label")}</div>
+                  <div class="text-primary leading-relaxed">{tk.message}</div>
                 </div>
                 {tk.admin_reply && (
-                  <div class="chat-bubble-admin p-2.5 text-[11.5px] space-y-1">
-                    <div class="text-[10px] font-bold text-status-success">{t("support_admin_label")}</div>
-                    <div class="text-[var(--text-primary)] leading-relaxed">{tk.admin_reply}</div>
+                  <div class="chat-bubble-admin p-2.5 text-meta space-y-1">
+                    <div class="text-badge font-bold text-status-success">{t("support_admin_label")}</div>
+                    <div class="text-primary leading-relaxed">{tk.admin_reply}</div>
                   </div>
                 )}
               </div>

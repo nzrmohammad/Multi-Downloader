@@ -53,12 +53,12 @@ export function WalletCard3d({
 
           <div dir="ltr" class="relative z-10 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="w-8 h-8 rounded-xl bg-[var(--overlay-chip)] inline-flex items-center justify-center shrink-0">
+              <span class="w-8 h-8 rounded-xl bg-overlay-chip inline-flex items-center justify-center shrink-0">
                 <Gem size={16} />
               </span>
-              <span dir={lang === "en" ? "ltr" : "rtl"} class="text-xl sm:text-2xl font-black tracking-tight tabular-nums truncate">
+              <span dir={lang === "en" ? "ltr" : "rtl"} class="text-display sm:text-kpi font-black tracking-tight tabular-nums truncate">
                 {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
-                <span class="text-sm font-bold opacity-95">{t("toman")}</span>
+                <span class="text-subhead font-bold opacity-95">{t("toman")}</span>
               </span>
             </div>
 
@@ -72,12 +72,12 @@ export function WalletCard3d({
                     onTogglePrivacy();
                   }}
                   aria-label={t("wallet_privacy_toggle")}
-                  class="w-7 h-7 rounded-full bg-[var(--overlay-chip)] flex items-center justify-center"
+                  class="btn-icon-sm bg-overlay-chip "
                 >
                   {hideBalance ? <EyeOff size={12} /> : <Eye size={12} />}
                 </button>
               )}
-              <span class="w-7 h-7 rounded-full bg-[var(--overlay-chip)] flex items-center justify-center opacity-90">
+              <span class="btn-icon-sm bg-overlay-chip  opacity-90">
                 <RotateCw size={12} />
               </span>
             </div>
@@ -87,7 +87,7 @@ export function WalletCard3d({
             <div class="wallet-card-chip-silver" />
           </div>
 
-          <div dir="ltr" class="relative z-10 flex items-center justify-between gap-2 text-xs font-extrabold tracking-wider">
+          <div dir="ltr" class="relative z-10 flex items-center justify-between gap-2 text-body font-extrabold tracking-wider">
             <span class="truncate opacity-95">{displayName}</span>
             <span class="font-mono tabular-nums opacity-95 shrink-0">{me.user.telegram_id}</span>
           </div>
@@ -101,7 +101,7 @@ export function WalletCard3d({
           <div class="wallet-card-magstripe relative z-10 mt-1" />
 
           <div class="relative z-10 flex-1 flex items-center justify-center py-6">
-            <span class="text-sm sm:text-base font-extrabold tracking-wide opacity-95">
+            <span class="text-subhead sm:text-heading font-extrabold tracking-wide opacity-95">
               Media but lovely
             </span>
           </div>

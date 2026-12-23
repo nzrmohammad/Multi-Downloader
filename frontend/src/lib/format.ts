@@ -61,6 +61,11 @@ export function fmtToman(amount: number, lang: "fa" | "en" = "fa"): string {
   return new Intl.NumberFormat(lang === "en" ? "en-US" : "fa-IR-u-nu-latn").format(Math.round(amount));
 }
 
+export function fmtPresetToman(val: number, lang: "fa" | "en" = "fa"): string {
+  const k = Math.round(val / 1000);
+  return lang === "en" ? `${k}K` : `${k} هزار`;
+}
+
 export function fmtBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "—";
   const units = ["B", "KB", "MB", "GB"];
@@ -181,6 +186,40 @@ export function daysSinceIso(iso: string | null | undefined): number | null {
 }
 
 export { matchPlatformByUrl as detectPlatformHint } from "./platforms";
+
+export function formatCountdown(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+export function fmtCompactToman(v: number): string {
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (v >= 1_000) return `${Math.round(v / 1_000)}K`;
+  return String(Math.round(v));
+}
+
+export function fmtCompactGb(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 MB";
+  const gb = bytes / (1024 * 1024 * 1024);
+  if (gb >= 1) return `${gb.toFixed(1).replace(/\.0$/, "")} GB`;
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${Math.round(mb)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function formatExpiryLabel(iso: string): string {
+  if (!iso) return "بدون محدودیت زمانی";
+  const ms = new Date(iso).getTime() - Date.now();
+  if (Number.isNaN(ms) || ms <= 0) return "منقضی شده";
+  const totalMin = Math.ceil(ms / 60000);
+  if (totalMin < 60) return `${totalMin} دقیقه باقی‌مانده`;
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  return mins > 0 ? `${hrs} ساعت و ${mins} دقیقه باقی‌مانده` : `${hrs} ساعت باقی‌مانده`;
+}
 
 export const FORMAT_LABELS: Record<string, string> = {
   original: "فرمت اصلی",

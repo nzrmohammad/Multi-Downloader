@@ -33,14 +33,17 @@ import {
   PlatformLogoBarChart,
   VerticalBarChart,
 } from "../../components/admin/DashboardCharts";
+import { SegmentedBar } from "../../components/settings/SettingControls";
 import { BroadcastModal } from "../../components/admin/BroadcastModal";
+import { OverviewServerTab } from "../../components/admin/overview/OverviewServerTab";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
 import { api } from "../../lib/api";
 import { deliverAdminCsv } from "../../lib/download";
-import { fmtBytes, fmtToman } from "../../lib/format";
+import { fmtBytes, fmtCompactGb, fmtCompactToman, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
+import { JOB_STATUS_LABELS } from "./adminTypes";
 import type {
   AdminAnalytics,
   AdminDashboardAnalytics,
@@ -81,29 +84,6 @@ const CONSUMER_WINDOWS: { id: ConsumerWindow; label: string }[] = [
   { id: "days_30", label: "30 روز" },
 ];
 
-function fmtCompactToman(v: number): string {
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (v >= 1_000) return `${Math.round(v / 1_000)}K`;
-  return String(Math.round(v));
-}
-
-function fmtCompactGb(bytes: number): string {
-  if (!bytes || bytes <= 0) return "0 MB";
-  const gb = bytes / (1024 * 1024 * 1024);
-  if (gb >= 1) return `${gb.toFixed(1).replace(/\.0$/, "")} GB`;
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1) return `${Math.round(mb)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-const JOB_STATUS_LABELS: Record<string, string> = {
-  pending: "در صف",
-  running: "در حال اجرا",
-  done: "انجام‌شده",
-  failed: "ناموفق",
-  cancelled: "لغو شده",
-};
-
 export function AdminOverviewTab({
   lang,
   adminRole,
@@ -123,9 +103,6 @@ export function AdminOverviewTab({
   const [peakDay, setPeakDay] = useState<"today" | "yesterday">("today");
   const [consumerWin, setConsumerWin] = useState<ConsumerWindow>("daily");
   const [selectedPlatBar, setSelectedPlatBar] = useState<string | null>(null);
-  const [testUrl, setTestUrl] = useState("");
-  const [testBusy, setTestBusy] = useState(false);
-  const [testResult, setTestResult] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
 
@@ -167,80 +144,80 @@ export function AdminOverviewTab({
       {/* 3x2 Executive KPI Bento Grid (Solid Jewel Tiles + Clean LTR Numbers) */}
       <div class="grid grid-cols-2 gap-2.5">
         {/* 1. Users */}
-        <div class="glass-card rounded-3xl p-3.5 space-y-1.5">
+        <div class="glass-card rounded-card p-3.5 space-y-1.5">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="blue" icon={Users} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">کل کاربران</span>
+            <span class="text-meta font-bold text-secondary truncate">کل کاربران</span>
           </div>
-          <div dir="ltr" class="font-black text-lg tabular-nums text-start">
+          <div dir="ltr" class="font-black text-lead tabular-nums text-start">
             {fmtToman(kpis?.total_users ?? data.total_users)}
           </div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+          <div class="text-badge font-semibold text-secondary tabular-nums truncate">
             {kpis?.active_subscriptions ?? analytics?.active_subscriptions ?? 0} اشتراک فعال
           </div>
         </div>
 
         {/* 2. Live Queue & Services */}
-        <div class="glass-card rounded-3xl p-3.5 space-y-1.5">
+        <div class="glass-card rounded-card p-3.5 space-y-1.5">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="cyan" icon={Activity} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">صف و سرویس‌ها</span>
+            <span class="text-meta font-bold text-secondary truncate">صف و سرویس‌ها</span>
           </div>
           <div class="flex items-center justify-between gap-1.5">
-            <span class="font-black text-lg text-[var(--accent)] tabular-nums">{queueActiveCount}</span>
-            <span class="px-2 py-0.5 rounded-full badge-success text-[9.5px] font-bold tabular-nums">
+            <span class="font-black text-lead text-accent tabular-nums">{queueActiveCount}</span>
+            <span class="px-2 py-0.5 rounded-full badge-success text-badge font-bold tabular-nums">
               {healthyCount}/{data.providers.length} سالم
             </span>
           </div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] truncate">صف پردازش زنده</div>
+          <div class="text-badge font-semibold text-secondary truncate">صف پردازش زنده</div>
         </div>
 
         {/* 3. Total Download Traffic */}
-        <div class="glass-card rounded-3xl p-3.5 space-y-1.5">
+        <div class="glass-card rounded-card p-3.5 space-y-1.5">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="violet" icon={Globe} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">حجم دانلودها</span>
+            <span class="text-meta font-bold text-secondary truncate">حجم دانلودها</span>
           </div>
-          <div dir="ltr" class="font-black text-lg text-[var(--accent)] tabular-nums text-start">
+          <div dir="ltr" class="font-black text-lead text-accent tabular-nums text-start">
             {fmtBytes(kpis?.total_traffic_bytes ?? analytics?.period_traffic_bytes ?? 0)}
           </div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+          <div class="text-badge font-semibold text-secondary tabular-nums truncate">
             {kpis?.total_downloads ?? analytics?.period_downloads ?? 0} دانلود موفق
           </div>
         </div>
 
         {/* 4. Today & 30d Plan Sales */}
-        <div class="glass-card rounded-3xl p-3.5 space-y-1.5">
+        <div class="glass-card rounded-card p-3.5 space-y-1.5">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="amber" icon={Coins} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">فروش امروز</span>
+            <span class="text-meta font-bold text-secondary truncate">فروش امروز</span>
           </div>
           <div class="flex items-baseline gap-1">
-            <span class="font-black text-lg text-status-success tabular-nums">
+            <span class="font-black text-lead text-status-success tabular-nums">
               {fmtToman(kpis?.sales_today_toman ?? 0)}
             </span>
-            <span class="text-[10px] font-semibold text-[var(--text-secondary)]">ت</span>
+            <span class="text-badge font-semibold text-secondary">ت</span>
           </div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+          <div class="text-badge font-semibold text-secondary tabular-nums truncate">
             ماهانه: {fmtToman(kpis?.sales_30d_toman ?? 0)} ت
           </div>
         </div>
 
         {/* 5. Topups & Pending */}
-        <div class="glass-card rounded-3xl p-3.5 space-y-1.5">
+        <div class="glass-card rounded-card p-3.5 space-y-1.5">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="indigo" icon={Wallet} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">شارژ ۳۰ روزه</span>
+            <span class="text-meta font-bold text-secondary truncate">شارژ ۳۰ روزه</span>
           </div>
           <div class="flex items-baseline gap-1">
-            <span class="font-black text-lg tabular-nums">
+            <span class="font-black text-lead tabular-nums">
               {fmtToman(kpis?.topups_30d_toman ?? analytics?.approved_topups_toman ?? 0)}
             </span>
-            <span class="text-[10px] font-semibold text-[var(--text-secondary)]">ت</span>
+            <span class="text-badge font-semibold text-secondary">ت</span>
           </div>
           <div>
             <span
-              class={`inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums ${
+              class={`inline-flex items-center px-2 py-0.5 rounded-full text-badge font-bold tabular-nums ${
                 (kpis?.pending_topups_count ?? data.pending_topups.length) > 0 ? "badge-warning" : "badge-muted"
               }`}
             >
@@ -250,25 +227,25 @@ export function AdminOverviewTab({
         </div>
 
         {/* 6. Server RAM & Cache Savings */}
-        <div class="glass-card rounded-3xl p-3.5 space-y-1.5">
+        <div class="glass-card rounded-card p-3.5 space-y-1.5">
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="green" icon={Cpu} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">سرور و رم</span>
+            <span class="text-meta font-bold text-secondary truncate">سرور و رم</span>
           </div>
           <div dir="ltr" class="flex items-baseline justify-start gap-1.5">
-            <span class={`font-black text-lg tabular-nums ${ramPct >= 85 ? "text-status-danger" : ""}`}>
+            <span class={`font-black text-lead tabular-nums ${ramPct >= 85 ? "text-status-danger" : ""}`}>
               {ramPct}%
             </span>
-            <span class="text-[10px] font-bold text-[var(--text-secondary)]">RAM</span>
+            <span class="text-badge font-bold text-secondary">RAM</span>
           </div>
-          <div dir="ltr" class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate text-start">
+          <div dir="ltr" class="text-badge font-semibold text-secondary tabular-nums truncate text-start">
             {telemetry?.disk_free_gb ?? analytics?.disk_free_gb ?? 0} GB Free
           </div>
         </div>
       </div>
 
       {/* Modern 4-Tab Icon Segmented Bar (Matches User Panel Reports & Shop) */}
-      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-4 gap-1">
+      <div class="glass-card rounded-card p-1.5 grid grid-cols-4 gap-1">
         {DASH_TABS.map((tab) => {
           const active = dashTab === tab.id;
           return (
@@ -279,10 +256,10 @@ export function AdminOverviewTab({
                 hapticImpact("light");
                 setDashTab(tab.id);
               }}
-              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
                 active
-                  ? "ios-segment-active text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
+                  ? "ios-segment-active text-primary"
+                  : "text-secondary opacity-85 hover:opacity-100"
               }`}
             >
               <IosTile color={tab.color} icon={tab.icon} size={13} compact solid />
@@ -300,7 +277,7 @@ export function AdminOverviewTab({
             icon={Coins}
             color="green"
             rightSlot={
-              <span class="text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">
+              <span class="text-meta font-bold text-secondary tabular-nums">
                 {fmtToman(sales7Total)} تومان
               </span>
             }
@@ -321,7 +298,7 @@ export function AdminOverviewTab({
             icon={BarChart3}
             color="blue"
             rightSlot={
-              <span class="text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">
+              <span class="text-meta font-bold text-secondary tabular-nums">
                 {fmtToman(sales30Total)} تومان
               </span>
             }
@@ -342,7 +319,7 @@ export function AdminOverviewTab({
             title="محبوبیت سرویس‌ها و تعرفه‌ها"
             icon={Package}
             color="amber"
-            rightSlot={<span class="text-[10.5px] font-bold text-[var(--brand-ig)]">سهم سفارشات</span>}
+            rightSlot={<span class="text-meta font-bold text-brand-ig">سهم سفارشات</span>}
           >
             <DonutShareChart
               items={(dashboard?.plan_share || []).map((p) => ({ label: p.label, value: p.count }))}
@@ -356,7 +333,7 @@ export function AdminOverviewTab({
             title="روش‌های پرداخت"
             icon={CreditCard}
             color="green"
-            rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">کارت / استارز / کریپتو</span>}
+            rightSlot={<span class="text-meta font-bold text-secondary">کارت / استارز / کریپتو</span>}
           >
             <DonutShareChart
               items={(dashboard?.payment_methods || []).map((m) => ({
@@ -384,8 +361,8 @@ export function AdminOverviewTab({
                   <button
                     type="button"
                     onClick={() => setPeakDay("today")}
-                    class={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      peakDay === "today" ? "ios-segment-active" : "text-[var(--text-secondary)]"
+                    class={`px-2 py-0.5 rounded-full text-badge font-bold ${
+                      peakDay === "today" ? "ios-segment-active" : "text-secondary"
                     }`}
                   >
                     امروز
@@ -393,14 +370,14 @@ export function AdminOverviewTab({
                   <button
                     type="button"
                     onClick={() => setPeakDay("yesterday")}
-                    class={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      peakDay === "yesterday" ? "ios-segment-active" : "text-[var(--text-secondary)]"
+                    class={`px-2 py-0.5 rounded-full text-badge font-bold ${
+                      peakDay === "yesterday" ? "ios-segment-active" : "text-secondary"
                     }`}
                   >
                     دیروز
                   </button>
                 </div>
-                <span dir="ltr" class="text-[10px] font-bold text-status-warning tabular-nums">
+                <span dir="ltr" class="text-badge font-bold text-status-warning tabular-nums">
                   Peak: {peakLabel}
                 </span>
               </div>
@@ -428,7 +405,7 @@ export function AdminOverviewTab({
             icon={Users}
             color="blue"
             rightSlot={
-              <div class="flex items-center gap-2 text-[10px] font-bold">
+              <div class="flex items-center gap-2 text-badge font-bold">
                 <span class="inline-flex items-center gap-1">
                   <span class="w-2 h-2 rounded-full bg-status-success" />
                   <span>جدید</span>
@@ -458,7 +435,7 @@ export function AdminOverviewTab({
             title="سهم پلتفرم‌های دانلود"
             icon={Crown}
             color="cyan"
-            rightSlot={<span class="text-[10.5px] font-bold text-status-success">سهم پلتفرم‌ها</span>}
+            rightSlot={<span class="text-meta font-bold text-status-success">سهم پلتفرم‌ها</span>}
           >
             <DonutShareChart
               items={(dashboard?.platform_share || []).map((p) => ({ label: p.label, value: p.count }))}
@@ -473,7 +450,7 @@ export function AdminOverviewTab({
             icon={ShieldCheck}
             color="green"
             rightSlot={
-              <span class="text-[11px] font-bold text-status-info tabular-nums">
+              <span class="text-meta font-bold text-status-info tabular-nums">
                 تمدید: {dashboard?.renewal_stats.rate_pct ?? 0}%
               </span>
             }
@@ -509,13 +486,13 @@ export function AdminOverviewTab({
             icon={AlertTriangle}
             color="amber"
             rightSlot={
-              <span class="text-[10.5px] font-bold text-status-danger tabular-nums">
+              <span class="text-meta font-bold text-status-danger tabular-nums">
                 ⚠ {dashboard?.risk_stats.risk_users_count ?? 0} کاربر پرریسک
               </span>
             }
           >
             {(dashboard?.risk_stats.failed_24h_users.length || 0) === 0 ? (
-              <div class="py-5 flex items-center justify-center gap-2 text-xs text-status-success font-bold">
+              <div class="py-5 flex items-center justify-center gap-2 text-body text-status-success font-bold">
                 <ShieldCheck size={16} />
                 <span>وضعیت پایدار است ({dashboard?.risk_stats.banned_count ?? 0} کاربر مسدود)</span>
               </div>
@@ -546,7 +523,7 @@ export function AdminOverviewTab({
             icon={Zap}
             color="amber"
             rightSlot={
-              <span dir="ltr" class="text-[11px] font-bold text-[var(--text-primary)] tabular-nums">
+              <span dir="ltr" class="text-meta font-bold text-primary tabular-nums">
                 {fmtBytes(traffic7Total)}
               </span>
             }
@@ -566,7 +543,7 @@ export function AdminOverviewTab({
             title="سهم انواع مدیا و خروجی"
             icon={TrendingUp}
             color="violet"
-            rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">تفکیک مدیا</span>}
+            rightSlot={<span class="text-meta font-bold text-secondary">تفکیک مدیا</span>}
           >
             <DonutShareChart
               items={(dashboard?.media_share || []).map((m) => ({ label: m.label, value: m.count }))}
@@ -578,21 +555,11 @@ export function AdminOverviewTab({
 
           <DashboardChartCard title="برترین مصرف‌کنندگان دوره" icon={Trophy} color="amber">
             <div class="space-y-2.5">
-              <div class="ios-segment-track">
-                {CONSUMER_WINDOWS.map((win) => (
-                  <button
-                    key={win.id}
-                    type="button"
-                    onClick={() => {
-                      hapticImpact("light");
-                      setConsumerWin(win.id);
-                    }}
-                    class={`ios-segment-btn ${consumerWin === win.id ? "ios-segment-active" : ""}`}
-                  >
-                    {win.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedBar
+                options={CONSUMER_WINDOWS}
+                value={consumerWin}
+                onChange={setConsumerWin}
+              />
 
               <VerticalBarChart
                 bars={consumers.map((c) => ({
@@ -614,7 +581,7 @@ export function AdminOverviewTab({
               title="حجم و دانلود به تفکیک سرویس"
               icon={Globe}
               color="cyan"
-              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">نمودار لوگودار</span>}
+              rightSlot={<span class="text-meta font-bold text-secondary">نمودار لوگودار</span>}
             >
               <PlatformLogoBarChart
                 bars={(detailedReport?.platform_breakdown || []).slice(0, 8).map((pl) => {
@@ -644,9 +611,9 @@ export function AdminOverviewTab({
               title="دقت تخمین حجم پیش از دانلود"
               icon={Activity}
               color="cyan"
-              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">کالیبراسیون سرویس‌ها</span>}
+              rightSlot={<span class="text-meta font-bold text-secondary">کالیبراسیون سرویس‌ها</span>}
             >
-              <div class="divide-y divide-[var(--border-subtle)]">
+              <div class="divide-y divide-subtle">
                 {(detailedReport?.size_accuracy || []).map((row) => {
                   const prov = data.providers.find((p) => p.platform_id === row.platform);
                   const badgeCls =
@@ -670,11 +637,11 @@ export function AdminOverviewTab({
                           iconSize={14}
                         />
                         <div class="min-w-0 text-left">
-                          <div class="text-xs font-bold truncate">{prov?.display_name || row.platform.toUpperCase()}</div>
-                          <div class="text-[10px] text-[var(--text-secondary)] tabular-nums">{row.samples} sample(s)</div>
+                          <div class="text-body font-bold truncate">{prov?.display_name || row.platform.toUpperCase()}</div>
+                          <div class="text-badge text-secondary tabular-nums">{row.samples} sample(s)</div>
                         </div>
                       </div>
-                      <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${badgeCls}`}>
+                      <span class={`px-2 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0 ${badgeCls}`}>
                         ±{row.avg_error_pct}%
                       </span>
                     </div>
@@ -686,296 +653,19 @@ export function AdminOverviewTab({
         </div>
       )}
 
-      {/* TAB 4: Live Server Telemetry, Workers & Queue Jobs */}
       {dashTab === "server" && (
-        <div class="space-y-3">
-          {/* Admin Link Tester / Simulator */}
-          <DashboardChartCard
-            title="تست و شبیه‌ساز بررسی لینک"
-            icon={Globe}
-            color="blue"
-            rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">عیب‌یابی سریع</span>}
-          >
-            <div class="space-y-2">
-              <div class="flex gap-2" dir="ltr">
-                <input
-                  type="text"
-                  value={testUrl}
-                  onInput={(e) => setTestUrl((e.currentTarget as HTMLInputElement).value)}
-                  placeholder="https://..."
-                  class="input-base flex-1 py-1.5 text-xs"
-                />
-                <button
-                  type="button"
-                  disabled={testBusy || !testUrl.trim()}
-                  onClick={async () => {
-                    setTestBusy(true);
-                    setTestResult(null);
-                    const t0 = performance.now();
-                    try {
-                      const res = await api.post<{
-                        platform: string;
-                        title: string;
-                        duration_sec?: number | null;
-                        qualities: { label: string; filesize_mb?: number | null }[];
-                      }>("/api/user/analyze", { url: testUrl.trim() });
-                      const ms = Math.round(performance.now() - t0);
-                      const qText = (res.qualities || [])
-                        .slice(0, 4)
-                        .map((q) => `${q.label}${q.filesize_mb ? ` (${q.filesize_mb}MB)` : ""}`)
-                        .join(" - ");
-                      setTestResult(`${res.platform.toUpperCase()} - ${ms}ms - ${qText || "OK"}`);
-                    } catch (err) {
-                      setTestResult(`خطا: ${(err as Error).message}`);
-                    } finally {
-                      setTestBusy(false);
-                    }
-                  }}
-                  class="btn-teal-action px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 disabled:opacity-50"
-                >
-                  {testBusy ? "..." : "تست"}
-                </button>
-              </div>
-              {testResult && (
-                <div dir="ltr" class="inset-box rounded-2xl px-3 py-2 text-[11px] font-mono break-words text-[var(--text-primary)]">
-                  {testResult}
-                </div>
-              )}
-            </div>
-          </DashboardChartCard>
-
-          {(detailedReport?.provider_timeline_24h?.length || 0) > 0 && (
-            <DashboardChartCard
-              title="وضعیت 24 ساعته سرویس‌ها"
-              icon={Activity}
-              color="green"
-              rightSlot={<span class="text-[10.5px] font-bold text-[var(--text-secondary)]">24 ساعت اخیر</span>}
-            >
-              <div class="divide-y divide-[var(--border-subtle)]">
-                {(detailedReport?.provider_timeline_24h || []).map((row) => {
-                  const prov = data.providers.find((p) => p.platform_id === row.platform);
-                  return (
-                    <div key={row.platform} dir="ltr" class="py-2 first:pt-0 last:pb-0 space-y-1.5">
-                      <div class="flex items-center justify-between text-[11px] font-bold">
-                        <span class="flex items-center gap-1.5 min-w-0">
-                          <PlatformBrandTile
-                            platform={row.platform}
-                            accentColor={prov?.accent_color || "var(--accent)"}
-                            sizeClass="w-5 h-5"
-                            radiusClass="rounded-md"
-                            iconSize={11}
-                          />
-                          <span class="truncate">{prov?.display_name || row.platform.toUpperCase()}</span>
-                        </span>
-                        <span class="text-[10px] text-[var(--text-secondary)] font-normal">24h → now</span>
-                      </div>
-                      <div class="grid grid-cols-24 gap-0.5 h-3" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
-                        {row.slots.map((st, idx) => (
-                          <span
-                            key={idx}
-                            title={`${idx + 1}h: ${st}`}
-                            class="rounded-[2px] h-full block"
-                            style={{
-                              backgroundColor:
-                                st === "ok"
-                                  ? "var(--status-success)"
-                                  : st === "warn"
-                                    ? "var(--status-warning)"
-                                    : st === "down"
-                                      ? "var(--status-danger)"
-                                      : "var(--gauge-track)",
-                            }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </DashboardChartCard>
-          )}
-
-          {telemetry && (
-            <DashboardChartCard
-              title={t("admin_telemetry_title", { cores: telemetry.cpu_cores })}
-              icon={Cpu}
-              color="cyan"
-              rightSlot={
-                <span
-                  class={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    telemetry.redis_connected ? "badge-success" : "badge-warning"
-                  }`}
-                >
-                  {telemetry.redis_connected ? "Redis متصل" : "حالت محلی"}
-                </span>
-              }
-            >
-              <div class="space-y-2.5">
-                <div class="space-y-1.5">
-                  <div class="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                    <span dir="ltr">
-                      {telemetry.ram_used_mb}/{telemetry.ram_total_mb} MB ({ramPct}%)
-                    </span>
-                    <span class="text-[var(--text-secondary)]">{t("admin_ram_label")}</span>
-                  </div>
-                  <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
-                    <div
-                      class={`h-full rounded-full transition-all duration-300 ${
-                        ramPct >= 85 ? "bg-status-danger" : ramPct >= 65 ? "bg-status-warning" : "bg-[var(--accent)]"
-                      }`}
-                      style={{ width: `${ramPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 text-[11px] text-center pt-1">
-                  <div class="border border-[var(--border-subtle)] p-2.5 rounded-2xl">
-                    <div class="text-[var(--text-secondary)]">هسته‌ها</div>
-                    <div class="font-extrabold text-xs tabular-nums mt-0.5">{telemetry.cpu_cores} هسته</div>
-                  </div>
-                  <div class="border border-[var(--border-subtle)] p-2.5 rounded-2xl">
-                    <div class="text-[var(--text-secondary)]">{t("admin_disk_label")}</div>
-                    <div dir="ltr" class="font-extrabold text-xs tabular-nums mt-0.5">
-                      {telemetry.disk_free_gb} GB
-                    </div>
-                  </div>
-                  <div class="border border-[var(--border-subtle)] p-2.5 rounded-2xl">
-                    <div class="text-[var(--text-secondary)]">{t("admin_redis_label")}</div>
-                    <div
-                      class={`font-extrabold text-xs mt-0.5 ${
-                        telemetry.redis_connected ? "text-status-success" : "text-status-warning"
-                      }`}
-                    >
-                      {telemetry.redis_connected ? "متصل" : "محلی"}
-                    </div>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      hapticImpact("medium");
-                      try {
-                        const res = await api.post<{ removed?: number; freed_mb?: number }>(
-                          "/api/admin/telemetry/cleanup",
-                        );
-                        hapticNotify("success");
-                        onNotify(`🧹 ${res.freed_mb ?? 0} MB (${res.removed ?? 0} مورد) پاک‌سازی شد.`);
-                        await onReload();
-                      } catch (err) {
-                        hapticNotify("error");
-                        onNotify((err as Error).message, true);
-                      }
-                    }}
-                    class="py-2 px-3 rounded-2xl badge-danger text-[11px] font-bold flex items-center justify-between gap-1.5 tabular-nums"
-                  >
-                    <span class="inline-flex items-center gap-1 min-w-0">
-                      <Trash2 size={13} class="shrink-0" />
-                      <span class="truncate">پاک‌سازی Temp</span>
-                    </span>
-                    <span dir="ltr" class="shrink-0 text-[10px]">
-                      ({telemetry.temp_dir_mb} MB)
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deliverAdminCsv("/api/admin/reports/export.csv", "mediapulse_admin_report.csv", onNotify)}
-                    class="py-2 px-3 rounded-2xl badge-info text-[11px] font-bold flex items-center justify-center gap-1.5"
-                  >
-                    <FileSpreadsheet size={13} />
-                    <span>خروجی CSV گزارش</span>
-                  </button>
-                </div>
-              </div>
-            </DashboardChartCard>
-          )}
-
-          <DashboardChartCard
-            title="صف زنده Worker و جاب‌ها"
-            icon={Cog}
-            color="amber"
-            rightSlot={
-              <span
-                class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  queueActiveCount > 0 ? "badge-warning" : "badge-muted"
-                }`}
-              >
-                {queueActiveCount} فعال
-              </span>
-            }
-          >
-            {queueJobs.length === 0 ? (
-              <div class="inset-box p-4 rounded-2xl text-center text-xs text-[var(--text-secondary)]">
-                صف پردازش ورکر در حال حاضر خالی است.
-              </div>
-            ) : (
-              <div class="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto no-scrollbar">
-                {queueJobs.map((qj) => (
-                  <div
-                    key={qj.job_uid}
-                    class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-[11px]"
-                  >
-                    <div class="min-w-0 flex-1 text-start">
-                      <div dir="auto" class="font-bold truncate">
-                        {qj.title} <span class="text-[var(--text-secondary)]">({qj.platform})</span>
-                      </div>
-                      <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] tabular-nums text-start">
-                        #{qj.user_telegram_id} · {JOB_STATUS_LABELS[qj.status] || qj.status} ({qj.progress}%)
-                      </div>
-                    </div>
-                    {isSuperAdmin && (
-                      <div class="flex gap-1 shrink-0">
-                        {(qj.status === "failed" || qj.status === "cancelled") && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              hapticImpact("light");
-                              try {
-                                await api.post(`/api/admin/ops/jobs/${qj.job_uid}/retry`);
-                                hapticNotify("success");
-                                onNotify("🔄 جاب مجدداً به صف اضافه شد.");
-                                await onReload();
-                              } catch (err) {
-                                hapticNotify("error");
-                                onNotify((err as Error).message, true);
-                              }
-                            }}
-                            class="px-2.5 py-1 rounded-full badge-success font-bold text-[10px] inline-flex items-center gap-1"
-                          >
-                            <RotateCcw size={11} />
-                            <span>تلاش مجدد</span>
-                          </button>
-                        )}
-                        {qj.status !== "done" && qj.status !== "failed" && qj.status !== "cancelled" && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              hapticImpact("light");
-                              try {
-                                await api.post(`/api/admin/ops/jobs/${qj.job_uid}/cancel`);
-                                hapticNotify("success");
-                                onNotify("❌ جاب لغو شد.");
-                                await onReload();
-                              } catch (err) {
-                                hapticNotify("error");
-                                onNotify((err as Error).message, true);
-                              }
-                            }}
-                            class="px-2.5 py-1 rounded-full badge-danger font-bold text-[10px] inline-flex items-center gap-1"
-                          >
-                            <X size={11} />
-                            <span>لغو</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </DashboardChartCard>
-        </div>
+        <OverviewServerTab
+          lang={lang}
+          isSuperAdmin={isSuperAdmin}
+          data={data}
+          telemetry={telemetry}
+          detailedReport={detailedReport}
+          queueJobs={queueJobs}
+          queueActiveCount={queueActiveCount}
+          ramPct={ramPct}
+          onReload={onReload}
+          onNotify={onNotify}
+        />
       )}
 
       {/* Bottom 2-Column Executive Quick Action Bar */}
@@ -987,12 +677,12 @@ export function AdminOverviewTab({
               hapticImpact("light");
               setBroadcastOpen(true);
             }}
-            class="glass-card rounded-3xl p-3.5 flex items-center gap-2.5 text-start transition active:scale-[0.98]"
+            class="glass-card rounded-card p-3.5 flex items-center gap-2.5 text-start transition active:scale-[0.98]"
           >
             <IosTile color="amber" icon={Megaphone} size={15} solid />
             <div class="min-w-0">
-              <div class="font-extrabold text-xs truncate">پیام همگانی</div>
-              <div class="text-[10px] text-[var(--text-secondary)] truncate">ارسال سریع به کاربران</div>
+              <div class="font-extrabold text-body truncate">پیام همگانی</div>
+              <div class="text-badge text-secondary truncate">ارسال سریع به کاربران</div>
             </div>
           </button>
 
@@ -1000,12 +690,12 @@ export function AdminOverviewTab({
             type="button"
             disabled={syncing}
             onClick={syncAllData}
-            class="glass-card rounded-3xl p-3.5 flex items-center gap-2.5 text-start transition active:scale-[0.98] disabled:opacity-60"
+            class="glass-card rounded-card p-3.5 flex items-center gap-2.5 text-start transition active:scale-[0.98] disabled:opacity-60"
           >
             <IosTile color="cyan" icon={RefreshCw} size={15} solid />
             <div class="min-w-0">
-              <div class="font-extrabold text-xs truncate">سینک کامل داده‌ها</div>
-              <div class="text-[10px] text-[var(--text-secondary)] truncate">به‌روزرسانی کش و آمار</div>
+              <div class="font-extrabold text-body truncate">سینک کامل داده‌ها</div>
+              <div class="text-badge text-secondary truncate">به‌روزرسانی کش و آمار</div>
             </div>
           </button>
         </div>

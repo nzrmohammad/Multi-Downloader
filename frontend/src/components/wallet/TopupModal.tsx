@@ -11,11 +11,13 @@ import {
   Zap,
 } from "lucide-preact";
 import { SheetModal } from "../SheetModal";
+import { SegmentedBar } from "../settings/SettingControls";
 import { api } from "../../lib/api";
 import { fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramInvoice, openVerifyPhoneInBot } from "../../lib/telegram";
 import type { MePayload } from "../../types";
+import { copyWithToast } from "../../lib/clipboard";
 
 type TopupMethod = "card" | "stars" | "crypto";
 
@@ -76,9 +78,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
 
   async function copyCard() {
     if (!me.wallet.card_number) return;
-    await navigator.clipboard.writeText(me.wallet.card_number).catch(() => {});
-    hapticNotify("success");
-    onNotify(t("card_copied"));
+    await copyWithToast(me.wallet.card_number, onNotify, t("card_copied"));
   }
 
   async function submitTopup() {
@@ -156,52 +156,29 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
 
         {/* Payment Method Switcher */}
         {me.wallet_bonus?.active && me.wallet_bonus.percent > 0 && (
-          <div class="badge-success rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <div class="badge-success rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-body">
             <span class="font-bold">
               {lang === "en"
                 ? `🎁 Top-up Bonus: +${me.wallet_bonus.percent}% automatic bonus credit`
                 : `🎁 ساعت طلایی شارژ کیف پول: ${me.wallet_bonus.percent}% شارژ هدیه خودکار`}
             </span>
             {me.wallet_bonus.min_amount > 0 && (
-              <span class="text-[10.5px] opacity-90 shrink-0 tabular-nums">
+              <span class="text-meta opacity-90 shrink-0 tabular-nums">
                 {lang === "en" ? `Min ${fmtToman(me.wallet_bonus.min_amount, lang)}` : `حداقل ${fmtToman(me.wallet_bonus.min_amount, lang)}`}
               </span>
             )}
           </div>
         )}
 
-        <div class="ios-segment-track">
-          {hasCard && (
-            <button
-              type="button"
-              onClick={() => setMethod("card")}
-              class={`ios-segment-btn flex items-center justify-center gap-1 ${method === "card" ? "ios-segment-active" : ""}`}
-            >
-              <CreditCard size={13} class="text-status-success" />
-              <span>{t("topup_method_card")}</span>
-            </button>
-          )}
-          {hasCrypto && (
-            <button
-              type="button"
-              onClick={() => setMethod("crypto")}
-              class={`ios-segment-btn flex items-center justify-center gap-1 ${method === "crypto" ? "ios-segment-active" : ""}`}
-            >
-              <Coins size={13} class="text-status-info" />
-              <span>{t("topup_method_crypto")}</span>
-            </button>
-          )}
-          {hasStars && (
-            <button
-              type="button"
-              onClick={() => setMethod("stars")}
-              class={`ios-segment-btn flex items-center justify-center gap-1 ${method === "stars" ? "ios-segment-active" : ""}`}
-            >
-              <Star size={13} class="text-status-warning" />
-              <span>{t("topup_method_stars")}</span>
-            </button>
-          )}
-        </div>
+        <SegmentedBar
+          options={[
+            ...(hasCard ? [{ id: "card" as const, label: t("topup_method_card"), icon: CreditCard, iconClass: "text-status-success" }] : []),
+            ...(hasCrypto ? [{ id: "crypto" as const, label: t("topup_method_crypto"), icon: Coins, iconClass: "text-status-info" }] : []),
+            ...(hasStars ? [{ id: "stars" as const, label: t("topup_method_stars"), icon: Star, iconClass: "text-status-warning" }] : []),
+          ]}
+          value={method}
+          onChange={setMethod}
+        />
 
         {/* Warning Notice Banner (shown only for Card-to-Card) */}
         {method === "card" && (
@@ -209,13 +186,13 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
             <button
               type="button"
               onClick={() => setShowWarningDetails((v) => !v)}
-              class="w-full flex items-center justify-between gap-2 text-[11.5px] font-bold text-status-warning"
+              class="w-full flex items-center justify-between gap-2 text-meta font-bold text-status-warning"
             >
               <span class="flex items-center gap-1.5">
                 <AlertTriangle size={13} />
                 <span>{t("topup_warning_title")}</span>
               </span>
-              <span class="px-2 py-0.5 rounded-full inset-box text-[10.5px] font-bold inline-flex items-center gap-1">
+              <span class="px-2 py-0.5 rounded-full inset-box text-meta font-bold inline-flex items-center gap-1">
                 <span>{t("topup_details_btn")}</span>
                 {showWarningDetails ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
               </span>
@@ -229,7 +206,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
         {/* Preset 2x2 Grid + Custom Input (Card & Crypto) */}
         {method !== "stars" && (
           <div class="space-y-2">
-            <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("topup_desired_amount")}</div>
+            <div class="text-meta font-bold text-secondary">{t("topup_desired_amount")}</div>
             {visiblePresets.length > 0 && (
               <div class="grid grid-cols-2 gap-2">
                 {visiblePresets.map((v) => (
@@ -240,8 +217,8 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                       hapticImpact("light");
                       setAmount(v);
                     }}
-                    class={`py-2 px-3 rounded-full text-xs font-bold transition ${
-                      amount === v ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-primary)]"
+                    class={`py-2 px-3 rounded-full text-body font-bold transition ${
+                      amount === v ? "bg-accent-solid text-on-accent" : "inset-box text-primary"
                     }`}
                   >
                     {fmtToman(v, lang)} {t("toman")}
@@ -258,10 +235,10 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
               value={amount || ""}
               onInput={(e) => setAmount(Number((e.target as HTMLInputElement).value) || 0)}
               placeholder={t("topup_custom_ph")}
-              class="input-base rounded-2xl px-3.5 py-2.5 font-mono font-bold text-left"
+              class="input-base px-3.5 py-2.5 font-mono font-bold text-left"
             />
             {amount > 0 && !amountValid && (
-              <div class="text-[11px] font-bold text-status-danger">
+              <div class="text-meta font-bold text-status-danger">
                 {hasMaxCap
                   ? lang === "en"
                     ? `Allowed range: ${fmtToman(minTopup, lang)} – ${fmtToman(maxTopup, lang)} Toman`
@@ -278,25 +255,25 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
         {method === "card" && (
           needsPhoneGate ? (
             <div class="inset-box p-3.5 border border-status-warning/40 space-y-2.5">
-              <div class="font-bold text-xs text-status-warning">{t("phone_gate_title")}</div>
+              <div class="font-bold text-body text-status-warning">{t("phone_gate_title")}</div>
               <p class="field-hint leading-relaxed">{t("phone_gate_desc")}</p>
               <button
                 type="button"
                 onClick={() => openVerifyPhoneInBot(me.bot_username)}
-                class="w-full py-2.5 rounded-full bg-status-warning text-[var(--text-on-warning)] font-bold text-xs"
+                class="w-full py-2.5 rounded-full bg-status-warning text-on-warning font-bold text-body"
               >
                 {t("phone_gate_btn")}
               </button>
             </div>
           ) : cardStep === "amount" ? (
             <div class="space-y-2.5">
-              <div class="inset-box p-3 rounded-2xl space-y-1 border border-status-success/25">
+              <div class="inset-box p-3 space-y-1 border border-status-success/25">
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-xs flex items-center gap-1.5">
+                  <span class="font-bold text-body flex items-center gap-1.5">
                     <Zap size={13} class="text-status-warning" />
                     <span>{t("topup_card_instant_title")}</span>
                   </span>
-                  <span class="px-2 py-0.5 rounded-full badge-success text-[10.5px] font-bold">{t("topup_auto_badge")}</span>
+                  <span class="px-2 py-0.5 rounded-full badge-success text-meta font-bold">{t("topup_auto_badge")}</span>
                 </div>
                 <p class="field-hint leading-relaxed">{t("topup_card_instant_desc")}</p>
               </div>
@@ -307,7 +284,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   hapticImpact("light");
                   setCardStep("invoice");
                 }}
-                class="w-full py-3 rounded-full btn-emerald-instant font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                class="btn-emerald-instant w-full py-3 rounded-full"
               >
                 <Zap size={15} />
                 <span>{t("topup_create_invoice_btn")}</span>
@@ -331,15 +308,15 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                     copyCard();
                   }
                 }}
-                class="inset-box p-3 rounded-2xl flex items-center justify-between cursor-pointer active:scale-[0.99]"
+                class="inset-box p-3 flex items-center justify-between cursor-pointer active:scale-[0.98]"
               >
                 <div>
-                  <div dir="ltr" class="font-mono font-bold text-sm tracking-wider">{me.wallet.card_number}</div>
+                  <div dir="ltr" class="font-mono font-bold text-subhead tracking-wider">{me.wallet.card_number}</div>
                   <div class="field-hint mt-0.5">
                     {me.wallet.card_holder} {me.wallet.bank_name ? `· ${me.wallet.bank_name}` : ""}
                   </div>
                 </div>
-                <Copy size={16} class="text-[var(--accent)]" />
+                <Copy size={16} class="text-accent" />
               </div>
 
               <input
@@ -347,7 +324,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                 value={trackingCode}
                 onInput={(e) => setTrackingCode((e.target as HTMLInputElement).value)}
                 placeholder={t("tracking_ph")}
-                class="input-base rounded-2xl px-3.5 py-2.5"
+                class="input-base px-3.5 py-2.5"
               />
 
               <div class="grid grid-cols-3 gap-2">
@@ -355,14 +332,14 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   type="button"
                   disabled={busy}
                   onClick={() => setCardStep("amount")}
-                  class="btn-secondary rounded-full text-xs"
+                  class="btn-secondary btn-pill"
                 >
                   {t("common_back")}
                 </button>
                 <button
                   type="submit"
                   disabled={busy || !trackingCode.trim()}
-                  class="col-span-2 py-2.5 rounded-full btn-emerald-instant font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  class="btn-emerald-instant col-span-2 py-2.5 rounded-full"
                 >
                   <CreditCard size={14} />
                   <span>{t("submit_topup", { amount: fmtToman(amount, lang) })}</span>
@@ -370,14 +347,14 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
               </div>
             </form>
           ) : (
-            <div class="inset-box p-3 text-xs text-center text-[var(--text-secondary)]">—</div>
+            <div class="inset-box p-3 text-body text-center text-secondary">—</div>
           )
         )}
 
         {/* Stars Flow */}
         {method === "stars" && hasStars && (
           <div class="space-y-2.5">
-            <div class="font-bold text-xs flex items-center gap-1.5 text-status-warning">
+            <div class="font-bold text-body flex items-center gap-1.5 text-status-warning">
               <Star size={14} />
               <span>{t("stars_title")}</span>
             </div>
@@ -390,11 +367,11 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                     type="button"
                     disabled={busy}
                     onClick={() => payWithStars(s)}
-                    class="py-2.5 rounded-2xl badge-warning text-xs font-bold flex flex-col items-center justify-center gap-0.5"
+                    class="py-2.5 rounded-2xl badge-warning text-body font-bold flex flex-col items-center justify-center gap-0.5"
                   >
                     <span>⭐ {s}</span>
                     {eqToman > 0 && (
-                      <span class="text-[9.5px] opacity-85 tabular-nums">
+                      <span class="text-badge opacity-85 tabular-nums">
                         {fmtToman(eqToman, lang)} {t("toman")}
                       </span>
                     )}
@@ -408,7 +385,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
         {/* Crypto Flow */}
         {method === "crypto" && hasCrypto && (
           <div class="space-y-2.5">
-            <div class="font-bold text-xs flex items-center gap-1.5 text-status-info">
+            <div class="font-bold text-body flex items-center gap-1.5 text-status-info">
               <Coins size={14} />
               <span>{t("crypto_title", { amount: fmtToman(amount, lang) })}</span>
             </div>
@@ -419,14 +396,14 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   type="button"
                   disabled={busy || !amountValid}
                   onClick={() => createCrypto(c.coin)}
-                  class="flex-1 py-2.5 rounded-2xl badge-info text-xs font-bold disabled:opacity-50"
+                  class="flex-1 py-2.5 rounded-2xl badge-info text-body font-bold disabled:opacity-50"
                 >
                   {t("pay_coin", { coin: c.coin })}
                 </button>
               ))}
             </div>
             {cryptoInvoice && (
-              <div class="inset-box p-3 text-xs space-y-2 rounded-2xl">
+              <div class="inset-box p-3 text-body space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <div class="font-bold text-status-info">
                     {t("exact_amount")} <code dir="ltr">{cryptoInvoice.expected_coin_amount} {cryptoInvoice.coin}</code>
@@ -439,14 +416,14 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                         .then(() => onNotify(t("copied_toast")))
                         .catch(() => {});
                     }}
-                    class="badge-info px-2 py-0.5 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
+                    class="badge-info px-2 py-0.5 rounded-lg text-badge font-bold inline-flex items-center gap-1 shrink-0"
                   >
                     <Copy size={11} />
                     <span>{t("copy_btn")}</span>
                   </button>
                 </div>
                 <div class="flex items-start justify-between gap-2">
-                  <div class="text-[11px] break-all text-[var(--text-secondary)]">
+                  <div class="text-meta break-all text-secondary">
                     {t("wallet_addr")} <code dir="ltr">{cryptoInvoice.wallet_address}</code>
                   </div>
                   <button
@@ -457,7 +434,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                         .then(() => onNotify(t("copied_toast")))
                         .catch(() => {});
                     }}
-                    class="badge-muted px-2 py-0.5 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
+                    class="badge-muted px-2 py-0.5 rounded-lg text-badge font-bold inline-flex items-center gap-1 shrink-0"
                   >
                     <Copy size={11} />
                     <span>{t("copy_btn")}</span>
@@ -465,7 +442,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                 </div>
                 {cryptoInvoice.memo && (
                   <div class="flex items-center justify-between gap-2">
-                    <div class="text-[11px] text-status-warning">
+                    <div class="text-meta text-status-warning">
                       {t("memo_required")} <code dir="ltr">{cryptoInvoice.memo}</code>
                     </div>
                     <button
@@ -476,7 +453,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                           .then(() => onNotify(t("copied_toast")))
                           .catch(() => {});
                       }}
-                      class="badge-warning px-2 py-0.5 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
+                      class="badge-warning px-2 py-0.5 rounded-lg text-badge font-bold inline-flex items-center gap-1 shrink-0"
                     >
                       <Copy size={11} />
                       <span>{t("copy_btn")}</span>

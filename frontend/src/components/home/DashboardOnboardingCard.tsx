@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { CheckCircle2, Circle, Sparkles, X } from "lucide-preact";
 import { createT, type Lang } from "../../lib/i18n";
+import { readStorage, writeStorage } from "../../lib/storage";
 import { hapticImpact } from "../../lib/telegram";
 import { IosTile } from "../IosTile";
 
@@ -27,13 +28,7 @@ export function DashboardOnboardingCard({
   onOpenWheel,
   onOpenReferral,
 }: Props) {
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(DISMISS_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [dismissed, setDismissed] = useState<boolean>(() => readStorage(DISMISS_KEY) === "1");
 
   if (dismissed || hasDoneJob) return null;
   const t = createT(lang);
@@ -47,14 +42,14 @@ export function DashboardOnboardingCard({
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <div class="glass-card rounded-3xl p-4 space-y-2.5 anim-fade-up">
+    <div class="glass-card rounded-card p-4 space-y-2.5 anim-fade-up">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs font-bold">
+        <div class="flex items-center gap-2 text-body font-bold">
           <IosTile color="violet" icon={Sparkles} size={13} />
           <span>{t("onboard_title")}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <span dir="ltr" class="px-2 py-0.5 rounded-full badge-accent text-[10.5px] font-bold tabular-nums">
+          <span dir="ltr" class="px-2 py-0.5 rounded-full badge-accent text-meta font-bold tabular-nums">
             {doneCount}/{steps.length}
           </span>
           <button
@@ -62,13 +57,9 @@ export function DashboardOnboardingCard({
             onClick={() => {
               hapticImpact("light");
               setDismissed(true);
-              try {
-                localStorage.setItem(DISMISS_KEY, "1");
-              } catch {
-                // ignore storage errors
-              }
+              writeStorage(DISMISS_KEY, "1");
             }}
-            class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+            class="btn-icon-sm badge-muted"
             aria-label="Dismiss"
           >
             <X size={13} />
@@ -76,7 +67,7 @@ export function DashboardOnboardingCard({
         </div>
       </div>
 
-      <div class="divide-y divide-[var(--border-subtle)]">
+      <div class="divide-y divide-subtle">
         {steps.map((s) => (
           <button
             key={s.key}
@@ -85,12 +76,12 @@ export function DashboardOnboardingCard({
               hapticImpact("light");
               s.onClick?.();
             }}
-            class="w-full py-2.5 first:pt-1 last:pb-0.5 flex items-center gap-2.5 text-start text-[11px] font-bold transition hover:opacity-85"
+            class="w-full py-2.5 first:pt-1 last:pb-0.5 flex items-center gap-2.5 text-start text-meta font-bold transition hover:opacity-85"
           >
             {s.done ? (
               <CheckCircle2 size={15} class="text-status-success shrink-0" />
             ) : (
-              <Circle size={15} class="text-[var(--text-secondary)] shrink-0 opacity-60" />
+              <Circle size={15} class="text-secondary shrink-0 opacity-60" />
             )}
             <span class={`truncate ${s.done ? "line-through opacity-60" : ""}`}>{s.label}</span>
           </button>

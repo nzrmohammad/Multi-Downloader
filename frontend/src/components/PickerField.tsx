@@ -42,19 +42,19 @@ export function PickerField<T extends string>({
           hapticImpact("light");
           setOpen(true);
         }}
-        class={`input-base flex items-center justify-between gap-2 text-start transition active:scale-[0.985] ${
-          compact ? "py-1.5 px-2.5 text-[11px]" : "py-2 px-3 text-xs"
+        class={`input-base flex items-center justify-between gap-2 text-start transition active:scale-[0.98] ${
+          compact ? "py-1.5 px-2.5 text-meta" : "py-2 px-3 text-body"
         } ${extraClass}`}
       >
         <span
           dir={ltr || selected?.ltr ? "ltr" : "auto"}
           class={`truncate font-bold ${ltr || selected?.ltr ? "font-mono tabular-nums" : ""} ${
-            selected ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+            selected ? "text-primary" : "text-secondary"
           }`}
         >
           {selected ? selected.label : placeholder}
         </span>
-        <ChevronDown size={compact ? 13 : 14} class="text-[var(--text-secondary)] shrink-0" />
+        <ChevronDown size={compact ? 13 : 14} class="text-secondary shrink-0" />
       </button>
       <OptionPickerModal
         open={open}

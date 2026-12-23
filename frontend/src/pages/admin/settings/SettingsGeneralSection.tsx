@@ -39,6 +39,7 @@ import { IosToggleRow } from "../../../components/settings/SettingControls";
 import { api } from "../../../lib/api";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import { GeneralSettingsModals, type AccessModeValue } from "./general/GeneralModals";
+import { GeneralInfraAiGroup } from "./general/GeneralInfraAiGroup";
 import type {
   AccessInviteItem,
   AdminAuditLogItem,
@@ -49,6 +50,8 @@ import type {
   SystemAccessPolicy,
   WaitlistEntry,
 } from "../../../types";
+import { copyWithToast } from "../../../lib/clipboard";
+import { FieldLabel } from "../../../components/FieldLabel";
 
 export type GeneralBoxId = "general" | "access" | "limits" | "topics" | "branding" | "banner" | "rbac" | "infra_ai";
 
@@ -322,7 +325,7 @@ export function SettingsGeneralSection({
           open={openBox === "general"}
           onToggle={() => onToggleBox("general")}
         >
-          <div class="divide-y divide-[var(--border-subtle)] text-xs">
+          <div class="divide-y divide-subtle text-body">
             {/* Timezone Picker Trigger */}
             <button
               type="button"
@@ -335,7 +338,7 @@ export function SettingsGeneralSection({
               <div class="flex items-center gap-2.5 min-w-0">
                 <IosTile color="indigo" icon={Clock} size={14} compact solid />
                 <div class="min-w-0">
-                  <div class="font-bold text-xs">منطقه زمانی سامانه</div>
+                  <div class="font-bold text-body">منطقه زمانی سامانه</div>
                   <div class="field-hint truncate">
                     مبنای ثبت تاریخ، سهمیه روزانه و گزارش‌ها
                   </div>
@@ -343,17 +346,17 @@ export function SettingsGeneralSection({
               </div>
               <span
                 dir="ltr"
-                class="px-2.5 py-1 rounded-xl badge-muted font-mono font-bold text-[10.5px] inline-flex items-center gap-1 shrink-0"
+                class="px-2.5 py-1 rounded-xl badge-muted font-mono font-bold text-meta inline-flex items-center gap-1 shrink-0"
               >
                 <span>{settings.timezone}</span>
-                <ChevronDown size={13} class="text-[var(--text-secondary)]" />
+                <ChevronDown size={13} class="text-secondary" />
               </span>
             </button>
 
             {/* History Page Size Stepper */}
             <div class="py-3 flex items-center justify-between gap-3">
               <div class="min-w-0">
-                <div class="font-bold text-xs">آیتم‌های تاریخچه در هر صفحه</div>
+                <div class="font-bold text-body">آیتم‌های تاریخچه در هر صفحه</div>
                 <div class="field-hint mt-0.5">
                   تراکنش‌ها و سفارشات (بین ۵ تا ۱۰۰)
                 </div>
@@ -366,7 +369,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     onPatch({ history_page_size: Math.max(5, (settings.history_page_size || 15) - 5) });
                   }}
-                  class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition"
+                  class="w-8 h-8 rounded-xl border border-subtle bg-transparent flex items-center justify-center text-primary active:scale-90 transition"
                 >
                   <Minus size={13} />
                 </button>
@@ -395,7 +398,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     onPatch({ history_page_size: Math.min(100, (settings.history_page_size || 15) + 5) });
                   }}
-                  class="w-8 h-8 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition"
+                  class="w-8 h-8 rounded-xl border border-subtle bg-transparent flex items-center justify-center text-primary active:scale-90 transition"
                 >
                   <Plus size={13} />
                 </button>
@@ -414,9 +417,7 @@ export function SettingsGeneralSection({
                 onToggle={() => onPatch({ support_direct_enabled: !settings.support_direct_enabled })}
               />
               <div>
-                <label class="form-label">
-                  آیدی پشتیبان تلگرام
-                </label>
+                <FieldLabel label="آیدی پشتیبان تلگرام" />
                 <input
                   type="text"
                   dir="ltr"
@@ -443,7 +444,7 @@ export function SettingsGeneralSection({
           open={openBox === "access"}
           onToggle={() => onToggleBox("access")}
         >
-          <div class="divide-y divide-[var(--border-subtle)] text-xs">
+          <div class="divide-y divide-subtle text-body">
             {/* Access Mode Selector Row */}
             <button
               type="button"
@@ -462,11 +463,11 @@ export function SettingsGeneralSection({
                   solid
                 />
                 <div class="min-w-0">
-                  <div class="font-bold text-xs">حالت دسترسی ربات</div>
+                  <div class="font-bold text-body">حالت دسترسی ربات</div>
                   <div class="field-hint truncate">{accessModeDesc}</div>
                 </div>
               </div>
-              <span class={`px-2.5 py-1 rounded-xl font-bold text-[10.5px] inline-flex items-center gap-1 shrink-0 ${accessBadgeClass}`}>
+              <span class={`px-2.5 py-1 rounded-xl font-bold text-meta inline-flex items-center gap-1 shrink-0 ${accessBadgeClass}`}>
                 <span>{accessBadgeText}</span>
                 <ChevronDown size={13} />
               </span>
@@ -484,9 +485,7 @@ export function SettingsGeneralSection({
                 onToggle={() => onPatch({ join_gate_enabled: !settings.join_gate_enabled })}
               />
               <div>
-                <label class="form-label">
-                  آیدی یا لینک کانال تلگرام
-                </label>
+                <FieldLabel label="آیدی یا لینک کانال تلگرام" />
                 <input
                   type="text"
                   dir="ltr"
@@ -505,8 +504,8 @@ export function SettingsGeneralSection({
                   <IosTile color="cyan" icon={Megaphone} size={13} compact solid />
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <span class="font-bold text-[11.5px] truncate">کانال‌های اسپانسر</span>
-                      <span class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums shrink-0 ${sponsors.length > 0 ? "badge-success" : "badge-muted"}`}>
+                      <span class="font-bold text-meta truncate">کانال‌های اسپانسر</span>
+                      <span class={`px-2 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0 ${sponsors.length > 0 ? "badge-success" : "badge-muted"}`}>
                         {sponsors.length} کانال
                       </span>
                     </div>
@@ -519,7 +518,7 @@ export function SettingsGeneralSection({
                     hapticImpact("light");
                     setSponsorModalOpen(true);
                   }}
-                  class="btn-teal-action px-3 py-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-50"
+                  class="btn-teal-action px-3 py-1.5 btn-pill text-meta inline-flex items-center gap-1 shrink-0"
                 >
                   <Plus size={13} strokeWidth={2.6} />
                   <span>افزودن</span>
@@ -529,12 +528,10 @@ export function SettingsGeneralSection({
               {sponsors.length === 0 ? (
                 <div class="empty-state-dashed p-4 text-center space-y-2">
                   <div class="flex justify-center">
-                    <span class="ios-tile ios-tile-cyan">
-                      <Megaphone size={15} />
-                    </span>
+                    <IosTile color="cyan" icon={Megaphone} size={15} />
                   </div>
                   <div class="space-y-0.5">
-                    <div class="font-bold text-[11.5px]">هنوز کانال اسپانسری ثبت نشده</div>
+                    <div class="font-bold text-meta">هنوز کانال اسپانسری ثبت نشده</div>
                     <div class="field-hint leading-relaxed">
                       کاربران پیش از دانلود باید عضو کانال‌های ثبت‌شده باشند
                     </div>
@@ -545,22 +542,22 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       setSponsorModalOpen(true);
                     }}
-                    class="btn-secondary px-3.5 py-1.5 rounded-xl text-[11px] inline-flex items-center gap-1"
+                    class="btn-secondary px-3.5 py-1.5 text-meta inline-flex items-center gap-1"
                   >
                     <Plus size={13} />
                     <span>افزودن اولین کانال</span>
                   </button>
                 </div>
               ) : (
-                <div class="divide-y divide-[var(--border-subtle)]">
+                <div class="divide-y divide-subtle">
                   {sponsors.map((sp) => (
                     <div key={sp.id} class="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-2.5">
                       <div class="flex items-center gap-2.5 min-w-0 flex-1">
                         <IosTile color="violet" icon={Send} size={13} compact />
                         <div class="min-w-0 flex-1 space-y-1">
-                          <div class="font-bold text-[12px] truncate leading-tight">{sp.title}</div>
+                          <div class="font-bold text-body truncate leading-tight">{sp.title}</div>
                           <div class="flex items-center gap-1.5 flex-wrap">
-                            <code dir="ltr" class="badge-muted px-1.5 py-0.5 rounded-md font-mono text-[10px] truncate max-w-[160px]">
+                            <code dir="ltr" class="badge-muted px-1.5 py-0.5 rounded-md font-mono text-badge truncate max-w-[160px]">
                               {sp.chat_id}
                             </code>
                             {sp.invite_link && (
@@ -568,7 +565,7 @@ export function SettingsGeneralSection({
                                 href={sp.invite_link}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="badge-info px-1.5 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
+                                class="badge-info px-1.5 py-0.5 rounded-md text-badge font-bold inline-flex items-center gap-1 shrink-0"
                               >
                                 <ExternalLink size={10} />
                                 <span>لینک دعوت</span>
@@ -607,7 +604,7 @@ export function SettingsGeneralSection({
           open={openBox === "limits"}
           onToggle={() => onToggleBox("limits")}
         >
-          <div class="divide-y divide-[var(--border-subtle)] text-xs">
+          <div class="divide-y divide-subtle text-body">
             {/* Numeric Metric Steppers (Unified on Outer Surface) */}
             <div class="grid grid-cols-2 gap-3 pb-3">
               {/* Daily Quota */}
@@ -615,8 +612,8 @@ export function SettingsGeneralSection({
                 <div class="flex items-center gap-2 min-w-0">
                   <IosTile color="cyan" icon={Download} size={13} compact solid />
                   <div class="min-w-0">
-                    <div class="font-bold text-[11.5px] leading-tight truncate">سهمیه روزانه</div>
-                    <div class="text-[10px] text-[var(--text-secondary)]">دانلود در روز</div>
+                    <div class="font-bold text-meta leading-tight truncate">سهمیه روزانه</div>
+                    <div class="text-badge text-secondary">دانلود در روز</div>
                   </div>
                 </div>
                 <div dir="ltr" class="flex items-center gap-1">
@@ -627,7 +624,7 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_daily_quota: Math.max(0, (settings.free_daily_quota || 0) - 1) });
                     }}
-                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="btn-icon-sm border border-subtle bg-transparent"
                   >
                     <Minus size={12} />
                   </button>
@@ -640,7 +637,7 @@ export function SettingsGeneralSection({
                     onInput={(e) =>
                       onPatch({ free_daily_quota: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
                     }
-                    class="input-base flex-1 min-w-0 py-1 px-1 text-center font-mono font-extrabold text-[13.5px] tabular-nums"
+                    class="input-base flex-1 min-w-0 py-1 px-1 text-center font-mono font-extrabold text-title tabular-nums"
                   />
                   <button
                     type="button"
@@ -649,7 +646,7 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_daily_quota: Math.min(1000, (settings.free_daily_quota || 0) + 1) });
                     }}
-                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="btn-icon-sm border border-subtle bg-transparent"
                   >
                     <Plus size={12} />
                   </button>
@@ -661,8 +658,8 @@ export function SettingsGeneralSection({
                 <div class="flex items-center gap-2 min-w-0">
                   <IosTile color="blue" icon={HardDrive} size={13} compact solid />
                   <div class="min-w-0">
-                    <div class="font-bold text-[11.5px] leading-tight truncate">سقف حجم</div>
-                    <div class="text-[10px] text-[var(--text-secondary)]">مگابایت (MB)</div>
+                    <div class="font-bold text-meta leading-tight truncate">سقف حجم</div>
+                    <div class="text-badge text-secondary">مگابایت (MB)</div>
                   </div>
                 </div>
                 <div dir="ltr" class="flex items-center gap-1">
@@ -673,7 +670,7 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_max_file_mb: Math.max(10, (settings.free_max_file_mb || 50) - 10) });
                     }}
-                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="btn-icon-sm border border-subtle bg-transparent"
                   >
                     <Minus size={12} />
                   </button>
@@ -693,7 +690,7 @@ export function SettingsGeneralSection({
                       const n = Math.min(4000, Math.max(10, Number((e.target as HTMLInputElement).value) || 50));
                       onPatch({ free_max_file_mb: n });
                     }}
-                    class="input-base flex-1 min-w-0 py-1 px-1 text-center font-mono font-extrabold text-[13.5px] tabular-nums"
+                    class="input-base flex-1 min-w-0 py-1 px-1 text-center font-mono font-extrabold text-title tabular-nums"
                   />
                   <button
                     type="button"
@@ -702,7 +699,7 @@ export function SettingsGeneralSection({
                       hapticImpact("light");
                       onPatch({ free_max_file_mb: Math.min(4000, (settings.free_max_file_mb || 50) + 10) });
                     }}
-                    class="w-7 h-7 rounded-xl border border-[var(--border-subtle)] bg-transparent flex items-center justify-center shrink-0 active:scale-90 transition"
+                    class="btn-icon-sm border border-subtle bg-transparent"
                   >
                     <Plus size={12} />
                   </button>
@@ -722,7 +719,7 @@ export function SettingsGeneralSection({
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
                 <IosTile color={selectedQuality.color || "cyan"} icon={Film} size={14} compact solid />
                 <div class="min-w-0 flex-1">
-                  <div class="font-bold text-xs leading-tight">سقف کیفیت مجاز رایگان</div>
+                  <div class="font-bold text-body leading-tight">سقف کیفیت مجاز رایگان</div>
                   <div class="field-hint truncate mt-0.5">
                     {selectedQuality.description}
                   </div>
@@ -730,7 +727,7 @@ export function SettingsGeneralSection({
               </div>
               <span
                 dir="ltr"
-                class="badge-accent px-2.5 py-1 rounded-xl font-mono font-extrabold text-[11px] inline-flex items-center gap-1 shrink-0"
+                class="badge-accent px-2.5 py-1 rounded-xl font-mono font-extrabold text-meta inline-flex items-center gap-1 shrink-0"
               >
                 <span>{selectedQuality.label}</span>
                 <ChevronDown size={13} />
@@ -739,10 +736,10 @@ export function SettingsGeneralSection({
 
             {/* Capabilities Toggles */}
             <div class="pt-2.5 space-y-1">
-              <div class="text-[10.5px] font-bold text-[var(--text-secondary)]">
+              <div class="text-meta font-bold text-secondary">
                 قابلیت‌های عمومی ربات
               </div>
-              <div class="divide-y divide-[var(--border-subtle)]">
+              <div class="divide-y divide-subtle">
                 <IosToggleRow
                   flat
                   icon={Users}
@@ -765,7 +762,7 @@ export function SettingsGeneralSection({
             </div>
 
             {/* Free Tier Allowed Platforms */}
-            <div class="pt-1.5 border-t border-[var(--border-subtle)]">
+            <div class="pt-1.5 border-t border-subtle">
               <PlatformMultiPicker
                 title="سرویس‌های مجاز کاربران رایگان"
                 value={settings.free_allowed_platforms || []}
@@ -789,7 +786,7 @@ export function SettingsGeneralSection({
           open={openBox === "topics"}
           onToggle={() => onToggleBox("topics")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <p class="field-hint leading-relaxed">
               شناسه (Message Thread ID) هر تاپیک را وارد کنید و با دکمه ارسال کنار هر ردیف، رسیدن پیام را همان لحظه تست نمایید.
             </p>
@@ -807,7 +804,7 @@ export function SettingsGeneralSection({
                         disabled={testingTopic === row.kind}
                         onClick={() => testTopic(row.kind, val)}
                         title="ارسال پیام تست"
-                        class="w-8 h-8 rounded-xl inset-box flex items-center justify-center shrink-0 text-[var(--accent)] transition active:scale-95"
+                        class="w-8 h-8 inset-box flex items-center justify-center shrink-0 text-accent transition active:scale-95"
                       >
                         <Send size={13} class={testingTopic === row.kind ? "animate-pulse" : ""} />
                       </button>
@@ -820,7 +817,7 @@ export function SettingsGeneralSection({
                           onPatch({ [row.key]: raw ? Number(raw) : null } as Partial<AdminStoreSettings>);
                         }}
                         placeholder={row.tag}
-                        class="input-base py-1.5 px-2 text-[11px] font-mono text-start"
+                        class="input-base py-1.5 px-2 text-meta font-mono text-start"
                       />
                     </div>
                   </div>
@@ -836,9 +833,9 @@ export function SettingsGeneralSection({
               onToggle={() => onPatch({ auto_clean_reports: !settings.auto_clean_reports })}
             />
 
-            <div class="grid grid-cols-2 gap-2 pt-1 border-t border-[var(--border-subtle)]">
+            <div class="grid grid-cols-2 gap-2 pt-1 border-t border-subtle">
               <div>
-                <label class="form-label">آیدی کانال آرشیو مدیا</label>
+                <FieldLabel label="آیدی کانال آرشیو مدیا" />
                 <input
                   type="number"
                   dir="ltr"
@@ -847,24 +844,22 @@ export function SettingsGeneralSection({
                     onPatch({ archive_channel_id: Number((e.target as HTMLInputElement).value) || 0 })
                   }
                   placeholder="-100..."
-                  class="input-base py-2 text-[11px] font-mono"
+                  class="input-base py-2 text-meta font-mono"
                 />
               </div>
               <div>
-                <label class="form-label">کانال/چت بکاپ دوم</label>
+                <FieldLabel label="کانال/چت بکاپ دوم" />
                 <input
                   type="text"
                   dir="ltr"
                   value={settings.secondary_backup_channel}
                   onInput={(e) => onPatch({ secondary_backup_channel: (e.target as HTMLInputElement).value })}
                   placeholder="@Backup / -100..."
-                  class="input-base py-2 text-[11px] font-mono"
+                  class="input-base py-2 text-meta font-mono"
                 />
               </div>
               <div class="col-span-2">
-                <label class="form-label">
-                  تعداد نگهداری بکاپ چرخشی در تلگرام (1 تا 20)
-                </label>
+                <FieldLabel label="تعداد نگهداری بکاپ چرخشی در تلگرام (1 تا 20)" />
                 <input
                   type="number"
                   min={1}
@@ -881,7 +876,7 @@ export function SettingsGeneralSection({
                     const n = Math.min(20, Math.max(1, Number((e.target as HTMLInputElement).value) || 5));
                     onPatch({ backup_keep_count: n });
                   }}
-                  class="input-base py-2 text-[11px] font-mono"
+                  class="input-base py-2 text-meta font-mono"
                 />
               </div>
             </div>
@@ -899,13 +894,13 @@ export function SettingsGeneralSection({
           open={openBox === "branding"}
           onToggle={() => onToggleBox("branding")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <div class="flex items-center gap-3">
-              <div class="w-14 h-14 rounded-2xl inset-box flex items-center justify-center overflow-hidden shrink-0">
+              <div class="w-14 h-14 inset-box flex items-center justify-center overflow-hidden shrink-0">
                 {settings.store_logo_url ? (
                   <img src={settings.store_logo_url} alt="Logo" class="w-full h-full object-contain" />
                 ) : (
-                  <Image size={24} class="text-[var(--text-secondary)]" />
+                  <Image size={24} class="text-secondary" />
                 )}
               </div>
               <div class="flex-1 min-w-0 space-y-1.5">
@@ -913,7 +908,7 @@ export function SettingsGeneralSection({
                   این تصویر در بالای فاکتورها، رسیدهای دیجیتال تلگرام و مینی‌اپ نمایش داده می‌شود.
                 </p>
                 <div class="flex items-center gap-2">
-                  <label class="btn-teal-action px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5">
+                  <label class="btn-teal-action px-3 py-1.5 text-meta cursor-pointer inline-flex items-center gap-1.5">
                     <Upload size={13} />
                     <span>{uploadingLogo ? "در حال آپلود..." : "آپلود فایل لوگو"}</span>
                     <input
@@ -934,7 +929,7 @@ export function SettingsGeneralSection({
                       type="button"
                       disabled={uploadingLogo}
                       onClick={clearLogo}
-                      class="px-3 py-1.5 rounded-xl badge-danger text-[11px] font-bold"
+                      class="btn-danger px-3 py-1.5 rounded-xl text-meta"
                     >
                       حذف لوگو
                     </button>
@@ -944,20 +939,20 @@ export function SettingsGeneralSection({
             </div>
 
             <div>
-              <label class="form-label">آدرس مستقیم تصویر لوگو (URL):</label>
+              <FieldLabel label="آدرس مستقیم تصویر لوگو (URL):" />
               <input
                 type="text"
                 dir="ltr"
                 value={settings.store_logo_url}
                 onInput={(e) => onPatch({ store_logo_url: (e.target as HTMLInputElement).value })}
                 placeholder="https://example.com/logo.png یا /media/uploads/store_logo.png"
-                class="input-base font-mono text-[11px] text-start"
+                class="input-base font-mono text-meta text-start"
               />
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="form-label">نام برند / ربات:</label>
+                <FieldLabel label="نام برند / ربات:" />
                 <input
                   type="text"
                   value={settings.app_name}
@@ -967,7 +962,7 @@ export function SettingsGeneralSection({
                 />
               </div>
               <div>
-                <label class="form-label">نام در فاکتورها:</label>
+                <FieldLabel label="نام در فاکتورها:" />
                 <input
                   type="text"
                   value={settings.invoice_company_name}
@@ -991,20 +986,20 @@ export function SettingsGeneralSection({
           open={openBox === "banner"}
           onToggle={() => onToggleBox("banner")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <div class="space-y-1.5 pb-1">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-[11px]">وضعیت فعلی بنر نگهداری:</span>
+                <span class="font-bold text-meta">وضعیت فعلی بنر نگهداری:</span>
                 <span
-                  class={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${
+                  class={`px-2 py-0.5 rounded-full text-meta font-bold ${
                     settings.platform_maintenance_enabled ? "badge-warning" : "badge-muted"
                   }`}
                 >
                   {settings.platform_maintenance_enabled ? "فعال" : "غیرفعال"}
                 </span>
               </div>
-              <div class="flex items-center justify-between text-[11px]">
-                <span class="text-[var(--text-secondary)]">سرویس‌های هدف:</span>
+              <div class="flex items-center justify-between text-meta">
+                <span class="text-secondary">سرویس‌های هدف:</span>
                 <span class="font-bold truncate">
                   {settings.platform_maintenance_targets.length > 0
                     ? settings.platform_maintenance_targets.join(", ")
@@ -1019,7 +1014,7 @@ export function SettingsGeneralSection({
             <button
               type="button"
               onClick={() => setBannerModalOpen(true)}
-              class="btn-secondary w-full py-2.5 rounded-2xl flex items-center justify-center gap-1.5 text-xs"
+              class="btn-secondary w-full py-2.5"
             >
               <AlertTriangle size={14} class="text-status-warning" />
               <span>تنظیم و مدیریت بنر نگهداری</span>
@@ -1038,9 +1033,9 @@ export function SettingsGeneralSection({
           open={openBox === "rbac"}
           onToggle={() => onToggleBox("rbac")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <div class="space-y-2">
-              <div class="font-bold text-[11.5px]">مدیریت ادمین‌های فرعی</div>
+              <div class="font-bold text-meta">مدیریت ادمین‌های فرعی</div>
               <div class="grid grid-cols-3 gap-2">
                 {ROLE_META.map((role) => {
                   const Icon = role.icon;
@@ -1052,33 +1047,33 @@ export function SettingsGeneralSection({
                         setNewSubAdminId("");
                         setRbacModalRole(role.id);
                       }}
-                      class="rounded-2xl border border-[var(--border-subtle)] p-2.5 flex flex-col items-center gap-1.5 transition active:scale-95"
+                      class="rounded-2xl border border-subtle p-2.5 flex flex-col items-center gap-1.5 transition active:scale-95"
                     >
                       <IosTile color={role.color} icon={Icon} size={15} />
-                      <span class="font-bold text-[11px]">{role.title}</span>
+                      <span class="font-bold text-meta">{role.title}</span>
                     </button>
                   );
                 })}
               </div>
 
               {subAdminEntries.length === 0 ? (
-                <div class="py-2.5 text-center field-hint border-t border-[var(--border-subtle)]">
+                <div class="py-2.5 text-center field-hint border-t border-subtle">
                   ادمین فرعی تعریف نشده است
                 </div>
               ) : (
-                <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+                <div class="divide-y divide-subtle border-t border-subtle">
                   {subAdminEntries.map(([tid, role]) => (
                     <div key={tid} class="py-2.5 last:pb-0 flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
-                        <code dir="ltr" class="font-mono font-bold text-[11px]">#{tid}</code>
-                        <span class="px-2 py-0.5 rounded-full badge-accent text-[10px] font-bold">
+                        <code dir="ltr" class="font-mono font-bold text-meta">#{tid}</code>
+                        <span class="px-2 py-0.5 rounded-full badge-accent text-badge font-bold">
                           {ROLE_META.find((r) => r.id === role)?.title || role}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => removeSubAdmin(tid)}
-                        class="w-7 h-7 rounded-full badge-danger flex items-center justify-center"
+                        class="btn-icon-sm badge-danger "
                         aria-label="Remove sub-admin"
                       >
                         <Trash2 size={12} />
@@ -1089,7 +1084,7 @@ export function SettingsGeneralSection({
               )}
             </div>
 
-            <div class="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+            <div class="space-y-1.5 pt-1 border-t border-subtle">
               <div class="flex items-center justify-between gap-2">
                 <label class="field-hint font-semibold">
                   توکن دسترسی Prometheus:
@@ -1098,7 +1093,7 @@ export function SettingsGeneralSection({
                   <button
                     type="button"
                     onClick={() => onPatch({ metrics_token: randomSecretToken(28) })}
-                    class="w-6 h-6 rounded-lg inset-box flex items-center justify-center text-[var(--accent)]"
+                    class="w-6 h-6 rounded-lg inset-box flex items-center justify-center text-accent"
                     title="تولید توکن تصادفی"
                   >
                     <RefreshCw size={12} />
@@ -1107,15 +1102,14 @@ export function SettingsGeneralSection({
                     type="button"
                     onClick={async () => {
                       if (!settings.metrics_token) return;
-                      await navigator.clipboard.writeText(settings.metrics_token).catch(() => {});
-                      onNotify("توکن کپی شد.");
+                      await copyWithToast(settings.metrics_token, onNotify, "توکن کپی شد.");
                     }}
-                    class="w-6 h-6 rounded-lg inset-box flex items-center justify-center text-[var(--accent)]"
+                    class="w-6 h-6 rounded-lg inset-box flex items-center justify-center text-accent"
                     title="کپی توکن"
                   >
                     <Copy size={12} />
                   </button>
-                  <span class="px-2 py-0.5 rounded-full badge-muted text-[10px]">اختیاری</span>
+                  <span class="px-2 py-0.5 rounded-full badge-muted text-badge">اختیاری</span>
                 </div>
               </div>
               <input
@@ -1124,10 +1118,10 @@ export function SettingsGeneralSection({
                 value={settings.metrics_token}
                 onInput={(e) => onPatch({ metrics_token: (e.target as HTMLInputElement).value })}
                 placeholder="Bearer token (/metrics auth)"
-                class="input-base font-mono text-[11px] text-start"
+                class="input-base font-mono text-meta text-start"
               />
               <div class="field-hint">
-                مسیر مانیتورینگ: <code dir="ltr" class="text-[var(--accent)]">/metrics</code> و وضعیت سلامت زنده:{" "}
+                مسیر مانیتورینگ: <code dir="ltr" class="text-accent">/metrics</code> و وضعیت سلامت زنده:{" "}
                 <code dir="ltr" class="text-status-success">/health</code>
               </div>
             </div>
@@ -1136,15 +1130,15 @@ export function SettingsGeneralSection({
               <button
                 type="button"
                 onClick={() => setBackupModalOpen(true)}
-                class="btn-secondary py-2.5 rounded-2xl text-[11px] flex items-center justify-center gap-1.5"
+                class="btn-secondary py-2.5 text-meta"
               >
-                <Database size={13} class="text-[var(--accent)]" />
+                <Database size={13} class="text-accent" />
                 <span>پیش‌نمایش و بازیابی بکاپ</span>
               </button>
               <button
                 type="button"
                 onClick={openAuditExplorer}
-                class="btn-secondary py-2.5 rounded-2xl text-[11px] flex items-center justify-center gap-1.5"
+                class="btn-secondary py-2.5 text-meta"
               >
                 <FileText size={13} class="text-status-success" />
                 <span>کاوشگر لاگ عملیات</span>
@@ -1154,303 +1148,13 @@ export function SettingsGeneralSection({
         </AccordionGroup>
       )}
 
-      {/* 6. Anti-Ban Tunnels, Fallback Engines & Pro AI Keys */}
       {(mode === "all" || mode === "infra") && matchesSearch("پروکسی warp opera psiphon windscribe nordvpn hideme hide.me gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (
-        <AccordionGroup
-          title="تونل‌های ضدتحریم و کلیدهای هوش مصنوعی"
-          subtitle="پراکسی کمکی، هشدار و کلیدهای AI"
-          color="cyan"
-          icon={Globe}
+        <GeneralInfraAiGroup
+          settings={settings}
+          onPatch={onPatch}
           open={openBox === "infra_ai"}
           onToggle={() => onToggleBox("infra_ai")}
-        >
-          <div class="space-y-4 text-xs">
-            <div class="space-y-2.5">
-              <div class="flex items-center gap-2 font-extrabold text-[11.5px] text-[var(--accent)]">
-                <IosTile color="cyan" icon={Globe} size={12} compact solid />
-                <span>تونل‌های پشتیبان و ضدتحریم (Proxy Fallback)</span>
-              </div>
-              <div class="grid grid-cols-1 gap-2">
-                <div>
-                  <label class="field-hint block mb-0.5">WARP Proxy URL</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={settings.warp_proxy_url}
-                    onInput={(e) => onPatch({ warp_proxy_url: (e.target as HTMLInputElement).value })}
-                    placeholder="socks5://warp:1080"
-                    class="input-base py-1.5 text-[11px] font-mono text-start"
-                  />
-                </div>
-                <div>
-                  <label class="field-hint block mb-0.5">Gluetun / Outbound Proxy URL</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={settings.outbound_proxy_url}
-                    onInput={(e) => onPatch({ outbound_proxy_url: (e.target as HTMLInputElement).value })}
-                    placeholder="http://gluetun:8888"
-                    class="input-base py-1.5 text-[11px] font-mono text-start"
-                  />
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="field-hint block mb-0.5">Opera Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.opera_proxy_url}
-                      onInput={(e) => onPatch({ opera_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="http://opera-proxy:18080"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                  <div>
-                    <label class="field-hint block mb-0.5">Psiphon Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.psiphon_proxy_url}
-                      onInput={(e) => onPatch({ psiphon_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="socks5://psiphon:1080"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="field-hint block mb-0.5">Windscribe Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.windscribe_proxy_url}
-                      onInput={(e) => onPatch({ windscribe_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="http://windscribe:8888"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                  <div>
-                    <label class="field-hint block mb-0.5">NordVPN Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.nordvpn_proxy_url}
-                      onInput={(e) => onPatch({ nordvpn_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="http://nordvpn:8888"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="field-hint block mb-0.5">Hide.me 1 Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.hideme_proxy_url}
-                      onInput={(e) => onPatch({ hideme_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="socks5://hideme:1080"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                  <div>
-                    <label class="field-hint block mb-0.5">Hide.me 2 Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.hideme2_proxy_url}
-                      onInput={(e) => onPatch({ hideme2_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="socks5://hideme-2:1080"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="field-hint block mb-0.5">Lantern Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.lantern_proxy_url}
-                      onInput={(e) => onPatch({ lantern_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="socks5://lantern:1080"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                  <div>
-                    <label class="field-hint block mb-0.5">Geph5 Proxy URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.geph_proxy_url}
-                      onInput={(e) => onPatch({ geph_proxy_url: (e.target as HTMLInputElement).value })}
-                      placeholder="socks5://geph:9909"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="field-hint block mb-0.5">تاخیر درخواست yt-dlp (ثانیه)</label>
-                    <input
-                      type="number"
-                      step="0.25"
-                      min={0}
-                      max={5}
-                      dir="ltr"
-                      value={settings.ytdlp_sleep_requests}
-                      onInput={(e) =>
-                        onPatch({ ytdlp_sleep_requests: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
-                      }
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                  <div>
-                    <label class="field-hint block mb-0.5">قرنطینه پروکسی خطادار (ثانیه)</label>
-                    <input
-                      type="number"
-                      min={30}
-                      max={7200}
-                      dir="ltr"
-                      value={settings.proxy_cooldown_seconds}
-                      onInput={(e) => {
-                        const val = (e.target as HTMLInputElement).value;
-                        if (val === "") return;
-                        const n = Number(val);
-                        if (!Number.isNaN(n)) onPatch({ proxy_cooldown_seconds: n });
-                      }}
-                      onBlur={(e) => {
-                        const n = Math.min(7200, Math.max(30, Number((e.target as HTMLInputElement).value) || 300));
-                        onPatch({ proxy_cooldown_seconds: n });
-                      }}
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="field-hint block mb-0.5">Cobalt Fallback URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.cobalt_api_url}
-                      onInput={(e) => onPatch({ cobalt_api_url: (e.target as HTMLInputElement).value })}
-                      placeholder="https://..."
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                  <div>
-                    <label class="field-hint block mb-0.5">Piped API URL</label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.piped_api_url}
-                      onInput={(e) => onPatch({ piped_api_url: (e.target as HTMLInputElement).value })}
-                      placeholder="https://pipedapi.kavin.rocks"
-                      class="input-base py-1.5 text-[11px] font-mono text-start"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div class="pt-1 border-t border-[var(--border-subtle)]">
-                <IosToggleRow
-                  flat
-                  icon={AlertTriangle}
-                  color="amber"
-                  title="هشدار ساعتی خودکار Canary در تاپیک Alerts"
-                  checked={settings.canary_alerts_enabled}
-                  onToggle={() => onPatch({ canary_alerts_enabled: !settings.canary_alerts_enabled })}
-                />
-              </div>
-            </div>
-
-            <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
-              <div class="flex items-center gap-2 font-extrabold text-[11.5px] text-status-info">
-                <IosTile color="violet" icon={Sparkles} size={12} compact solid />
-                <span>کلیدهای ابزارهای هوشمند (Pro AI Suite)</span>
-              </div>
-              <div>
-                <label class="field-hint block mb-0.5">AudD API Token (تشخیص آهنگ / Shazam)</label>
-                <input
-                  type="password"
-                  dir="ltr"
-                  value={settings.audd_api_token}
-                  onInput={(e) => onPatch({ audd_api_token: (e.target as HTMLInputElement).value })}
-                  placeholder="AudD Token..."
-                  class="input-base py-1.5 text-[11px] font-mono text-start"
-                />
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="field-hint block mb-0.5">Whisper API Key</label>
-                  <input
-                    type="password"
-                    dir="ltr"
-                    value={settings.whisper_api_key}
-                    onInput={(e) => onPatch({ whisper_api_key: (e.target as HTMLInputElement).value })}
-                    placeholder="sk-..."
-                    class="input-base py-1.5 text-[11px] font-mono text-start"
-                  />
-                </div>
-                <div>
-                  <label class="field-hint block mb-0.5">Whisper Model</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={settings.whisper_model}
-                    onInput={(e) => onPatch({ whisper_model: (e.target as HTMLInputElement).value })}
-                    placeholder="whisper-1"
-                    class="input-base py-1.5 text-[11px] font-mono text-start"
-                  />
-                </div>
-              </div>
-              <div>
-                <label class="field-hint block mb-0.5">Whisper Endpoint URL</label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={settings.whisper_api_url}
-                  onInput={(e) => onPatch({ whisper_api_url: (e.target as HTMLInputElement).value })}
-                  class="input-base py-1.5 text-[11px] font-mono text-start"
-                />
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="field-hint block mb-0.5">LLM API Key (خلاصه‌سازی / ترجمه)</label>
-                  <input
-                    type="password"
-                    dir="ltr"
-                    value={settings.llm_api_key}
-                    onInput={(e) => onPatch({ llm_api_key: (e.target as HTMLInputElement).value })}
-                    placeholder="sk-..."
-                    class="input-base py-1.5 text-[11px] font-mono text-start"
-                  />
-                </div>
-                <div>
-                  <label class="field-hint block mb-0.5">LLM Model</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={settings.llm_model}
-                    onInput={(e) => onPatch({ llm_model: (e.target as HTMLInputElement).value })}
-                    placeholder="gpt-4o-mini"
-                    class="input-base py-1.5 text-[11px] font-mono text-start"
-                  />
-                </div>
-              </div>
-              <div>
-                <label class="field-hint block mb-0.5">LLM Endpoint URL</label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={settings.llm_api_url}
-                  onInput={(e) => onPatch({ llm_api_url: (e.target as HTMLInputElement).value })}
-                  class="input-base py-1.5 text-[11px] font-mono text-start"
-                />
-              </div>
-            </div>
-          </div>
-        </AccordionGroup>
+        />
       )}
 
       <GeneralSettingsModals

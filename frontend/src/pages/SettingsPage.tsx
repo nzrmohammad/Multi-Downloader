@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, CheckCircle2, ChevronDown, Crown, Download, Maximize2, Search, Shield, Sparkles, User, Workflow, X, Zap } from "lucide-preact";
 import { loyaltyRingClass } from "../components/BadgeCard";
 import { ProfileAvatarModal } from "../components/ProfileAvatarModal";
+import { SearchPillInput } from "../components/SearchPillInput";
 import { AccountSection } from "../components/settings/AccountSection";
 import { AppearanceSection } from "../components/settings/AppearanceSection";
 import { AutomationSection } from "../components/settings/AutomationSection";
@@ -207,7 +208,7 @@ export function SettingsPage(props: Props) {
   return (
     <div class="space-y-4">
       {/* Remnabot Profile Hero Card */}
-      <div class="glass-card rounded-3xl p-4 text-center space-y-2.5 relative">
+      <div class="glass-card rounded-card p-4 text-center space-y-2.5 relative">
         <button
           type="button"
           onClick={() => {
@@ -219,7 +220,7 @@ export function SettingsPage(props: Props) {
           }}
           title={t("settings_search_ph")}
           aria-label={t("settings_search_ph")}
-          class={`absolute top-3 end-3 w-8 h-8 rounded-full flex items-center justify-center transition ${
+          class={`absolute top-3 end-3 btn-icon transition ${
             searchOpen ? "badge-accent" : "badge-muted"
           }`}
         >
@@ -238,25 +239,25 @@ export function SettingsPage(props: Props) {
             {photoUrl ? (
               <img src={photoUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
             ) : (
-              <div class="w-full h-full rounded-full bg-[var(--accent-soft)] flex items-center justify-center text-xl font-bold text-[var(--accent)]">
+              <div class="w-full h-full rounded-full bg-accent-soft flex items-center justify-center text-display font-bold text-accent">
                 {displayName.slice(0, 1).toUpperCase()}
               </div>
             )}
           </div>
-          <span class="avatar-check-pulse absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center">
+          <span class="avatar-check-pulse absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-status-success text-on-accent border-2 border-surface flex items-center justify-center">
             <Check size={11} strokeWidth={3} />
           </span>
-          <span class="absolute -top-0.5 -left-0.5 w-5 h-5 rounded-full glass-card border border-[var(--border-subtle)] text-[var(--text-secondary)] flex items-center justify-center opacity-85 group-hover:opacity-100">
+          <span class="absolute -top-0.5 -left-0.5 w-5 h-5 rounded-full glass-card border border-subtle text-secondary flex items-center justify-center opacity-85 group-hover:opacity-100">
             <Maximize2 size={9} />
           </span>
         </button>
 
-        <div dir="ltr" class="font-bold text-sm flex items-center justify-center gap-1.5 flex-wrap select-text">
+        <div dir="ltr" class="font-bold text-subhead flex items-center justify-center gap-1.5 flex-wrap select-text">
           <span>{displayName}</span>
           {me.user.username && (
             <>
-              <span class="text-[var(--text-secondary)]">-</span>
-              <span dir="ltr" class="text-xs font-bold text-[var(--accent)]">
+              <span class="text-secondary">-</span>
+              <span dir="ltr" class="text-body font-bold text-accent">
                 @{me.user.username}
               </span>
             </>
@@ -264,17 +265,17 @@ export function SettingsPage(props: Props) {
         </div>
 
         <div class="flex items-center justify-center gap-2 flex-wrap">
-          <span class="px-3 py-1 rounded-full inset-box text-[11px] font-bold text-status-success inline-flex items-center gap-1.5">
+          <span class="px-3 py-1 rounded-full inset-box text-meta font-bold text-status-success inline-flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-status-success" />
             <span>{t("account_active_user")}</span>
           </span>
           <span
-            class={`px-3 py-1 rounded-full inset-box text-[11px] font-bold inline-flex items-center gap-1 ${
+            class={`px-3 py-1 rounded-full inset-box text-meta font-bold inline-flex items-center gap-1 ${
               me.user.phone_verified
                 ? "text-status-success"
                 : me.entitlements.is_paid
-                  ? "text-[var(--accent)]"
-                  : "text-[var(--text-secondary)]"
+                  ? "text-accent"
+                  : "text-secondary"
             }`}
           >
             {me.user.phone_verified ? (
@@ -301,7 +302,7 @@ export function SettingsPage(props: Props) {
           const pct = Math.round((doneCount / checks.length) * 100);
           if (pct >= 100) return null;
           return (
-            <div class="inset-box rounded-2xl overflow-hidden text-start">
+            <div class="inset-box overflow-hidden text-start">
               <button
                 type="button"
                 aria-expanded={profileCheckOpen}
@@ -312,26 +313,26 @@ export function SettingsPage(props: Props) {
                 class="w-full px-3 py-2.5 flex items-center justify-between gap-2"
               >
                 <div class="flex items-center gap-2 min-w-0">
-                  <span class="text-[11.5px] font-bold truncate">
+                  <span class="text-meta font-bold truncate">
                     {lang === "en" ? "Profile completion" : "تکمیل پروفایل"}
                   </span>
-                  <span class="badge-warning px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums">
+                  <span class="badge-warning px-2 py-0.5 rounded-full text-badge font-bold shrink-0 tabular-nums">
                     {lang === "en" ? `${missingCount} left` : `${missingCount} مورد`}
                   </span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <span dir="ltr" class="text-[11px] font-extrabold text-[var(--accent)] tabular-nums">
+                  <span dir="ltr" class="text-meta font-extrabold text-accent tabular-nums">
                     {pct}%
                   </span>
                   <ChevronDown
                     size={14}
-                    class={`text-[var(--text-secondary)] transition-transform ${profileCheckOpen ? "rotate-180" : ""}`}
+                    class={`text-secondary transition-transform ${profileCheckOpen ? "rotate-180" : ""}`}
                   />
                 </div>
               </button>
               {profileCheckOpen && (
-                <div class="px-3 pb-3 pt-0.5 space-y-2 border-t border-[var(--border-subtle)] anim-pop">
-                  <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden mt-2">
+                <div class="px-3 pb-3 pt-0.5 space-y-2 border-t border-subtle anim-pop">
+                  <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden mt-2">
                     <div
                       class="h-full rounded-full transition-all duration-500 progress-shimmer"
                       style={{ width: `${pct}%`, backgroundColor: "var(--accent)" }}
@@ -346,7 +347,7 @@ export function SettingsPage(props: Props) {
                           setSection("account");
                           setOpenGroup(c.id === "ref" ? "referral" : "identity");
                         }}
-                        class="px-2.5 py-1 rounded-full badge-accent text-[10px] font-bold"
+                        class="px-2.5 py-1 rounded-full badge-accent text-badge font-bold"
                       >
                         + {c.label}
                       </button>
@@ -362,29 +363,16 @@ export function SettingsPage(props: Props) {
       {/* Collapsible Quick Settings Jump Search */}
       {(searchOpen || trimmedQ) && (
         <div class="space-y-2 anim-pop">
-          <div class="flex items-center gap-2 glass-card rounded-2xl px-3 py-1.5">
-            <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
-            <input
-              type="text"
-              autoFocus
-              value={searchQuery}
-              onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
-              placeholder={t("settings_search_ph")}
-              class="w-full bg-transparent text-xs py-1 focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                class="w-6 h-6 rounded-full badge-muted flex items-center justify-center shrink-0"
-                aria-label="Clear"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
+          <SearchPillInput
+            value={searchQuery}
+            onInput={setSearchQuery}
+            placeholder={t("settings_search_ph")}
+            surface="glass"
+            autoFocus
+            clearAriaLabel="Clear"
+          />
           {trimmedQ && (
-            <div class="glass-card rounded-2xl p-2 flex flex-wrap gap-1.5 anim-pop">
+            <div class="glass-card rounded-card p-2 flex flex-wrap gap-1.5 anim-pop">
               {matchedSettings.length === 0 ? (
                 <span class="field-hint px-1">{t("settings_search_no_hit")}</span>
               ) : (
@@ -399,7 +387,7 @@ export function SettingsPage(props: Props) {
                       setSearchQuery("");
                       setSearchOpen(false);
                     }}
-                    class="px-2.5 py-1 rounded-full badge-accent text-[11px] font-bold"
+                    class="px-2.5 py-1 rounded-full badge-accent text-meta font-bold"
                   >
                     {lang === "en" ? item.en : item.fa}
                   </button>
@@ -411,7 +399,7 @@ export function SettingsPage(props: Props) {
       )}
 
       {/* Horizontal Scrollable Tab Bar */}
-      <div class="glass-card rounded-2xl p-1.5 overflow-hidden">
+      <div class="glass-card rounded-card p-1.5 overflow-hidden">
         <div class="flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth snap-x">
           {tabs.map(({ id, label, icon: Icon, tileClass }) => (
             <button
@@ -421,8 +409,8 @@ export function SettingsPage(props: Props) {
               }}
               type="button"
               onClick={() => switchTab(id)}
-              class={`shrink-0 flex-1 min-w-fit snap-center rounded-xl py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap transition ${
-                section === id ? "ios-segment-active text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+              class={`shrink-0 flex-1 min-w-fit snap-center rounded-xl py-2.5 px-3 inline-flex items-center justify-center gap-1.5 text-body font-bold whitespace-nowrap transition ${
+                section === id ? "ios-segment-active text-primary" : "text-secondary"
               }`}
             >
               <span class={`w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0 ${tileClass}`}>

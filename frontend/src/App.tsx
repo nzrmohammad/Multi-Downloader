@@ -1,18 +1,21 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Crown, Headphones, Lock, Moon, RefreshCw, Sun, WifiOff, Wrench } from "lucide-preact";
+import { AlertTriangle, ChevronDown, Clock, Crown, Headphones, Lock, RefreshCw, WifiOff, Wrench } from "lucide-preact";
+import { LanguageToggleButton, ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { IosTile } from "./components/IosTile";
 import { PlatformBrandTile } from "./components/PlatformThumb";
-import { LanguageFlag } from "./components/LanguageFlag";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
 import { ProviderHealthModal } from "./components/ProviderHealthModal";
 import { SupportModal } from "./components/SupportModal";
 import { WebLoginCard } from "./components/WebLoginCard";
+import { useToast } from "./hooks/useToast";
+import { useWebCodeLogin } from "./hooks/useWebCodeLogin";
 import { api } from "./lib/api";
 import { cleanProviderName } from "./lib/format";
 import { createT, type Lang } from "./lib/i18n";
+import { readStorageJson, writeStorageJson } from "./lib/storage";
 import {
   getInitData,
   getStartParam,
@@ -22,11 +25,11 @@ import {
   hapticImpact,
   initTelegramApp,
   setTelegramClosingConfirm,
-  setWebSessionToken,
 } from "./lib/telegram";
 import {
   ACCENT_SWATCHES,
   applyDocumentTheme,
+  DEFAULT_ACCENT_HEX,
   resolveAccentTokens,
   THEME_SKINS,
   WALLET_CARD_COLORS,
@@ -52,30 +55,12 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ de
 
 const CACHE_ME_KEY = "mp_cache_me_v1";
 const CACHE_JOBS_KEY = "mp_cache_jobs_v1";
-const BOOT_KEY = "mp_ui_boot";
-
-function readCachedJson<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeCachedJson(key: string, val: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(val));
-  } catch {
-    // ignore quota errors
-  }
-}
 
 export function App() {
   const [tab, setTab] = useState<TabId>("home");
   const [accountSection, setAccountSection] = useState<SettingsSection>("account");
-  const [me, setMe] = useState<MePayload | null>(() => readCachedJson<MePayload>(CACHE_ME_KEY));
-  const [jobs, setJobs] = useState<DownloadJobItem[]>(() => readCachedJson<DownloadJobItem[]>(CACHE_JOBS_KEY) || []);
+  const [me, setMe] = useState<MePayload | null>(() => readStorageJson<MePayload>(CACHE_ME_KEY));
+  const [jobs, setJobs] = useState<DownloadJobItem[]>(() => readStorageJson<DownloadJobItem[]>(CACHE_JOBS_KEY) || []);
   const [wheelStatus, setWheelStatus] = useState<WheelStatusPayload | null>(null);
   const [wheelModalOpen, setWheelModalOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
@@ -83,17 +68,24 @@ export function App() {
   const [healthModalOpen, setHealthModalOpen] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
+  const { toast, notify } = useToast();
   const [isOffline, setIsOffline] = useState<boolean>(
     typeof navigator !== "undefined" ? !navigator.onLine : false,
   );
-  const [webCodeInput, setWebCodeInput] = useState("");
-  const [webSigningIn, setWebSigningIn] = useState(false);
+  const { webCodeInput, setWebCodeInput, webSigningIn, submitWebCode } = useWebCodeLogin({
+    onSuccess: async () => {
+      setError(null);
+      await loadMe();
+      await loadJobs();
+      await loadWheelStatus();
+    },
+    onError: setError,
+  });
   const [loginLang, setLoginLang] = useState<Lang>("fa");
 
   const initialPrefs = me?.user.ui_preferences;
   const [theme, setTheme] = useState<"dark" | "light">(initialPrefs?.theme || getTelegramTheme());
-  const [accent, setAccent] = useState<string>(initialPrefs?.accent || "#0284c7");
+  const [accent, setAccent] = useState<string>(initialPrefs?.accent || DEFAULT_ACCENT_HEX);
   const [font, setFont] = useState<FontId>(initialPrefs?.font === "handwriting" ? "handwriting" : "vazirmatn");
   const [density, setDensity] = useState<DensityId>(initialPrefs?.density === "compact" ? "compact" : "normal");
   const [skin, setSkin] = useState<SkinId>(initialPrefs?.skin || "default");
@@ -168,29 +160,17 @@ export function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const toastTimerRef = useRef<number | null>(null);
   const pullStartYRef = useRef<number | null>(null);
   const [pullDist, setPullDist] = useState(0);
   const [refreshingPull, setRefreshingPull] = useState(false);
   const lang: Lang = me ? (me.user.language === "en" ? "en" : "fa") : loginLang;
   const t = createT(lang);
 
-  function notify(msg: string, isError = false) {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    setToast({ msg, isError });
-    toastTimerRef.current = window.setTimeout(() => {
-      toastTimerRef.current = null;
-      setToast(null);
-    }, 3500);
-  }
-
   async function loadMe() {
     try {
       const res = await api.get<MePayload>("/api/user/me");
       setMe(res);
-      writeCachedJson(CACHE_ME_KEY, res);
+      writeStorageJson(CACHE_ME_KEY, res);
       setError(null);
       const prefs = res.user.ui_preferences || {};
       if (prefs.theme === "light" || prefs.theme === "dark") setTheme(prefs.theme);
@@ -252,7 +232,7 @@ export function App() {
           return job;
         });
       });
-      writeCachedJson(CACHE_JOBS_KEY, res.jobs);
+      writeStorageJson(CACHE_JOBS_KEY, res.jobs);
     } catch {
       // ignore transient polling failure
     }
@@ -307,7 +287,7 @@ export function App() {
   useEffect(() => {
     applyDocumentTheme({ theme, accent, font, density, skin, cardStyle, glassLevel, textScale, reduceMotion, lang });
     const resolvedAccent = resolveAccentTokens(accent, theme);
-    writeCachedJson(BOOT_KEY, {
+    writeStorageJson(UI_BOOT_KEY, {
       theme,
       accent: resolvedAccent.hex,
       accentSoft: resolvedAccent.soft,
@@ -403,7 +383,7 @@ export function App() {
           ui_preferences: { ...(prev.user.ui_preferences || {}), ...patch },
         },
       };
-      writeCachedJson(CACHE_ME_KEY, nextMe);
+      writeStorageJson(CACHE_ME_KEY, nextMe);
       return nextMe;
     });
     api.post("/api/user/settings", { ui_preferences: patch }).catch((err) => {
@@ -446,7 +426,7 @@ export function App() {
     hapticImpact("light");
     const updatedMe = { ...me, user: { ...me.user, language: next } };
     setMe(updatedMe);
-    writeCachedJson(CACHE_ME_KEY, updatedMe);
+    writeStorageJson(CACHE_ME_KEY, updatedMe);
     api.post("/api/user/settings", { language: next }).catch((err) => {
       notify((err as Error).message, true);
     });
@@ -454,23 +434,6 @@ export function App() {
 
   function toggleQuickLanguage() {
     changeLanguage(lang === "fa" ? "en" : "fa");
-  }
-
-  async function submitWebCode() {
-    if (!webCodeInput.trim()) return;
-    setWebSigningIn(true);
-    try {
-      const res = await api.post<{ token: string }>("/api/auth/webcode", { code: webCodeInput.trim() });
-      setWebSessionToken(res.token);
-      setError(null);
-      await loadMe();
-      await loadJobs();
-      await loadWheelStatus();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setWebSigningIn(false);
-    }
   }
 
   if (error && !me) {
@@ -499,7 +462,7 @@ export function App() {
           <div class="h-10 rounded-full anim-shimmer" />
         </div>
         <div class="h-40 rounded-3xl anim-shimmer flex items-center justify-center">
-          <div class="w-24 h-24 rounded-full border-4 border-[var(--border-subtle)]" />
+          <div class="w-24 h-24 rounded-full border-4 border-subtle" />
         </div>
         <div class="h-48 rounded-3xl anim-shimmer" />
       </div>
@@ -533,18 +496,18 @@ export function App() {
             <img
               src={photoUrl}
               alt={displayName}
-              class="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-[var(--accent-soft)]"
+              class="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-accent-soft"
             />
           ) : (
-            <div class="w-7 h-7 rounded-lg bg-[var(--accent-solid)] text-[var(--text-on-accent)] flex items-center justify-center text-xs font-bold shrink-0">
+            <div class="w-7 h-7 rounded-lg bg-accent-solid text-on-accent flex items-center justify-center text-body font-bold shrink-0">
               {displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
           <div class="min-w-0 flex items-center gap-1">
-            <span dir="auto" class="font-extrabold text-[12px] leading-none truncate max-w-[135px]">
+            <span dir="auto" class="font-extrabold text-body leading-none truncate max-w-[135px]">
               {displayName}
             </span>
-            <ChevronDown size={12} class="text-[var(--text-secondary)] shrink-0" />
+            <ChevronDown size={12} class="text-secondary shrink-0" />
           </div>
         </button>
 
@@ -556,38 +519,26 @@ export function App() {
               setSupportModalOpen(true);
             }}
             title={t("support_title")}
-            class="glass-card w-9 h-9 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition text-[var(--accent)]"
+            class="glass-card btn-icon-lg hover:opacity-85 transition text-accent"
           >
             <Headphones size={15} />
           </button>
-          <button
-            type="button"
-            aria-label={theme === "dark" ? t("theme_light") : t("theme_dark")}
-            title={theme === "dark" ? t("theme_light") : t("theme_dark")}
-            onClick={() => {
-              hapticImpact("light");
+          <ThemeToggleButton
+            theme={theme}
+            lightLabel={t("theme_light")}
+            darkLabel={t("theme_dark")}
+            onToggle={() => {
               const next = theme === "dark" ? "light" : "dark";
               setTheme(next);
               updateUiPref({ theme: next });
             }}
-            class="glass-card w-9 h-9 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition text-[var(--text-secondary)]"
-          >
-            {theme === "dark" ? <Sun size={15} class="text-status-warning" /> : <Moon size={15} class="text-[var(--accent)]" />}
-          </button>
-          <button
-            type="button"
-            onClick={toggleQuickLanguage}
-            title={lang === "fa" ? "فارسی / English" : "English / فارسی"}
-            aria-label={lang === "fa" ? "Change language" : "تغییر زبان"}
-            class="glass-card h-9 px-2.5 rounded-xl inline-flex items-center justify-center hover:opacity-85 transition"
-          >
-            <LanguageFlag lang={lang} />
-          </button>
+          />
+          <LanguageToggleButton lang={lang} onToggle={toggleQuickLanguage} />
         </div>
       </header>
 
       {isOffline && (
-        <div class="mb-3 glass-card rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs badge-warning">
+        <div class="mb-3 glass-card rounded-card px-3.5 py-2 flex items-center justify-between gap-2 text-body badge-warning">
           <span class="flex items-center gap-1.5 font-bold truncate">
             <WifiOff size={14} class="shrink-0" />
             <span class="truncate">{t("offline_banner_msg")}</span>
@@ -601,25 +552,14 @@ export function App() {
             }}
             title={t("offline_retry_btn")}
             aria-label={t("offline_retry_btn")}
-            class="w-7 h-7 rounded-full badge-info flex items-center justify-center shrink-0 transition active:scale-95"
+            class="btn-icon-sm badge-info transition active:scale-95"
           >
             <RefreshCw size={13} />
           </button>
         </div>
       )}
 
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          class={`anim-pop fixed top-3 inset-x-4 z-50 max-w-md mx-auto toast-island px-3.5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 ${
-            toast.isError ? "text-status-danger" : "text-status-success"
-          }`}
-        >
-          {toast.isError ? <AlertTriangle size={15} class="shrink-0" /> : <CheckCircle2 size={15} class="shrink-0 check-draw" />}
-          <span class="truncate flex-1 text-[var(--text-primary)]">{toast.msg}</span>
-        </div>
-      )}
+      <ToastIsland toast={toast} />
 
       {me.system_status &&
         (me.system_status.maintenance_mode ||
@@ -627,7 +567,7 @@ export function App() {
           me.system_status.vip_only_mode ||
           me.system_status.platform_maintenance_enabled ||
           (me.system_status.invite_only && !me.system_status.invite_authorized)) && (
-          <div class="mb-3 glass-card rounded-2xl px-3.5 py-2.5 text-xs space-y-2">
+          <div class="mb-3 glass-card rounded-card px-3.5 py-2.5 text-body space-y-2">
             {me.system_status.maintenance_mode && (
               <div class="flex items-center gap-2.5 font-bold text-status-warning">
                 <IosTile color="amber" icon={Wrench} size={13} compact solid />
@@ -651,7 +591,7 @@ export function App() {
                       {targets.slice(0, 3).map((tid, idx) => {
                         const found = me.providers.find((p) => p.platform_id === tid);
                         return (
-                          <span key={tid} class={idx > 0 ? "-ms-1.5 ring-1 ring-[var(--bg-card)] rounded-lg inline-flex" : "inline-flex"}>
+                          <span key={tid} class={idx > 0 ? "-ms-1.5 ring-1 ring-card rounded-lg inline-flex" : "inline-flex"}>
                             <PlatformBrandTile
                               platform={tid}
                               accentColor={found?.accent_color}
@@ -669,7 +609,7 @@ export function App() {
                   <span class="min-w-0 leading-snug">
                     {me.system_status.platform_maintenance_message || t("sys_maintenance_fallback")}
                     {targetLabels.length > 0 && (
-                      <span dir="ltr" class="ms-1 text-[11px] opacity-90">
+                      <span dir="ltr" class="ms-1 text-meta opacity-90">
                         ({targetLabels.join("، ")})
                       </span>
                     )}
@@ -729,7 +669,7 @@ export function App() {
       >
         {(pullDist > 12 || refreshingPull) && (
           <div class="flex justify-center pb-2">
-            <span class="ios-glass-pill px-3 py-1 text-[10.5px] font-bold text-[var(--accent)] inline-flex items-center gap-1.5">
+            <span class="ios-glass-pill px-3 py-1 text-meta font-bold text-accent inline-flex items-center gap-1.5">
               <RefreshCw size={12} class={refreshingPull ? "animate-spin" : ""} />
               <span>
                 {refreshingPull
@@ -900,27 +840,27 @@ export function App() {
                   hapticImpact("light");
                   selectTab("home");
                 }}
-                class="live-activity-pill fixed inset-x-4 z-[39] max-w-sm mx-auto ios-glass-pill px-3.5 py-2 flex flex-col gap-1.5 overflow-hidden text-start anim-pop active:scale-[0.98]"
+                class="live-activity-pill fixed inset-x-4 z-overlay max-w-sm mx-auto ios-glass-pill px-3.5 py-2 flex flex-col gap-1.5 overflow-hidden text-start anim-pop active:scale-[0.98]"
               >
                 <div class="flex items-center justify-between gap-2 w-full min-w-0">
                   <span class="flex items-center gap-2 min-w-0">
                     <span class="status-dot-pulse status-dot-ok shrink-0" />
-                    <span dir="auto" class="text-[11px] font-bold truncate text-[var(--text-primary)]">
+                    <span dir="auto" class="text-meta font-bold truncate text-primary">
                       {leadJob.title || leadJob.source_url}
                     </span>
                   </span>
                   <span class="flex items-center gap-1.5 shrink-0">
                     {activeJobs.length > 1 && (
-                      <span dir="ltr" class="badge-accent px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums">
+                      <span dir="ltr" class="badge-accent px-1.5 py-0.5 rounded-full text-badge font-bold tabular-nums">
                         +{activeJobs.length - 1}
                       </span>
                     )}
-                    <span dir="ltr" class="text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums">
+                    <span dir="ltr" class="text-meta font-extrabold text-accent tabular-nums">
                       {Math.max(0, Math.min(100, Math.round(leadJob.progress || 0)))}%
                     </span>
                   </span>
                 </div>
-                <div class="h-1 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+                <div class="h-1 w-full rounded-full bg-gauge-track overflow-hidden">
                   <div
                     class="h-full rounded-full progress-shimmer transition-all duration-300"
                     style={{

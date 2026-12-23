@@ -12,7 +12,7 @@ export function LanguageFlag({ lang, class: extraClass = "" }: Props) {
       <svg
         viewBox="0 0 24 16"
         aria-hidden="true"
-        class={`w-5 h-3.5 rounded-[3px] shrink-0 ring-1 ring-[var(--border-subtle)] ${extraClass}`}
+        class={`w-5 h-3.5 rounded-sm shrink-0 ring-1 ring-subtle ${extraClass}`}
       >
         <rect width="24" height="5.33" y="0" fill="#239F40" />
         <rect width="24" height="5.34" y="5.33" fill="#FFFFFF" />
@@ -27,7 +27,7 @@ export function LanguageFlag({ lang, class: extraClass = "" }: Props) {
     <svg
       viewBox="0 0 24 16"
       aria-hidden="true"
-      class={`w-5 h-3.5 rounded-[3px] shrink-0 ring-1 ring-[var(--border-subtle)] ${extraClass}`}
+      class={`w-5 h-3.5 rounded-sm shrink-0 ring-1 ring-subtle ${extraClass}`}
     >
       <rect width="24" height="16" fill="#FFFFFF" />
       <rect width="24" height="2.3" y="0" fill="#B22234" />

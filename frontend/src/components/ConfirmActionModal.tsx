@@ -38,7 +38,7 @@ export function ConfirmActionModal({
             type="button"
             disabled={busy}
             onClick={onCancel}
-            class="btn-secondary rounded-2xl py-2.5 text-xs"
+            class="btn-secondary py-2.5"
           >
             {cancelLabel}
           </button>
@@ -46,14 +46,14 @@ export function ConfirmActionModal({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            class={`${danger ? "badge-danger" : "btn-primary"} rounded-2xl py-2.5 text-xs font-extrabold`}
+            class={`${danger ? "btn-danger" : "btn-accent"} rounded-2xl py-2.5 font-extrabold`}
           >
             {busy ? "در حال انجام..." : confirmLabel}
           </button>
         </div>
       }
     >
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">{message}</p>
+      <p class="text-body leading-relaxed text-secondary">{message}</p>
     </SheetModal>
   );
 }

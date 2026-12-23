@@ -251,7 +251,7 @@ export function AdminPage({ lang, subTab, adminRole, onPendingCountChange, onNot
 
   if (loading && !data) {
     return (
-      <div class="glass-card rounded-3xl p-8 text-center text-xs text-[var(--text-secondary)]">
+      <div class="glass-card rounded-card p-8 text-center text-body text-secondary">
         {t("loading")}
       </div>
     );
@@ -261,7 +261,7 @@ export function AdminPage({ lang, subTab, adminRole, onPendingCountChange, onNot
   return (
     <Suspense
       fallback={
-        <div class="glass-card rounded-3xl p-8 text-center text-xs text-[var(--text-secondary)]">
+        <div class="glass-card rounded-card p-8 text-center text-body text-secondary">
           {t("loading")}
         </div>
       }

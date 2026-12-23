@@ -21,20 +21,20 @@ export function SearchPillInput({
   surface = "inset",
   clearAriaLabel = "Clear",
 }: Props) {
-  const wrapCls = surface === "glass" ? "input-shell rounded-xl px-3 py-1.5" : "input-shell rounded-xl px-3 py-1.5";
+  const wrapCls = surface === "glass" ? "glass-card rounded-xl px-3 py-1.5" : "input-shell rounded-xl px-3 py-1.5";
   return (
     <div class={`flex items-center gap-2 ${wrapCls}`}>
-      <Search size={14} class="text-[var(--text-secondary)] shrink-0" />
+      <Search size={14} class="text-secondary shrink-0" />
       <input
         type="search"
         autoFocus={autoFocus}
         value={value}
         onInput={(e) => onInput((e.target as HTMLInputElement).value)}
         placeholder={placeholder}
-        class="w-full bg-transparent text-xs py-1 focus:outline-none"
+        class="w-full bg-transparent text-body py-1 focus:outline-none"
       />
       {(countLabel || typeof count === "number") && (
-        <span class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold tabular-nums">
+        <span class="shrink-0 px-2 py-0.5 rounded-full badge-muted text-badge font-bold tabular-nums">
           {countLabel ?? count}
         </span>
       )}
@@ -43,7 +43,7 @@ export function SearchPillInput({
           type="button"
           onClick={() => onInput("")}
           aria-label={clearAriaLabel}
-          class="w-6 h-6 rounded-full badge-muted flex items-center justify-center shrink-0"
+          class="btn-icon-xs badge-muted"
         >
           <X size={12} />
         </button>

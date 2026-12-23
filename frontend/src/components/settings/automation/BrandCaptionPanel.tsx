@@ -16,11 +16,13 @@ import {
   Webhook,
 } from "lucide-preact";
 import { AccordionGroup } from "../../AccordionGroup";
+import { FieldLabel } from "../../FieldLabel";
 import { IosTile } from "../../IosTile";
 import { api } from "../../../lib/api";
 import { createT, type Lang } from "../../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type { MePayload } from "../../../types";
+import { copyWithToast } from "../../../lib/clipboard";
 
 interface Props {
   me: MePayload;
@@ -73,10 +75,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
     const payload = isShareUrl
       ? `https://t.me/${botUser}?start=dl_`
       : `javascript:(function(){var u=btoa(unescape(encodeURIComponent(location.href))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');window.open('https://t.me/${botUser}?start=dl_'+u,'_blank');})();`;
-    await navigator.clipboard.writeText(payload).catch(() => {});
-    hapticImpact("light");
-    hapticNotify("success");
-    onNotify(tr("copied_toast"));
+    await copyWithToast(payload, onNotify, tr("copied_toast"));
   }
 
   const brandAssets = [
@@ -128,48 +127,42 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
         <div class="space-y-3">
           {/* Webhook URL */}
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2 px-0.5">
-              <label class="text-[10.5px] font-bold text-[var(--text-secondary)] flex items-center gap-1">
-                <Webhook size={11} class="shrink-0" />
-                <span>{lang === "en" ? "Export Webhook URL" : "آدرس وب‌هوک خروجی"}</span>
-              </label>
-              <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
-                {lang === "en" ? "Optional" : "اختیاری"}
-              </span>
-            </div>
-            <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
-              <Webhook size={14} class="text-[var(--accent)] shrink-0" />
+            <FieldLabel
+              icon={Webhook}
+              label={lang === "en" ? "Export Webhook URL" : "آدرس وب‌هوک خروجی"}
+              optional
+              optionalText={lang === "en" ? "Optional" : "اختیاری"}
+            />
+            <div class="input-shell px-2.5 py-2 flex items-center gap-2">
+              <Webhook size={14} class="text-accent shrink-0" />
               <input
                 type="url"
                 dir="ltr"
                 value={exportWebhook}
                 onInput={(e) => setExportWebhook((e.target as HTMLInputElement).value)}
                 placeholder="https://hook.example.com/mediapulse"
-                class="flex-1 min-w-0 bg-transparent text-xs text-left text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
+                class="input-shell-field text-left"
               />
             </div>
           </div>
 
           {/* Cloud Sync URL */}
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2 px-0.5">
-              <label class="text-[10.5px] font-bold text-[var(--text-secondary)] flex items-center gap-1">
-                <CloudUpload size={11} class="shrink-0" />
-                <span>{lang === "en" ? "Cloud Storage (S3 / WebDAV)" : "لینک فضای ابری (S3 / WebDAV)"}</span>
-              </label>
-              <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
-                {lang === "en" ? "Optional" : "اختیاری"}
-              </span>
-            </div>
-            <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
-              <Link2 size={14} class="text-[var(--text-secondary)] shrink-0" />
+            <FieldLabel
+              icon={CloudUpload}
+              label={lang === "en" ? "Cloud Storage (S3 / WebDAV)" : "لینک فضای ابری (S3 / WebDAV)"}
+              optional
+              optionalText={lang === "en" ? "Optional" : "اختیاری"}
+            />
+            <div class="input-shell px-2.5 py-2 flex items-center gap-2">
+              <Link2 size={14} class="text-secondary shrink-0" />
               <input
                 type="url"
                 dir="ltr"
                 value={cloudSyncUrl}
                 onInput={(e) => setCloudSyncUrl((e.target as HTMLInputElement).value)}
                 placeholder="https://s3.example.com/presigned-put"
-                class="flex-1 min-w-0 bg-transparent text-xs text-left text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
+                class="input-shell-field text-left"
               />
             </div>
           </div>
@@ -192,17 +185,17 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action w-full py-2.5"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{tr("save_btn")}</span>
           </button>
 
           {/* Browser Shortcut / Bookmarklet */}
-          <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+          <div class="pt-3 border-t border-subtle space-y-2">
             <div class="space-y-0.5 px-0.5">
-              <div class="text-xs font-bold flex items-center gap-1.5">
-                <Bookmark size={14} class="text-[var(--accent)] shrink-0" />
+              <div class="text-body font-bold flex items-center gap-1.5">
+                <Bookmark size={14} class="text-accent shrink-0" />
                 <span>{tr("bookmarklet_title")}</span>
               </div>
               <p class="field-hint leading-relaxed">
@@ -215,7 +208,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
               <button
                 type="button"
                 onClick={() => copyBookmarklet(false)}
-                class="btn-secondary py-2.5 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0"
+                class="btn-secondary py-2.5 px-2.5 text-meta min-w-0"
               >
                 <Copy size={12} class="shrink-0" />
                 <span class="truncate">{tr("copy_bookmarklet")}</span>
@@ -223,7 +216,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
               <button
                 type="button"
                 onClick={() => copyBookmarklet(true)}
-                class="btn-teal-action py-2.5 px-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 min-w-0"
+                class="btn-teal-action py-2.5 px-2.5 text-meta min-w-0"
               >
                 <Link2 size={12} class="shrink-0" />
                 <span class="truncate">{tr("copy_shortcut_url")}</span>
@@ -247,24 +240,21 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
         <div class="space-y-3">
           {/* Watermark Text */}
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2 px-0.5">
-              <label class="text-[10.5px] font-bold text-[var(--text-secondary)] flex items-center gap-1">
-                <AtSign size={11} class="shrink-0" />
-                <span>{lang === "en" ? "Video Watermark Text" : "متن واترمارک ویدیوها"}</span>
-              </label>
-              <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold shrink-0">
-                {lang === "en" ? "Optional" : "اختیاری"}
-              </span>
-            </div>
-            <div class="inset-box rounded-2xl px-2.5 py-2 flex items-center gap-2 transition focus-within:border-[var(--accent)]">
-              <AtSign size={14} class="text-[var(--accent)] shrink-0" />
+            <FieldLabel
+              icon={AtSign}
+              label={lang === "en" ? "Video Watermark Text" : "متن واترمارک ویدیوها"}
+              optional
+              optionalText={lang === "en" ? "Optional" : "اختیاری"}
+            />
+            <div class="input-shell px-2.5 py-2 flex items-center gap-2">
+              <AtSign size={14} class="text-accent shrink-0" />
               <input
                 type="text"
                 dir="ltr"
                 value={watermark}
                 onInput={(e) => setWatermark((e.target as HTMLInputElement).value)}
                 placeholder="@MyChannel"
-                class="flex-1 min-w-0 bg-transparent text-xs text-left text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] outline-none"
+                class="input-shell-field text-left"
               />
             </div>
           </div>
@@ -285,20 +275,20 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 font-extrabold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action w-full py-2.5"
           >
             {saving ? <Loader2 size={14} class="animate-spin" /> : <Check size={15} strokeWidth={2.6} />}
             <span>{tr("save_btn")}</span>
           </button>
 
           {/* Clean Flat Brand Asset Rows */}
-          <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+          <div class="divide-y divide-subtle border-t border-subtle">
             {brandAssets.map(({ kind, label, hint, hasAsset, accept, icon, color }) => (
-              <div key={kind} class="py-2.5 flex items-center justify-between gap-2.5 text-xs">
+              <div key={kind} class="py-2.5 flex items-center justify-between gap-2.5 text-body">
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
                   <IosTile color={color} icon={icon} size={15} />
                   <div class="min-w-0 flex-1">
-                    <div class="font-bold text-xs truncate flex items-center gap-1.5">
+                    <div class="font-bold text-body truncate flex items-center gap-1.5">
                       <span class="truncate">{label}</span>
                       {hasAsset && (
                         <CheckCircle2 size={13} class="text-status-success shrink-0" />
@@ -311,7 +301,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 </div>
 
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <label class="px-3 py-1.5 rounded-full badge-accent text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 transition active:scale-95">
+                  <label class="px-3 py-1.5 rounded-full badge-accent text-meta font-bold cursor-pointer inline-flex items-center gap-1 transition active:scale-95">
                     <Upload size={11} />
                     <span>{lang === "en" ? "Upload" : "آپلود"}</span>
                     <input
@@ -346,7 +336,7 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                           setSaving(false);
                         }
                       }}
-                      class="w-7 h-7 rounded-full badge-danger flex items-center justify-center transition active:scale-90"
+                      class="btn-icon-sm badge-danger"
                     >
                       <Trash2 size={12} />
                     </button>

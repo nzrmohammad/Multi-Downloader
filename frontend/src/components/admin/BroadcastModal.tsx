@@ -93,9 +93,9 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
       busy={busy}
       footer={
         <div class="space-y-2">
-          <div class="inset-box px-3 py-2 flex items-center justify-between text-[11px]">
+          <div class="inset-box px-3 py-2 flex items-center justify-between text-meta">
             <div>
-              <span class="text-[var(--text-secondary)]">ارسال به: </span>
+              <span class="text-secondary">ارسال به: </span>
               <span class="font-bold">{activeSeg.summary}</span>
             </div>
             <span class="text-status-success font-bold">در پس‌زمینه</span>
@@ -104,7 +104,7 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
             type="button"
             disabled={busy || !text.trim()}
             onClick={send}
-            class="btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5"
+            class="btn-accent py-2.5"
           >
             <Send size={14} />
             <span>{busy ? "در حال ارسال..." : "شروع ارسال همگانی"}</span>
@@ -112,10 +112,10 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
         </div>
       }
     >
-      <div class="space-y-3 text-xs">
+      <div class="space-y-3 text-body">
         {/* Target Segment Selector */}
         <div class="space-y-1.5">
-          <div class="text-[11px] font-bold text-[var(--text-secondary)]">گروه هدف دریافت‌کنندگان:</div>
+          <div class="text-meta font-bold text-secondary">گروه هدف دریافت‌کنندگان:</div>
           <div class="flex flex-wrap gap-1.5">
             {SEGMENTS.map((s) => (
               <button
@@ -125,8 +125,8 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
                   hapticImpact("light");
                   setSegment(s.id);
                 }}
-                class={`px-3 py-1.5 rounded-full text-[10.5px] font-bold transition ${
-                  segment === s.id ? "btn-primary w-auto" : "inset-box text-[var(--text-secondary)]"
+                class={`px-3 py-1.5 rounded-full text-meta font-bold transition ${
+                  segment === s.id ? "btn-accent w-auto" : "inset-box text-secondary"
                 }`}
               >
                 {s.label}
@@ -138,18 +138,18 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
         {/* Optional Photo Attachment */}
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1.5 text-[11px] font-bold">
-              <ImageIcon size={13} class="text-[var(--accent)]" />
+            <div class="flex items-center gap-1.5 text-meta font-bold">
+              <ImageIcon size={13} class="text-accent" />
               <span>پیوست تصویر به پیام:</span>
             </div>
-            <span class="inset-box px-2 py-0.5 rounded-full text-[9.5px] text-[var(--text-secondary)]">اختیاری</span>
+            <span class="inset-box px-2 py-0.5 rounded-full text-badge text-secondary">اختیاری</span>
           </div>
           <div class="flex items-center gap-1.5">
             <button
               type="button"
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
-              class="inset-box px-3 py-2 rounded-2xl text-[11px] font-bold shrink-0 inline-flex items-center gap-1"
+              class="inset-box px-3 py-2 text-meta font-bold shrink-0 inline-flex items-center gap-1"
             >
               {uploading ? <Upload size={12} class="animate-pulse" /> : <Plus size={12} />}
               <span>{uploading ? "آپلود..." : "آپلود"}</span>
@@ -172,7 +172,7 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
               value={photoUrl}
               onInput={(e) => setPhotoUrl((e.target as HTMLInputElement).value)}
               placeholder="آدرس تصویر (URL) یا فایل..."
-              class="input-base py-2 text-xs flex-1"
+              class="input-base py-2 text-body flex-1"
             />
           </div>
         </div>
@@ -183,7 +183,7 @@ export function BroadcastModal({ open, onClose, onNotify }: Props) {
           value={text}
           onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
           placeholder="متن پیام همگانی خود را اینجا بنویسید (از ایموجی و متن فرمت‌شده تلگرام پشتیبانی می‌شود)..."
-          class="input-base resize-y text-xs leading-relaxed"
+          class="input-base resize-y text-body leading-relaxed"
         />
       </div>
     </SheetModal>

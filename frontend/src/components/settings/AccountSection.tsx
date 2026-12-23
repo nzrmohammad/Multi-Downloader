@@ -25,7 +25,9 @@ import { BadgeCard } from "../BadgeCard";
 import { IosTile } from "../IosTile";
 import { PickerField } from "../PickerField";
 import { SheetModal } from "../SheetModal";
+import { useCopyState } from "../../hooks/useCopyState";
 import { api } from "../../lib/api";
+import { copyWithToast } from "../../lib/clipboard";
 import { daysSinceIso, fmtJalaliShortDate, fmtToman } from "../../lib/format";
 import { createT, type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../lib/telegram";
@@ -63,8 +65,7 @@ export function AccountSection({
   const [journeyOpen, setJourneyOpen] = useState(false);
   const [bdayModalOpen, setBdayModalOpen] = useState(false);
   const [proxiesOpen, setProxiesOpen] = useState(false);
-  const [copiedProxyId, setCopiedProxyId] = useState<string | null>(null);
-  const proxyCopyTimerRef = useRef<number | null>(null);
+  const { copiedKey: copiedProxyId, copy: copyProxy } = useCopyState<string>(1500);
   const [showQr, setShowQr] = useState(false);
 
   const activeTutorials = (me.visual_tutorials || []).filter((tItem) => tItem.active);
@@ -120,14 +121,6 @@ export function AccountSection({
   const bday = me.birthday;
 
   useEffect(() => {
-    return () => {
-      if (proxyCopyTimerRef.current !== null) {
-        window.clearTimeout(proxyCopyTimerRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
     if (!showQr) {
       setQrUrl("");
       setQrFailed(false);
@@ -153,14 +146,12 @@ export function AccountSection({
   }, [showQr]);
 
   async function copyText(val: string, toastMsg?: string) {
-    try {
-      await navigator.clipboard.writeText(val);
-      hapticNotify("success");
-      onNotify(toastMsg || t("copied_toast"));
-    } catch {
-      hapticNotify("error");
-      onNotify(lang === "en" ? "Clipboard access blocked." : "دسترسی به کلیپ‌بورد مسدود است.", true);
-    }
+    await copyWithToast(
+      val,
+      onNotify,
+      toastMsg || t("copied_toast"),
+      lang === "en" ? "Clipboard access blocked." : "دسترسی به کلیپ‌بورد مسدود است.",
+    );
   }
 
   function shareReferralLink() {
@@ -209,7 +200,7 @@ export function AccountSection({
         open={openGroup === "identity"}
         onToggle={() => onToggleGroup("identity")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           <InfoValueRow
             label={t("setting_telegram_id")}
             value={String(me.user.telegram_id)}
@@ -258,12 +249,12 @@ export function AccountSection({
                     value={emailInput}
                     onInput={(e) => setEmailInput((e.target as HTMLInputElement).value)}
                     placeholder={t("setting_email_ph")}
-                    class="input-base rounded-2xl flex-1 py-1.5 px-3 text-left text-xs"
+                    class="input-base flex-1 py-1.5 px-3 text-left text-body"
                   />
                   <button
                     type="submit"
                     disabled={savingEmail}
-                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold shrink-0 disabled:opacity-50"
+                    class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta shrink-0"
                   >
                     {t("save_btn")}
                   </button>
@@ -274,7 +265,7 @@ export function AccountSection({
                       setEditingEmail(false);
                     }}
                     aria-label="Cancel"
-                    class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+                    class="btn-icon-sm badge-muted"
                   >
                     <X size={13} />
                   </button>
@@ -301,9 +292,9 @@ export function AccountSection({
                       setJourneyOpen(true);
                     }}
                     dir={lang === "fa" ? "rtl" : "ltr"}
-                    class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
+                    class="px-2 py-0.5 rounded-full badge-muted text-meta font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
                   >
-                    <Clock size={11} class="text-[var(--text-secondary)] shrink-0" />
+                    <Clock size={11} class="text-secondary shrink-0" />
                     <span>{t("days_badge", { days })}</span>
                   </button>
                 );
@@ -330,7 +321,7 @@ export function AccountSection({
                         setBdayModalOpen(true);
                       }}
                       dir="auto"
-                      class="px-2 py-0.5 rounded-full badge-ig text-[10.5px] font-bold transition active:scale-95"
+                      class="px-2 py-0.5 rounded-full badge-ig text-meta font-bold transition active:scale-95"
                     >
                       {t("bday_today_badge")}
                     </button>
@@ -342,9 +333,9 @@ export function AccountSection({
                         setBdayModalOpen(true);
                       }}
                       dir={lang === "fa" ? "rtl" : "ltr"}
-                      class="px-2 py-0.5 rounded-full badge-muted text-[11px] font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
+                      class="px-2 py-0.5 rounded-full badge-muted text-meta font-bold inline-flex items-center gap-1 tabular-nums transition active:scale-95"
                     >
-                      <Clock size={11} class="text-[var(--text-secondary)] shrink-0" />
+                      <Clock size={11} class="text-secondary shrink-0" />
                       <span>{t("days_badge", { days: bday.days_until })}</span>
                     </button>
                   ) : null
@@ -367,12 +358,12 @@ export function AccountSection({
                     value={bdayInput}
                     onInput={(e) => setBdayInput((e.target as HTMLInputElement).value)}
                     placeholder={t("bday_ph")}
-                    class="input-base rounded-2xl flex-1 py-1.5 px-3 text-left text-xs font-mono"
+                    class="input-base flex-1 py-1.5 px-3 text-left text-body font-mono"
                   />
                   <button
                     type="submit"
                     disabled={savingBday || !bdayInput.trim()}
-                    class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold shrink-0 disabled:opacity-50"
+                    class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta shrink-0"
                   >
                     {t("save_btn")}
                   </button>
@@ -383,7 +374,7 @@ export function AccountSection({
                       setEditingBday(false);
                     }}
                     aria-label="Cancel"
-                    class="w-7 h-7 rounded-full badge-muted flex items-center justify-center shrink-0"
+                    class="btn-icon-sm badge-muted"
                   >
                     <X size={13} />
                   </button>
@@ -414,8 +405,8 @@ export function AccountSection({
 
         {me.streak?.latest_coupon && (
           <div class="pt-1">
-            <div class="flex items-center justify-between text-xs px-1">
-              <span class="text-[var(--text-secondary)]">{t("streak_coupon_label")}</span>
+            <div class="flex items-center justify-between text-body px-1">
+              <span class="text-secondary">{t("streak_coupon_label")}</span>
               <button
                 type="button"
                 onClick={() => copyText(me.streak!.latest_coupon!)}
@@ -446,12 +437,12 @@ export function AccountSection({
           onToggle={() => onToggleGroup("loyalty")}
         >
           <div class="space-y-2">
-            <div class="flex items-center justify-between text-[11px] font-bold">
-              <span class="text-[var(--text-secondary)]">{t("account_loyalty_sub")}</span>
+            <div class="flex items-center justify-between text-meta font-bold">
+              <span class="text-secondary">{t("account_loyalty_sub")}</span>
               <span>{loyaltyPct}%</span>
             </div>
-            <div class="h-2 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
-              <div class="h-full rounded-full bg-[var(--accent-solid)] transition-all" style={{ width: `${loyaltyPct}%` }} />
+            <div class="h-2 w-full rounded-full bg-gauge-track overflow-hidden">
+              <div class="h-full rounded-full bg-accent-solid transition-all" style={{ width: `${loyaltyPct}%` }} />
             </div>
             <div class="flex items-center justify-between field-hint">
               <span>{t("loyalty_points", { pts: me.loyalty.points })}</span>
@@ -465,7 +456,7 @@ export function AccountSection({
                     : `Next tier: ${nextTierPts} pts`}
               </span>
             </div>
-            <div class="inset-box px-3 py-2.5 rounded-2xl flex items-center gap-2 field-hint">
+            <div class="inset-box px-3 py-2.5 flex items-center gap-2 field-hint">
               <CheckCircle2 size={14} class="text-status-warning shrink-0" />
               <span>
                 {lang === "fa"
@@ -492,35 +483,35 @@ export function AccountSection({
         >
           {/* 3 KPI Boxes */}
           <div class="grid grid-cols-3 gap-2">
-            <div class="inset-box p-2.5 text-center rounded-2xl">
+            <div class="inset-box p-2.5 text-center">
               <div class="field-hint">{t("referral_invited")}</div>
-              <div class="font-bold text-sm mt-0.5 text-[var(--accent)]">{fmtToman(referral.invited_count, lang)}</div>
+              <div class="font-bold text-subhead mt-0.5 text-accent">{fmtToman(referral.invited_count, lang)}</div>
             </div>
-            <div class="inset-box p-2.5 text-center rounded-2xl">
+            <div class="inset-box p-2.5 text-center">
               <div class="field-hint">
                 {lang === "fa" ? "پاداش هر دعوت" : "Per Invite"}
               </div>
-              <div class="font-bold text-sm mt-0.5 text-status-success inline-flex items-center justify-center gap-1 tabular-nums">
+              <div class="font-bold text-subhead mt-0.5 text-status-success inline-flex items-center justify-center gap-1 tabular-nums">
                 <span dir="ltr">+{referral.bonus_downloads_per_invite}</span>
                 <span>{lang === "fa" ? "دانلود" : "DL"}</span>
               </div>
             </div>
-            <div class="inset-box p-2.5 text-center rounded-2xl">
+            <div class="inset-box p-2.5 text-center">
               <div class="field-hint">{t("referral_earned")}</div>
-              <div class="font-bold text-xs mt-1 text-status-warning">
+              <div class="font-bold text-body mt-1 text-status-warning">
                 {fmtToman(referral.commission_earned_toman, lang)} {t("toman_short")}
               </div>
             </div>
           </div>
 
           {/* Referral description */}
-          <div class="text-xs font-bold pt-0.5 leading-relaxed text-justify">
+          <div class="text-body font-bold pt-0.5 leading-relaxed text-justify">
             {t("referral_desc", { bonus: referral.bonus_downloads_per_invite, pct: referral.commission_percent })}
           </div>
 
           {/* Copyable Referral URL (URL left-to-right, QR + Copy icons on right) */}
-          <div dir="ltr" class="inset-box px-3 py-2 flex items-center justify-between gap-2 rounded-2xl">
-            <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)] text-left flex-1 min-w-0">
+          <div dir="ltr" class="inset-box px-3 py-2 flex items-center justify-between gap-2">
+            <code dir="ltr" class="text-meta truncate text-secondary text-left flex-1 min-w-0">
               {referral.invite_link}
             </code>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -531,7 +522,7 @@ export function AccountSection({
                   hapticImpact("light");
                   setShowQr(true);
                 }}
-                class="p-1.5 rounded-lg inset-box text-[var(--accent)] transition active:scale-90"
+                class="p-1.5 rounded-lg inset-box text-accent transition active:scale-90"
               >
                 <QrCode size={13} />
               </button>
@@ -551,7 +542,7 @@ export function AccountSection({
             <button
               type="button"
               onClick={() => copyText(`${t("referral_share_text")}\n${referral.invite_link}`, t("referral_copied"))}
-              class="btn-secondary rounded-full py-2.5 px-2 flex items-center justify-center gap-1 text-[10.5px] whitespace-nowrap min-w-0"
+              class="btn-secondary btn-pill py-2.5 px-2 gap-1 text-meta whitespace-nowrap min-w-0"
             >
               <Copy size={12} class="shrink-0" />
               <span class="truncate">{t("referral_ready_text")}</span>
@@ -559,7 +550,7 @@ export function AccountSection({
             <button
               type="button"
               onClick={shareReferralLink}
-              class="btn-teal-action rounded-full py-2.5 px-2 font-bold flex items-center justify-center gap-1 text-[10.5px] whitespace-nowrap min-w-0"
+              class="btn-teal-action btn-pill py-2.5 px-2 gap-1 text-meta whitespace-nowrap min-w-0"
             >
               <Share2 size={12} class="shrink-0" />
               <span class="truncate">{t("referral_share")}</span>
@@ -573,28 +564,28 @@ export function AccountSection({
             subtitle={t("referral_title")}
             icon={QrCode}
             iconColor="cyan"
-            maxWidthClass="max-w-[360px]"
+            size="sm"
           >
-            <div class="inset-box p-4 rounded-2xl flex justify-center">
+            <div class="inset-box p-4 flex justify-center">
               {qrUrl ? (
-                <img src={qrUrl} alt="Referral QR" class="w-48 h-48 rounded-2xl bg-[var(--text-on-accent)] p-2 shadow-sm" />
+                <img src={qrUrl} alt="Referral QR" class="w-48 h-48 rounded-2xl bg-on-accent p-2 shadow-sm" />
               ) : qrFailed ? (
-                <div class="w-48 h-48 rounded-2xl flex items-center justify-center text-xs text-[var(--text-secondary)]">
+                <div class="w-48 h-48 rounded-2xl flex items-center justify-center text-body text-secondary">
                   {lang === "en" ? "QR unavailable" : "کد QR در دسترس نیست"}
                 </div>
               ) : (
-                <div class="w-48 h-48 rounded-2xl skeleton-pulse" />
+                <div class="w-48 h-48 rounded-2xl anim-shimmer" />
               )}
             </div>
-            <div dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2">
-              <code dir="ltr" class="text-[11px] truncate text-[var(--text-secondary)] text-left flex-1 min-w-0">
+            <div dir="ltr" class="inset-box px-3 py-2 flex items-center justify-between gap-2">
+              <code dir="ltr" class="text-meta truncate text-secondary text-left flex-1 min-w-0">
                 {referral.invite_link}
               </code>
               <button
                 type="button"
                 aria-label={t("referral_copy")}
                 onClick={() => copyText(referral.invite_link, t("referral_copied"))}
-                class="w-7 h-7 rounded-full badge-accent flex items-center justify-center shrink-0"
+                class="btn-icon-sm badge-accent"
               >
                 <Copy size={13} />
               </button>
@@ -602,7 +593,7 @@ export function AccountSection({
             <button
               type="button"
               onClick={shareReferralLink}
-              class="btn-teal-action w-full py-2.5 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5"
+              class="btn-teal-action w-full py-2.5 btn-pill"
             >
               <Share2 size={14} />
               <span>{t("referral_share")}</span>
@@ -611,13 +602,13 @@ export function AccountSection({
 
           {/* Referral Milestones */}
           {referral.milestones && referral.milestones.length > 0 && (
-            <div class="pt-1 border-t border-[var(--border-subtle)] space-y-1.5">
-              <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("milestones_title")}</div>
+            <div class="pt-1 border-t border-subtle space-y-1.5">
+              <div class="text-meta font-bold text-secondary">{t("milestones_title")}</div>
               <div class="flex flex-wrap gap-1.5">
                 {referral.milestones.map((m) => (
                   <span
                     key={m.target}
-                    class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold tabular-nums inline-flex items-center gap-1 ${
+                    class={`px-2.5 py-1 rounded-full text-meta font-bold tabular-nums inline-flex items-center gap-1 ${
                       m.reached || m.claimed ? "badge-success" : "badge-muted"
                     }`}
                   >
@@ -638,13 +629,13 @@ export function AccountSection({
           </div>
 
           {leaderboard.length > 0 && (
-            <div class="pt-1.5 border-t border-[var(--border-subtle)] space-y-1">
-              <div class="text-[11px] font-bold text-status-warning flex items-center gap-1">
+            <div class="pt-1.5 border-t border-subtle space-y-1">
+              <div class="text-meta font-bold text-status-warning flex items-center gap-1">
                 <Trophy size={12} />
                 <span>{t("referral_leaderboard")}</span>
               </div>
               {leaderboard.slice(0, 3).map((item, idx) => (
-                <div key={item.telegram_id} class="flex items-center justify-between text-[11px]">
+                <div key={item.telegram_id} class="flex items-center justify-between text-meta">
                   <span class="truncate">#{idx + 1} {item.name}</span>
                   <span class="badge-muted px-2 py-0.5 rounded-full font-bold">
                     {t("referral_invites_count", { count: item.invited_count })}
@@ -664,15 +655,15 @@ export function AccountSection({
             hapticImpact("light");
             setGuidesOpen(true);
           }}
-          class="w-full glass-card rounded-3xl px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
+          class="w-full glass-card rounded-card px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.98]"
         >
           <div class="flex items-center gap-3 min-w-0">
             <IosTile color="blue" icon={BookOpen} size={17} />
             <div class="min-w-0">
-              <div class="font-bold text-[14px] leading-snug truncate">
+              <div class="font-bold text-subhead leading-snug truncate">
                 {lang === "en" ? "Guides & Visual Tutorials" : "آموزش استفاده و راهنمای تصویری"}
               </div>
-              <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">
+              <div class="text-meta font-normal text-secondary mt-0.5 truncate">
                 {activeTutorials.length > 0
                   ? lang === "en"
                     ? `${activeTutorials.length} step-by-step guides`
@@ -683,7 +674,7 @@ export function AccountSection({
               </div>
             </div>
           </div>
-          <span class="px-2.5 py-1 rounded-full badge-accent text-[10.5px] font-bold shrink-0 whitespace-nowrap">
+          <span class="px-2.5 py-1 rounded-full badge-accent text-meta font-bold shrink-0 whitespace-nowrap">
             {activeTutorials.length > 0
               ? lang === "en"
                 ? `${activeTutorials.length} guides`
@@ -704,7 +695,7 @@ export function AccountSection({
         open={openGroup === "preferences"}
         onToggle={() => onToggleGroup("preferences")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           <IosToggleRow
             flat
             title={lang === "en" ? "Wallet Auto-Renew" : "تمدید خودکار از کیف پول"}
@@ -759,7 +750,7 @@ export function AccountSection({
               color="indigo"
             />
             {me.user.presets?.quiet_hours?.enabled && (
-              <div dir="ltr" class="flex items-center justify-center gap-2 pb-2 pt-1 text-[11px]">
+              <div dir="ltr" class="flex items-center justify-center gap-2 pb-2 pt-1 text-meta">
                 <PickerField
                   compact
                   ltr
@@ -782,7 +773,7 @@ export function AccountSection({
                   }))}
                   class="min-w-[88px]"
                 />
-                <span class="text-[var(--text-secondary)]">→</span>
+                <span class="text-secondary">→</span>
                 <PickerField
                   compact
                   ltr
@@ -819,20 +810,20 @@ export function AccountSection({
             hapticImpact("light");
             setProxiesOpen(true);
           }}
-          class="w-full glass-card rounded-3xl px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]"
+          class="w-full glass-card rounded-card px-3.5 py-3 flex items-center justify-between gap-2.5 text-start transition active:scale-[0.98]"
         >
           <div class="flex items-center gap-3 min-w-0">
             <IosTile color="violet" icon={Globe} size={17} />
             <div class="min-w-0">
-              <div class="font-bold text-[14px] leading-snug truncate">
+              <div class="font-bold text-subhead leading-snug truncate">
                 {lang === "en" ? "Telegram MTProto Proxies" : "پروکسی‌های اختصاصی تلگرام"}
               </div>
-              <div class="text-[11.5px] font-normal text-[var(--text-secondary)] mt-0.5 truncate">
+              <div class="text-meta font-normal text-secondary mt-0.5 truncate">
                 {lang === "en" ? "Fast fallback connection during network issues" : "اتصال سریع و رایگان در صورت اختلال اینترنت"}
               </div>
             </div>
           </div>
-          <span class="px-2.5 py-1 rounded-full badge-success text-[10.5px] font-bold shrink-0 whitespace-nowrap">
+          <span class="px-2.5 py-1 rounded-full badge-success text-meta font-bold shrink-0 whitespace-nowrap">
             {activeProxies.length} {lang === "en" ? "servers" : "سرور"}
           </span>
         </button>
@@ -845,7 +836,7 @@ export function AccountSection({
         icon={BookOpen}
         iconColor="blue"
       >
-        <div class="space-y-3 text-xs">
+        <div class="space-y-3 text-body">
           {me.tutorial_channel_url && (
             <button
               type="button"
@@ -858,7 +849,7 @@ export function AccountSection({
                     : `https://t.me/${raw}`;
                 openTelegramUrl(href);
               }}
-              class="btn-primary w-full py-2.5 rounded-2xl font-bold flex items-center justify-center gap-2"
+              class="btn-accent w-full py-2.5 gap-2"
             >
               <Tv size={14} />
               <span>{lang === "en" ? "Open Tutorials Channel" : "مشاهده کانال آموزش در تلگرام"}</span>
@@ -868,16 +859,16 @@ export function AccountSection({
           {activeTutorials.map((tut, idx) => (
             <div key={tut.id} class="inset-box p-3 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-xs">
+                <div class="font-bold text-body">
                   {idx + 1}. {tut.title || (lang === "en" ? "Guide" : "راهنما")}
                 </div>
-                {tut.tag && <span class="badge-info px-2 py-0.5 rounded-lg text-[10px] font-bold">{tut.tag}</span>}
+                {tut.tag && <span class="badge-info px-2 py-0.5 rounded-lg text-badge font-bold">{tut.tag}</span>}
               </div>
               {tut.image_url && (
                 <img
                   src={tut.image_url}
                   alt={tut.title}
-                  class="w-full max-h-64 object-contain rounded-2xl bg-[var(--bg-surface)]"
+                  class="w-full max-h-64 object-contain rounded-2xl bg-surface"
                 />
               )}
               {tut.description && (
@@ -897,12 +888,12 @@ export function AccountSection({
         icon={Globe}
         iconColor="violet"
       >
-        <div class="space-y-2.5 text-xs">
+        <div class="space-y-2.5 text-body">
           {activeProxies.map((px) => (
             <div key={px.id} class="inset-box p-3 flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-xs truncate">{px.title}</div>
-                <div class="text-[10px] font-mono text-[var(--text-secondary)] truncate mt-0.5" dir="ltr">
+                <div class="font-bold text-body truncate">{px.title}</div>
+                <div class="text-badge font-mono text-secondary truncate mt-0.5" dir="ltr">
                   {px.url}
                 </div>
               </div>
@@ -910,17 +901,7 @@ export function AccountSection({
                 <button
                   type="button"
                   aria-label={t("copied_toast")}
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(px.url).catch(() => {});
-                    setCopiedProxyId(px.id);
-                    if (proxyCopyTimerRef.current !== null) {
-                      window.clearTimeout(proxyCopyTimerRef.current);
-                    }
-                    proxyCopyTimerRef.current = window.setTimeout(() => {
-                      proxyCopyTimerRef.current = null;
-                      setCopiedProxyId(null);
-                    }, 1500);
-                  }}
+                  onClick={() => void copyProxy(px.url, px.id)}
                   class="glass-card p-2 rounded-xl"
                 >
                   {copiedProxyId === px.id ? <CheckCircle2 size={14} class="text-status-success" /> : <Copy size={14} />}
@@ -928,7 +909,7 @@ export function AccountSection({
                 <button
                   type="button"
                   onClick={() => openTelegramUrl(px.url)}
-                  class="btn-primary px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                  class="btn-accent px-3 py-1.5 text-meta flex items-center gap-1"
                 >
                   <span>{lang === "en" ? "Connect" : "اتصال"}</span>
                   <ExternalLink size={12} />

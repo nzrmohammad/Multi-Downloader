@@ -44,14 +44,14 @@ export function DashboardMediaOptions(props: Props) {
       <button
         type="button"
         onClick={props.onToggleShowTools}
-        class="text-xs font-bold text-[var(--accent)] flex items-center gap-1.5"
+        class="text-body font-bold text-accent flex items-center gap-1.5"
       >
         <Scissors size={14} />
         <span>{props.showTools ? t("close_tools") : t("open_tools")}</span>
       </button>
 
       {props.showTools && (
-        <div class="mt-2 inset-box p-3 rounded-2xl space-y-2.5">
+        <div class="mt-2 inset-box p-3 space-y-2.5">
           <div class="grid grid-cols-2 gap-2">
             <input
               type="number"
@@ -59,7 +59,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.trimStart}
               onInput={(e) => props.onTrimStart((e.target as HTMLInputElement).value)}
               placeholder={t("trim_start_ph")}
-              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
+              class="input-base px-2.5 py-1.5 text-body"
             />
             <input
               type="number"
@@ -67,7 +67,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.trimEnd}
               onInput={(e) => props.onTrimEnd((e.target as HTMLInputElement).value)}
               placeholder={t("trim_end_ph")}
-              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
+              class="input-base px-2.5 py-1.5 text-body"
             />
             <input
               type="number"
@@ -75,7 +75,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.compressMb}
               onInput={(e) => props.onCompressMb((e.target as HTMLInputElement).value)}
               placeholder={t("compress_ph")}
-              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
+              class="input-base px-2.5 py-1.5 text-body"
             />
             <input
               type="number"
@@ -84,7 +84,7 @@ export function DashboardMediaOptions(props: Props) {
               value={props.liveDurationSec}
               onInput={(e) => props.onLiveDurationSec((e.target as HTMLInputElement).value)}
               placeholder={t("live_dvr_ph")}
-              class="input-base rounded-2xl px-2.5 py-1.5 text-xs"
+              class="input-base px-2.5 py-1.5 text-body"
             />
           </div>
 
@@ -132,8 +132,8 @@ export function DashboardMediaOptions(props: Props) {
                     key={code}
                     type="button"
                     onClick={() => props.onSubtitleLangs(code)}
-                    class={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold ${
-                      props.subtitleLangs === code ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+                    class={`px-2.5 py-1 rounded-xl text-meta font-bold ${
+                      props.subtitleLangs === code ? "bg-accent-solid text-on-accent" : "badge-muted"
                     }`}
                   >
                     {label}
@@ -143,8 +143,8 @@ export function DashboardMediaOptions(props: Props) {
             )}
           </div>
 
-          <div class="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
-            <div class="text-[11px] font-bold text-[var(--text-secondary)]">{t("audio_fx_label")}</div>
+          <div class="space-y-1.5 pt-1 border-t border-subtle">
+            <div class="text-meta font-bold text-secondary">{t("audio_fx_label")}</div>
             <div class="flex flex-wrap gap-1.5">
               {(
                 [
@@ -162,8 +162,8 @@ export function DashboardMediaOptions(props: Props) {
                   key={fx || "none"}
                   type="button"
                   onClick={() => props.onAudioFx(fx)}
-                  class={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold ${
-                    props.audioFx === fx ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+                  class={`px-2.5 py-1 rounded-xl text-meta font-bold ${
+                    props.audioFx === fx ? "bg-accent-solid text-on-accent" : "badge-muted"
                   }`}
                 >
                   {label}

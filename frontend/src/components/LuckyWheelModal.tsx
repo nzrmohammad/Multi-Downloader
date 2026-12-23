@@ -1,9 +1,10 @@
-import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CheckCircle2, Clock, Flame, Lock, Sparkles, X } from "lucide-preact";
+import { CheckCircle2, Clock, Flame, Lock, Sparkles } from "lucide-preact";
+import { SheetModal } from "./SheetModal";
 import { api } from "../lib/api";
+import { formatCountdown } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { acquireBodyScrollLock, bindTelegramBackButton, hapticImpact, hapticNotify } from "../lib/telegram";
+import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { WheelPrizeItem, WheelStatusPayload } from "../types";
 
 interface Props {
@@ -17,13 +18,22 @@ interface Props {
 }
 
 const SLICE_GRADIENTS: readonly [string, string][] = [
-  ["#0284c7", "#1e3a8a"],
-  ["#8b5cf6", "#4c1d95"],
-  ["#f59e0b", "#9a3412"],
-  ["#06b6d4", "#155e75"],
-  ["#10b981", "#064e3b"],
-  ["#f43f5e", "#881337"],
+  ["var(--wheel-slice-1a)", "var(--wheel-slice-1b)"],
+  ["var(--wheel-slice-2a)", "var(--wheel-slice-2b)"],
+  ["var(--wheel-slice-3a)", "var(--wheel-slice-3b)"],
+  ["var(--wheel-slice-4a)", "var(--wheel-slice-4b)"],
+  ["var(--wheel-slice-5a)", "var(--wheel-slice-5b)"],
+  ["var(--wheel-slice-6a)", "var(--wheel-slice-6b)"],
 ];
+
+const CONFETTI_TOKEN_VARS = [
+  "--wheel-pointer",
+  "--status-info",
+  "--status-success",
+  "--gift-accent",
+  "--tile-violet",
+  "--accent",
+] as const;
 
 const DEFAULT_PRIZES: WheelPrizeItem[] = [
   { index: 0, id: "dl_2", icon: "🎁", reward_type: "bonus_downloads", reward_value: 2, short_fa: "+2 دانلود", short_en: "+2 DL", label_fa: "🎁 +2 دانلود رایگان امروز", label_en: "🎁 +2 Free Downloads Today" },
@@ -46,14 +56,6 @@ function splitWheelShortText(text: string): { plusPart: string; rest: string } |
   return { plusPart: m[1].replace(/\s+/g, ""), rest: m[2] };
 }
 
-export function formatCountdown(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  return [h, m, r].map((v) => String(v).padStart(2, "0")).join(":");
-}
-
 export function LuckyWheelModal({
   open,
   lang,
@@ -69,13 +71,9 @@ export function LuckyWheelModal({
   const [wonResult, setWonResult] = useState<{ index: number; label: string } | null>(null);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [showQuests, setShowQuests] = useState(false);
-  const [dragY, setDragY] = useState(0);
-  const startYRef = useRef<number | null>(null);
   const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const spinTimerRef = useRef<number | null>(null);
   const tickTimersRef = useRef<number[]>([]);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
   const prizes = wheelStatus?.prizes?.length ? wheelStatus.prizes : DEFAULT_PRIZES;
   const canSpin = Boolean(wheelStatus?.can_spin) && !wonResult && cooldownSec <= 0;
@@ -100,23 +98,6 @@ export function LuckyWheelModal({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [open, cooldownSec > 0]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape" && !spinning) onCloseRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    const releaseScroll = acquireBodyScrollLock();
-    const unbindBack = bindTelegramBackButton(() => {
-      if (!spinning) onCloseRef.current();
-    });
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      releaseScroll();
-      unbindBack();
-    };
-  }, [open, spinning]);
 
   useEffect(() => {
     if (!open) {
@@ -146,7 +127,9 @@ export function LuckyWheelModal({
     if (!ctx) return;
     canvas.width = canvas.offsetWidth || 360;
     canvas.height = canvas.offsetHeight || 480;
-    const palette = ["#f59e0b", "#3b82f6", "#10b981", "#ec4899", "#8b5cf6", "#06b6d4"];
+    const styles = getComputedStyle(document.documentElement);
+    const palette = CONFETTI_TOKEN_VARS.map((v) => styles.getPropertyValue(v).trim()).filter(Boolean);
+    if (palette.length === 0) return;
     const particles = Array.from({ length: 44 }, () => ({
       x: canvas.width / 2,
       y: canvas.height * 0.36,
@@ -225,62 +208,21 @@ export function LuckyWheelModal({
     }
   }
 
-  const modal = (
-    <div
-      role="dialog"
-      aria-modal="true"
-      class="fixed inset-0 z-[70] modal-backdrop-blur flex items-center justify-center p-3 overflow-y-auto mp-backdrop-in"
-      style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !spinning) onClose();
-      }}
+  return (
+    <SheetModal
+      open={open}
+      onClose={onClose}
+      title={t("wheel_title")}
+      subtitle={t("wheel_desc")}
+      icon={Sparkles}
+      iconColor="amber"
+      busy={spinning}
+      size="md"
+      zIndexClass="z-modal-top"
+      overlay={<canvas ref={confettiCanvasRef} class="pointer-events-none absolute inset-0 w-full h-full z-40" />}
     >
-      <div
-        class="relative w-full max-w-[400px] remna-sheet p-4 sm:p-5 my-auto space-y-3.5 overflow-hidden mp-sheet-in"
-        style={dragY > 0 ? { transform: `translate3d(0, ${dragY}px, 0)`, willChange: "transform" } : undefined}
-      >
-        <div
-          class="py-1 -my-1 touch-none cursor-grab"
-          onTouchStart={(e) => {
-            if (!spinning && e.touches.length === 1) startYRef.current = e.touches[0].clientY;
-          }}
-          onTouchMove={(e) => {
-            if (startYRef.current === null) return;
-            const delta = Math.max(0, e.touches[0].clientY - startYRef.current);
-            setDragY(delta);
-          }}
-          onTouchEnd={() => {
-            if (dragY > 75 && !spinning) onClose();
-            startYRef.current = null;
-            setDragY(0);
-          }}
-        >
-          <div class="remna-sheet-handle" />
-        </div>
-        <canvas ref={confettiCanvasRef} class="pointer-events-none absolute inset-0 w-full h-full z-40" />
-
-        {/* Standard Top Header Row (no overlapping close button) */}
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0 space-y-1">
-            <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full badge-warning text-[11px] font-bold">
-              <Sparkles size={12} />
-              <span>{t("wheel_title")}</span>
-            </span>
-            <p class="field-hint">{t("wheel_desc")}</p>
-          </div>
-          <button
-            type="button"
-            disabled={spinning}
-            onClick={onClose}
-            class="w-8 h-8 rounded-full badge-muted flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-40"
-            aria-label="Close"
-          >
-            <X size={15} />
-          </button>
-        </div>
-
-        {/* 3 Independent Ordered Status Chips */}
-        <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
+      {/* 3 Independent Ordered Status Chips */}
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-meta font-bold">
           <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full inset-box text-status-warning tabular-nums">
             <Flame size={12} />
             <span>{t("streak_badge", { days: streakDays })}</span>
@@ -288,7 +230,7 @@ export function LuckyWheelModal({
           <span
             dir="ltr"
             class={`px-2.5 py-1 rounded-full inset-box tabular-nums ${
-              canSpin ? "text-status-success" : "text-[var(--text-secondary)]"
+              canSpin ? "text-status-success" : "text-secondary"
             }`}
           >
             {canSpin ? t("wheel_ready_badge") : formatCountdown(cooldownSec)}
@@ -309,14 +251,14 @@ export function LuckyWheelModal({
         </div>
 
         {showQuests && wheelStatus?.weekly_quests && (
-          <div class="inset-box p-2.5 rounded-2xl text-start space-y-1.5 anim-pop">
+          <div class="inset-box p-2.5 text-start space-y-1.5 anim-pop">
             {wheelStatus.weekly_quests.map((q) => (
-              <div key={q.id} class="flex items-center justify-between gap-2 text-[11px]">
+              <div key={q.id} class="flex items-center justify-between gap-2 text-meta">
                 <span class="font-bold flex items-center gap-1.5 truncate">
-                  <CheckCircle2 size={12} class={q.done ? "text-status-success" : "text-[var(--text-secondary)] opacity-45"} />
+                  <CheckCircle2 size={12} class={q.done ? "text-status-success" : "text-secondary opacity-45"} />
                   <span class="truncate">{lang === "en" ? q.title_en : q.title_fa}</span>
                 </span>
-                <span class={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${q.done ? "badge-success" : "badge-muted"}`}>
+                <span class={`px-2 py-0.5 rounded-full text-badge font-bold shrink-0 ${q.done ? "badge-success" : "badge-muted"}`}>
                   {q.progress}/{q.target}
                 </span>
               </div>
@@ -331,12 +273,12 @@ export function LuckyWheelModal({
             <svg width="24" height="26" viewBox="0 0 24 26" fill="none">
               <path
                 d="M12 24 L3.5 4.5 C2.8 3.2 3.7 2 5.1 2 L18.9 2 C20.3 2 21.2 3.2 20.5 4.5 Z"
-                fill="#f59e0b"
-                stroke="#ffffff"
+                fill="var(--wheel-pointer)"
+                stroke="var(--wheel-ink)"
                 strokeWidth="1.6"
                 strokeLinejoin="round"
               />
-              <circle cx="12" cy="6.5" r="2.6" fill="#ffffff" />
+              <circle cx="12" cy="6.5" r="2.6" fill="var(--wheel-ink)" />
             </svg>
           </div>
 
@@ -348,10 +290,10 @@ export function LuckyWheelModal({
             <svg class="w-full h-full drop-shadow-2xl" viewBox="0 0 200 200">
               <defs>
                 <radialGradient id="mpGoldRim" cx="50%" cy="50%" r="50%">
-                  <stop offset="85%" stopColor="#ca8a04" />
-                  <stop offset="93%" stopColor="#fef08a" />
-                  <stop offset="98%" stopColor="#eab308" />
-                  <stop offset="100%" stopColor="#713f12" />
+                  <stop offset="85%" stopColor="var(--wheel-rim-mid)" />
+                  <stop offset="93%" stopColor="var(--wheel-rim-bright)" />
+                  <stop offset="98%" stopColor="var(--wheel-rim-gold)" />
+                  <stop offset="100%" stopColor="var(--wheel-rim-dark)" />
                 </radialGradient>
                 {SLICE_GRADIENTS.map(([c1, c2], idx) => (
                   <linearGradient key={idx} id={`mpWheelGrad${idx}`} x1="0" y1="0" x2="0" y2="1">
@@ -361,8 +303,8 @@ export function LuckyWheelModal({
                 ))}
               </defs>
 
-              <circle cx="100" cy="100" r="99" fill="#0b1329" stroke="url(#mpGoldRim)" strokeWidth="3" />
-              <circle cx="100" cy="100" r="95.5" fill="#0f172a" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+              <circle cx="100" cy="100" r="99" fill="var(--wheel-bg-outer)" stroke="url(#mpGoldRim)" strokeWidth="3" />
+              <circle cx="100" cy="100" r="95.5" fill="var(--wheel-bg-inner)" stroke="var(--wheel-stroke-soft)" strokeWidth="1" />
 
               {prizes.slice(0, 6).map((prize, idx) => {
                 const angle = idx * 60;
@@ -374,7 +316,7 @@ export function LuckyWheelModal({
                     <path
                       d="M 100 100 L 53 18.6 A 94 94 0 0 1 147 18.6 Z"
                       fill={`url(#mpWheelGrad${idx})`}
-                      stroke="rgba(255,255,255,0.28)"
+                      stroke="var(--wheel-stroke-slice)"
                       strokeWidth="1"
                     />
                     <text
@@ -392,7 +334,7 @@ export function LuckyWheelModal({
                       y="55"
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill="#ffffff"
+                      fill="var(--wheel-ink)"
                       fontSize="8.8"
                       fontWeight="900"
                       transform={isBottom ? "rotate(180, 100, 55)" : undefined}
@@ -415,7 +357,7 @@ export function LuckyWheelModal({
                 cy="100"
                 r="42"
                 fill="none"
-                stroke="rgba(255,255,255,0.2)"
+                stroke="var(--wheel-stroke-dash)"
                 strokeWidth="1.5"
                 strokeDasharray="3,3"
               />
@@ -430,8 +372,8 @@ export function LuckyWheelModal({
                     cx={cx}
                     cy={cy}
                     r="2.2"
-                    fill="#fef08a"
-                    stroke="#ca8a04"
+                    fill="var(--wheel-rim-bright)"
+                    stroke="var(--wheel-rim-mid)"
                     strokeWidth="0.7"
                   />
                 );
@@ -444,7 +386,7 @@ export function LuckyWheelModal({
             type="button"
             disabled={spinning || !canSpin}
             onClick={handleSpin}
-            class="wheel-center-btn absolute z-20 text-[11px] font-bold"
+            class="wheel-center-btn absolute z-20 text-meta font-bold"
           >
             {spinning ? (
               <span>...</span>
@@ -453,7 +395,7 @@ export function LuckyWheelModal({
             ) : (
               <>
                 <Lock size={14} class="mb-0.5" />
-                <span class="text-[10.5px]">{t("wheel_used")}</span>
+                <span class="text-meta">{t("wheel_used")}</span>
               </>
             )}
           </button>
@@ -461,10 +403,10 @@ export function LuckyWheelModal({
 
         {/* Status / Result / Countdown Footer */}
         {wonResult ? (
-          <div class="inset-box rounded-2xl p-3 border border-[var(--accent-border)] text-center space-y-2 anim-pop">
-            <div class="text-xs font-bold text-status-success">{t("wheel_congrats_title")}</div>
-            <div class="text-xs font-bold">
-              {t("wheel_today_won")} <span class="text-[var(--accent)]">{wonResult.label}</span>
+          <div class="inset-box p-3 border border-accent-border text-center space-y-2 anim-pop">
+            <div class="text-body font-bold text-status-success">{t("wheel_congrats_title")}</div>
+            <div class="text-body font-bold">
+              {t("wheel_today_won")} <span class="text-accent">{wonResult.label}</span>
             </div>
             {cooldownSec > 0 && (
               <div class="field-hint flex items-center justify-center gap-1.5">
@@ -475,18 +417,15 @@ export function LuckyWheelModal({
                 </b>
               </div>
             )}
-            <button type="button" onClick={onClose} class="btn-primary rounded-full py-2 text-xs">
+            <button type="button" onClick={onClose} class="btn-accent btn-pill py-2">
               {t("wheel_understood")}
             </button>
           </div>
         ) : (
-          <div class="inset-box rounded-2xl px-3 py-2.5 text-center field-hint">
+          <div class="inset-box px-3 py-2.5 text-center field-hint">
             {spinning ? t("wheel_spinning_hint") : t("wheel_init_hint")}
           </div>
         )}
-      </div>
-    </div>
+    </SheetModal>
   );
-
-  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }

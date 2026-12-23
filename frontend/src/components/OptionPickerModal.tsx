@@ -72,10 +72,10 @@ export function OptionPickerModal<T extends string>({
                 onSelect(opt.value);
                 onClose();
               }}
-              class={`w-full rounded-2xl p-3 flex items-center justify-between gap-3 text-start border transition active:scale-[0.985] ${
+              class={`w-full rounded-2xl p-3 flex items-center justify-between gap-3 text-start border transition active:scale-[0.98] ${
                 selected
-                  ? "bg-[var(--accent-soft)] border-[var(--accent)]"
-                  : "inset-box border-[var(--glass-inset-border)] hover:border-[var(--accent-border)]"
+                  ? "bg-accent-soft border-accent"
+                  : "inset-box border-glass-inset hover:border-accent-border"
               }`}
             >
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
@@ -92,16 +92,16 @@ export function OptionPickerModal<T extends string>({
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span
                       dir={opt.ltr ? "ltr" : "auto"}
-                      class={`font-bold text-[12.5px] leading-snug ${
+                      class={`font-bold text-title leading-snug ${
                         opt.ltr ? "font-mono tabular-nums" : ""
-                      } ${selected ? "text-[var(--accent)]" : "text-[var(--text-primary)]"}`}
+                      } ${selected ? "text-accent" : "text-primary"}`}
                     >
                       {opt.label}
                     </span>
                     {opt.badge && (
                       <span
                         dir={opt.ltr ? "ltr" : undefined}
-                        class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${badgeClass}`}
+                        class={`px-2 py-0.5 rounded-full text-badge font-bold ${badgeClass}`}
                       >
                         {opt.badge}
                       </span>
@@ -117,8 +117,8 @@ export function OptionPickerModal<T extends string>({
               <span
                 class={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition ${
                   selected
-                    ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]"
-                    : "border border-[var(--border-subtle)] bg-[var(--bg-inset)]"
+                    ? "bg-accent-solid text-on-accent"
+                    : "border border-subtle bg-inset"
                 }`}
               >
                 {selected && <Check size={11} strokeWidth={3} />}

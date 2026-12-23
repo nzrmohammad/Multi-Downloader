@@ -17,12 +17,12 @@ export function BadgeCard({ badge, lang }: Props) {
   const pct = Math.min(100, Math.round((badge.progress / Math.max(1, badge.target)) * 100));
   return (
     <div
-      class={`inset-box p-2.5 space-y-1.5 text-[11px] rounded-2xl transition ${
+      class={`inset-box p-2.5 space-y-1.5 text-meta rounded-2xl transition ${
         badge.earned ? "badge-earned-glow" : "opacity-80"
       }`}
     >
       <div class="flex items-center gap-2">
-        <span class="text-lg shrink-0">{badge.icon}</span>
+        <span class="text-lead shrink-0">{badge.icon}</span>
         <div class="min-w-0 flex-1">
           <div class="font-bold truncate">{lang === "en" ? badge.title_en : badge.title_fa}</div>
           <div class="field-hint tabular-nums">
@@ -30,8 +30,8 @@ export function BadgeCard({ badge, lang }: Props) {
           </div>
         </div>
       </div>
-      <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
-        <div class="h-full rounded-full bg-[var(--accent-solid)] transition-all" style={{ width: `${pct}%` }} />
+      <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden">
+        <div class="h-full rounded-full bg-accent-solid transition-all" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

@@ -25,11 +25,14 @@ import { TopupModal } from "../components/wallet/TopupModal";
 import { TransferModal } from "../components/wallet/TransferModal";
 import { WalletCard3d } from "../components/wallet/WalletCard3d";
 import { api } from "../lib/api";
+import { printTransactionReceipt } from "../lib/receipt";
 import { fmtJalaliDate, fmtToman } from "../lib/format";
+import { readStorage, writeStorage } from "../lib/storage";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { WalletCardColorId } from "../lib/themePresets";
 import type { MePayload } from "../types";
+import { copyWithToast } from "../lib/clipboard";
 
 type LedgerFilter = "all" | "topup" | "purchase" | "transfer";
 
@@ -59,23 +62,13 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>("all");
   const [ledgerQuery, setLedgerQuery] = useState("");
   const [giftCode, setGiftCode] = useState("");
-  const [hideBalance, setHideBalance] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("mp_hide_balance") === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [hideBalance, setHideBalance] = useState<boolean>(() => readStorage("mp_hide_balance") === "1");
   const [busy, setBusy] = useState(false);
 
   function togglePrivacy() {
     setHideBalance((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem("mp_hide_balance", next ? "1" : "0");
-      } catch {
-        // ignore storage errors
-      }
+      writeStorage("mp_hide_balance", next ? "1" : "0");
       return next;
     });
   }
@@ -129,9 +122,9 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           onNotify={onNotify}
         />
       ) : (
-        <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-center">
+        <div class="glass-card rounded-card p-4 sm:p-5 space-y-3 text-center">
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs font-bold">
+            <div class="flex items-center gap-2 text-body font-bold">
               <IosTile color="green" icon={WalletIcon} size={14} />
               <span>{t("wallet_card_title")}</span>
             </div>
@@ -143,11 +136,11 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                   togglePrivacy();
                 }}
                 aria-label={t("wallet_privacy_toggle")}
-                class="p-1.5 rounded-full inset-box text-[var(--text-secondary)]"
+                class="p-1.5 rounded-full inset-box text-secondary"
               >
                 {hideBalance ? <EyeOff size={12} /> : <Eye size={12} />}
               </button>
-              <span class="px-2.5 py-1 rounded-full inset-box text-[11px] font-bold flex items-center gap-1 text-[var(--accent)]">
+              <span class="px-2.5 py-1 rounded-full inset-box text-meta font-bold flex items-center gap-1 text-accent">
                 <RefreshCw size={11} />
                 <span>{t("toman")}</span>
               </span>
@@ -155,14 +148,14 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           </div>
 
           <div class="py-1">
-            <div class="text-2xl sm:text-3xl font-bold text-status-success tracking-tight tabular-nums">
+            <div class="text-kpi sm:text-hero font-bold text-status-success tracking-tight tabular-nums">
               {hideBalance ? "•••••" : fmtToman(me.wallet.balance, lang)}{" "}
-              <span class="text-base font-semibold">{t("toman")}</span>
+              <span class="text-heading font-semibold">{t("toman")}</span>
             </div>
             <p class="field-hint mt-1">{t("wallet_card_subtitle")}</p>
           </div>
 
-          <div class="flex items-center justify-center gap-2 text-[11px]">
+          <div class="flex items-center justify-center gap-2 text-meta">
             <span class={`px-2.5 py-0.5 rounded-full font-bold inline-flex items-center gap-1 ${me.user.phone_verified ? "badge-success" : "badge-warning"}`}>
               {me.user.phone_verified ? <CheckCircle2 size={12} /> : <PhoneCall size={12} />}
               <span>{me.user.phone_verified ? t("phone_verified") : t("phone_needed")}</span>
@@ -170,12 +163,10 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
             <button
               type="button"
               onClick={async () => {
-                await navigator.clipboard.writeText(String(me.user.telegram_id)).catch(() => {});
-                hapticImpact("light");
-                onNotify(t("copied_toast"));
+                await copyWithToast(String(me.user.telegram_id), onNotify, t("copied_toast"));
               }}
               dir="ltr"
-              class="px-2.5 py-0.5 rounded-full inset-box font-mono font-bold text-[var(--text-secondary)]"
+              class="px-2.5 py-0.5 rounded-full inset-box font-mono font-bold text-secondary"
             >
               #{me.user.telegram_id}
             </button>
@@ -199,7 +190,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           <span class="w-12 h-12 rounded-2xl ios-tile-solid-blue flex items-center justify-center shadow-md">
             <Plus size={22} strokeWidth={2.4} />
           </span>
-          <span class="text-[11px] font-bold">{t("wallet_act_topup")}</span>
+          <span class="text-meta font-bold">{t("wallet_act_topup")}</span>
         </button>
 
         <button
@@ -210,10 +201,10 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           }}
           class="flex flex-col items-center gap-2 transition active:scale-95"
         >
-          <span class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center text-[var(--text-primary)]">
+          <span class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center text-primary">
             <ArrowLeft size={20} strokeWidth={2.2} />
           </span>
-          <span class="text-[11px] font-bold">{t("wallet_act_transfer")}</span>
+          <span class="text-meta font-bold">{t("wallet_act_transfer")}</span>
         </button>
 
         <button
@@ -227,13 +218,13 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
           <span class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center">
             <IosTile color="pink" icon={Gift} size={14} compact solid />
           </span>
-          <span class="text-[11px] font-bold">{t("wallet_act_gift")}</span>
+          <span class="text-meta font-bold">{t("wallet_act_gift")}</span>
         </button>
       </div>
 
       {/* Gift Code / Gift Link Redemption Pill Box */}
-      <div class="glass-card rounded-3xl p-4 space-y-2.5">
-        <div class="font-bold text-xs flex items-center gap-2">
+      <div class="glass-card rounded-card p-4 space-y-2.5">
+        <div class="font-bold text-body flex items-center gap-2">
           <IosTile color="amber" icon={Ticket} size={14} />
           <span>{t("wallet_gift_card_title")}</span>
         </div>
@@ -256,7 +247,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
             type="button"
             disabled={busy || !giftCode.trim()}
             onClick={redeemGift}
-            class="bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm rounded-full px-4 py-2 font-bold text-xs shrink-0 flex items-center gap-1 disabled:opacity-50"
+            class="bg-accent-solid text-on-accent shadow-sm rounded-full px-4 py-2 font-bold text-body shrink-0 flex items-center gap-1 disabled:opacity-50"
           >
             <Zap size={13} />
             <span>{t("wallet_apply_btn")}</span>
@@ -265,16 +256,16 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
       </div>
 
       {/* Wallet Transactions & Order History (Screenshot 4 filter/search/empty state) */}
-      <div class="glass-card rounded-3xl p-4 space-y-3">
+      <div class="glass-card rounded-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <div class="font-bold text-xs flex items-center gap-2">
+          <div class="font-bold text-body flex items-center gap-2">
             <IosTile color="green" icon={FileText} size={14} />
             <span>{t("wallet_ledger_title")}</span>
           </div>
           <button
             type="button"
             onClick={onReloadMe}
-            class="text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1 hover:text-[var(--accent)]"
+            class="text-meta font-bold text-secondary flex items-center gap-1 hover:text-accent"
           >
             <span>{t("wallet_ledger_sub")}</span>
             <RefreshCw size={11} />
@@ -314,10 +305,10 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
             })
             .join(" ");
           return (
-            <div dir="ltr" class="inset-box rounded-2xl px-3 py-2 space-y-1">
-              <div class="flex items-center justify-between text-[9.5px] font-bold text-[var(--text-secondary)]">
+            <div dir="ltr" class="inset-box px-3 py-2 space-y-1">
+              <div class="flex items-center justify-between text-badge font-bold text-secondary">
                 <span>{lang === "en" ? "Balance Trend" : "روند موجودی"}</span>
-                <span class="tabular-nums text-[var(--accent)]">
+                <span class="tabular-nums text-accent">
                   {hideBalance ? "•••••" : `${fmtToman(vals[vals.length - 1], lang)}`}
                 </span>
               </div>
@@ -340,11 +331,11 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
             <div class="flex justify-center">
               <IosTile color="green" icon={FileText} size={20} />
             </div>
-            <div class="font-bold text-xs">{t("wallet_ledger_empty")}</div>
+            <div class="font-bold text-body">{t("wallet_ledger_empty")}</div>
             <p class="field-hint">{t("wallet_ledger_empty_sub")}</p>
           </div>
         ) : (
-          <div class="divide-y divide-[var(--border-subtle)]">
+          <div class="divide-y divide-subtle">
             {(() => {
               let lastMonth = "";
               return filteredLedger.map((item) => {
@@ -368,13 +359,13 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                   <div key={item.id}>
                     {showMonth && (
                       <div class="pt-2.5 pb-1 flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">
+                        <span class="pill-meta">
                           {monthLbl}
                         </span>
-                        <span class="flex-1 border-t border-[var(--border-subtle)]" />
+                        <span class="flex-1 border-t border-subtle" />
                       </div>
                     )}
-                    <div class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-body">
                       <div class="flex items-center gap-2.5 min-w-0">
                         <IosTile color={tileColor} icon={TxIcon} size={13} />
                         <div class="min-w-0">
@@ -385,7 +376,7 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                       <div class="flex items-center gap-1.5 shrink-0">
                         <span
                           dir="ltr"
-                          class={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                          class={`px-2.5 py-0.5 rounded-full text-meta font-bold tabular-nums ${
                             isCredit ? "badge-success" : "badge-danger"
                           }`}
                         >
@@ -395,30 +386,20 @@ export function WalletPage({ me, lang, walletCard3d = true, walletCardColor, onR
                           type="button"
                           title={lang === "en" ? "Print receipt (PDF)" : "چاپ رسید / PDF"}
                           aria-label={lang === "en" ? "Print receipt" : "چاپ رسید"}
-                          onClick={() => {
-                            const win = window.open("", "_blank", "width=460,height=600");
-                            if (!win) return;
-                            const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-                            const amt = `${isCredit ? "+" : ""}${fmtToman(item.delta, lang)}`;
-                            win.document.write(
-                              `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>رسید تراکنش #${item.id}</title></head>` +
-                              `<body style="font-family:system-ui,sans-serif;padding:24px;color:#0f172a;background:#fff">` +
-                              `<h2 style="margin:0 0 8px">${esc(me.app_name || "MediaPulse")} — رسید تراکنش</h2>` +
-                              `<hr style="border:none;border-top:1px solid #cbd5e1;margin:12px 0">` +
-                              `<p><b>شماره رسید:</b> #${item.id}</p>` +
-                              `<p><b>شرح:</b> ${esc(item.note || item.kind)}</p>` +
-                              `<p><b>تاریخ:</b> ${esc(fmtJalaliDate(item.created_at, lang))}</p>` +
-                              `<p><b>مبلغ:</b> <span dir="ltr">${esc(amt)}</span></p>` +
-                              `<p><b>کاربر:</b> ${esc(me.user.full_name || String(me.user.telegram_id))}</p>` +
-                              `<hr style="border:none;border-top:1px solid #cbd5e1;margin:12px 0">` +
-                              `<p style="font-size:11px;color:#64748b">این رسید به‌صورت سیستمی صادر شده است.</p>` +
-                              `</body></html>`,
-                            );
-                            win.document.close();
-                            win.focus();
-                            win.print();
-                          }}
-                          class="w-7 h-7 rounded-full inset-box flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                          onClick={() =>
+                            printTransactionReceipt({
+                              id: item.id,
+                              appName: me.app_name,
+                              delta: item.delta,
+                              isCredit,
+                              note: item.note,
+                              kind: item.kind,
+                              createdAt: item.created_at,
+                              userLabel: me.user.full_name || String(me.user.telegram_id),
+                              lang,
+                            })
+                          }
+                          class="btn-icon-sm inset-box text-secondary hover:text-accent"
                         >
                           <Printer size={12} />
                         </button>

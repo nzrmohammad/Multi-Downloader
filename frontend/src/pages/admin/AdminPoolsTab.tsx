@@ -17,14 +17,15 @@ import {
   AddProxyModal,
   ConfirmDeleteProxyModal,
   PoolActionResultModal,
-  type CanaryResultEntry,
   type NativeTunnelItem,
   type PoolResultModalState,
 } from "../../components/admin/AdminPoolModals";
+import { PoolsProvidersSubtab } from "../../components/admin/pools/PoolsProvidersSubtab";
+import { PoolsSessionsSubtab } from "../../components/admin/pools/PoolsSessionsSubtab";
 import { ConfirmActionModal } from "../../components/ConfirmActionModal";
 import { IosTile } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
-import { IosToggleRow } from "../../components/settings/SettingControls";
+import { IosToggleRow, SegmentedBar } from "../../components/settings/SettingControls";
 import { api } from "../../lib/api";
 import { type Lang } from "../../lib/i18n";
 import { hapticImpact, hapticNotify } from "../../lib/telegram";
@@ -231,18 +232,18 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("network");
           }}
-          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
-            subtab === "network" ? "ring-1 ring-[var(--accent)]" : ""
+          class={`glass-card rounded-card p-3.5 space-y-1.5 text-start transition ${
+            subtab === "network" ? "ring-1 ring-accent" : ""
           }`}
         >
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="cyan" icon={Globe} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">پروکسی‌های شبکه</span>
+            <span class="text-meta font-bold text-secondary truncate">پروکسی‌های شبکه</span>
           </div>
-          <div class="font-black text-lg tabular-nums text-start" dir="ltr">
+          <div class="font-black text-lead tabular-nums text-start" dir="ltr">
             {healthyProxies}/{proxies.length}
           </div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+          <div class="text-badge font-semibold text-secondary tabular-nums truncate">
             {avgLatencyMs > 0 ? `پینگ: ${avgLatencyMs}ms` : autoProxyEnabled ? "چرخش خودکار" : "چرخش دستی"}
           </div>
         </button>
@@ -254,18 +255,18 @@ export function AdminPoolsTab({
             setSubtab("sessions");
             setSessionFilter("ig");
           }}
-          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
-            subtab === "sessions" && sessionFilter !== "tg" ? "ring-1 ring-[var(--accent)]" : ""
+          class={`glass-card rounded-card p-3.5 space-y-1.5 text-start transition ${
+            subtab === "sessions" && sessionFilter !== "tg" ? "ring-1 ring-accent" : ""
           }`}
         >
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="pink" icon={Camera} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">سشن اینستاگرام</span>
+            <span class="text-meta font-bold text-secondary truncate">سشن اینستاگرام</span>
           </div>
-          <div class="font-black text-lg tabular-nums text-start" dir="ltr">
+          <div class="font-black text-lead tabular-nums text-start" dir="ltr">
             {healthyIg}/{data.ig_sessions.length}
           </div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+          <div class="text-badge font-semibold text-secondary tabular-nums truncate">
             {totalIgRequests} درخواست
           </div>
         </button>
@@ -277,16 +278,16 @@ export function AdminPoolsTab({
             setSubtab("sessions");
             setSessionFilter("tg");
           }}
-          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
-            subtab === "sessions" && sessionFilter === "tg" ? "ring-1 ring-[var(--accent)]" : ""
+          class={`glass-card rounded-card p-3.5 space-y-1.5 text-start transition ${
+            subtab === "sessions" && sessionFilter === "tg" ? "ring-1 ring-accent" : ""
           }`}
         >
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="blue" icon={Bot} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">یوزربات MTProto</span>
+            <span class="text-meta font-bold text-secondary truncate">یوزربات MTProto</span>
           </div>
-          <div class="font-black text-lg tabular-nums">{data.tg_userbots.length} سشن</div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] truncate">لینک‌های خصوصی</div>
+          <div class="font-black text-lead tabular-nums">{data.tg_userbots.length} سشن</div>
+          <div class="text-badge font-semibold text-secondary truncate">لینک‌های خصوصی</div>
         </button>
 
         <button
@@ -295,35 +296,35 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("providers");
           }}
-          class={`glass-card rounded-3xl p-3.5 space-y-1.5 text-start transition ${
-            subtab === "providers" ? "ring-1 ring-[var(--accent)]" : ""
+          class={`glass-card rounded-card p-3.5 space-y-1.5 text-start transition ${
+            subtab === "providers" ? "ring-1 ring-accent" : ""
           }`}
         >
           <div class="flex items-center gap-2 min-w-0">
             <IosTile color="violet" icon={Power} size={13} compact solid />
-            <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">پلتفرم‌های دانلود</span>
+            <span class="text-meta font-bold text-secondary truncate">پلتفرم‌های دانلود</span>
           </div>
-          <div class="font-black text-lg tabular-nums text-status-success text-start" dir="ltr">
+          <div class="font-black text-lead tabular-nums text-status-success text-start" dir="ltr">
             {healthyProviders}/{data.providers.length}
           </div>
-          <div class="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums truncate">
+          <div class="text-badge font-semibold text-secondary tabular-nums truncate">
             {enabledProviders} سرویس روشن
           </div>
         </button>
       </div>
 
       {/* 2. Modern 3-Tab Icon Switcher (Matches Admin Overview, Finance & Plans) */}
-      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-3 gap-1">
+      <div class="glass-card rounded-card p-1.5 grid grid-cols-3 gap-1">
         <button
           type="button"
           onClick={() => {
             hapticImpact("light");
             setSubtab("network");
           }}
-          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "network"
-              ? "ios-segment-active text-[var(--text-primary)]"
-              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
+              ? "ios-segment-active text-primary"
+              : "text-secondary opacity-85 hover:opacity-100"
           }`}
         >
           <IosTile color="cyan" icon={Globe} size={13} compact solid />
@@ -335,10 +336,10 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("sessions");
           }}
-          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "sessions"
-              ? "ios-segment-active text-[var(--text-primary)]"
-              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
+              ? "ios-segment-active text-primary"
+              : "text-secondary opacity-85 hover:opacity-100"
           }`}
         >
           <IosTile color="pink" icon={Camera} size={13} compact solid />
@@ -350,10 +351,10 @@ export function AdminPoolsTab({
             hapticImpact("light");
             setSubtab("providers");
           }}
-          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+          class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
             subtab === "providers"
-              ? "ios-segment-active text-[var(--text-primary)]"
-              : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
+              ? "ios-segment-active text-primary"
+              : "text-secondary opacity-85 hover:opacity-100"
           }`}
         >
           <IosTile color="violet" icon={Power} size={13} compact solid />
@@ -370,7 +371,7 @@ export function AdminPoolsTab({
           <div class="flex items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
               <IosTile color="cyan" icon={Globe} size={13} compact solid />
-              <span class="font-extrabold text-xs">استخر پروکسی و WARP</span>
+              <span class="font-extrabold text-body">استخر پروکسی و WARP</span>
             </div>
             <button
               type="button"
@@ -378,7 +379,7 @@ export function AdminPoolsTab({
                 hapticImpact("light");
                 setAddProxyOpen(true);
               }}
-              class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1"
+              class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta inline-flex items-center gap-1"
             >
               <Plus size={13} />
               <span>پروکسی جدید</span>
@@ -420,7 +421,7 @@ export function AdminPoolsTab({
                   setProxyBusy(false);
                 }
               }}
-              class="badge-success py-2 px-2 rounded-2xl text-[10.5px] font-bold flex items-center justify-center gap-1"
+              class="badge-success py-2 px-2 rounded-2xl text-meta font-bold flex items-center justify-center gap-1"
             >
               <RefreshCw size={12} class={proxyBusy ? "animate-spin" : ""} />
               <span class="truncate">{proxyBusy ? "دریافت..." : "دریافت خودکار"}</span>
@@ -446,7 +447,7 @@ export function AdminPoolsTab({
                   setTunnelsBusy(false);
                 }
               }}
-              class="badge-warning py-2 px-2 rounded-2xl text-[10.5px] font-bold flex items-center justify-center gap-1"
+              class="badge-warning py-2 px-2 rounded-2xl text-meta font-bold flex items-center justify-center gap-1"
             >
               <Shield size={12} class={tunnelsBusy ? "animate-pulse" : ""} />
               <span class="truncate">{tunnelsBusy ? "بررسی..." : "وضعیت تونل‌ها"}</span>
@@ -478,7 +479,7 @@ export function AdminPoolsTab({
                   setSpeedtestBusy(false);
                 }
               }}
-              class="badge-info py-2 px-2 rounded-2xl text-[10.5px] font-bold flex items-center justify-center gap-1"
+              class="badge-info py-2 px-2 rounded-2xl text-meta font-bold flex items-center justify-center gap-1"
             >
               <Zap size={12} class={speedtestBusy ? "animate-pulse" : ""} />
               <span class="truncate">{speedtestBusy ? "تست..." : "تست سرعت"}</span>
@@ -486,7 +487,7 @@ export function AdminPoolsTab({
           </div>
 
           {/* Native Sidecars — grid for all 11 tunnels */}
-          <div class="glass-card rounded-3xl p-3 space-y-2.5">
+          <div class="glass-card rounded-card p-3 space-y-2.5">
             {(() => {
               const items =
                 nativeTunnels.length > 0
@@ -508,10 +509,10 @@ export function AdminPoolsTab({
               return (
                 <>
                   <div class="flex items-center justify-between gap-2">
-                    <div class="text-[11px] font-extrabold truncate">تونل‌های بومی (Sidecars)</div>
+                    <div class="text-meta font-extrabold truncate">تونل‌های بومی (Sidecars)</div>
                     <span
                       dir="ltr"
-                      class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums shrink-0 ${
+                      class={`px-2 py-0.5 rounded-full text-badge font-bold tabular-nums shrink-0 ${
                         activeCount > 0 ? "badge-success" : "badge-muted"
                       }`}
                     >
@@ -544,19 +545,19 @@ export function AdminPoolsTab({
                             }
                           }}
                           class={`inset-box p-2 rounded-2xl text-center space-y-0.5 transition disabled:opacity-60 ${
-                            tun.active ? "border-[var(--status-success)]" : ""
+                            tun.active ? "border-status-success" : ""
                           }`}
                         >
-                          <div class="text-[10.5px] font-extrabold truncate">{tun.label}</div>
-                          <div class="text-[9.5px] font-bold">
+                          <div class="text-meta font-extrabold truncate">{tun.label}</div>
+                          <div class="text-badge font-bold">
                             {tun.active ? (
                               <span class="text-status-success tabular-nums" dir="ltr">
                                 {tun.latency_ms != null ? `${tun.latency_ms}ms` : "فعال"}
                               </span>
                             ) : alreadyInPool ? (
-                              <span class="text-[var(--accent)]">در استخر</span>
+                              <span class="text-accent">در استخر</span>
                             ) : (
-                              <span class="text-[var(--text-secondary)]">+ افزودن</span>
+                              <span class="text-secondary">+ افزودن</span>
                             )}
                           </div>
                         </button>
@@ -569,7 +570,7 @@ export function AdminPoolsTab({
           </div>
 
           {/* WARP & Auto-Rotation Config Card (Single Frame, Flat Toggle) */}
-          <div class="glass-card rounded-3xl px-3 py-1">
+          <div class="glass-card rounded-card px-3 py-1">
             <IosToggleRow
               flat
               title="به‌روزرسانی خودکار پروکسی (هر 6 ساعت)"
@@ -604,7 +605,7 @@ export function AdminPoolsTab({
 
           {/* Proxy Cards List */}
           {proxies.length === 0 ? (
-            <div class="empty-state-dashed p-6 text-center text-xs text-[var(--text-secondary)]">
+            <div class="empty-state-dashed p-6 text-center text-body text-secondary">
               هیچ پروکسی ثبت نشده است. با «پروکسی جدید» یا «دریافت خودکار» شروع کنید.
             </div>
           ) : (
@@ -612,14 +613,14 @@ export function AdminPoolsTab({
               {proxies.map((px) => {
                 const isTesting = testingProxyId === px.id;
                 return (
-                  <div key={px.id} class="glass-card rounded-3xl p-3 space-y-2">
+                  <div key={px.id} class="glass-card rounded-card p-3 space-y-2">
                     <div class="flex items-center justify-between gap-2">
                       {/* Status / Ping badge on RIGHT side */}
                       <div class="flex items-center gap-1 shrink-0 tabular-nums">
                         {px.latency_ms != null ? (
                           <span
                             dir="ltr"
-                            class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
+                            class={`px-2 py-0.5 rounded-full text-badge font-bold ${
                               px.healthy ? "badge-success" : "badge-danger"
                             }`}
                           >
@@ -627,7 +628,7 @@ export function AdminPoolsTab({
                           </span>
                         ) : (
                           <span
-                            class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
+                            class={`px-2 py-0.5 rounded-full text-badge font-bold ${
                               px.healthy ? "badge-success" : "badge-danger"
                             }`}
                           >
@@ -638,10 +639,10 @@ export function AdminPoolsTab({
 
                       {/* Protocol pill + Label + Dot on LEFT side */}
                       <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
-                        <span class="badge-muted px-2 py-0.5 rounded-md text-[9.5px] font-bold shrink-0">
+                        <span class="badge-muted px-2 py-0.5 rounded-md text-badge font-bold shrink-0">
                           {detectProtocol(px.url)}
                         </span>
-                        <span class="font-bold text-xs truncate">{px.label || "Proxy"}</span>
+                        <span class="font-bold text-body truncate">{px.label || "Proxy"}</span>
                         <span
                           class={`w-2.5 h-2.5 rounded-full shrink-0 ${
                             px.healthy ? "bg-status-success" : "bg-status-danger"
@@ -650,17 +651,17 @@ export function AdminPoolsTab({
                       </div>
                     </div>
 
-                    <div dir="ltr" class="inset-box px-2.5 py-1.5 text-[10px] text-[var(--text-secondary)] truncate text-left font-mono">
+                    <div dir="ltr" class="inset-box px-2.5 py-1.5 text-badge text-secondary truncate text-left font-mono">
                       {px.url}
                     </div>
 
                     {!px.healthy && px.last_error && (
-                      <div dir="ltr" class="text-[9.5px] font-mono text-status-danger truncate text-left px-1">
+                      <div dir="ltr" class="text-badge font-mono text-status-danger truncate text-left px-1">
                         {px.last_error}
                       </div>
                     )}
 
-                    <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
+                    <div class="grid grid-cols-2 gap-1.5 text-meta font-bold">
                       <button
                         type="button"
                         disabled={isTesting}
@@ -699,7 +700,7 @@ export function AdminPoolsTab({
                           hapticImpact("light");
                           setConfirmDeleteProxy(px);
                         }}
-                        class="badge-danger py-1.5 rounded-xl flex items-center justify-center gap-1 transition active:scale-95"
+                        class="btn-danger py-1.5 rounded-xl"
                       >
                         <Trash2 size={11} />
                         <span>حذف</span>
@@ -713,331 +714,39 @@ export function AdminPoolsTab({
         </div>
       )}
 
-      {/* ================================================================ */}
-      {/* SUBTAB 2: Instagram Sessions & Telegram MTProto Userbots         */}
-      {/* ================================================================ */}
       {subtab === "sessions" && (
-        <div class="space-y-2.5">
-          {/* Header Row */}
-          <div class="flex items-center justify-between gap-2 px-0.5">
-            <div class="flex items-center gap-2">
-              <IosTile color="pink" icon={Camera} size={13} compact solid />
-              <span class="font-extrabold text-xs">سشن‌ها و یوزربات‌ها</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                hapticImpact("light");
-                setAddAccountKind(sessionFilter === "tg" ? "tg" : "ig");
-                setAddAccountOpen(true);
-              }}
-              class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1"
-            >
-              <Plus size={13} />
-              <span>افزودن اکانت</span>
-            </button>
-          </div>
-
-          {/* Filter Segmented Control */}
-          <div class="ios-segment-track p-0.5 grid grid-cols-3 gap-0.5">
-            {[
-              { id: "all" as const, label: `همه (${data.ig_sessions.length + data.tg_userbots.length})` },
-              { id: "ig" as const, label: `اینستا (${data.ig_sessions.length})` },
-              { id: "tg" as const, label: `تلگرام (${data.tg_userbots.length})` },
-            ].map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setSessionFilter(pill.id)}
-                class={`py-1.5 px-1 rounded-full text-[10px] font-bold truncate transition ${
-                  sessionFilter === pill.id
-                    ? "ios-segment-active text-[var(--text-primary)]"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-
-          {/* IG Sessions Cards */}
-          {(sessionFilter === "all" || sessionFilter === "ig") && (
-            <div class="space-y-2">
-              {data.ig_sessions.length === 0 ? (
-                sessionFilter === "ig" && (
-                  <div class="empty-state-dashed p-6 text-center text-xs text-[var(--text-secondary)]">
-                    اکانت اینستاگرامی ثبت نشده است.
-                  </div>
-                )
-              ) : (
-                data.ig_sessions.map((s) => (
-                  <div key={`ig-${s.id}`} class="glass-card rounded-3xl p-3 space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-2 min-w-0">
-                        <IosTile color="pink" icon={Camera} size={14} />
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="font-extrabold text-xs truncate">{s.label}</span>
-                            <span dir="ltr" class="badge-accent px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold shrink-0">
-                              {s.platform || "instagram"}
-                            </span>
-                          </div>
-                          <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] truncate text-start tabular-nums">
-                            @{s.username} · {s.used_today ?? 0}/{s.max_daily_requests ?? 25} امروز
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        class={`px-2.5 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${
-                          s.status === "healthy" ? "badge-success" : "badge-warning"
-                        }`}
-                      >
-                        {s.status === "healthy" ? "سالم" : s.status}
-                      </span>
-                    </div>
-
-                    <div class="inset-box p-2 grid grid-cols-2 gap-2 text-center">
-                      <div>
-                        <div class="text-[9.5px] text-[var(--text-secondary)]">تعداد درخواست</div>
-                        <div class="text-[11px] font-bold tabular-nums">{s.request_count}</div>
-                      </div>
-                      <div>
-                        <div class="text-[9.5px] text-[var(--text-secondary)]">خطاهای ثبت‌شده</div>
-                        <div class={`text-[11px] font-bold tabular-nums ${(s.failure_count || 0) > 0 ? "text-status-danger" : ""}`}>
-                          {s.failure_count || 0}
-                        </div>
-                      </div>
-                    </div>
-
-                    {s.last_error && (
-                      <div class="text-[10px] text-status-warning truncate px-1" dir="ltr">
-                        {s.last_error}
-                      </div>
-                    )}
-
-                    <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
-                      <button
-                        type="button"
-                        disabled={actionBusyKey === `reset_ig_${s.id}`}
-                        onClick={() => resetIG(s.id)}
-                        class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-[var(--accent)]"
-                      >
-                        <RotateCcw size={11} />
-                        <span>ریست سلامت</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleteBusy}
-                        onClick={() => setConfirmDeleteAccount({ kind: "ig", id: s.id, label: s.label || s.username })}
-                        class="inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-status-danger"
-                      >
-                        <Trash2 size={11} />
-                        <span>حذف</span>
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {/* TG Userbot Cards */}
-          {(sessionFilter === "all" || sessionFilter === "tg") && (
-            <div class="space-y-2">
-              {data.tg_userbots.length === 0 ? (
-                sessionFilter === "tg" && (
-                  <div class="empty-state-dashed p-6 text-center text-xs text-[var(--text-secondary)]">
-                    یوزربات MTProto ثبت نشده است.
-                  </div>
-                )
-              ) : (
-                data.tg_userbots.map((b) => (
-                  <div key={`tg-${b.id}`} class="glass-card rounded-3xl p-3 space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-2 min-w-0">
-                        <IosTile color="blue" icon={Bot} size={14} />
-                        <div class="min-w-0">
-                          <div class="font-extrabold text-xs truncate">{b.label}</div>
-                          {b.phone_hint && (
-                            <div dir="ltr" class="text-[10px] text-[var(--text-secondary)] text-start tabular-nums">
-                              {b.phone_hint}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <span class="badge-success px-2.5 py-0.5 rounded-full text-[9.5px] font-bold">
-                        {b.status || "متصل"}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={deleteBusy}
-                      onClick={() => setConfirmDeleteAccount({ kind: "tg", id: b.id, label: b.label })}
-                      class="w-full inset-box py-1.5 rounded-xl flex items-center justify-center gap-1 text-[10.5px] font-bold text-status-danger"
-                    >
-                      <Trash2 size={11} />
-                      <span>حذف یوزربات</span>
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {sessionFilter === "all" && data.ig_sessions.length === 0 && data.tg_userbots.length === 0 && (
-            <div class="empty-state-dashed p-6 text-center text-xs text-[var(--text-secondary)]">
-              هنوز هیچ اکانت یا یوزرباتی در استخر ثبت نشده است.
-            </div>
-          )}
-        </div>
+        <PoolsSessionsSubtab
+          data={data}
+          sessionFilter={sessionFilter}
+          onFilterChange={setSessionFilter}
+          actionBusyKey={actionBusyKey}
+          deleteBusy={deleteBusy}
+          onOpenAdd={(kind) => {
+            setAddAccountKind(kind);
+            setAddAccountOpen(true);
+          }}
+          onResetIG={resetIG}
+          onConfirmDelete={setConfirmDeleteAccount}
+        />
       )}
 
-      {/* ================================================================ */}
-      {/* SUBTAB 3: Download Platforms & Canary Health                     */}
-      {/* ================================================================ */}
       {subtab === "providers" && (
-        <div class="space-y-2.5">
-          {/* Header Row + Canary Test Button */}
-          <div class="flex items-center justify-between gap-2 px-0.5">
-            <div class="flex items-center gap-2">
-              <IosTile color="violet" icon={Power} size={13} compact solid />
-              <span class="font-extrabold text-xs">پلتفرم‌های دانلود</span>
-            </div>
-            <button
-              type="button"
-              disabled={canaryBusy}
-              onClick={async () => {
-                setCanaryBusy(true);
-                hapticImpact("medium");
-                try {
-                  const res = await api.post<{ results: Record<string, CanaryResultEntry> }>(
-                    "/api/admin/health/canary",
-                  );
-                  hapticNotify("success");
-                  setResultModal({ kind: "canary", results: res.results || {} });
-                  await onReload();
-                } catch (err) {
-                  hapticNotify("error");
-                  onNotify((err as Error).message, true);
-                } finally {
-                  setCanaryBusy(false);
-                }
-              }}
-              class="badge-accent px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1"
-            >
-              <FlaskConical size={12} class={canaryBusy ? "animate-pulse" : ""} />
-              <span>{canaryBusy ? "در حال بررسی..." : "تست سرویس‌ها"}</span>
-            </button>
-          </div>
-
-          {/* Filter Segmented Control */}
-          <div class="ios-segment-track p-0.5 grid grid-cols-3 gap-0.5">
-            {[
-              { id: "all" as const, label: `همه (${effectiveProviders.length})` },
-              { id: "active" as const, label: `روشن (${enabledProviders})` },
-              {
-                id: "issues" as const,
-                label: `خطا/خاموش (${effectiveProviders.filter((p) => !p.is_enabled || (p.health_status && p.health_status !== "healthy")).length})`,
-              },
-            ].map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setProviderFilter(pill.id)}
-                class={`py-1.5 px-1 rounded-full text-[10px] font-bold truncate transition ${
-                  providerFilter === pill.id
-                    ? "ios-segment-active text-[var(--text-primary)]"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Providers List (2-Column Grid) */}
-          {filteredProviders.length === 0 ? (
-            <div class="empty-state-dashed p-6 text-center text-xs text-[var(--text-secondary)]">
-              پلتفرمی با این فیلتر یافت نشد.
-            </div>
-          ) : (
-            <div dir="ltr" class="grid grid-cols-2 gap-2">
-              {filteredProviders.map((p) => (
-                <div
-                  key={p.platform_id}
-                  dir="rtl"
-                  class="glass-card rounded-2xl p-2.5 flex flex-col justify-center gap-1.5"
-                >
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={Boolean(pendingToggleIds[p.platform_id])}
-                        onClick={() => toggleProvider(p.platform_id)}
-                        title={p.is_enabled ? "فعال (کلیک برای غیرفعال کردن)" : "غیرفعال (کلیک برای فعال کردن)"}
-                        aria-label={p.is_enabled ? `${p.display_name}: فعال` : `${p.display_name}: غیرفعال`}
-                        class={`w-7 h-7 rounded-full flex items-center justify-center transition active:scale-90 ${
-                          p.is_enabled ? "badge-success" : "badge-danger"
-                        }`}
-                      >
-                        <Power size={13} />
-                      </button>
-                      {p.health_status && p.health_status !== "healthy" && (
-                        <button
-                          type="button"
-                          disabled={actionBusyKey === `reset_prov_${p.platform_id}`}
-                          onClick={async () => {
-                            if (actionBusyKey) return;
-                            setActionBusyKey(`reset_prov_${p.platform_id}`);
-                            try {
-                              await api.post(`/api/admin/providers/${p.platform_id}/reset-health`);
-                              onNotify("✅ وضعیت سلامت سرویس ریست شد.");
-                              await onReload();
-                            } catch (err) {
-                              onNotify((err as Error).message, true);
-                            } finally {
-                              setActionBusyKey(null);
-                            }
-                          }}
-                          title="ریست سلامت سرویس"
-                          class="w-6 h-6 rounded-full badge-accent flex items-center justify-center"
-                        >
-                          <RotateCcw size={11} />
-                        </button>
-                      )}
-                    </div>
-
-                    <div class="flex items-center justify-end gap-2 min-w-0 flex-1">
-                      <span class="text-[11px] font-extrabold leading-tight break-words text-end min-w-0">
-                        <bdi dir="ltr">{p.display_name}</bdi>
-                      </span>
-                      <PlatformBrandTile
-                        platform={p.platform_id}
-                        accentColor={p.accent_color}
-                        sizeClass="w-7 h-7"
-                        radiusClass="rounded-xl"
-                        iconSize={14}
-                      />
-                    </div>
-                  </div>
-
-                  {p.health_status && p.health_status !== "healthy" && (
-                    <div class="flex justify-end">
-                      <span
-                        class={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
-                          p.health_status === "down" ? "badge-danger" : "badge-warning"
-                        }`}
-                      >
-                        {p.health_status === "down" ? "قطع" : "ناپایدار"}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <PoolsProvidersSubtab
+          effectiveProviders={effectiveProviders}
+          filteredProviders={filteredProviders}
+          enabledProviders={enabledProviders}
+          providerFilter={providerFilter}
+          onFilterChange={setProviderFilter}
+          canaryBusy={canaryBusy}
+          onCanaryBusyChange={setCanaryBusy}
+          pendingToggleIds={pendingToggleIds}
+          actionBusyKey={actionBusyKey}
+          onActionBusyKeyChange={setActionBusyKey}
+          onToggleProvider={toggleProvider}
+          onResultModal={setResultModal}
+          onReload={onReload}
+          onNotify={onNotify}
+        />
       )}
 
       {/* Modals */}

@@ -15,9 +15,11 @@ import { IosToggleRow } from "../../../components/settings/SettingControls";
 import { SheetModal } from "../../../components/SheetModal";
 import { api } from "../../../lib/api";
 import { lookupBankNameFa } from "../../../lib/bankBins";
+import { copyWithToast } from "../../../lib/clipboard";
 import { fmtToman } from "../../../lib/format";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import type { AdminStoreSettings, CryptoLiveRatesPayload } from "../../../types";
+import { FieldLabel } from "../../../components/FieldLabel";
 
 export type FinanceBoxId = "card" | "crypto";
 
@@ -93,9 +95,7 @@ export function SettingsFinanceSection({
   const liveBankName = lookupBankNameFa(settings.card_number);
 
   async function copyText(text: string, label: string) {
-    await navigator.clipboard.writeText(text).catch(() => {});
-    hapticImpact("light");
-    onNotify(`📋 ${label} کپی شد.`);
+    await copyWithToast(text, onNotify, `📋 ${label} کپی شد.`);
   }
 
   async function openOnlineRates() {
@@ -140,7 +140,7 @@ export function SettingsFinanceSection({
           open={openBox === "card"}
           onToggle={() => onToggleBox("card")}
         >
-          <div class="space-y-2.5 text-xs">
+          <div class="space-y-2.5 text-body">
             <IosToggleRow
                 flat
               title="درگاه کارت به کارت"
@@ -150,7 +150,7 @@ export function SettingsFinanceSection({
             />
 
             <div>
-              <label class="form-label">نام صاحب حساب</label>
+              <FieldLabel label="نام صاحب حساب" />
               <input
                 type="text"
                 value={settings.card_holder}
@@ -164,7 +164,7 @@ export function SettingsFinanceSection({
               <div class="flex items-center justify-between gap-2 mb-1">
                 <label class="field-hint">شماره کارت</label>
                 {liveBankName && (
-                  <span class="px-2 py-0.5 rounded-full badge-info text-[10px] font-bold">
+                  <span class="px-2 py-0.5 rounded-full badge-info text-badge font-bold">
                     🏦 {liveBankName}
                   </span>
                 )}
@@ -195,38 +195,38 @@ export function SettingsFinanceSection({
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="form-label">قالب کارت بانکی:</label>
+                <FieldLabel label="قالب کارت بانکی:" />
                 <button
                   type="button"
                   onClick={() => setTplModalOpen(true)}
-                  class="w-full border border-[var(--border-subtle)] px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
+                  class="w-full border border-subtle px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
                 >
-                  <span class="font-bold text-xs flex items-center gap-1.5 truncate">
+                  <span class="font-bold text-body flex items-center gap-1.5 truncate">
                     <CreditCard size={13} class="text-status-success shrink-0" />
                     <span class="truncate">{activeTemplate.label}</span>
                   </span>
-                  <span class="text-[var(--text-secondary)] text-xs">‹</span>
+                  <span class="text-secondary text-body">‹</span>
                 </button>
               </div>
               <div>
-                <label class="form-label">رنگ کارت بلوبانک:</label>
+                <FieldLabel label="رنگ کارت بلوبانک:" />
                 <button
                   type="button"
                   onClick={() => setColorModalOpen(true)}
-                  class="w-full border border-[var(--border-subtle)] px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
+                  class="w-full border border-subtle px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition active:opacity-80"
                 >
-                  <span class="font-bold text-xs flex items-center gap-1.5 truncate">
+                  <span class="font-bold text-body flex items-center gap-1.5 truncate">
                     <span class={`w-3.5 h-3.5 rounded-full shrink-0 ${activeColor.tintClass}`} />
                     <span class="truncate">{activeColor.label}</span>
                   </span>
-                  <span class="text-[var(--text-secondary)] text-xs">‹</span>
+                  <span class="text-secondary text-body">‹</span>
                 </button>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="form-label">حداقل افزایش موجودی (تومان)</label>
+                <FieldLabel label="حداقل افزایش موجودی (تومان)" />
                 <input
                   type="number"
                   dir="ltr"
@@ -238,7 +238,7 @@ export function SettingsFinanceSection({
                 />
               </div>
               <div>
-                <label class="form-label">حداکثر افزایش موجودی (تومان)</label>
+                <FieldLabel label="حداکثر افزایش موجودی (تومان)" />
                 <input
                   type="number"
                   dir="ltr"
@@ -288,13 +288,13 @@ export function SettingsFinanceSection({
             />
 
             {/* Bank SMS Forwarder / ForApp Config */}
-            <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
+            <div class="pt-2 border-t border-subtle space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-xs flex items-center gap-1.5 text-[var(--accent)]">
+                <span class="font-bold text-body flex items-center gap-1.5 text-accent">
                   <Smartphone size={14} />
                   <span>ثبت خودکار واریزی با پیامک بانکی</span>
                 </span>
-                <span class="px-2 py-0.5 rounded-full badge-info text-[10px] font-bold">WebHook</span>
+                <span class="px-2 py-0.5 rounded-full badge-info text-badge font-bold">WebHook</span>
               </div>
 
               <div>
@@ -307,48 +307,46 @@ export function SettingsFinanceSection({
                     onClick={() => onPatch({ sms_forwarder_app: "forapp" })}
                     class={`p-2.5 rounded-2xl border text-start transition ${
                       settings.sms_forwarder_app !== "sms_forwarder"
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-                        : "border-[var(--border-subtle)] bg-transparent"
+                        ? "border-accent bg-accent-soft"
+                        : "border-subtle bg-transparent"
                     }`}
                   >
                     <div class="flex items-center justify-between gap-1 mb-1">
-                      <span class="font-bold text-xs text-[var(--accent)]">ForApp</span>
-                      <span class="px-1.5 py-0.5 rounded-full badge-success text-[9.5px] font-bold">
+                      <span class="font-bold text-body text-accent">ForApp</span>
+                      <span class="px-1.5 py-0.5 rounded-full badge-success text-badge font-bold">
                         پیشنهادی
                       </span>
                     </div>
-                    <div class="text-[10px] text-[var(--text-secondary)]">سریع، ایرانی، بدون فیلتر</div>
+                    <div class="text-badge text-secondary">سریع، ایرانی، بدون فیلتر</div>
                   </button>
                   <button
                     type="button"
                     onClick={() => onPatch({ sms_forwarder_app: "sms_forwarder" })}
                     class={`p-2.5 rounded-2xl border text-start transition ${
                       settings.sms_forwarder_app === "sms_forwarder"
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-                        : "border-[var(--border-subtle)] bg-transparent"
+                        ? "border-accent bg-accent-soft"
+                        : "border-subtle bg-transparent"
                     }`}
                   >
                     <div class="flex items-center justify-between gap-1 mb-1">
-                      <span class="font-bold text-xs">SMS Forwarder</span>
-                      <span class="px-1.5 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">
+                      <span class="font-bold text-body">SMS Forwarder</span>
+                      <span class="px-1.5 py-0.5 rounded-full badge-muted text-badge font-bold">
                         متن‌باز
                       </span>
                     </div>
-                    <div class="text-[10px] text-[var(--text-secondary)]">پروژه گیت‌هاب pppscn</div>
+                    <div class="text-badge text-secondary">پروژه گیت‌هاب pppscn</div>
                   </button>
                 </div>
               </div>
 
               <div>
-                <label class="form-label">
-                  آدرس اختصاصی وب‌هوک در سرور:
-                </label>
+                <FieldLabel label="آدرس اختصاصی وب‌هوک در سرور:" />
                 <div class="flex items-center gap-1.5">
                   <button
                     type="button"
                     aria-label="کپی آدرس وب‌هوک"
                     onClick={() => copyText(webhookUrl, "آدرس وب‌هوک")}
-                    class="w-9 h-9 rounded-xl inset-box flex items-center justify-center shrink-0 text-[var(--accent)]"
+                    class="w-9 h-9 inset-box flex items-center justify-center shrink-0 text-accent"
                   >
                     <Copy size={14} />
                   </button>
@@ -357,7 +355,7 @@ export function SettingsFinanceSection({
                     readOnly
                     dir="ltr"
                     value={webhookUrl}
-                    class="input-base flex-1 font-mono text-[10.5px] text-start"
+                    class="input-base flex-1 font-mono text-meta text-start"
                   />
                 </div>
               </div>
@@ -370,7 +368,7 @@ export function SettingsFinanceSection({
                   <button
                     type="button"
                     onClick={() => onPatch({ sms_webhook_secret: randomSecret(24) })}
-                    class="text-[var(--accent)] inline-flex items-center gap-1 text-[10.5px] font-bold"
+                    class="text-accent inline-flex items-center gap-1 text-meta font-bold"
                   >
                     <RefreshCw size={12} />
                     <span>تولید تصادفی</span>
@@ -383,7 +381,7 @@ export function SettingsFinanceSection({
                     onClick={() =>
                       settings.sms_webhook_secret && copyText(settings.sms_webhook_secret, "کلید امنیتی")
                     }
-                    class="w-9 h-9 rounded-xl inset-box flex items-center justify-center shrink-0 text-[var(--accent)]"
+                    class="w-9 h-9 inset-box flex items-center justify-center shrink-0 text-accent"
                   >
                     <Copy size={14} />
                   </button>
@@ -393,14 +391,14 @@ export function SettingsFinanceSection({
                     value={settings.sms_webhook_secret}
                     onInput={(e) => onPatch({ sms_webhook_secret: (e.target as HTMLInputElement).value })}
                     placeholder="Secret token..."
-                    class="input-base flex-1 font-mono text-xs text-start"
+                    class="input-base flex-1 font-mono text-body text-start"
                   />
                 </div>
               </div>
 
               {/* Dynamic Setup Guide */}
-              <div class="pt-3 border-t border-[var(--border-subtle)] space-y-1.5 text-[11px] leading-relaxed">
-                <div class="font-bold text-[var(--accent)] flex items-center justify-between">
+              <div class="pt-3 border-t border-subtle space-y-1.5 text-meta leading-relaxed">
+                <div class="font-bold text-accent flex items-center justify-between">
                   <span>
                     {settings.sms_forwarder_app === "sms_forwarder"
                       ? "💡 راهنمای تنظیم در SMS Forwarder:"
@@ -414,14 +412,14 @@ export function SettingsFinanceSection({
                     }
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 text-[10.5px] badge-accent px-2 py-0.5 rounded-full"
+                    class="inline-flex items-center gap-1 text-meta badge-accent px-2 py-0.5 rounded-full"
                   >
                     <span>گیت‌هاب</span>
                     <ExternalLink size={11} />
                   </a>
                 </div>
                 {settings.sms_forwarder_app === "sms_forwarder" ? (
-                  <ol class="list-decimal list-inside space-y-1 text-[var(--text-secondary)]">
+                  <ol class="list-decimal list-inside space-y-1 text-secondary">
                     <li>برنامه <b>SMS Forwarder</b> را روی گوشی متصل به سیم‌کارت بانکی نصب کنید.</li>
                     <li>یک فورواردر Webhook با متد <b>POST</b> و آدرس بالا بسازید.</li>
                     <li>
@@ -429,7 +427,7 @@ export function SettingsFinanceSection({
                     </li>
                   </ol>
                 ) : (
-                  <ol class="list-decimal list-inside space-y-1 text-[var(--text-secondary)]">
+                  <ol class="list-decimal list-inside space-y-1 text-secondary">
                     <li>برنامه <b>ForApp</b> را روی گوشی دارای سیم‌کارت حساب بانکی نصب کنید.</li>
                     <li>در بخش Destinations یک مقصد جدید از نوع <b>WebHook</b> بسازید.</li>
                     <li>آدرس وب‌هوک بالا را در URL قرار دهید و کلید امنیتی را در فیلد <b>کلید API</b> (<code dir="ltr">X-API-Key</code>) وارد کنید.</li>
@@ -452,10 +450,10 @@ export function SettingsFinanceSection({
           open={openBox === "crypto"}
           onToggle={() => onToggleBox("crypto")}
         >
-          <div class="space-y-3 text-xs">
+          <div class="space-y-3 text-body">
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="form-label">نرخ تتر USDT (تومان)</label>
+                <FieldLabel label="نرخ تتر USDT (تومان)" />
                 <input
                   type="number"
                   dir="ltr"
@@ -467,7 +465,7 @@ export function SettingsFinanceSection({
                 />
               </div>
               <div>
-                <label class="form-label">نرخ TON (تومان)</label>
+                <FieldLabel label="نرخ TON (تومان)" />
                 <input
                   type="number"
                   dir="ltr"
@@ -475,11 +473,11 @@ export function SettingsFinanceSection({
                   onInput={(e) =>
                     onPatch({ ton_rate_toman: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
                   }
-                  class="input-base font-mono font-bold text-start text-[var(--accent)]"
+                  class="input-base font-mono font-bold text-start text-accent"
                 />
               </div>
               <div>
-                <label class="form-label">نرخ ترون TRX (تومان)</label>
+                <FieldLabel label="نرخ ترون TRX (تومان)" />
                 <input
                   type="number"
                   dir="ltr"
@@ -491,7 +489,7 @@ export function SettingsFinanceSection({
                 />
               </div>
               <div>
-                <label class="form-label">نرخ هر استارز (تومان)</label>
+                <FieldLabel label="نرخ هر استارز (تومان)" />
                 <input
                   type="number"
                   dir="ltr"
@@ -505,54 +503,52 @@ export function SettingsFinanceSection({
             </div>
 
             <div>
-              <label class="form-label">آدرس کیف پول TON</label>
+              <FieldLabel label="آدرس کیف پول TON" />
               <input
                 type="text"
                 dir="ltr"
                 value={settings.ton_wallet_address}
                 onInput={(e) => onPatch({ ton_wallet_address: (e.target as HTMLInputElement).value })}
                 placeholder="UQ..."
-                class="input-base font-mono text-[11px] text-start"
+                class="input-base font-mono text-meta text-start"
               />
               {settings.ton_wallet_address.trim() && (
-                <div class={`text-[10.5px] mt-1 font-bold ${tonValid ? "text-status-success" : "text-status-danger"}`}>
+                <div class={`text-meta mt-1 font-bold ${tonValid ? "text-status-success" : "text-status-danger"}`}>
                   {tonValid ? "✓ فرمت آدرس TON معتبر است" : "⚠️ فرمت آدرس TON نامعتبر است"}
                 </div>
               )}
             </div>
 
             <div>
-              <label class="form-label">کلید Toncenter API (اختیاری — برای نرخ استعلام بالاتر)</label>
+              <FieldLabel label="کلید Toncenter API (اختیاری — برای نرخ استعلام بالاتر)" />
               <input
                 type="password"
                 dir="ltr"
                 value={settings.toncenter_api_key}
                 onInput={(e) => onPatch({ toncenter_api_key: (e.target as HTMLInputElement).value })}
                 placeholder="اختیاری..."
-                class="input-base font-mono text-[11px] text-start"
+                class="input-base font-mono text-meta text-start"
               />
             </div>
 
             <div>
-              <label class="form-label">
-                آدرس کیف پول ترون (TRX - شبکه Tron)
-              </label>
+              <FieldLabel label="آدرس کیف پول ترون (TRX - شبکه Tron)" />
               <input
                 type="text"
                 dir="ltr"
                 value={settings.trx_wallet_address}
                 onInput={(e) => onPatch({ trx_wallet_address: (e.target as HTMLInputElement).value })}
                 placeholder="T..."
-                class="input-base font-mono text-[11px] text-start"
+                class="input-base font-mono text-meta text-start"
               />
               {settings.trx_wallet_address.trim() && (
-                <div class={`text-[10.5px] mt-1 font-bold ${trxValid ? "text-status-success" : "text-status-danger"}`}>
+                <div class={`text-meta mt-1 font-bold ${trxValid ? "text-status-success" : "text-status-danger"}`}>
                   {trxValid ? "✓ فرمت آدرس TRX معتبر است" : "⚠️ فرمت آدرس TRX نامعتبر است"}
                 </div>
               )}
             </div>
 
-            <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+            <div class="divide-y divide-subtle border-t border-subtle">
               <IosToggleRow
                 flat
                 title="درگاه TON"
@@ -587,9 +583,7 @@ export function SettingsFinanceSection({
                 }
               />
               <div class="pt-2.5">
-                <label class="form-label">
-                  سقف تغییر مجاز در هر چرخه (%)
-                </label>
+                <FieldLabel label="سقف تغییر مجاز در هر چرخه (%)" />
                 <input
                   type="number"
                   min={3}
@@ -614,7 +608,7 @@ export function SettingsFinanceSection({
             <button
               type="button"
               onClick={openOnlineRates}
-              class="btn-teal-action w-full rounded-2xl py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold"
+              class="btn-teal-action w-full py-2.5"
             >
               <RefreshCw size={14} />
               <span>استعلام آنلاین</span>
@@ -631,7 +625,7 @@ export function SettingsFinanceSection({
         icon={CreditCard}
         iconColor="green"
       >
-        <div class="space-y-2 text-xs">
+        <div class="space-y-2 text-body">
           {CARD_TEMPLATES.map((tpl) => (
             <button
               key={tpl.id}
@@ -640,13 +634,13 @@ export function SettingsFinanceSection({
                 onPatch({ card_template: tpl.id });
                 setTplModalOpen(false);
               }}
-              class="w-full p-3 rounded-2xl inset-box flex items-center justify-between gap-2 text-start"
+              class="w-full p-3 inset-box flex items-center justify-between gap-2 text-start"
             >
               <div>
                 <div class="font-bold">{tpl.label}</div>
                 <div class="field-hint mt-0.5">{tpl.desc}</div>
               </div>
-              {settings.card_template === tpl.id && <Check size={16} class="text-[var(--accent)] shrink-0" />}
+              {settings.card_template === tpl.id && <Check size={16} class="text-accent shrink-0" />}
             </button>
           ))}
         </div>
@@ -660,7 +654,7 @@ export function SettingsFinanceSection({
         icon={Palette}
         iconColor="blue"
       >
-        <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="grid grid-cols-2 gap-2 text-body">
           {CARD_COLOR_OPTIONS.map((c) => (
             <button
               key={c.id}
@@ -669,13 +663,13 @@ export function SettingsFinanceSection({
                 onPatch({ card_blubank_color: c.id });
                 setColorModalOpen(false);
               }}
-              class="p-3 rounded-2xl inset-box flex items-center justify-between gap-2"
+              class="p-3 inset-box flex items-center justify-between gap-2"
             >
               <span class="flex items-center gap-2 font-bold">
                 <span class={`w-4 h-4 rounded-full shrink-0 ${c.tintClass}`} />
                 <span>{c.label}</span>
               </span>
-              {settings.card_blubank_color === c.id && <Check size={14} class="text-[var(--accent)]" />}
+              {settings.card_blubank_color === c.id && <Check size={14} class="text-accent" />}
             </button>
           ))}
         </div>
@@ -689,51 +683,51 @@ export function SettingsFinanceSection({
         icon={Sparkles}
         iconColor="cyan"
       >
-        <div class="space-y-3 text-xs">
+        <div class="space-y-3 text-body">
           {ratesBusy ? (
-            <div class="inset-box p-4 rounded-2xl text-center text-[var(--text-secondary)]">
+            <div class="inset-box p-4 text-center text-secondary">
               در حال دریافت نرخ لحظه‌ای از صرافی‌ها...
             </div>
           ) : liveRates && liveRates.ok ? (
             <>
               <div class="grid grid-cols-2 gap-2">
-                <div class="inset-box p-3 rounded-2xl">
+                <div class="inset-box p-3">
                   <div class="field-hint">تتر (USDT)</div>
-                  <div class="font-extrabold text-sm text-status-success tabular-nums mt-0.5">
+                  <div class="font-extrabold text-subhead text-status-success tabular-nums mt-0.5">
                     {liveRates.usdt.price ? `${fmtToman(liveRates.usdt.price)} ت` : "—"}
                   </div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">{liveRates.usdt.source}</div>
+                  <div class="text-badge text-secondary">{liveRates.usdt.source}</div>
                 </div>
-                <div class="inset-box p-3 rounded-2xl">
+                <div class="inset-box p-3">
                   <div class="field-hint">تون‌کوین (TON)</div>
-                  <div class="font-extrabold text-sm text-[var(--accent)] tabular-nums mt-0.5">
+                  <div class="font-extrabold text-subhead text-accent tabular-nums mt-0.5">
                     {liveRates.ton.price ? `${fmtToman(liveRates.ton.price)} ت` : "—"}
                   </div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">{liveRates.ton.source}</div>
+                  <div class="text-badge text-secondary">{liveRates.ton.source}</div>
                 </div>
-                <div class="inset-box p-3 rounded-2xl">
+                <div class="inset-box p-3">
                   <div class="field-hint">ترون (TRX)</div>
-                  <div class="font-extrabold text-sm text-status-danger tabular-nums mt-0.5">
+                  <div class="font-extrabold text-subhead text-status-danger tabular-nums mt-0.5">
                     {liveRates.trx.price ? `${fmtToman(liveRates.trx.price)} ت` : "—"}
                   </div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">{liveRates.trx.source}</div>
+                  <div class="text-badge text-secondary">{liveRates.trx.source}</div>
                 </div>
-                <div class="inset-box p-3 rounded-2xl">
+                <div class="inset-box p-3">
                   <div class="field-hint">پیشنهاد هر استارز</div>
-                  <div class="font-extrabold text-sm text-status-warning tabular-nums mt-0.5">
+                  <div class="font-extrabold text-subhead text-status-warning tabular-nums mt-0.5">
                     {liveRates.suggested_stars_toman
                       ? `${fmtToman(liveRates.suggested_stars_toman)} ت`
                       : "—"}
                   </div>
-                  <div class="text-[10px] text-[var(--text-secondary)]">بر مبنای $0.015</div>
+                  <div class="text-badge text-secondary">بر مبنای $0.015</div>
                 </div>
               </div>
-              <button type="button" onClick={applyLiveRates} class="btn-teal-action w-full rounded-2xl py-2.5 text-xs font-bold">
+              <button type="button" onClick={applyLiveRates} class="btn-teal-action w-full py-2.5">
                 اعمال نرخ‌های بازار در فیلدها
               </button>
             </>
           ) : (
-            <div class="inset-box p-4 rounded-2xl text-center text-status-danger">
+            <div class="inset-box p-4 text-center text-status-danger">
               {ratesError || liveRates?.error || "خطا در استعلام نرخ لحظه‌ای"}
             </div>
           )}

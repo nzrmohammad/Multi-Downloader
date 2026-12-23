@@ -72,7 +72,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
       subtitle={`${t("provider_status_sub")} · (${healthyCount}/${providers.length})`}
       icon={Activity}
       iconColor="cyan"
-      maxWidthClass="max-w-[400px]"
+      size="md"
       footer={
         <button
           type="button"
@@ -81,7 +81,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
             onRefresh();
             onNotify(lang === "fa" ? "وضعیت سرویس‌ها بروزرسانی شد." : "Provider status refreshed.");
           }}
-          class="btn-teal-action w-full py-2.5 rounded-full font-bold text-xs flex items-center justify-center gap-1.5"
+          class="btn-teal-action w-full py-2.5 btn-pill"
         >
           <RefreshCw size={13} />
           <span>{t("provider_refresh_btn")}</span>
@@ -123,7 +123,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                     : "مختل";
 
           return (
-            <div key={p.platform_id} dir="ltr" class="inset-box px-3 py-2 rounded-2xl flex items-center justify-between gap-2 text-xs">
+            <div key={p.platform_id} dir="ltr" class="inset-box px-3 py-2 flex items-center justify-between gap-2 text-body">
               <div class="flex items-center gap-2.5 min-w-0">
                 <PlatformBrandTile
                   platform={p.platform_id}
@@ -138,7 +138,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                 <span
                   title={statusLabel}
                   aria-label={statusLabel}
-                  class={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 ${badgeClass}`}
+                  class={`btn-icon-sm  shrink-0 ${badgeClass}`}
                 >
                   {isOk ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
                 </span>
@@ -150,7 +150,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                     setReportNote("");
                     setConfirmProvider(p);
                   }}
-                  class={`px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition active:scale-95 ${
+                  class={`px-2.5 py-0.5 rounded-full text-badge font-bold inline-flex items-center gap-1 transition active:scale-95 ${
                     reportedIds.has(p.platform_id) ? "badge-success" : "badge-muted"
                   }`}
                 >
@@ -178,11 +178,11 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
         icon={AlertTriangle}
         iconColor="amber"
         busy={Boolean(reportingId)}
-        maxWidthClass="max-w-[370px]"
+        size="sm"
       >
         {confirmProvider && (
           <div class="space-y-3">
-            <div dir="ltr" class="inset-box p-3 rounded-2xl flex items-center gap-2.5">
+            <div dir="ltr" class="inset-box p-3 flex items-center gap-2.5">
               <PlatformBrandTile
                 platform={confirmProvider.platform_id}
                 accentColor={confirmProvider.accent_color || "var(--accent)"}
@@ -190,10 +190,10 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                 radiusClass="rounded-xl"
                 iconSize={16}
               />
-              <span dir="ltr" class="font-bold text-sm">{cleanProviderName(confirmProvider.display_name)}</span>
+              <span dir="ltr" class="font-bold text-subhead">{cleanProviderName(confirmProvider.display_name)}</span>
             </div>
 
-            <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            <p class="text-body text-secondary leading-relaxed">
               {t("report_confirm_desc", { name: cleanProviderName(confirmProvider.display_name) })}
             </p>
 
@@ -202,7 +202,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
               value={reportNote}
               onInput={(e) => setReportNote((e.target as HTMLInputElement).value)}
               placeholder={t("report_confirm_note_ph")}
-              class="input-base rounded-2xl text-xs"
+              class="input-base text-body"
             />
 
             <div class="grid grid-cols-2 gap-2">
@@ -213,7 +213,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                   setConfirmProvider(null);
                   setReportNote("");
                 }}
-                class="btn-secondary rounded-full text-xs"
+                class="btn-secondary btn-pill"
               >
                 {t("invoice_cancel")}
               </button>
@@ -221,7 +221,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                 type="button"
                 disabled={Boolean(reportingId)}
                 onClick={() => reportOutage(confirmProvider.platform_id, reportNote)}
-                class="btn-teal-action py-2.5 px-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+                class="btn-teal-action py-2.5 px-3 btn-pill"
               >
                 <AlertTriangle size={13} />
                 <span>{t("report_confirm_send")}</span>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Film, Music2, Repeat, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-preact";
 import { SheetModal } from "./SheetModal";
+import { SegmentedBar } from "./settings/SettingControls";
 import { cleanMediaTitle } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact } from "../lib/telegram";
@@ -69,18 +70,18 @@ export function FloatingAudioPlayer({
       subtitle={job.platform.toUpperCase()}
       icon={isVideo ? Film : Music2}
       iconColor={isVideo ? "blue" : "cyan"}
-      maxWidthClass="max-w-[420px]"
+      size="lg"
     >
       <div class="space-y-3.5">
         {/* Media Preview / Video Frame */}
         {mediaErr ? (
-          <div class="inset-box rounded-2xl p-6 text-center space-y-1.5">
-            <div class="text-xs font-bold text-status-danger">
+          <div class="inset-box p-6 text-center space-y-1.5">
+            <div class="text-body font-bold text-status-danger">
               {lang === "en" ? "Unable to stream this file right now." : "پخش مستقیم این فایل ممکن نیست."}
             </div>
           </div>
         ) : isVideo ? (
-          <div class="inset-box rounded-2xl overflow-hidden flex items-center justify-center">
+          <div class="inset-box overflow-hidden flex items-center justify-center">
             <video
               ref={(el) => {
                 mediaRef.current = el;
@@ -94,7 +95,7 @@ export function FloatingAudioPlayer({
               onEnded={looping ? undefined : onNext}
               onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget)}
               onError={() => setMediaErr(true)}
-              class="w-full max-h-64 bg-[var(--bg-surface)]"
+              class="w-full max-h-64 bg-surface"
               src={streamUrl}
             />
           </div>
@@ -105,10 +106,10 @@ export function FloatingAudioPlayer({
                 <img
                   src={job.thumbnail_url}
                   alt={title}
-                  class="w-40 h-40 rounded-3xl object-cover shadow-md border border-[var(--border-subtle)]"
+                  class="w-40 h-40 rounded-3xl object-cover shadow-md border border-subtle"
                 />
               ) : (
-                <div class="w-36 h-36 rounded-3xl inset-box text-[var(--accent)] flex items-center justify-center">
+                <div class="w-36 h-36 rounded-3xl inset-box text-accent flex items-center justify-center">
                   <Music2 size={48} />
                 </div>
               )}
@@ -134,28 +135,27 @@ export function FloatingAudioPlayer({
         {/* Track Title */}
         <div
           dir="auto"
-          style={{ unicodeBidi: "plaintext" }}
-          class="text-center font-bold text-xs leading-relaxed text-[var(--text-primary)] line-clamp-2"
+          class="text-center font-bold text-body leading-relaxed text-primary line-clamp-2 bidi-plain"
         >
           {title}
         </div>
 
         {/* Clean Progress Track */}
         <div class="space-y-1">
-          <div class="h-1.5 w-full rounded-full bg-[var(--gauge-track)] overflow-hidden">
+          <div class="h-1.5 w-full rounded-full bg-gauge-track overflow-hidden">
             <div
               class="h-full rounded-full transition-all duration-300"
               style={{ width: `${progressPct}%`, backgroundColor: "var(--accent)" }}
             />
           </div>
-          <div dir="ltr" class="flex items-center justify-between text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
+          <div dir="ltr" class="flex items-center justify-between text-badge font-bold text-secondary tabular-nums">
             <span>{progressPct}%</span>
             <span>{speed}x</span>
           </div>
         </div>
 
         {/* Theme-Matched Controls Row */}
-        <div class="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+        <div class="flex items-center justify-between gap-2 pt-1 border-t border-subtle">
           <div class="flex items-center gap-1.5">
             {hasPrev && onPrev && (
               <button
@@ -165,7 +165,7 @@ export function FloatingAudioPlayer({
                   onPrev();
                 }}
                 aria-label="Previous"
-                class="w-9 h-9 rounded-full inset-box flex items-center justify-center text-[var(--text-primary)] transition active:scale-90"
+                class="btn-icon-lg-round inset-box text-primary"
               >
                 <SkipBack size={14} />
               </button>
@@ -178,7 +178,7 @@ export function FloatingAudioPlayer({
                   onNext();
                 }}
                 aria-label="Next"
-                class="w-9 h-9 rounded-full badge-accent flex items-center justify-center transition active:scale-90"
+                class="btn-icon-lg-round badge-accent"
               >
                 <SkipForward size={14} />
               </button>
@@ -190,8 +190,8 @@ export function FloatingAudioPlayer({
                 setLooping((v) => !v);
               }}
               aria-label="Loop"
-              class={`w-9 h-9 rounded-full flex items-center justify-center transition active:scale-90 ${
-                looping ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "inset-box text-[var(--text-secondary)]"
+              class={`btn-icon-lg-round transition active:scale-90 ${
+                looping ? "bg-accent-solid text-on-accent" : "inset-box text-secondary"
               }`}
             >
               <Repeat size={14} />
@@ -203,33 +203,21 @@ export function FloatingAudioPlayer({
                 setMuted((v) => !v);
               }}
               aria-label={muted ? "Unmute" : "Mute"}
-              class={`w-9 h-9 rounded-full flex items-center justify-center transition active:scale-90 ${
-                muted ? "badge-danger" : "inset-box text-[var(--text-secondary)]"
+              class={`btn-icon-lg-round transition active:scale-90 ${
+                muted ? "badge-danger" : "inset-box text-secondary"
               }`}
             >
               {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             </button>
           </div>
 
-          <div dir="ltr" class="ios-segment-track p-0.5 flex items-center gap-0.5">
-            {SPEEDS.map((s, idx) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => {
-                  hapticImpact("light");
-                  setSpeedIdx(idx);
-                }}
-                class={`px-2 py-1 rounded-full text-[10px] font-bold tabular-nums transition ${
-                  speedIdx === idx
-                    ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                {s}x
-              </button>
-            ))}
-          </div>
+          <SegmentedBar
+            dir="ltr"
+            compact
+            options={SPEEDS.map((s, idx) => ({ id: String(idx), label: `${s}x` }))}
+            value={String(speedIdx)}
+            onChange={(next) => setSpeedIdx(Number(next))}
+          />
         </div>
       </div>
     </SheetModal>

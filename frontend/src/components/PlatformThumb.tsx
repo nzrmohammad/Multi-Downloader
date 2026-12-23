@@ -125,7 +125,7 @@ export function PlatformBrandTile({
   const bg = accentColor || getPlatformMeta(normalized)?.color || "var(--accent)";
   return (
     <div
-      class={`${sizeClass} ${radiusClass} shrink-0 flex items-center justify-center text-[var(--text-on-accent)] shadow-sm`}
+      class={`${sizeClass} ${radiusClass} shrink-0 flex items-center justify-center text-on-accent shadow-sm`}
       style={{ backgroundColor: bg }}
     >
       <BrandGlyph platform={platform} size={iconSize} />
@@ -157,7 +157,7 @@ export function PlatformThumb({
         alt={title}
         loading="lazy"
         decoding="async"
-        class={`${sizeClass} rounded-2xl object-cover shrink-0 bg-[var(--bg-inset)] shadow-sm`}
+        class={`${sizeClass} rounded-2xl object-cover shrink-0 bg-inset shadow-sm`}
       />
     );
   }

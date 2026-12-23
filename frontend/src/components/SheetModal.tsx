@@ -1,9 +1,18 @@
 import type { ComponentChildren } from "preact";
-import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { X, type LucideIcon } from "lucide-preact";
-import { acquireBodyScrollLock, bindTelegramBackButton } from "../lib/telegram";
+import { useDragToClose } from "../hooks/useDragToClose";
+import { useModalLifecycle } from "../hooks/useModalLifecycle";
 import { IosTile, type IosTileColor } from "./IosTile";
+import { ModalPortal } from "./ModalPortal";
+
+export type SheetModalSize = "sm" | "md" | "lg";
+
+const SHEET_SIZE_CLASSES: Record<SheetModalSize, string> = {
+  sm: "max-w-[380px]",
+  md: "max-w-[400px]",
+  lg: "max-w-[420px]",
+};
 
 interface Props {
   open: boolean;
@@ -15,9 +24,12 @@ interface Props {
   iconColor?: IosTileColor;
   busy?: boolean;
   tall?: boolean;
+  size?: SheetModalSize;
   maxWidthClass?: string;
+  zIndexClass?: string;
   headerLtr?: boolean;
   headerActions?: ComponentChildren;
+  overlay?: ComponentChildren;
   footer?: ComponentChildren;
   children: ComponentChildren;
 }
@@ -32,18 +44,20 @@ export function SheetModal({
   iconColor = "blue",
   busy = false,
   tall = false,
-  maxWidthClass = "max-w-[420px]",
+  size = "lg",
+  maxWidthClass,
+  zIndexClass = "z-50",
   headerLtr = false,
   headerActions,
+  overlay,
   footer,
   children,
 }: Props) {
-  const [dragY, setDragY] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const resolvedMaxWidth = maxWidthClass || SHEET_SIZE_CLASSES[size];
   const [rendered, setRendered] = useState(open);
   const [closing, setClosing] = useState(false);
-  const startYRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const { dragY, dragging, resetDrag, handleHandlers } = useDragToClose(onClose, busy || closing);
 
   useEffect(() => {
     if (closeTimerRef.current !== null) {
@@ -53,8 +67,7 @@ export function SheetModal({
     if (open) {
       setRendered(true);
       setClosing(false);
-      setDragY(0);
-      setDragging(false);
+      resetDrag();
       return;
     }
     if (rendered) {
@@ -62,7 +75,7 @@ export function SheetModal({
       closeTimerRef.current = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-        setDragY(0);
+        resetDrag();
         closeTimerRef.current = null;
       }, 165);
     }
@@ -74,22 +87,7 @@ export function SheetModal({
     };
   }, [open, rendered]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape" && !busy) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    const releaseScroll = acquireBodyScrollLock();
-    const unbindBack = bindTelegramBackButton(() => {
-      if (!busy) onClose();
-    });
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      releaseScroll();
-      unbindBack();
-    };
-  }, [open, busy, onClose]);
+  useModalLifecycle(open, onClose, busy);
 
   if (!rendered) return null;
 
@@ -97,7 +95,7 @@ export function SheetModal({
     <div
       role="dialog"
       aria-modal="true"
-      class={`fixed inset-0 z-50 modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-hidden ${
+      class={`fixed inset-0 ${zIndexClass} modal-backdrop-blur flex items-end sm:items-center justify-center p-2.5 sm:p-4 overflow-hidden ${
         closing ? "mp-backdrop-out" : "mp-backdrop-in"
       }`}
       style={dragY > 0 ? { opacity: Math.max(0.35, 1 - dragY / 300) } : undefined}
@@ -106,7 +104,7 @@ export function SheetModal({
       }}
     >
       <div
-        class={`w-full ${maxWidthClass} ${tall ? "min-h-[68vh] max-h-[92vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-4 sm:p-5 my-auto ${
+        class={`relative w-full ${resolvedMaxWidth} ${tall ? "min-h-[68vh] max-h-[92vh]" : "max-h-[90vh]"} flex flex-col remna-sheet p-4 sm:p-5 my-auto overflow-hidden ${
           dragging ? "" : closing ? "mp-sheet-out" : "mp-sheet-in"
         }`}
         style={
@@ -117,26 +115,10 @@ export function SheetModal({
               : undefined
         }
       >
+        {overlay}
         <div
           class="shrink-0 space-y-3 pb-3 touch-none select-none cursor-grab"
-          onTouchStart={(e) => {
-            const target = e.target as HTMLElement | null;
-            if (target?.closest("button") || busy || closing || e.touches.length !== 1) return;
-            startYRef.current = e.touches[0].clientY;
-            setDragging(true);
-          }}
-          onTouchMove={(e) => {
-            if (startYRef.current === null) return;
-            const delta = Math.max(0, e.touches[0].clientY - startYRef.current);
-            setDragY(delta);
-          }}
-          onTouchEnd={() => {
-            const shouldClose = dragY > 75 && !busy && !closing;
-            startYRef.current = null;
-            setDragging(false);
-            setDragY(0);
-            if (shouldClose) onClose();
-          }}
+          {...handleHandlers}
         >
           <div class="pt-0.5">
             <div class="remna-sheet-handle" />
@@ -149,11 +131,11 @@ export function SheetModal({
               {icon && <IosTile color={iconColor} icon={icon} size={15} />}
               <div class="min-w-0 flex-1 space-y-0.5">
                 {badgeText && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full badge-accent text-[10px] font-semibold truncate max-w-full">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full badge-accent text-badge font-semibold truncate max-w-full">
                     {badgeText}
                   </span>
                 )}
-                <div dir="auto" class="font-bold text-[13px] leading-snug truncate">{title}</div>
+                <div dir="auto" class="font-bold text-title leading-snug truncate">{title}</div>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -163,7 +145,7 @@ export function SheetModal({
                 disabled={busy}
                 onClick={onClose}
                 aria-label="Close"
-                class="w-9 h-9 rounded-full badge-muted flex items-center justify-center shrink-0"
+                class="btn-icon badge-muted"
               >
                 <X size={15} />
               </button>
@@ -181,5 +163,5 @@ export function SheetModal({
     </div>
   );
 
-  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
+  return <ModalPortal>{modal}</ModalPortal>;
 }

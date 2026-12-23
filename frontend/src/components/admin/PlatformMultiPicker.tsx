@@ -80,24 +80,24 @@ export function PlatformMultiPicker({
           hapticImpact("light");
           setOpen(true);
         }}
-        class="w-full flex items-center justify-between gap-2.5 py-2 text-start transition active:scale-[0.99]"
+        class="w-full flex items-center justify-between gap-2.5 py-2 text-start transition active:scale-[0.98]"
       >
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <IosTile color={iconColor} icon={Layers} size={14} compact />
           <div class="min-w-0 flex-1">
-            <div class="text-[12px] font-bold text-[var(--text-primary)] leading-snug truncate">{title}</div>
+            <div class="text-body font-bold text-primary leading-snug truncate">{title}</div>
             <div class="field-hint truncate">{previewText}</div>
           </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <span
-            class={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+            class={`px-2 py-0.5 rounded-full text-badge font-bold tabular-nums ${
               isAll ? "badge-muted" : "badge-accent"
             }`}
           >
             {countLabel}
           </span>
-          <ChevronLeft size={14} class="text-[var(--text-secondary)]" />
+          <ChevronLeft size={14} class="text-secondary" />
         </div>
       </button>
 
@@ -121,7 +121,7 @@ export function PlatformMultiPicker({
           </button>
         }
       >
-        <div class="space-y-3 text-xs">
+        <div class="space-y-3 text-body">
           {/* Quick presets */}
           <div class="flex items-center gap-1.5 flex-wrap">
             <button
@@ -130,8 +130,8 @@ export function PlatformMultiPicker({
                 hapticImpact("light");
                 onChange([]);
               }}
-              class={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition ${
-                isAll ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)]" : "badge-muted"
+              class={`px-2.5 py-1 rounded-full text-meta font-bold transition ${
+                isAll ? "bg-accent-solid text-on-accent" : "badge-muted"
               }`}
             >
               همه آزاد
@@ -142,7 +142,7 @@ export function PlatformMultiPicker({
                 hapticImpact("light");
                 onChange(BASIC_PRESET_IDS.filter((id) => items.some((p) => p.id === id)));
               }}
-              class="px-2.5 py-1 rounded-full text-[10.5px] font-bold badge-muted transition hover:text-[var(--accent)]"
+              class="px-2.5 py-1 rounded-full text-meta font-bold badge-muted transition hover:text-accent"
             >
               فقط پایه ({BASIC_PRESET_IDS.length})
             </button>
@@ -153,7 +153,7 @@ export function PlatformMultiPicker({
                   hapticImpact("light");
                   onChange([]);
                 }}
-                class="px-2.5 py-1 rounded-full text-[10.5px] font-bold badge-danger ms-auto transition"
+                class="px-2.5 py-1 rounded-full text-meta font-bold badge-danger ms-auto transition"
               >
                 حذف محدودیت
               </button>
@@ -168,7 +168,7 @@ export function PlatformMultiPicker({
             return (
               <div key={cat.id} class="space-y-1.5">
                 <div class="flex items-center justify-between gap-2 px-0.5">
-                  <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)]">
+                  <span class="inline-flex items-center gap-1.5 text-meta font-bold text-secondary">
                     <span
                       class="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: cat.dotVar }}
@@ -186,7 +186,7 @@ export function PlatformMultiPicker({
                         onChange(Array.from(new Set([...value, ...catIds])));
                       }
                     }}
-                    class="text-[10px] font-bold text-[var(--accent)]"
+                    class="text-badge font-bold text-accent"
                   >
                     {allCatSelected ? "لغو دسته" : "انتخاب دسته"}
                   </button>
@@ -202,18 +202,18 @@ export function PlatformMultiPicker({
                         onClick={() => toggleId(item.id)}
                         class={`px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-start transition active:scale-[0.98] ${
                           active
-                            ? "bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]"
-                            : "border-[var(--border-subtle)] text-[var(--text-primary)]"
+                            ? "bg-accent-soft border-accent text-accent"
+                            : "border-subtle text-primary"
                         }`}
                       >
-                        <span dir="auto" class="text-[11px] font-bold truncate min-w-0">
+                        <span dir="auto" class="text-meta font-bold truncate min-w-0">
                           {item.label}
                         </span>
                         <span
                           class={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border transition ${
                             active
-                              ? "bg-[var(--accent-solid)] border-[var(--accent-solid)] text-[var(--text-on-accent)]"
-                              : "border-[var(--border-subtle)]"
+                              ? "bg-accent-solid border-accent-solid text-on-accent"
+                              : "border-subtle"
                           }`}
                         >
                           {active && <Check size={10} strokeWidth={3} />}

@@ -34,10 +34,39 @@ def test_tokens_css_defines_all_semantic_variables_without_important():
         "--brand-ig",
         "--brand-tg",
         "--brand-music",
+        "--overlay-scrim",
+        "--overlay-scrim-strong",
+        "--overlay-chip",
+        "--accent-scrim",
+        "--text-hero",
+        "--text-kpi",
     )
     for var in required_vars:
         assert var in css, f"Missing CSS variable {var} in tokens.css"
+    for selector in (
+        ".btn-accent",
+        ".btn-danger",
+        ".bidi-plain",
+        ".input-shell-field",
+        ".pill-meta",
+        ".btn-icon",
+        ".btn-icon-xs",
+        ".nav-grid-3",
+        ".nav-grid-4",
+        ".text-hero",
+        ".text-kpi",
+        ".text-display",
+        ".text-title",
+        ".text-body",
+        ".text-meta",
+        ".text-badge",
+    ):
+        assert selector in css, f"Missing CSS utility {selector} in tokens.css"
     assert "!important" not in css, "Do not use !important in tokens.css"
+    assert ".btn-primary" not in css, "Remove dead .btn-primary selector from tokens.css"
+    keyframes = re.findall(r"@keyframes\s+([\w-]+)", css)
+    duplicates = {k for k in keyframes if keyframes.count(k) > 1}
+    assert not duplicates, f"Duplicate @keyframes in tokens.css: {sorted(duplicates)}"
 
 
 def test_tsx_files_forbid_hardcoded_palette_classes_and_raw_fetch():
@@ -50,6 +79,44 @@ def test_tsx_files_forbid_hardcoded_palette_classes_and_raw_fetch():
         dyn_hits = _DYNAMIC_TW_RE.findall(text)
         assert not dyn_hits, f"Dynamic Tailwind interpolation in {path.name}: {dyn_hits}"
         assert "fetch(" not in text, f"Use centralized api client instead of raw fetch() in {path.name}"
+        assert "navigator.clipboard.writeText(" not in text, (
+            f"Use copyToClipboard() helper instead of raw clipboard API in {path.name}"
+        )
+        assert "localStorage." not in text, (
+            f"Use lib/storage helpers instead of raw localStorage in {path.name}"
+        )
+        assert "function buildSmoothPath(" not in text, (
+            f"Use buildSmoothPath() from lib/charts.ts in {path.name}"
+        )
+        style_rgba = re.findall(r"style=\{\{[^}]*rgba\(", text)
+        assert not style_rgba, f"Use CSS scrim/status tokens instead of raw rgba() in style prop in {path.name}"
+        raw_px_text = re.findall(r"text-\[\d+(?:\.\d+)?px\]", text)
+        assert not raw_px_text, f"Use semantic text-badge/text-meta/text-xs/text-title tokens instead of {raw_px_text} in {path.name}"
+        assert not re.search(r"\btext-(?:2xl|3xl)\b", text), (
+            f"Use semantic text-kpi/text-hero tokens instead of text-2xl/text-3xl in {path.name}"
+        )
+        assert 'unicodeBidi: "plaintext"' not in text, (
+            f"Use .bidi-plain utility instead of inline unicodeBidi in {path.name}"
+        )
+        assert "active:scale-[0.95]" not in text, (
+            f"Use active:scale-95 instead of active:scale-[0.95] in {path.name}"
+        )
+        assert not re.search(r'rounded-\[(?:\d+px|2rem)\]', text), (
+            f"Use standard Tailwind/token radius instead of arbitrary rounded-[...] in {path.name}"
+        )
+        assert not re.search(r'class="[^"]*\s-1\s[^"]*"', text), (
+            f"Possible flex-1 typo ('-1') in class attribute in {path.name}"
+        )
+        if path.name != "FieldLabel.tsx":
+            assert "form-label" not in text, f"Use <FieldLabel /> instead of raw form-label in {path.name}"
+        if path.name != "SettingControls.tsx":
+            assert "ios-segment-track" not in text, (
+                f"Use <SegmentedBar /> instead of raw ios-segment-track in {path.name}"
+            )
+        if path.name != "ModalPortal.tsx":
+            assert "createPortal(" not in text, (
+                f"Use <ModalPortal /> instead of raw createPortal() in {path.name}"
+            )
 
 
 def test_ytdlp_providers_use_shared_dry_pipeline():

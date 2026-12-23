@@ -1,0 +1,283 @@
+/* --- Classic Theme Architecture (Solid Docked Header & Footer; defined BEFORE skins so skins apply cleanly) --- */
+html.card-solid {
+  --bg-surface: #0c1220;
+  --card-rgb: 22, 32, 54;
+  --card-alpha: 1;
+  --elevated-rgb: 28, 39, 60;
+  --elevated-alpha: 1;
+  --bg-modal: #162036;
+  --inset-rgb: 19, 28, 46;
+  --inset-alpha: 1;
+  --border-subtle: rgba(51, 65, 85, 0.8);
+  --radius-card: 0.875rem;
+  --radius-control: 0.5rem;
+  --radius-outer: 0.875rem;
+  --radius-inner: 0.625rem;
+}
+
+html.light.card-solid {
+  --bg-surface: #eef2f7;
+  --card-rgb: 248, 250, 253;
+  --card-alpha: 1;
+  --elevated-rgb: 250, 252, 255;
+  --elevated-alpha: 1;
+  --bg-modal: #f6f8fc;
+  --inset-rgb: 235, 240, 247;
+  --inset-alpha: 1;
+  --border-subtle: rgba(148, 163, 184, 0.45);
+}
+
+html.card-solid body {
+  background-image: radial-gradient(ellipse 85% 36% at 50% 0%, var(--accent-soft) 0%, transparent 66%);
+  background-attachment: scroll;
+}
+
+/* --- Curated Theme Skins (Dark & Light, compatible with both Glass & Classic) --- */
+html.skin-aurora {
+  --bg-surface: #070918;
+  --card-rgb: 18, 22, 46;
+  --elevated-rgb: 28, 34, 68;
+  --bg-modal: rgba(16, 20, 42, 0.96);
+  --inset-rgb: 9, 12, 28;
+}
+
+html.skin-aurora body {
+  background-image:
+    radial-gradient(circle at 12% 10%, var(--accent-soft), transparent 45%),
+    radial-gradient(circle at 88% 82%, var(--status-info-soft), transparent 42%);
+  background-attachment: scroll;
+}
+
+html.light.skin-aurora {
+  --bg-surface: #dde5f4;
+  --card-rgb: 245, 248, 254;
+  --elevated-rgb: 248, 250, 255;
+  --bg-modal: rgba(242, 246, 253, 0.98);
+  --inset-rgb: 224, 232, 246;
+}
+
+html.light.skin-aurora body {
+  background-image:
+    radial-gradient(circle at 12% 10%, var(--accent-soft), transparent 48%),
+    radial-gradient(circle at 88% 82%, var(--status-info-soft), transparent 46%);
+  background-attachment: scroll;
+}
+
+html.skin-amoled {
+  --bg-surface: #000000;
+  --card-rgb: 12, 12, 16;
+  --elevated-rgb: 20, 20, 25;
+  --bg-modal: #111116;
+  --inset-rgb: 8, 8, 11;
+  --border-subtle: rgba(255, 255, 255, 0.12);
+}
+
+html.skin-amoled body {
+  background-image:
+    radial-gradient(circle at 82% 8%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 46%),
+    radial-gradient(circle at 16% 88%, color-mix(in srgb, var(--tile-violet) 8%, transparent), transparent 44%);
+  background-attachment: scroll;
+}
+
+html.light.skin-amoled {
+  --bg-surface: #e8edf4;
+  --card-rgb: 246, 248, 252;
+  --elevated-rgb: 249, 250, 253;
+  --bg-modal: #f3f6fa;
+  --inset-rgb: 231, 237, 245;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+}
+
+html.skin-sunset {
+  --bg-surface: #140b14;
+  --card-rgb: 34, 18, 32;
+  --elevated-rgb: 50, 26, 46;
+  --bg-modal: rgba(30, 16, 28, 0.96);
+  --inset-rgb: 18, 9, 18;
+  --text-primary: #f4e8f2;
+  --text-secondary: #be9fb8;
+}
+
+html.skin-sunset body {
+  background-image:
+    radial-gradient(circle at 85% 12%, var(--brand-ig-soft), transparent 48%),
+    radial-gradient(circle at 15% 88%, var(--status-warning-soft), transparent 44%);
+  background-attachment: scroll;
+}
+
+html.light.skin-sunset {
+  --bg-surface: #efe2d7;
+  --card-rgb: 249, 243, 238;
+  --elevated-rgb: 251, 246, 242;
+  --bg-modal: rgba(248, 241, 235, 0.98);
+  --inset-rgb: 236, 223, 212;
+}
+
+html.light.skin-sunset body {
+  background-image:
+    radial-gradient(circle at 85% 12%, var(--brand-ig-soft), transparent 50%),
+    radial-gradient(circle at 15% 88%, var(--status-warning-soft), transparent 46%);
+  background-attachment: scroll;
+}
+
+html.skin-paper {
+  --bg-surface: #110e0c;
+  --card-rgb: 32, 26, 22;
+  --elevated-rgb: 40, 33, 28;
+  --bg-modal: rgba(26, 21, 18, 0.96);
+  --inset-rgb: 18, 15, 12;
+  --border-subtle: rgba(214, 198, 180, 0.16);
+  --text-primary: #f2e9df;
+  --text-secondary: #b8a694;
+}
+
+html.skin-paper body {
+  background-image: none;
+}
+
+html.light.skin-paper {
+  --bg-surface: #e4ddd0;
+  --card-rgb: 246, 242, 235;
+  --elevated-rgb: 249, 246, 240;
+  --bg-modal: rgba(245, 240, 232, 0.98);
+  --inset-rgb: 231, 223, 210;
+  --border-subtle: rgba(84, 70, 52, 0.16);
+}
+
+html.skin-midnight {
+  --bg-surface: #070b14;
+  --card-rgb: 15, 23, 42;
+  --elevated-rgb: 20, 30, 51;
+  --bg-modal: rgba(15, 23, 42, 0.96);
+  --inset-rgb: 9, 14, 26;
+}
+
+html.skin-midnight body {
+  background-image: none;
+}
+
+html.light.skin-midnight {
+  --bg-surface: #d9e2ee;
+  --card-rgb: 242, 246, 252;
+  --elevated-rgb: 246, 249, 254;
+  --bg-modal: rgba(240, 245, 252, 0.98);
+  --inset-rgb: 222, 231, 243;
+  --border-subtle: rgba(15, 23, 42, 0.14);
+}
+
+/* --- Liquid Glass Transparency Levels (alpha-only so skins keep their colors) --- */
+html.glass-clear:not(.card-solid) {
+  --card-alpha: 0.30;
+  --inset-alpha: 0.24;
+  --elevated-alpha: 0.52;
+  --bg-modal: rgba(14, 21, 38, 0.97);
+  --glass-card-blur: 12px;
+  --glass-pill-blur: 12px;
+}
+
+html.light.glass-clear:not(.card-solid) {
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.40) 0%, rgba(238, 246, 255, 0.22) 55%, rgba(255, 255, 255, 0.34) 100%);
+  --glass-card-blur: 14px;
+  --glass-pill-bg: linear-gradient(180deg, rgba(240, 247, 255, 0.38) 0%, rgba(224, 236, 252, 0.28) 100%);
+  --glass-pill-blur: 12px;
+  --inset-rgb: 214, 228, 248;
+  --inset-alpha: 0.36;
+  --bg-modal: rgba(246, 249, 255, 0.98);
+}
+
+html.glass-frosted:not(.card-solid) {
+  --card-alpha: 0.78;
+  --inset-alpha: 0.68;
+  --elevated-alpha: 0.88;
+  --glass-card-blur: 10px;
+  --glass-pill-blur: 14px;
+}
+
+html.light.glass-frosted:not(.card-solid) {
+  --glass-card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 251, 255, 0.84) 100%);
+  --glass-card-blur: 10px;
+  --glass-pill-bg: linear-gradient(180deg, rgba(250, 252, 255, 0.88) 0%, rgba(241, 246, 253, 0.82) 100%);
+  --glass-pill-blur: 14px;
+  --inset-rgb: 232, 240, 250;
+  --inset-alpha: 0.84;
+  --bg-modal: rgba(248, 250, 255, 0.98);
+}
+
+/* --- Classic Surface Overrides --- */
+html.card-solid .glass-card {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--bg-card);
+  box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.06);
+}
+
+html.light.card-solid .glass-card {
+  box-shadow: 0 2px 10px -3px rgba(15, 23, 42, 0.05);
+}
+
+html.card-solid .ios-glass-pill {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--bg-elevated);
+}
+
+html.card-solid .app-header {
+  margin-inline: -0.875rem;
+  margin-top: -0.625rem;
+  margin-bottom: 0.45rem;
+  padding: 0.4rem 0.95rem;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+html.card-solid .app-header-profile {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding-inline: 0.25rem;
+}
+
+html.card-solid .app-header-actions {
+  border-radius: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+  gap: 0.35rem;
+}
+
+html.card-solid .app-header-actions > button {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html.card-solid .app-bottom-nav {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-width: 32rem;
+  border-radius: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  background: var(--bg-elevated);
+  box-shadow: 0 -4px 16px -6px rgba(15, 23, 42, 0.09);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+}
+
+html.card-solid .app-bottom-nav-btn {
+  border-radius: 0.75rem;
+}
+

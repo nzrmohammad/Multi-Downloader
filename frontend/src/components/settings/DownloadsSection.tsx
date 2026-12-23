@@ -121,21 +121,21 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
         open={openGroup === "defaults"}
         onToggle={() => onToggleGroup("defaults")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           {dynamicPlatformOptions.map((plat) => {
             const current = localDefaults[plat.id] || plat.formats[0];
             return (
               <div
                 key={plat.id}
                 dir="ltr"
-                class="px-0 py-2.5 flex items-center justify-between gap-2 text-xs"
+                class="px-0 py-2.5 flex items-center justify-between gap-2 text-body"
               >
                 <div class="flex items-center gap-2.5 min-w-0">
                   <PlatformBrandTile
                     platform={plat.id}
                     accentColor={plat.accentColor}
                     sizeClass="w-8 h-8"
-                    radiusClass="rounded-[10px]"
+                    radiusClass="rounded-lg"
                     iconSize={15}
                   />
                   <span class="font-bold truncate">{plat.label}</span>
@@ -149,9 +149,9 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                         type="button"
                         disabled={savingPlatformId !== null}
                         onClick={() => savePlatformDefault(plat.id, fmt)}
-                        class={`min-w-[42px] py-1 px-2 rounded-full text-[10px] font-bold uppercase text-center transition disabled:opacity-60 ${
+                        class={`min-w-[42px] py-1 px-2 rounded-full text-badge font-bold uppercase text-center transition disabled:opacity-60 ${
                           active
-                            ? "bg-[var(--accent-solid)] text-[var(--text-on-accent)] shadow-sm"
+                            ? "bg-accent-solid text-on-accent shadow-sm"
                             : "badge-muted"
                         }`}
                       >
@@ -177,7 +177,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
         open={openGroup === "presets"}
         onToggle={() => onToggleGroup("presets")}
       >
-        <div class="divide-y divide-[var(--border-subtle)]">
+        <div class="divide-y divide-subtle">
           <IosToggleRow
             flat
             title={t("preset_auto_best")}
@@ -227,11 +227,11 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
         <div class="space-y-3">
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-bold flex items-center gap-1.5 text-[var(--text-primary)]">
-                <FileText size={13} class="text-[var(--accent)]" />
+              <span class="text-meta font-bold flex items-center gap-1.5 text-primary">
+                <FileText size={13} class="text-accent" />
                 <span>{lang === "en" ? "Default caption template" : "قالب کپشن پیش‌فرض"}</span>
               </span>
-              <span class="px-2 py-0.5 rounded-full badge-muted text-[9.5px] font-bold">
+              <span class="pill-meta">
                 {lang === "en" ? "Optional" : "اختیاری"}
               </span>
             </div>
@@ -240,7 +240,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
               value={captionTpl}
               onInput={(e) => setCaptionTpl((e.target as HTMLTextAreaElement).value)}
               placeholder={t("caption_template_ph")}
-              class="input-base rounded-2xl p-3 text-xs leading-relaxed resize-none"
+              class="input-base p-3 text-body leading-relaxed resize-none"
             />
             <div class="flex items-center flex-wrap gap-1.5">
               {["{title}", "{platform}", "{quality}", "{size}"].map((tok) => (
@@ -252,7 +252,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                     setCaptionTpl((prev) => (prev ? `${prev} ${tok}` : tok));
                   }}
                   dir="ltr"
-                  class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-mono font-bold transition active:scale-95"
+                  class="px-2 py-0.5 rounded-full badge-muted text-badge font-mono font-bold transition active:scale-95"
                 >
                   {tok}
                 </button>
@@ -260,7 +260,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
             </div>
           </div>
 
-          <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] pt-1">
+          <div class="divide-y divide-subtle border-t border-subtle pt-1">
             <IosToggleRow
               flat
               icon={Link2}
@@ -303,7 +303,7 @@ export function DownloadsSection({ me, lang, openGroup, onToggleGroup, onReloadM
                 setSaving(false);
               }
             }}
-            class="btn-teal-action w-full py-2.5 rounded-2xl font-bold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            class="btn-teal-action w-full py-2.5"
           >
             <Check size={14} />
             <span>{t("save_btn")}</span>

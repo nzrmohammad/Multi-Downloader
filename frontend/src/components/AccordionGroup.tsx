@@ -35,7 +35,7 @@ export function AccordionGroup({
   children,
 }: Props) {
   return (
-    <div class="glass-card rounded-[var(--radius-card)] overflow-hidden transition-all">
+    <div class="glass-card rounded-card overflow-hidden transition-all">
       <button
         type="button"
         aria-expanded={open}
@@ -48,9 +48,9 @@ export function AccordionGroup({
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <IosTile color={color} icon={icon} size={15} />
           <div class="min-w-0 flex-1">
-            <div class="font-bold text-[12px] leading-snug">{title}</div>
+            <div class="font-bold text-body leading-snug">{title}</div>
             {subtitle && (
-              <div class="text-[10.5px] font-normal leading-tight text-[var(--text-secondary)] mt-0.5 truncate">
+              <div class="text-meta font-normal leading-tight text-secondary mt-0.5 truncate">
                 {subtitle}
               </div>
             )}
@@ -60,19 +60,19 @@ export function AccordionGroup({
           {badge && (
             <span
               dir={badge.includes("/") ? "ltr" : undefined}
-              class={`px-2 py-0.5 rounded-full text-[9.5px] font-bold whitespace-nowrap ${BADGE_CLASS[badgeTone]}`}
+              class={`px-2 py-0.5 rounded-full text-badge font-bold whitespace-nowrap ${BADGE_CLASS[badgeTone]}`}
             >
               {badge}
             </span>
           )}
           <ChevronDown
             size={14}
-            class={`text-[var(--text-secondary)] shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+            class={`text-secondary shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
           />
         </div>
       </button>
       {open && (
-        <div class="px-4 pb-3.5 pt-2.5 border-t border-[var(--border-subtle)] space-y-2 anim-pop">
+        <div class="px-4 pb-3.5 pt-2.5 border-t border-subtle space-y-2 anim-pop">
           {children}
         </div>
       )}

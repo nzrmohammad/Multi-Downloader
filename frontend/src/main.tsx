@@ -1,6 +1,8 @@
 import { render } from "preact";
 import { App } from "./App";
 import "./styles/tokens.css";
+import "./styles/themes.css";
+import "./styles/features.css";
 
 // Reduce heavy backdrop-filter work on constrained devices or data-saver mode
 try {

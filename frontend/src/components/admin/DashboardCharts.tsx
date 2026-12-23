@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { LucideIcon } from "lucide-preact";
 import { IosTile, type IosTileColor } from "../IosTile";
+import { buildSmoothPath } from "../../lib/charts";
 import { hapticImpact } from "../../lib/telegram";
 
 export { PlatformLogoBarChart, type LogoBarItem } from "../library/LibraryReportsSection";
@@ -26,11 +27,11 @@ interface CardProps {
 
 export function DashboardChartCard({ title, icon, color, rightSlot, children }: CardProps) {
   return (
-    <div class="glass-card rounded-3xl p-4 space-y-3">
-      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+    <div class="glass-card rounded-card p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-subtle">
         <div class="flex items-center gap-2 min-w-0">
           <IosTile color={color} icon={icon} size={13} compact solid />
-          <h3 class="font-extrabold text-[12.5px] truncate">{title}</h3>
+          <h3 class="font-extrabold text-title truncate">{title}</h3>
         </div>
         {rightSlot && <div class="shrink-0">{rightSlot}</div>}
       </div>
@@ -52,24 +53,6 @@ export function ChartEmptyState({ icon, color, message }: EmptyOverlayProps) {
       <p class="field-hint font-semibold">{message}</p>
     </div>
   );
-}
-
-function buildSmoothPath(pts: { x: number; y: number }[]): string {
-  if (pts.length === 0) return "";
-  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
 }
 
 interface AreaTrendProps {
@@ -138,13 +121,13 @@ export function AreaTrendChart({
             e.stopPropagation();
             setSelectedIdx(null);
           }}
-          class={`absolute top-1 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-[10.5px] shadow-lg anim-pop pointer-events-auto ${
+          class={`absolute top-1 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-meta shadow-lg anim-pop pointer-events-auto ${
             tooltipOnRight ? "right-2" : "left-12"
           }`}
           style={{ background: "var(--bg-modal)" }}
         >
           <div class="flex items-center gap-2 tabular-nums whitespace-nowrap">
-            <span dir="ltr" class="font-bold text-[var(--text-secondary)]">{activePt.label}</span>
+            <span dir="ltr" class="font-bold text-secondary">{activePt.label}</span>
             <span dir="ltr" class="font-extrabold" style={{ color: strokeColor }}>
               {formatTick(activePt.value)}
             </span>
@@ -317,16 +300,16 @@ export function DonutShareChart({ items, emptyIcon, emptyColor, emptyText }: Don
           })}
         </svg>
         <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-8 text-center">
-          <span class="text-base font-black tabular-nums leading-none">
+          <span class="text-heading font-black tabular-nums leading-none">
             {focused ? `${focusedPct}%` : positive.length}
           </span>
-          <span class="text-[9.5px] font-bold text-[var(--text-secondary)] truncate max-w-full mt-1">
+          <span class="text-badge font-bold text-secondary truncate max-w-full mt-1">
             {focused ? focused.label : "دسته فعال"}
           </span>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10.5px]">
+      <div class="flex flex-wrap items-center justify-center gap-1.5 text-meta">
         {positive.map((item, idx) => {
           const pct = Math.round((item.value / total) * 100);
           const color = DASHBOARD_PALETTE[idx % DASHBOARD_PALETTE.length];
@@ -414,13 +397,13 @@ export function VerticalBarChart({
             e.stopPropagation();
             setSelectedIdx(null);
           }}
-          class={`absolute top-1 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-[10.5px] shadow-lg anim-pop ${
+          class={`absolute top-1 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-meta shadow-lg anim-pop ${
             tooltipOnRight ? "right-2" : "left-12"
           }`}
           style={{ background: "var(--bg-modal)" }}
         >
           <div class="flex items-center gap-2 tabular-nums whitespace-nowrap">
-            <span dir="ltr" class="font-bold text-[var(--text-secondary)]">{activeBar.label}</span>
+            <span dir="ltr" class="font-bold text-secondary">{activeBar.label}</span>
             <span
               dir="ltr"
               class="font-extrabold"
@@ -555,12 +538,12 @@ export function DualTrendChart({ points, labelA, labelB, emptyIcon, emptyColor, 
             e.stopPropagation();
             setSelectedIdx(null);
           }}
-          class={`absolute top-0 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-[10px] shadow-lg anim-pop space-y-0.5 ${
+          class={`absolute top-0 z-20 rounded-2xl glass-card px-2.5 py-1.5 text-badge shadow-lg anim-pop space-y-0.5 ${
             tooltipOnRight ? "right-1" : "left-1"
           }`}
           style={{ background: "var(--bg-modal)" }}
         >
-          <div dir="ltr" class="font-bold text-[var(--text-secondary)]">{activePt.label}</div>
+          <div dir="ltr" class="font-bold text-secondary">{activePt.label}</div>
           <div class="flex items-center justify-between gap-2 tabular-nums">
             <span class="text-status-success font-bold">{labelA}: {activePt.a}</span>
             <span class="text-status-info font-bold">{labelB}: {activePt.b}</span>
@@ -568,7 +551,7 @@ export function DualTrendChart({ points, labelA, labelB, emptyIcon, emptyColor, 
         </div>
       )}
 
-      <div class="flex items-end gap-2 h-32 px-1 border-b border-[var(--border-subtle)] pb-1">
+      <div class="flex items-end gap-2 h-32 px-1 border-b border-subtle pb-1">
         {points.map((pt, idx) => {
           const hasAny = pt.a > 0 || pt.b > 0;
           const hA = pt.a > 0 ? Math.max(8, Math.round((pt.a / maxVal) * 100)) : 2;
@@ -607,7 +590,7 @@ export function DualTrendChart({ points, labelA, labelB, emptyIcon, emptyColor, 
       </div>
       <div class="flex items-center justify-between px-1">
         {points.map((pt) => (
-          <span key={`dl-${pt.label}`} class="flex-1 text-center text-[9px] text-[var(--text-secondary)] tabular-nums">
+          <span key={`dl-${pt.label}`} class="flex-1 text-center text-badge text-secondary tabular-nums">
             {pt.label}
           </span>
         ))}

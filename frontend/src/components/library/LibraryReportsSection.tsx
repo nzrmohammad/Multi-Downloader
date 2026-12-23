@@ -112,7 +112,7 @@ export function PlatformLogoBarChart({
     >
       <div dir="ltr" class="flex items-stretch gap-1.5">
         <div
-          class={`flex flex-col justify-between text-[9px] leading-none font-medium text-[var(--text-secondary)] tabular-nums ${bottomPadClass} pt-6 shrink-0 text-right whitespace-nowrap ${
+          class={`flex flex-col justify-between text-badge leading-none font-medium text-secondary tabular-nums ${bottomPadClass} pt-6 shrink-0 text-right whitespace-nowrap ${
             useBytes ? "min-w-[34px]" : "min-w-[14px]"
           }`}
         >
@@ -127,12 +127,12 @@ export function PlatformLogoBarChart({
               angledLabels ? "bottom-10" : "bottom-7"
             } flex flex-col justify-between pointer-events-none`}
           >
-            <div class="border-t border-dashed border-[var(--border-subtle)]" />
-            <div class="border-t border-dashed border-[var(--border-subtle)]" />
-            <div class="border-t border-[var(--border-subtle)]" />
+            <div class="border-t border-dashed border-subtle" />
+            <div class="border-t border-dashed border-subtle" />
+            <div class="border-t border-subtle" />
             {!hasAnyData && (
               <div class="absolute inset-0 flex items-center justify-center">
-                <span class="px-3 py-1 rounded-full inset-box text-[10px] font-semibold text-[var(--text-secondary)]">
+                <span class="px-3 py-1 rounded-full inset-box text-badge font-semibold text-secondary">
                   {lang === "en" ? "No downloads in this period yet" : "هنوز دانلودی در این بازه ثبت نشده"}
                 </span>
               </div>
@@ -142,7 +142,7 @@ export function PlatformLogoBarChart({
           {selectedBar && (
             <div
               dir={lang === "en" ? "ltr" : "rtl"}
-              class={`absolute top-2 z-20 min-w-[148px] max-w-[195px] rounded-2xl glass-card px-3 py-2 text-[10.5px] leading-relaxed shadow-lg anim-pop ${
+              class={`absolute top-2 z-20 min-w-[148px] max-w-[195px] rounded-2xl glass-card px-3 py-2 text-meta leading-relaxed shadow-lg anim-pop ${
                 tooltipOnRight ? "right-1" : "left-1"
               }`}
               style={{ background: "var(--bg-modal)" }}
@@ -151,20 +151,20 @@ export function PlatformLogoBarChart({
                 onSelect(null);
               }}
             >
-              <div class="font-bold text-[var(--text-primary)] flex items-center justify-between gap-2">
+              <div class="font-bold text-primary flex items-center justify-between gap-2">
                 <span class="truncate">
                   {lang === "en" ? "Slot" : "بازه"}:{" "}
                   <span dir="ltr" class="tabular-nums">{selectedBar.label}</span>
                 </span>
               </div>
-              <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+              <div class="flex items-center justify-between gap-2 text-secondary">
                 <span>{lang === "en" ? "Downloads:" : "تعداد:"}</span>
-                <span class="font-extrabold text-[var(--accent)] tabular-nums">
+                <span class="font-extrabold text-accent tabular-nums">
                   {selectedBar.count} {lang === "en" ? "DL" : "دانلود"}
                 </span>
               </div>
               {selectedBar.bytes > 0 && (
-                <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+                <div class="flex items-center justify-between gap-2 text-secondary">
                   <span>{lang === "en" ? "Volume:" : "حجم:"}</span>
                   <span dir="ltr" class="font-extrabold text-status-info tabular-nums">
                     {fmtBytes(selectedBar.bytes)}
@@ -172,14 +172,14 @@ export function PlatformLogoBarChart({
                 </div>
               )}
               {selectedBar.topPlatform && (
-                <div class="flex items-center justify-between gap-2 pt-0.5 text-[var(--text-secondary)]">
+                <div class="flex items-center justify-between gap-2 pt-0.5 text-secondary">
                   <span>{lang === "en" ? "Top:" : "سرویس غالب:"}</span>
-                  <span dir="ltr" class="inline-flex items-center gap-1 font-bold text-[var(--text-primary)] min-w-0">
+                  <span dir="ltr" class="inline-flex items-center gap-1 font-bold text-primary min-w-0">
                     <PlatformBrandTile
                       platform={selectedBar.topPlatform}
                       accentColor={provColor(selectedBar.topPlatform)}
                       sizeClass="w-3.5 h-3.5"
-                      radiusClass="rounded-[4px]"
+                      radiusClass="rounded"
                       iconSize={8}
                     />
                     <span class="truncate max-w-[80px]">{provName(selectedBar.topPlatform)}</span>
@@ -194,7 +194,7 @@ export function PlatformLogoBarChart({
                     hapticImpact("light");
                     onViewDayInArchive(selectedBar.isoDate!);
                   }}
-                  class="mt-1.5 w-full badge-accent py-1 rounded-xl text-[9.5px] font-bold inline-flex items-center justify-center gap-1"
+                  class="mt-1.5 w-full badge-accent py-1 rounded-xl text-badge font-bold inline-flex items-center justify-center gap-1"
                 >
                   <span>{lang === "en" ? "View in Archive" : "مشاهده در آرشیو"}</span>
                   <ExternalLink size={9} />
@@ -235,7 +235,7 @@ export function PlatformLogoBarChart({
                           platform={bar.topPlatform}
                           accentColor={provColor(bar.topPlatform)}
                           sizeClass="w-4 h-4"
-                          radiusClass="rounded-[5px]"
+                          radiusClass="rounded-md"
                           iconSize={10}
                         />
                       </span>
@@ -243,9 +243,9 @@ export function PlatformLogoBarChart({
                     <div
                       class={`${barWidthClass} rounded-full transition-all ${
                         metric === 0
-                          ? "opacity-25 bg-[var(--text-secondary)]"
+                          ? "opacity-25 bg-muted-dot"
                           : isSelected
-                            ? "ring-2 ring-[var(--accent)] ring-offset-1 ring-offset-[var(--bg-card)] shadow-md"
+                            ? "ring-2 ring-accent ring-offset-1 ring-offset-card shadow-md"
                             : ""
                       }`}
                       style={{
@@ -260,12 +260,12 @@ export function PlatformLogoBarChart({
                   </div>
                   {angledLabels ? (
                     <span class="relative h-10 w-full flex items-start justify-center pt-1.5 overflow-visible">
-                      <span class="block text-[8.5px] leading-none font-semibold text-[var(--text-secondary)] tabular-nums whitespace-nowrap -rotate-45 origin-top-right -translate-x-1">
+                      <span class="block text-badge leading-none font-semibold text-secondary tabular-nums whitespace-nowrap -rotate-45 origin-top-right -translate-x-1">
                         {bar.label}
                       </span>
                     </span>
                   ) : (
-                    <span class="h-6 mt-1 flex items-center justify-center text-[8.5px] font-semibold text-[var(--text-secondary)] tabular-nums truncate max-w-full">
+                    <span class="h-6 mt-1 flex items-center justify-center text-badge font-semibold text-secondary tabular-nums truncate max-w-full">
                       {bar.label}
                     </span>
                   )}
@@ -294,9 +294,9 @@ function PlatformBreakdownGrid({
 }) {
   if (rows.length === 0) {
     return (
-      <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-        <div class="text-[11px] font-bold text-[var(--text-secondary)]">{title}</div>
-        <div class="inset-box rounded-2xl py-4 text-center field-hint">
+      <div class="space-y-2 pt-2 border-t border-subtle">
+        <div class="text-meta font-bold text-secondary">{title}</div>
+        <div class="inset-box py-4 text-center field-hint">
           {lang === "en" ? "No downloads in this period." : "در این بازه دانلودی ثبت نشده است."}
         </div>
       </div>
@@ -304,8 +304,8 @@ function PlatformBreakdownGrid({
   }
 
   return (
-    <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-      <div class="text-[11px] font-bold text-[var(--text-secondary)]">{title}</div>
+    <div class="space-y-2 pt-2 border-t border-subtle">
+      <div class="text-meta font-bold text-secondary">{title}</div>
       <div dir="ltr" class="grid grid-cols-2 gap-2">
         {rows.slice(0, 8).map((pl) => {
           const found = providers.find((p) => p.platform_id === pl.platform);
@@ -320,8 +320,8 @@ function PlatformBreakdownGrid({
                   onSelectPlatform(pl.platform);
                 }
               }}
-              class={`inset-box rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2 text-[10.5px] min-w-0 text-left ${
-                onSelectPlatform ? "transition active:scale-[0.97]" : ""
+              class={`inset-box rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2 text-meta min-w-0 text-left ${
+                onSelectPlatform ? "transition active:scale-[0.98]" : ""
               }`}
             >
               <span class="flex items-center gap-1.5 min-w-0">
@@ -332,9 +332,9 @@ function PlatformBreakdownGrid({
                   radiusClass="rounded-md"
                   iconSize={11}
                 />
-                <span class="font-bold truncate text-[var(--text-primary)]">{label}</span>
+                <span class="font-bold truncate text-primary">{label}</span>
               </span>
-              <span class="font-extrabold text-[var(--accent)] tabular-nums shrink-0">
+              <span class="font-extrabold text-accent tabular-nums shrink-0">
                 {pl.bytes > 0 ? fmtBytes(pl.bytes) : `${pl.count}×`}
               </span>
             </button>
@@ -350,7 +350,7 @@ function MetricRow({
   icon: Icon,
   label,
   value,
-  valueClass = "text-[var(--text-primary)]",
+  valueClass = "text-primary",
 }: {
   color: IosTileColor;
   icon: typeof Zap;
@@ -359,8 +359,8 @@ function MetricRow({
   valueClass?: string;
 }) {
   return (
-    <div class="flex items-center justify-between gap-2 text-[12.5px] py-0.5">
-      <span class="flex items-center gap-2.5 text-[var(--text-secondary)] font-semibold min-w-0">
+    <div class="flex items-center justify-between gap-2 text-title py-0.5">
+      <span class="flex items-center gap-2.5 text-secondary font-semibold min-w-0">
         <IosTile color={color} icon={Icon} size={13} compact solid />
         <span class="truncate">{label}</span>
       </span>
@@ -439,7 +439,7 @@ export function LibraryReportsSection({
   return (
     <div class="space-y-3 anim-fade-up">
       {/* Top 5-Tab Remna-Hub-Style Icon Segmented Bar + Actions */}
-      <div class="glass-card rounded-3xl p-1.5 space-y-2">
+      <div class="glass-card rounded-card p-1.5 space-y-2">
         <div class="grid grid-cols-5 gap-1">
           {tabs.map((item) => {
             const active = hubTab === item.id;
@@ -452,10 +452,10 @@ export function LibraryReportsSection({
                   setSelectedKey(null);
                   setHubTab(item.id);
                 }}
-                class={`rounded-2xl py-2 px-0.5 flex flex-col items-center gap-1.5 transition text-[10px] font-bold ${
+                class={`rounded-2xl py-2 px-0.5 flex flex-col items-center gap-1.5 transition text-badge font-bold ${
                   active
-                    ? "ios-segment-active text-[var(--text-primary)]"
-                    : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
+                    ? "ios-segment-active text-primary"
+                    : "text-secondary opacity-85 hover:opacity-100"
                 }`}
               >
                 <IosTile color={item.color} icon={item.icon} size={13} compact solid />
@@ -465,8 +465,8 @@ export function LibraryReportsSection({
           })}
         </div>
 
-        <div class="flex items-center justify-between gap-2 px-2 pb-1 pt-1.5 border-t border-[var(--border-subtle)]">
-          <span class="text-[11px] font-bold text-[var(--text-secondary)] truncate">
+        <div class="flex items-center justify-between gap-2 px-2 pb-1 pt-1.5 border-t border-subtle">
+          <span class="text-meta font-bold text-secondary truncate">
             {t("report_title")}
           </span>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -474,7 +474,7 @@ export function LibraryReportsSection({
               type="button"
               disabled={exportCsvBusy}
               onClick={handleExportCsv}
-              class="badge-info py-1 px-2.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 disabled:opacity-50"
+              class="badge-info py-1 px-2.5 rounded-full text-badge font-bold inline-flex items-center gap-1 disabled:opacity-50"
             >
               <Download size={10} />
               <span>CSV</span>
@@ -482,7 +482,7 @@ export function LibraryReportsSection({
             <button
               type="button"
               onClick={handleOpenStoryCard}
-              class="badge-accent py-1 px-2.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1"
+              class="badge-accent py-1 px-2.5 rounded-full text-badge font-bold inline-flex items-center gap-1"
             >
               <Award size={10} />
               <span>{t("story_card_btn")}</span>
@@ -501,7 +501,7 @@ export function LibraryReportsSection({
       />
 
       {!reportsHub ? (
-        <div class="glass-card rounded-3xl p-4 space-y-2.5">
+        <div class="glass-card rounded-card p-4 space-y-2.5">
           <div class="h-28 rounded-2xl anim-shimmer" />
           <div class="h-36 rounded-2xl anim-shimmer" />
         </div>
@@ -520,7 +520,7 @@ export function LibraryReportsSection({
           topPlatform: s.top_platform,
         }));
         return (
-          <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
+          <div class="glass-card rounded-card p-4 space-y-3.5 anim-fade-up">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <IosTile
@@ -530,13 +530,13 @@ export function LibraryReportsSection({
                   compact
                   solid
                 />
-                <span class="font-extrabold text-[13px] truncate">
+                <span class="font-extrabold text-title truncate">
                   {hubTab === "today"
                     ? (lang === "en" ? "Daily Report" : "گزارش روزانه")
                     : (lang === "en" ? "Nightly Report (Yesterday)" : "گزارش شبانه (دیروز)")}
                 </span>
               </div>
-              <span dir="ltr" class="text-[10.5px] font-bold text-[var(--text-secondary)] tabular-nums shrink-0">
+              <span dir="ltr" class="text-meta font-bold text-secondary tabular-nums shrink-0">
                 {dayData.date_label}
               </span>
             </div>
@@ -547,7 +547,7 @@ export function LibraryReportsSection({
                 icon={Zap}
                 label={lang === "en" ? "Total downloads:" : "تعداد دانلود:"}
                 value={`${dayData.count}`}
-                valueClass="text-[var(--accent)]"
+                valueClass="text-accent"
               />
               <MetricRow
                 color="green"
@@ -574,8 +574,8 @@ export function LibraryReportsSection({
               )}
             </div>
 
-            <div class="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-              <div class="text-[11px] font-bold text-[var(--text-secondary)]">
+            <div class="space-y-1.5 pt-2 border-t border-subtle">
+              <div class="text-meta font-bold text-secondary">
                 {hubTab === "today"
                   ? (lang === "en" ? "Hourly activity (today):" : "نمودار مصرف ساعتی امروز (24 ساعت):")
                   : (lang === "en" ? "Hourly activity (yesterday):" : "نمودار مصرف ساعتی دیشب (24 ساعت):")}
@@ -618,15 +618,15 @@ export function LibraryReportsSection({
           ? `${lang === "en" ? wk.peak_day.full_en : wk.peak_day.full_fa} (${wk.peak_day.bytes > 0 ? fmtBytes(wk.peak_day.bytes) : `${wk.peak_day.count}×`})`
           : "—";
         return (
-          <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
+          <div class="glass-card rounded-card p-4 space-y-3.5 anim-fade-up">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <IosTile color="blue" icon={BarChart3} size={14} compact solid />
-                <span class="font-extrabold text-xs truncate">
+                <span class="font-extrabold text-body truncate">
                   {lang === "en" ? "Weekly Report (Last 7 Days)" : "گزارش جامع 7 روز گذشته"}
                 </span>
               </div>
-              <span class="text-[10.5px] font-bold text-[var(--text-secondary)] shrink-0">
+              <span class="text-meta font-bold text-secondary shrink-0">
                 {lang === "en" ? "7 days" : "7 روز اخیر"}
               </span>
             </div>
@@ -637,7 +637,7 @@ export function LibraryReportsSection({
                 icon={Zap}
                 label={lang === "en" ? "Total this week:" : "کل مصرف این هفته:"}
                 value={wk.bytes > 0 ? fmtBytes(wk.bytes) : `${wk.count}×`}
-                valueClass="text-[var(--accent)]"
+                valueClass="text-accent"
               />
               <MetricRow
                 color="green"
@@ -651,12 +651,12 @@ export function LibraryReportsSection({
                 icon={Trophy}
                 label={lang === "en" ? "Peak day:" : "پرمصرف‌ترین روز شما:"}
                 value={peakTxt}
-                valueClass="text-[var(--text-primary)]"
+                valueClass="text-primary"
               />
             </div>
 
-            <div class="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-              <div class="text-[11px] font-bold text-[var(--text-secondary)]">
+            <div class="space-y-1.5 pt-2 border-t border-subtle">
+              <div class="text-meta font-bold text-secondary">
                 {lang === "en" ? "Weekly chart (last 7 days):" : "نمودار مصرف هفتگی (7 روز اخیر):"}
               </div>
               <PlatformLogoBarChart
@@ -692,25 +692,25 @@ export function LibraryReportsSection({
           topPlatform: w.top_platform,
         }));
         return (
-          <div class="glass-card rounded-3xl p-4 space-y-3.5 anim-fade-up">
+          <div class="glass-card rounded-card p-4 space-y-3.5 anim-fade-up">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <IosTile color="cyan" icon={Calendar} size={14} compact solid />
-                <span class="font-extrabold text-xs truncate">
+                <span class="font-extrabold text-body truncate">
                   {lang === "en"
                     ? `Monthly Report · ${mo.month_label_en}`
                     : `گزارش جامع ماه ${mo.month_label_fa.split(" ")[0]}`}
                 </span>
               </div>
               {mo.is_current && (
-                <span class="text-[10px] font-bold text-[var(--text-secondary)] shrink-0">
+                <span class="text-badge font-bold text-secondary shrink-0">
                   {lang === "en" ? "Current" : "ماه جاری"}
                 </span>
               )}
             </div>
 
             {/* Jalali Month Switcher */}
-            <div class="inset-box rounded-full px-2 py-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
+            <div class="inset-box rounded-full px-2 py-1.5 flex items-center justify-between gap-2 text-meta font-bold">
               <button
                 type="button"
                 onClick={() => {
@@ -723,7 +723,7 @@ export function LibraryReportsSection({
                 <ChevronRight size={12} />
                 <span>{lang === "en" ? mo.prev_label_en : mo.prev_label_fa}</span>
               </button>
-              <span class="font-extrabold text-[var(--text-primary)] tabular-nums">
+              <span class="font-extrabold text-primary tabular-nums">
                 {lang === "en" ? mo.month_label_en : mo.month_label_fa}
               </span>
               <button
@@ -747,7 +747,7 @@ export function LibraryReportsSection({
                 icon={Zap}
                 label={lang === "en" ? "Total monthly volume:" : "کل مصرف ماهانه اکانت:"}
                 value={mo.bytes > 0 ? fmtBytes(mo.bytes) : `${mo.count}×`}
-                valueClass="text-[var(--accent)]"
+                valueClass="text-accent"
               />
               <MetricRow
                 color="green"
@@ -758,8 +758,8 @@ export function LibraryReportsSection({
               />
             </div>
 
-            <div class="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
-              <div class="text-[11px] font-bold text-[var(--text-secondary)]">
+            <div class="space-y-1.5 pt-2 border-t border-subtle">
+              <div class="text-meta font-bold text-secondary">
                 {lang === "en" ? "Monthly weeks chart:" : "نمودار مصرف هفته‌های ماه:"}
               </div>
               <PlatformLogoBarChart

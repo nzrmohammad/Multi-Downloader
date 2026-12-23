@@ -48,7 +48,7 @@ export function MembershipJourneyModal({
       title={lang === "en" ? "Your journey with us" : "کارنامه همراهی با ما"}
       icon={Crown}
       iconColor="amber"
-      maxWidthClass="max-w-[390px]"
+      size="md"
     >
       <div class="text-center space-y-3.5 pb-1">
         <div class="flex justify-center pt-1">
@@ -58,15 +58,15 @@ export function MembershipJourneyModal({
         </div>
 
         <div class="space-y-1">
-          <div class="text-base font-extrabold">{displayName}</div>
-          <div class="text-xs font-semibold text-[var(--text-secondary)]">
+          <div class="text-heading font-extrabold">{displayName}</div>
+          <div class="text-body font-semibold text-secondary">
             {lang === "en" ? "Valued MediaPulse Member" : "همراه همیشگی MediaPulse"}
           </div>
         </div>
 
         <div class="inset-box rounded-3xl py-4 px-3 space-y-1">
-          <div class="text-4xl font-black text-[var(--accent)] tabular-nums">{days}</div>
-          <div class="text-xs font-extrabold">
+          <div class="text-4xl font-black text-accent tabular-nums">{days}</div>
+          <div class="text-body font-extrabold">
             {lang === "en" ? "Proud days together" : "روز همراهی افتخارآمیز"}
           </div>
           {me.user.created_at && (
@@ -77,34 +77,34 @@ export function MembershipJourneyModal({
           )}
         </div>
 
-        <div class="grid grid-cols-2 gap-2.5 text-xs">
-          <div class="inset-box rounded-2xl p-3 space-y-1.5">
-            <div class="flex items-center justify-center gap-1.5 text-[10.5px] font-bold text-[var(--text-secondary)]">
+        <div class="grid grid-cols-2 gap-2.5 text-body">
+          <div class="inset-box p-3 space-y-1.5">
+            <div class="flex items-center justify-center gap-1.5 text-meta font-bold text-secondary">
               <IosTile color="green" icon={Wallet} size={11} compact solid />
               <span>{lang === "en" ? "Total Spent" : "مجموع پرداختی"}</span>
             </div>
-            <div class="font-extrabold text-sm text-status-success tabular-nums">
+            <div class="font-extrabold text-subhead text-status-success tabular-nums">
               {fmtToman(totalSpent, lang)} {t("toman")}
             </div>
           </div>
 
-          <div class="inset-box rounded-2xl p-3 space-y-1.5">
-            <div class="flex items-center justify-center gap-1.5 text-[10.5px] font-bold text-[var(--text-secondary)]">
+          <div class="inset-box p-3 space-y-1.5">
+            <div class="flex items-center justify-center gap-1.5 text-meta font-bold text-secondary">
               <IosTile color="indigo" icon={Download} size={11} compact solid />
               <span>{lang === "en" ? "Total Downloads" : "مجموع دانلودها"}</span>
             </div>
-            <div class="font-extrabold text-sm text-[var(--text-primary)] tabular-nums">
+            <div class="font-extrabold text-subhead text-primary tabular-nums">
               {fmtToman(totalDownloads, lang)} {lang === "en" ? "files" : "فایل"}
             </div>
           </div>
         </div>
 
-        <div class="inset-box rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-          <span class="flex items-center gap-2 font-bold text-[var(--text-secondary)]">
+        <div class="inset-box px-3.5 py-2.5 flex items-center justify-between gap-2 text-body">
+          <span class="flex items-center gap-2 font-bold text-secondary">
             <IosTile color="violet" icon={Sparkles} size={12} compact solid />
             <span>{lang === "en" ? "Current Loyalty Tier:" : "سطح وفاداری فعلی:"}</span>
           </span>
-          <span class="font-extrabold text-[var(--accent)]">{loyaltyLabel}</span>
+          <span class="font-extrabold text-accent">{loyaltyLabel}</span>
         </div>
 
         <p class="field-hint leading-relaxed pt-1 px-2">
@@ -165,7 +165,7 @@ export function BirthdayCountdownModal({
       title={lang === "en" ? "Your Birthday Countdown" : "شمارش معکوس زادروز شما"}
       icon={Cake}
       iconColor="pink"
-      maxWidthClass="max-w-[390px]"
+      size="md"
     >
       <div class="text-center space-y-3.5 pb-1">
         <div class="flex justify-center pt-1">
@@ -175,7 +175,7 @@ export function BirthdayCountdownModal({
         </div>
 
         <div class="space-y-1">
-          <div class="text-sm font-extrabold">
+          <div class="text-subhead font-extrabold">
             {daysUntil === 0
               ? (lang === "en" ? "Happy Birthday!" : "تولدت مبارک! 🎉")
               : lang === "en"
@@ -189,24 +189,24 @@ export function BirthdayCountdownModal({
             {[
               { val: String(d), lbl: lang === "en" ? "Days" : "روز", cls: "text-status-danger" },
               { val: pad(h), lbl: lang === "en" ? "Hours" : "ساعت", cls: "text-status-warning" },
-              { val: pad(m), lbl: lang === "en" ? "Min" : "دقیقه", cls: "text-[var(--accent)]" },
+              { val: pad(m), lbl: lang === "en" ? "Min" : "دقیقه", cls: "text-accent" },
               { val: pad(s), lbl: lang === "en" ? "Sec" : "ثانیه", cls: "text-status-info" },
             ].map((box) => (
-              <div key={box.lbl} class="inset-box rounded-2xl py-2.5 px-1 space-y-0.5">
-                <div class={`text-lg font-black tabular-nums ${box.cls}`}>{box.val}</div>
-                <div class="text-[10px] font-bold text-[var(--text-secondary)]">{box.lbl}</div>
+              <div key={box.lbl} class="inset-box py-2.5 px-1 space-y-0.5">
+                <div class={`text-lead font-black tabular-nums ${box.cls}`}>{box.val}</div>
+                <div class="text-badge font-bold text-secondary">{box.lbl}</div>
               </div>
             ))}
           </div>
         )}
 
-        <div class="inset-box rounded-2xl p-3 text-start space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="flex items-center gap-1.5 font-bold text-[var(--text-secondary)]">
+        <div class="inset-box p-3 text-start space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-body">
+            <span class="flex items-center gap-1.5 font-bold text-secondary">
               <IosTile color="violet" icon={Sparkles} size={11} compact solid />
               <span>{lang === "en" ? "Birth Month:" : "ماه تولد:"}</span>
             </span>
-            <span class="font-extrabold text-[var(--accent)]">
+            <span class="font-extrabold text-accent">
               {lang === "en" ? zodiac.nameEn : zodiac.nameFa}
             </span>
           </div>
@@ -215,8 +215,8 @@ export function BirthdayCountdownModal({
           </p>
         </div>
 
-        <div class="inset-box rounded-2xl p-3 text-start space-y-1.5">
-          <div class="flex items-center gap-1.5 text-xs font-extrabold text-status-danger">
+        <div class="inset-box p-3 text-start space-y-1.5">
+          <div class="flex items-center gap-1.5 text-body font-extrabold text-status-danger">
             <IosTile color="pink" icon={Gift} size={11} compact solid />
             <span>{lang === "en" ? "Your Birthday Gifts:" : "هدایای روز زادروز شما:"}</span>
           </div>

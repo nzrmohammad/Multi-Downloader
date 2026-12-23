@@ -161,7 +161,7 @@ export function AdminSettingsTab({
 
   if (loading && !storeSettings) {
     return (
-      <div class="glass-card rounded-3xl p-8 text-center text-xs text-[var(--text-secondary)]">
+      <div class="glass-card rounded-card p-8 text-center text-body text-secondary">
         در حال بارگذاری تنظیمات سامانه...
       </div>
     );
@@ -175,10 +175,10 @@ export function AdminSettingsTab({
       <div class="flex items-center justify-between gap-2 px-0.5">
         <div class="flex items-center gap-2">
           <IosTile color="blue" icon={Settings} size={13} compact solid />
-          <h2 class="font-extrabold text-[13px]">تنظیمات سامانه</h2>
+          <h2 class="font-extrabold text-title">تنظیمات سامانه</h2>
         </div>
         {dirty && (
-          <span class="px-2.5 py-1 rounded-full badge-warning text-[10px] font-bold inline-flex items-center gap-1.5">
+          <span class="px-2.5 py-1 rounded-full badge-warning text-badge font-bold inline-flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-status-warning animate-pulse" />
             <span>ذخیره‌نشده</span>
           </span>
@@ -186,7 +186,7 @@ export function AdminSettingsTab({
       </div>
 
       {/* Modern 4-Tab Icon Segmented Bar (Matches All Admin & User Panel Tabs) */}
-      <div class="glass-card rounded-3xl p-1.5 grid grid-cols-4 gap-1">
+      <div class="glass-card rounded-card p-1.5 grid grid-cols-4 gap-1">
         {SUBTABS.map((tab) => {
           const active = subtab === tab.id;
           return (
@@ -197,10 +197,10 @@ export function AdminSettingsTab({
                 hapticImpact("light");
                 setSubtab(tab.id);
               }}
-              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-[10.5px] font-bold min-w-0 ${
+              class={`rounded-2xl py-2 px-1 flex flex-col items-center gap-1.5 transition text-meta font-bold min-w-0 ${
                 active
-                  ? "ios-segment-active text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] opacity-85 hover:opacity-100"
+                  ? "ios-segment-active text-primary"
+                  : "text-secondary opacity-85 hover:opacity-100"
               }`}
             >
               <IosTile color={tab.color} icon={tab.icon} size={13} compact solid />
@@ -220,7 +220,7 @@ export function AdminSettingsTab({
       {/* When searching, show matching boxes across tabs; otherwise show active subtab */}
       <Suspense
         fallback={
-          <div class="glass-card rounded-3xl p-6 text-center text-xs text-[var(--text-secondary)]">
+          <div class="empty-state-dashed p-6 text-center text-body text-secondary">
             در حال بارگذاری بخش...
           </div>
         }
@@ -277,7 +277,7 @@ export function AdminSettingsTab({
         type="button"
         disabled={saving}
         onClick={saveAll}
-        class="btn-teal-action w-full rounded-2xl py-3 flex items-center justify-center gap-2 text-xs font-bold shadow-sm disabled:opacity-50"
+        class="btn-teal-action w-full py-3 gap-2 shadow-sm"
       >
         <Check size={15} />
         <span>{saving ? "در حال ذخیره..." : "ذخیره تنظیمات"}</span>
@@ -287,7 +287,7 @@ export function AdminSettingsTab({
       {dirty && (
         <div class="fixed bottom-20 inset-x-3 z-30 max-w-lg mx-auto">
           <div class="glass-card rounded-full px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg">
-            <span class="text-[11px] font-bold text-status-warning truncate inline-flex items-center gap-1.5">
+            <span class="text-meta font-bold text-status-warning truncate inline-flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-status-warning animate-pulse shrink-0" />
               <span>تغییرات ذخیره‌نشده دارید</span>
             </span>
@@ -295,7 +295,7 @@ export function AdminSettingsTab({
               type="button"
               disabled={saving}
               onClick={saveAll}
-              class="btn-teal-action px-3.5 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+              class="btn-teal-action px-3.5 py-1.5 btn-pill text-meta inline-flex items-center gap-1 shrink-0"
             >
               <Save size={13} />
               <span>ذخیره فوری</span>

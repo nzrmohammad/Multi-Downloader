@@ -1,12 +1,14 @@
-import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { Award, Cake, Check, Copy, Crown, Download, Flame, HardDrive, Sparkles, Users, X, Zap } from "lucide-preact";
+import { useCopyState } from "../hooks/useCopyState";
+import { useModalLifecycle } from "../hooks/useModalLifecycle";
 import { loyaltyRingClass } from "./BadgeCard";
 import { IosTile } from "./IosTile";
+import { ModalPortal } from "./ModalPortal";
 import { api } from "../lib/api";
 import { daysSinceIso, fmtBytes } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
-import { acquireBodyScrollLock, bindTelegramBackButton, hapticImpact, hapticNotify } from "../lib/telegram";
+import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { MePayload, UserReportPayload } from "../types";
 
 interface Props {
@@ -22,7 +24,9 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const ringCls = loyaltyRingClass(me.loyalty?.points || 0);
   const [report, setReport] = useState<UserReportPayload | null>(null);
-  const [copiedId, setCopiedId] = useState(false);
+  const { copied: copiedId, copy } = useCopyState(1600);
+
+  useModalLifecycle(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -30,18 +34,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
       .get<{ ok: boolean } & UserReportPayload>("/api/user/reports?days=365")
       .then((res) => setReport(res))
       .catch(() => {});
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    const releaseScroll = acquireBodyScrollLock();
-    const unbindBack = bindTelegramBackButton(onClose);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      releaseScroll();
-      unbindBack();
-    };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -53,20 +46,18 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
 
   function copyPassportId() {
     hapticNotify("success");
-    navigator.clipboard.writeText(String(me.user.telegram_id)).catch(() => {});
-    setCopiedId(true);
-    window.setTimeout(() => setCopiedId(false), 1600);
+    void copy(String(me.user.telegram_id));
   }
 
   const modal = (
     <div
       role="dialog"
       aria-modal="true"
-      class="fixed inset-0 z-[70] avatar-lightbox-backdrop flex items-center justify-center p-4 overflow-y-auto mp-backdrop-in"
+      class="fixed inset-0 z-modal-top avatar-lightbox-backdrop flex items-center justify-center p-4 overflow-y-auto mp-backdrop-in"
       onClick={onClose}
     >
       <div
-        class="avatar-card-sheen avatar-lightbox-card relative w-full max-w-[368px] max-h-[90dvh] overflow-y-auto rounded-[2rem] p-5 text-center space-y-3.5 select-text my-auto mp-sheet-in"
+        class="avatar-card-sheen avatar-lightbox-card relative w-full max-w-[368px] max-h-[90dvh] overflow-y-auto rounded-3xl p-5 text-center space-y-3.5 select-text my-auto mp-sheet-in"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -76,7 +67,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             onClose();
           }}
           aria-label="Close"
-          class="absolute top-3.5 end-3.5 w-8 h-8 rounded-full badge-muted flex items-center justify-center z-10"
+          class="absolute top-3.5 end-3.5 btn-icon badge-muted z-10"
         >
           <X size={15} />
         </button>
@@ -86,17 +77,17 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
           <div class="avatar-lightbox-halo" />
           <div class="avatar-orbit-ring" />
           <div class={`avatar-lightbox-ring relative w-36 h-36 rounded-full p-1 shadow-2xl ${ringCls}`}>
-            <div class="w-full h-full rounded-full overflow-hidden bg-[var(--bg-surface)] flex items-center justify-center">
+            <div class="w-full h-full rounded-full overflow-hidden bg-surface flex items-center justify-center">
               {photoUrl ? (
                 <img src={photoUrl} alt={displayName} class="w-full h-full object-cover" />
               ) : (
-                <div class="w-full h-full bg-[var(--accent-soft)] flex items-center justify-center text-4xl font-bold text-[var(--accent)]">
+                <div class="w-full h-full bg-accent-soft flex items-center justify-center text-4xl font-bold text-accent">
                   {displayName.slice(0, 1).toUpperCase()}
                 </div>
               )}
             </div>
             {me.user.phone_verified && (
-              <span class="avatar-check-pulse absolute bottom-1.5 end-1.5 w-7 h-7 rounded-full bg-status-success text-[var(--text-on-accent)] border-2 border-[var(--bg-surface)] flex items-center justify-center shadow-lg">
+              <span class="avatar-check-pulse absolute bottom-1.5 end-1.5 btn-icon-sm bg-status-success text-on-accent border-2 border-surface  shadow-lg">
                 <Check size={14} strokeWidth={3} />
               </span>
             )}
@@ -105,12 +96,12 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
 
         {/* Identity */}
         <div class="space-y-1">
-          <div dir="ltr" class="font-bold text-base flex items-center justify-center gap-1.5 flex-wrap">
+          <div dir="ltr" class="font-bold text-heading flex items-center justify-center gap-1.5 flex-wrap">
             <span>{displayName}</span>
             {me.user.username && (
               <>
-                <span class="text-[var(--text-secondary)]">-</span>
-                <span class="text-sm font-bold text-[var(--accent)]">@{me.user.username}</span>
+                <span class="text-secondary">-</span>
+                <span class="text-subhead font-bold text-accent">@{me.user.username}</span>
               </>
             )}
           </div>
@@ -118,7 +109,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             type="button"
             onClick={copyPassportId}
             dir="ltr"
-            class="inline-flex items-center gap-1.5 text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--accent)] transition"
+            class="inline-flex items-center gap-1.5 text-meta font-mono text-secondary hover:text-accent transition"
           >
             <span>ID #{me.user.telegram_id}</span>
             {copiedId ? <Check size={11} class="text-status-success check-draw" /> : <Copy size={11} />}
@@ -126,7 +117,7 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
         </div>
 
         {/* Single-row Status Chips (Plan + Birthday + Streak) */}
-        <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] font-bold">
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-meta font-bold">
           <span class="px-2.5 py-1 rounded-full badge-accent inline-flex items-center gap-1 whitespace-nowrap">
             {me.entitlements.is_paid ? <Crown size={11} /> : <Zap size={11} />}
             <span>{me.entitlements.plan_name}</span>
@@ -148,13 +139,13 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
         </div>
 
         {/* Companion Passport Card (کارنامه همراهی با ما) */}
-        <div class="inset-box rounded-2xl p-3 space-y-2.5 text-start">
-          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-              <Sparkles size={13} class="text-[var(--accent)]" />
+        <div class="inset-box p-3 space-y-2.5 text-start">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-subtle">
+            <span class="inline-flex items-center gap-1.5 text-body font-bold text-primary">
+              <Sparkles size={13} class="text-accent" />
               <span>{lang === "fa" ? "کارنامه همراهی با ما" : "Companion Record"}</span>
             </span>
-            <span class="px-2 py-0.5 rounded-full badge-info text-[10.5px] font-bold tabular-nums">
+            <span class="px-2 py-0.5 rounded-full badge-info text-meta font-bold tabular-nums">
               {memberDays} {lang === "fa" ? "روز همراهی" : "days"}
             </span>
           </div>
@@ -163,11 +154,11 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="blue" icon={Download} size={12} compact />
-                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">
+                <span class="text-meta font-medium text-secondary truncate">
                   {lang === "fa" ? "دانلود موفق" : "Downloads"}
                 </span>
               </div>
-              <span class="font-extrabold text-sm tabular-nums">
+              <span class="font-extrabold text-subhead tabular-nums">
                 {totalDownloads !== null ? totalDownloads : "—"}
               </span>
             </div>
@@ -175,11 +166,11 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="green" icon={HardDrive} size={12} compact />
-                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">
+                <span class="text-meta font-medium text-secondary truncate">
                   {lang === "fa" ? "ترافیک کل" : "Traffic"}
                 </span>
               </div>
-              <span dir="ltr" class="font-extrabold text-sm text-status-success tabular-nums">
+              <span dir="ltr" class="font-extrabold text-subhead text-status-success tabular-nums">
                 {totalBytes !== null ? fmtBytes(totalBytes) : "—"}
               </span>
             </div>
@@ -187,9 +178,9 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="amber" icon={Award} size={12} compact />
-                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">{loyaltyLabel}</span>
+                <span class="text-meta font-medium text-secondary truncate">{loyaltyLabel}</span>
               </div>
-              <span class="font-extrabold text-sm text-status-warning tabular-nums">
+              <span class="font-extrabold text-subhead text-status-warning tabular-nums">
                 {me.loyalty?.points ?? 0}
               </span>
             </div>
@@ -197,11 +188,11 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
             <div class="glass-card rounded-xl px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
               <div class="flex items-center gap-1.5 min-w-0">
                 <IosTile color="violet" icon={Users} size={12} compact />
-                <span class="text-[10.5px] font-medium text-[var(--text-secondary)] truncate">
+                <span class="text-meta font-medium text-secondary truncate">
                   {lang === "fa" ? "دعوت‌ها" : "Invites"}
                 </span>
               </div>
-              <span class="font-extrabold text-sm tabular-nums">{invitedCount}</span>
+              <span class="font-extrabold text-subhead tabular-nums">{invitedCount}</span>
             </div>
           </div>
         </div>
@@ -209,5 +200,5 @@ export function ProfileAvatarModal({ open, me, lang, photoUrl, onClose }: Props)
     </div>
   );
 
-  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
+  return <ModalPortal>{modal}</ModalPortal>;
 }

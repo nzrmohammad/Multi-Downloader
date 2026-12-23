@@ -20,13 +20,13 @@ export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color =
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         {icon && <IosTile color={color} icon={icon} size={15} />}
         <div class="min-w-0 flex-1">
-          <div class="font-bold text-xs leading-snug truncate">{title}</div>
+          <div class="font-bold text-body leading-snug truncate">{title}</div>
           {subtitle && <div class="field-hint leading-tight mt-0.5 truncate">{subtitle}</div>}
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         {badge && (
-          <span class="px-2 py-0.5 rounded-full badge-muted text-[10px] font-bold">
+          <span class="px-2 py-0.5 rounded-full badge-muted text-badge font-bold">
             {badge}
           </span>
         )}
@@ -51,6 +51,9 @@ export function IosToggleRow({ title, subtitle, checked, onToggle, icon, color =
 interface SegmentedOption<T extends string> {
   id: T;
   label: string;
+  icon?: LucideIcon;
+  iconClass?: string;
+  activeClass?: string;
 }
 
 interface SegmentedBarProps<T extends string> {
@@ -58,27 +61,47 @@ interface SegmentedBarProps<T extends string> {
   value: T;
   onChange: (next: T) => void;
   compact?: boolean;
-  columns?: 2;
+  columns?: 2 | 3 | 4 | 5;
+  dir?: "ltr" | "rtl";
 }
 
-export function SegmentedBar<T extends string>({ options, value, onChange, compact, columns }: SegmentedBarProps<T>) {
+const SEG_GRID_CLASS: Record<2 | 3 | 4 | 5, string> = {
+  2: "ios-segment-grid-2",
+  3: "ios-segment-track p-0.5 grid grid-cols-3 gap-0.5",
+  4: "ios-segment-track p-0.5 grid grid-cols-4 gap-0.5",
+  5: "ios-segment-track p-0.5 grid grid-cols-5 gap-0.5",
+};
+
+export function SegmentedBar<T extends string>({
+  options,
+  value,
+  onChange,
+  compact,
+  columns,
+  dir,
+}: SegmentedBarProps<T>) {
   return (
-    <div class={columns === 2 ? "ios-segment-grid-2" : "ios-segment-track"}>
-      {options.map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          onClick={() => {
-            hapticImpact("light");
-            onChange(opt.id);
-          }}
-          class={`ios-segment-btn ${compact ? "py-1 px-2 text-[11px]" : "text-[11px]"} ${
-            value === opt.id ? "ios-segment-active" : ""
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div dir={dir} class={columns ? SEG_GRID_CLASS[columns] : "ios-segment-track"}>
+      {options.map((opt) => {
+        const Icon = opt.icon;
+        const active = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              onChange(opt.id);
+            }}
+            class={`ios-segment-btn ${Icon ? "flex items-center justify-center gap-1.5" : ""} ${
+              compact ? "py-1 px-2 text-meta" : "text-meta"
+            } ${active ? opt.activeClass || "ios-segment-active" : ""}`}
+          >
+            {Icon && <Icon size={13} class={opt.iconClass} />}
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -111,20 +134,20 @@ export function InfoValueRow({
   onEdit,
 }: InfoRowProps) {
   return (
-    <div class="px-0 py-2.5 min-h-[42px] flex items-center justify-between gap-2.5 text-[12.5px]">
+    <div class="px-0 py-2.5 min-h-[42px] flex items-center justify-between gap-2.5 text-title">
       <div class="flex items-center gap-2.5 min-w-0">
         <IosTile color={color} icon={icon} size={14} />
-        <span class="font-medium text-[var(--text-secondary)] truncate">{label}</span>
+        <span class="font-medium text-secondary truncate">{label}</span>
       </div>
       <div dir="ltr" class="flex items-center gap-1.5 shrink-0 min-w-0">
         <span
           dir={ltr ? "ltr" : "auto"}
-          class={`font-semibold text-[12.5px] truncate max-w-[185px] tabular-nums ${
+          class={`font-semibold text-title truncate max-w-[185px] tabular-nums ${
             accentValue
               ? "text-status-warning"
               : mutedValue
-                ? "text-[var(--text-secondary)] font-normal text-xs"
-                : "text-[var(--text-primary)]"
+                ? "text-secondary font-normal text-body"
+                : "text-primary"
           }`}
         >
           {value}
@@ -156,7 +179,7 @@ export function InfoValueRow({
               onCopy();
             }}
             aria-label="Copy"
-            class="w-7 h-7 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] flex items-center justify-center transition active:scale-90"
+            class="w-7 h-7 rounded-lg hover:bg-elevated text-secondary flex items-center justify-center transition active:scale-90"
           >
             <Copy size={14} />
           </button>
