@@ -9,7 +9,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   Handshake,
+  HardDrive,
   Send,
   SlidersHorizontal,
   Trash2,
@@ -299,13 +301,6 @@ export function AdminUsersTab({
             const pctTone = pct >= 85 ? "badge-danger" : pct >= 60 ? "badge-warning" : "badge-success";
             const fillColor =
               pct >= 85 ? "var(--status-danger)" : pct >= 60 ? "var(--status-warning)" : "var(--accent)";
-            const dotClass = u.is_banned
-              ? "bg-status-danger"
-              : u.status_tag === "expiring"
-                ? "bg-status-warning"
-                : u.is_paid
-                  ? "bg-status-success"
-                  : "bg-muted-dot";
 
             return (
               <div
@@ -337,7 +332,7 @@ export function AdminUsersTab({
                       }}
                       class="shrink-0 rounded-full"
                     >
-                      <UserAvatar tgId={u.telegram_id} name={u.full_name || u.username} dotClass={dotClass} />
+                      <UserAvatar tgId={u.telegram_id} name={u.full_name || u.username} sizeClass="w-10 h-10" />
                     </button>
 
                     <div class="min-w-0 flex-1 text-left">
@@ -360,6 +355,11 @@ export function AdminUsersTab({
                         >
                           {u.is_paid ? u.plan_name : "Free"}
                         </span>
+                        {u.is_banned && (
+                          <span dir="rtl" class="badge-danger px-2 py-0.5 rounded-md text-badge font-bold">
+                            مسدود
+                          </span>
+                        )}
                         {(u.commission_percent || 0) > 0 && (u.invited_count || 0) > 0 && (
                           <span dir="rtl" class="badge-info px-1.5 py-0.5 rounded-md text-badge font-bold inline-flex items-center gap-0.5">
                             <Handshake size={10} />
@@ -419,10 +419,34 @@ export function AdminUsersTab({
                     </div>
                   </div>
                 ) : (
-                  <div class="pt-2.5 border-t border-subtle flex items-center justify-end gap-2 text-meta">
-                    <span class="text-secondary tabular-nums font-semibold">
-                      {u.total_downloads || 0} دانلود · <span dir="ltr">{fmtBytes(u.total_bytes || 0)}</span>
-                    </span>
+                  <div class="pt-2.5 border-t border-subtle grid grid-cols-3 gap-2 text-center">
+                    <div class="space-y-0.5">
+                      <div class="text-badge text-secondary inline-flex items-center justify-center gap-1">
+                        <Download size={11} class="text-accent" />
+                        <span>کل دانلود</span>
+                      </div>
+                      <div class="text-body font-extrabold text-primary tabular-nums">
+                        {u.total_downloads || 0}
+                      </div>
+                    </div>
+                    <div class="space-y-0.5 border-x border-subtle px-1">
+                      <div class="text-badge text-secondary inline-flex items-center justify-center gap-1">
+                        <HardDrive size={11} class="text-status-info" />
+                        <span>حجم مصرفی</span>
+                      </div>
+                      <div dir="ltr" class="text-body font-extrabold text-primary tabular-nums">
+                        {fmtBytes(u.total_bytes || 0)}
+                      </div>
+                    </div>
+                    <div class="space-y-0.5">
+                      <div class="text-badge text-secondary inline-flex items-center justify-center gap-1">
+                        <Zap size={11} class="text-status-warning" />
+                        <span>مصرف امروز</span>
+                      </div>
+                      <div dir="ltr" class="text-body font-extrabold text-accent tabular-nums">
+                        {used} / {(u.daily_quota || 0) === 0 ? "∞" : u.daily_quota}
+                      </div>
+                    </div>
                   </div>
                 )}
 

@@ -21,6 +21,7 @@ import { FieldLabel } from "../../FieldLabel";
 import { IosTile } from "../../IosTile";
 import { SheetModal } from "../../SheetModal";
 import { SegmentedBar } from "../../settings/SettingControls";
+import { UserAvatar } from "../UserAvatar";
 import { api } from "../../../lib/api";
 import { fmtBytes, fmtJalaliShortDate, fmtToman } from "../../../lib/format";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../../../lib/telegram";
@@ -164,28 +165,25 @@ export function UserDossierModal({
       {u && (
         <div class="space-y-3 text-body">
           {/* Remnabot Hero Identity Card */}
-          <div class="inset-box p-3 flex items-center gap-3">
-            <div class="relative w-12 h-12 rounded-full ios-tile-solid-indigo flex items-center justify-center font-black text-heading shrink-0 shadow-md">
-              {(u.full_name || u.username || "U").slice(0, 1).toUpperCase()}
-              <span
-                class={`w-3 h-3 rounded-full absolute -bottom-0.5 -end-0.5 border-2 border-surface ${
-                  u.is_banned ? "bg-status-danger" : u.is_paid ? "bg-status-success" : "bg-muted-dot"
-                }`}
-              />
-            </div>
-            <div class="min-w-0 flex-1 space-y-1">
-              <div class="font-extrabold text-subhead leading-tight truncate">
+          <div dir="ltr" class="inset-box p-3 flex items-center gap-3">
+            <UserAvatar
+              tgId={u.telegram_id}
+              name={u.full_name || u.username}
+              sizeClass="w-12 h-12"
+            />
+            <div class="min-w-0 flex-1 space-y-1 text-left">
+              <div dir="auto" class="font-extrabold text-subhead leading-tight truncate text-left">
                 {u.full_name || u.username || `#${u.telegram_id}`}
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class={`px-2 py-0.5 rounded-md font-bold text-badge ${u.is_paid ? "badge-success" : "badge-muted"}`}>
-                  {u.plan_name}
+                  {u.is_paid ? u.plan_name : "Free"}
                 </span>
                 {u.is_banned && (
-                  <span class="badge-danger px-2 py-0.5 rounded-md text-badge font-bold">مسدود</span>
+                  <span dir="rtl" class="badge-danger px-2 py-0.5 rounded-md text-badge font-bold">مسدود</span>
                 )}
                 {(u.commission_percent || 0) > 0 && (
-                  <span class="badge-info px-2 py-0.5 rounded-md text-badge font-bold">
+                  <span dir="rtl" class="badge-info px-2 py-0.5 rounded-md text-badge font-bold">
                     معرف {u.commission_percent}%
                   </span>
                 )}
@@ -390,8 +388,8 @@ export function UserDossierModal({
                 <IosTile color="amber" icon={Crown} size={12} compact solid />
                 <span>سرویس و اشتراک پنل</span>
               </div>
-              <span class={`px-2 py-0.5 rounded-lg text-badge font-bold ${u.is_paid ? "badge-success" : "badge-muted"}`}>
-                {u.plan_name}
+              <span class={`px-2 py-0.5 rounded-md text-badge font-bold ${u.is_paid ? "badge-success" : "badge-muted"}`}>
+                {u.is_paid ? u.plan_name : "Free"}
               </span>
             </div>
             <div class="flex items-center justify-between text-meta tabular-nums">
