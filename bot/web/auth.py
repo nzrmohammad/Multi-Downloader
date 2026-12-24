@@ -121,10 +121,11 @@ async def read_part_limited(part, max_bytes: int, err_msg: str = "حجم فای�
     return b"".join(chunks)
 
 
-def create_web_session_token(user_data: dict, ttl_seconds: int = 7 * 86400) -> str:
+def create_web_session_token(user_data: dict, ttl_seconds: int = 7 * 86400, token_version: int = 0) -> str:
     payload = {
         "user": user_data,
         "exp": int(time.time()) + ttl_seconds,
+        "tv": int(token_version or 0),
     }
     raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -133,7 +134,7 @@ def create_web_session_token(user_data: dict, ttl_seconds: int = 7 * 86400) -> s
     return f"{b64}.{sig}"
 
 
-def verify_web_session_token(token: str) -> dict | None:
+def decode_web_session_payload(token: str) -> dict | None:
     if "." not in token:
         return None
     b64, sig = token.rsplit(".", 1)
@@ -146,9 +147,14 @@ def verify_web_session_token(token: str) -> dict | None:
         payload = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
         if int(payload.get("exp", 0)) < int(time.time()):
             return None
-        return payload.get("user")
+        return payload
     except Exception:
         return None
+
+
+def verify_web_session_token(token: str) -> dict | None:
+    payload = decode_web_session_payload(token)
+    return payload.get("user") if payload else None
 
 
 def verify_telegram_init_data(init_data: str, bot_token: str, max_age_seconds: int = 86400) -> dict | None:

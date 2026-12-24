@@ -342,7 +342,7 @@ async def handle_reset_provider_health(request: web.Request) -> web.Response:
     platform_id = request.match_info["platform_id"]
     sf = request.app["session_factory"]
     async with sf() as session:
-        ok = await reset_provider_health(session, platform_id)
+        ok = await reset_provider_health(session, platform_id, bot=request.app.get("bot"))
         await session.commit()
     if not ok:
         return web.json_response({"ok": False, "error": "پلاگین یافت نشد."}, status=404)

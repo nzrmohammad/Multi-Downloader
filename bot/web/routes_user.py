@@ -156,6 +156,16 @@ def setup_user_routes(app: web.Application) -> None:
     app.router.add_post("/api/user/plans/custom-quote", handle_custom_plan_quote)
     app.router.add_post("/api/user/plans/custom-buy", handle_custom_plan_buy)
     app.router.add_get("/api/user/ai/budget", handle_ai_budget)
+    app.router.add_post("/api/user/jobs/{job_uid}/run-now", handle_run_deferred_job_now)
+    app.router.add_get("/api/user/notifications", handle_user_notifications)
+    app.router.add_post("/api/user/sessions/revoke-all", handle_revoke_all_sessions)
+    app.router.add_post("/api/user/providers/{platform_id}/watch-recovery", handle_watch_provider_recovery)
+    app.router.add_get("/api/user/roadmap", handle_get_roadmap)
+    app.router.add_post("/api/user/roadmap/{item_id}/vote", handle_vote_roadmap)
+    app.router.add_get("/api/user/orders", handle_user_orders)
+    app.router.add_post("/api/user/history/clear", handle_clear_user_history)
+    app.router.add_post("/api/user/jobs/clear-failed", handle_clear_failed_jobs)
+    app.router.add_get("/api/user/account/export.json", handle_export_user_account)
     app.router.add_post("/api/user/reseller-keys/{key_id}/brand", handle_update_reseller_brand)
     app.router.add_get("/api/public/brand", handle_public_brand)
     app.router.add_post("/api/user/tools/mediainfo", handle_tool_mediainfo)
@@ -1021,7 +1031,14 @@ async def handle_webcode_login(request: web.Request) -> web.Response:
     )
     if not user_data:
         return web.json_response({"ok": False, "error": "کد ورود نامعتبر یا منقضی شده است."}, status=401)
-    token = create_web_session_token(user_data)
+    token_ver = 0
+    sf = request.app.get("session_factory")
+    if sf is not None and user_data.get("id"):
+        async with sf() as session:
+            u = await UserRepository(session).get_by_telegram_id(int(user_data["id"]))
+            if u and isinstance(u.presets_json, dict):
+                token_ver = int(u.presets_json.get("token_version") or 0)
+    token = create_web_session_token(user_data, token_version=token_ver)
     return web.json_response({"ok": True, "token": token, "user": user_data})
 
 
@@ -1113,6 +1130,7 @@ def _serialize_user_job(j: Any, positions: dict[str, int], caller_is_admin: bool
         "queue_position": positions.get(j.job_uid),
         "is_priority": bool(opts.get("priority", False)),
         "from_cache": bool(opts.get("from_cache", False)),
+        "defer_until": opts.get("defer_until"),
         "duration_sec": opts.get("duration_sec"),
         "original_size_bytes": opts.get("original_size_bytes"),
         "tags": list(opts.get("tags") or []),
@@ -3668,4 +3686,324 @@ async def handle_public_brand(request: web.Request) -> web.Response:
             "brand_accent": "",
             "custom_domain": "",
         }
+    )
+
+
+_ROADMAP_ITEMS: tuple[dict[str, str], ...] = (
+    {"id": "auto_shorts", "title_fa": "برش هوشمند Shorts / Reels", "title_en": "Auto-Highlight Shorts/Reels"},
+    {"id": "bilingual_sub", "title_fa": "زیرنویس دوزبانه خودکار", "title_en": "Auto Bilingual Subtitles"},
+    {"id": "carousel_gen", "title_fa": "ساخت اسلاید کاروسل از مقاله", "title_en": "Article to Carousel Slides"},
+    {"id": "cloud_s3", "title_fa": "اتصال ابری مستقیم S3 / Drive", "title_en": "Direct S3 / Drive Cloud Export"},
+    {"id": "pdf_ocr_suite", "title_fa": "ادغام/فشرده‌سازی و OCR PDF", "title_en": "PDF Merge, Compress & OCR"},
+)
+
+
+async def handle_run_deferred_job_now(request: web.Request) -> web.Response:
+    from sqlalchemy import update
+
+    from bot.db.models import DownloadJob
+    from bot.services.download_orchestrator import execute_download_job
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    job_uid = request.match_info.get("job_uid", "").strip()
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        job = await DownloadRepository(session).get_by_uid(job_uid)
+        if job is None or job.user_telegram_id != tg_id:
+            return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+        if job.status != "deferred":
+            return web.json_response({"ok": False, "error": "این دانلود در حالت معلق نیست."}, status=400)
+        ent = await resolve_entitlements(session, tg_id)
+        if not ent.can_download:
+            return web.json_response({"ok": False, "error": "سهمیه روزانه شما تکمیل شده است."}, status=403)
+        if not ent.is_quality_allowed(job.quality):
+            return web.json_response({"ok": False, "error": f"سقف کیفیت پلن شما {ent.max_quality} است."}, status=403)
+        res = await session.execute(
+            update(DownloadJob)
+            .where(DownloadJob.job_uid == job_uid, DownloadJob.status == "deferred")
+            .values(status="queued")
+        )
+        await session.commit()
+        if res.rowcount != 1:
+            return web.json_response({"ok": False, "error": "وضعیت دانلود تغییر کرده است."}, status=409)
+    task = asyncio.create_task(
+        execute_download_job(
+            job_uid=job_uid,
+            session_factory=sf,
+            bot=request.app["bot"],
+            cache=request.app.get("cache"),
+        )
+    )
+    task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
+    return web.json_response({"ok": True, "job_uid": job_uid, "status": "queued"})
+
+
+async def handle_user_notifications(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    items: list[dict[str, Any]] = []
+    async with sf() as session:
+        ledger = await WalletRepository(session).list_ledger(tg_id, limit=10)
+        for row in ledger:
+            items.append(
+                {
+                    "id": f"wl_{row.id}",
+                    "kind": "wallet",
+                    "title": f"{'شارژ / دریافت' if row.delta > 0 else 'کسر'} {abs(row.delta):,} تومان",
+                    "body": row.note or row.kind,
+                    "created_at": row.created_at.isoformat() if row.created_at else "",
+                }
+            )
+        jobs = await DownloadRepository(session).list_user_jobs(tg_id, limit=10)
+        for j in jobs:
+            if j.status in ("done", "deferred", "failed"):
+                items.append(
+                    {
+                        "id": f"jb_{j.job_uid}_{j.status}",
+                        "kind": "download",
+                        "title": (
+                            "دانلود کامل شد"
+                            if j.status == "done"
+                            else ("رزرو صف شبانه/رایگان" if j.status == "deferred" else "خطا در دانلود")
+                        ),
+                        "body": (j.title or j.platform)[:100],
+                        "created_at": j.created_at.isoformat() if j.created_at else "",
+                    }
+                )
+        tickets = await list_tickets(session, tg_id)
+        for tk in tickets[:5]:
+            if tk.admin_reply:
+                items.append(
+                    {
+                        "id": f"tk_{tk.id}",
+                        "kind": "support",
+                        "title": f"پاسخ تیکت #{tk.id}",
+                        "body": tk.subject[:100],
+                        "created_at": tk.created_at.isoformat() if tk.created_at else "",
+                    }
+                )
+    items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    since = (request.query.get("since") or "").strip()
+    unread_count = sum(1 for it in items if since and (it.get("created_at") or "") > since) if since else len(items[:25])
+    return web.json_response({"ok": True, "notifications": items[:25], "unread_count": unread_count})
+
+
+async def handle_revoke_all_sessions(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        presets = dict(user.presets_json or {})
+        new_ver = int(presets.get("token_version") or 0) + 1
+        presets["token_version"] = new_ver
+        user.presets_json = presets
+        await session.commit()
+    new_tok = create_web_session_token(
+        {
+            "id": tg_id,
+            "username": tg_user.get("username"),
+            "first_name": tg_user.get("first_name"),
+            "last_name": tg_user.get("last_name"),
+        },
+        token_version=new_ver,
+    )
+    return web.json_response({"ok": True, "token_version": new_ver, "web_token": new_tok})
+
+
+async def handle_watch_provider_recovery(request: web.Request) -> web.Response:
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    platform_id = request.match_info.get("platform_id", "").strip().lower()[:32]
+    if not platform_id:
+        return web.json_response({"ok": False, "error": "شناسه پلتفرم نامعتبر است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        presets = dict(user.presets_json or {})
+        current = [str(x) for x in (presets.get("recovery_alerts") or []) if isinstance(x, str)]
+        if platform_id in current:
+            current = [x for x in current if x != platform_id]
+            subscribed = False
+        else:
+            current.append(platform_id)
+            subscribed = True
+        presets["recovery_alerts"] = current[:30]
+        user.presets_json = presets
+        await session.commit()
+    return web.json_response({"ok": True, "platform_id": platform_id, "subscribed": subscribed, "alerts": current[:30]})
+
+
+async def handle_get_roadmap(request: web.Request) -> web.Response:
+    from bot.db.repositories.app_setting_repo import AppSettingRepository
+
+    tg_user = require_user(request)
+    tg_id = str(int(tg_user["id"]))
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        raw = await AppSettingRepository(session).get("feature_roadmap_votes", {})
+    votes_map: dict[str, list[str]] = raw if isinstance(raw, dict) else {}
+    out = []
+    for item in _ROADMAP_ITEMS:
+        voters = [str(v) for v in (votes_map.get(item["id"]) or [])]
+        out.append({**item, "votes": len(voters), "voted": tg_id in voters})
+    return web.json_response({"ok": True, "items": out})
+
+
+async def handle_vote_roadmap(request: web.Request) -> web.Response:
+    from bot.db.repositories.app_setting_repo import AppSettingRepository
+
+    tg_user = require_user(request)
+    tg_id = str(int(tg_user["id"]))
+    item_id = request.match_info.get("item_id", "").strip()
+    valid_ids = {i["id"] for i in _ROADMAP_ITEMS}
+    if item_id not in valid_ids:
+        return web.json_response({"ok": False, "error": "آیتم یافت نشد."}, status=404)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        repo = AppSettingRepository(session)
+        raw = await repo.get("feature_roadmap_votes", {})
+        votes_map: dict[str, list[str]] = {
+            k: [str(v) for v in vals] for k, vals in (raw.items() if isinstance(raw, dict) else []) if isinstance(vals, list)
+        }
+        voters = votes_map.get(item_id, [])
+        if tg_id in voters:
+            voters = [v for v in voters if v != tg_id]
+            voted = False
+        else:
+            voters.append(tg_id)
+            voted = True
+        votes_map[item_id] = voters
+        await repo.set("feature_roadmap_votes", votes_map)
+        await session.commit()
+    return web.json_response({"ok": True, "item_id": item_id, "votes": len(voters), "voted": voted})
+
+
+async def handle_user_orders(request: web.Request) -> web.Response:
+    from sqlalchemy import select
+
+    from bot.db.models import Order, SubscriptionPlan
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = (
+            await session.execute(
+                select(Order, SubscriptionPlan.name_fa, SubscriptionPlan.name_en)
+                .outerjoin(SubscriptionPlan, Order.plan_id == SubscriptionPlan.id)
+                .where(Order.user_telegram_id == tg_id)
+                .order_by(Order.created_at.desc())
+                .limit(30)
+            )
+        ).all()
+    return web.json_response(
+        {
+            "ok": True,
+            "orders": [
+                {
+                    "id": o.id,
+                    "plan_name_fa": name_fa or "اشتراک",
+                    "plan_name_en": name_en or name_fa or "Plan",
+                    "amount": o.amount,
+                    "discount_amount": o.discount_amount,
+                    "coupon_code": o.coupon_code,
+                    "status": o.status,
+                    "created_at": o.created_at.isoformat() if o.created_at else None,
+                }
+                for o, name_fa, name_en in rows
+            ],
+        }
+    )
+
+
+async def handle_clear_user_history(request: web.Request) -> web.Response:
+    from sqlalchemy import delete
+
+    from bot.db.models import DownloadJob
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await session.execute(
+            delete(DownloadJob).where(
+                DownloadJob.user_telegram_id == tg_id,
+                DownloadJob.status.in_(("done", "failed", "cancelled")),
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "deleted": int(res.rowcount or 0)})
+
+
+async def handle_clear_failed_jobs(request: web.Request) -> web.Response:
+    from sqlalchemy import delete
+
+    from bot.db.models import DownloadJob
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        res = await session.execute(
+            delete(DownloadJob).where(
+                DownloadJob.user_telegram_id == tg_id,
+                DownloadJob.status == "failed",
+            )
+        )
+        await session.commit()
+    return web.json_response({"ok": True, "deleted": int(res.rowcount or 0)})
+
+
+async def handle_export_user_account(request: web.Request) -> web.Response:
+    import json
+
+    from sqlalchemy import select
+
+    from bot.db.models import Order
+
+    tg_user = require_user(request)
+    tg_id = int(tg_user["id"])
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        user = await UserRepository(session).get_or_create(tg_id)
+        jobs = await DownloadRepository(session).list_user_jobs(tg_id, limit=500)
+        ledger = await WalletRepository(session).list_ledger(tg_id, limit=200)
+        orders = (
+            await session.execute(select(Order).where(Order.user_telegram_id == tg_id).order_by(Order.created_at.desc()).limit(100))
+        ).scalars().all()
+    payload = {
+        "user": {
+            "telegram_id": user.telegram_id,
+            "username": user.username,
+            "language": user.language,
+            "email": user.email,
+            "presets": user.presets_json or {},
+        },
+        "jobs": [
+            {
+                "job_uid": j.job_uid,
+                "platform": j.platform,
+                "title": j.title,
+                "source_url": j.source_url,
+                "status": j.status,
+                "created_at": j.created_at.isoformat() if j.created_at else None,
+            }
+            for j in jobs
+        ],
+        "orders": [
+            {"id": o.id, "amount": o.amount, "status": o.status, "created_at": o.created_at.isoformat() if o.created_at else None}
+            for o in orders
+        ],
+        "wallet_ledger": [
+            {"delta": row.delta, "kind": row.kind, "note": row.note, "created_at": row.created_at.isoformat() if row.created_at else None}
+            for row in ledger
+        ],
+    }
+    return web.Response(
+        body=json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"),
+        content_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="mediapulse-account-{tg_id}.json"'},
     )

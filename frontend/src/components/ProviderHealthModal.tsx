@@ -1,5 +1,5 @@
-import { useState } from "preact/hooks";
-import { Activity, AlertTriangle, Check, CheckCircle2, RefreshCw } from "lucide-preact";
+import { useEffect, useState } from "preact/hooks";
+import { Activity, AlertTriangle, Bell, Check, CheckCircle2, RefreshCw } from "lucide-preact";
 import { PlatformBrandTile } from "./PlatformThumb";
 import { SheetModal } from "./SheetModal";
 import { SegmentedBar } from "./settings/SettingControls";
@@ -14,19 +14,60 @@ type HealthFilter = "all" | "ok" | "issues";
 interface Props {
   open: boolean;
   providers: ProviderItem[];
+  initialRecoveryAlerts?: string[];
   lang: Lang;
   onClose: () => void;
   onRefresh: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh, onNotify }: Props) {
+export function ProviderHealthModal({
+  open,
+  providers,
+  initialRecoveryAlerts = [],
+  lang,
+  onClose,
+  onRefresh,
+  onNotify,
+}: Props) {
   const t = createT(lang);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [confirmProvider, setConfirmProvider] = useState<ProviderItem | null>(null);
   const [reportNote, setReportNote] = useState("");
   const [filter, setFilter] = useState<HealthFilter>("all");
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
+  const [recoveryAlerts, setRecoveryAlerts] = useState<Set<string>>(() => new Set(initialRecoveryAlerts));
+  const [lastRefreshed, setLastRefreshed] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    setRecoveryAlerts(new Set(initialRecoveryAlerts));
+  }, [initialRecoveryAlerts.join(",")]);
+
+  async function toggleRecoveryAlert(platformId: string) {
+    try {
+      const res = await api.post<{ ok: boolean; subscribed: boolean }>(
+        `/api/user/providers/${platformId}/watch-recovery`,
+      );
+      setRecoveryAlerts((prev) => {
+        const next = new Set(prev);
+        if (res.subscribed) next.add(platformId);
+        else next.delete(platformId);
+        return next;
+      });
+      hapticNotify("success");
+      onNotify(
+        res.subscribed
+          ? lang === "en"
+            ? "You'll be notified when this service recovers."
+            : "هنگام بازیابی این سرویس اطلاع داده می‌شود."
+          : lang === "en"
+            ? "Recovery alert removed."
+            : "اعلان بازیابی لغو شد.",
+      );
+    } catch (err) {
+      onNotify((err as Error).message, true);
+    }
+  }
 
   async function reportOutage(platformId: string, customNote?: string) {
     setReportingId(platformId);
@@ -69,7 +110,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
         if (!confirmProvider) onClose();
       }}
       title={t("provider_status_title")}
-      subtitle={`${t("provider_status_sub")} · (${healthyCount}/${providers.length})`}
+      subtitle={`${t("provider_status_sub")} · (${healthyCount}/${providers.length}) · ${lastRefreshed.toLocaleTimeString(lang === "en" ? "en-US" : "fa-IR", { hour: "2-digit", minute: "2-digit" })}`}
       icon={Activity}
       iconColor="cyan"
       size="md"
@@ -79,6 +120,7 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
           onClick={() => {
             hapticImpact("light");
             onRefresh();
+            setLastRefreshed(new Date());
             onNotify(lang === "fa" ? "وضعیت سرویس‌ها بروزرسانی شد." : "Provider status refreshed.");
           }}
           class="btn-teal-action btn-md w-full btn-pill"
@@ -135,6 +177,16 @@ export function ProviderHealthModal({ open, providers, lang, onClose, onRefresh,
                 <span dir="ltr" class="font-bold truncate">{cleanProviderName(p.display_name)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
+                {!isOk && (
+                  <button
+                    type="button"
+                    onClick={() => toggleRecoveryAlert(p.platform_id)}
+                    title={lang === "en" ? "Notify when back online" : "اطلاع هنگام بازیابی"}
+                    class={`btn-icon-sm shrink-0 ${recoveryAlerts.has(p.platform_id) ? "badge-accent" : "badge-muted"}`}
+                  >
+                    <Bell size={12} />
+                  </button>
+                )}
                 <span
                   title={statusLabel}
                   aria-label={statusLabel}

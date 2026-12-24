@@ -1,12 +1,13 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { AlertTriangle, ChevronDown, Clock, Crown, Headphones, Lock, RefreshCw, WifiOff, Wrench } from "lucide-preact";
+import { AlertTriangle, Bell, ChevronDown, Clock, Crown, Headphones, Lock, RefreshCw, WifiOff, Wrench } from "lucide-preact";
 import { ThemeToggleButton, ToastIsland, UI_BOOT_KEY } from "./components/AppChrome";
 import { BottomNav, type TabId } from "./components/BottomNav";
 import { IosTile } from "./components/IosTile";
 import { ProgressBar } from "./components/ProgressBar";
 import { PlatformBrandTile } from "./components/PlatformThumb";
 import { LuckyWheelModal } from "./components/LuckyWheelModal";
+import { NotificationInboxModal } from "./components/NotificationInboxModal";
 import { ProfileQuickModal } from "./components/ProfileQuickModal";
 import { ProviderHealthModal } from "./components/ProviderHealthModal";
 import { SupportModal } from "./components/SupportModal";
@@ -15,7 +16,7 @@ import { useToast } from "./hooks/useToast";
 import { useWebCodeLogin } from "./hooks/useWebCodeLogin";
 import { api } from "./lib/api";
 import { createT, type Lang } from "./lib/i18n";
-import { readStorageJson, writeStorageJson } from "./lib/storage";
+import { readStorage, readStorageJson, writeStorageJson } from "./lib/storage";
 import {
   getInitData,
   getStartParam,
@@ -64,6 +65,8 @@ export function App() {
   const [wheelStatus, setWheelStatus] = useState<WheelStatusPayload | null>(null);
   const [wheelModalOpen, setWheelModalOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [notifUnread, setNotifUnread] = useState(0);
   const [profileQuickOpen, setProfileQuickOpen] = useState(false);
   const [healthModalOpen, setHealthModalOpen] = useState(false);
 
@@ -203,6 +206,13 @@ export function App() {
       setMe(res);
       writeStorageJson(CACHE_ME_KEY, res);
       setError(null);
+      const seenAt = typeof localStorage !== "undefined" ? readStorage("mp_notif_seen_at") || "" : "";
+      api
+        .get<{ ok: boolean; unread_count?: number }>(
+          `/api/user/notifications${seenAt ? `?since=${encodeURIComponent(seenAt)}` : ""}`,
+        )
+        .then((n) => setNotifUnread(Number(n.unread_count || 0)))
+        .catch(() => undefined);
       const prefs = res.user.ui_preferences || {};
       if (prefs.theme === "light" || prefs.theme === "dark") setTheme(prefs.theme);
       if (prefs.accent && !wlAccent) setAccent(prefs.accent);
@@ -542,6 +552,21 @@ export function App() {
         </button>
 
         <div class="app-header-actions flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setNotifUnread(0);
+              setNotifModalOpen(true);
+            }}
+            title={lang === "en" ? "Notifications" : "اعلان‌ها"}
+            class="relative glass-card btn-icon-lg hover:opacity-85 transition text-accent"
+          >
+            <Bell size={17} />
+            {notifUnread > 0 && (
+              <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-status-danger border border-surface" />
+            )}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -948,6 +973,7 @@ export function App() {
       <ProviderHealthModal
         open={healthModalOpen}
         providers={me.providers}
+        initialRecoveryAlerts={me.user.presets?.recovery_alerts || []}
         lang={lang}
         onClose={() => setHealthModalOpen(false)}
         onRefresh={loadMe}
@@ -965,6 +991,12 @@ export function App() {
           loadMe();
         }}
         onNotify={notify}
+      />
+
+      <NotificationInboxModal
+        open={notifModalOpen}
+        lang={lang}
+        onClose={() => setNotifModalOpen(false)}
       />
 
       <SupportModal

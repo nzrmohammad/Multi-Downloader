@@ -257,6 +257,19 @@ export function BrandCaptionPanel({ me, lang, openGroup, onToggleGroup, onReload
                 class="input-shell-field text-left"
               />
             </div>
+            {watermark.trim() && (
+              <div class="inset-box rounded-control p-2 text-badge space-y-0.5 mt-1.5">
+                <div class="text-secondary font-bold">
+                  {lang === "en" ? "Live Caption Preview:" : "پیش‌نمایش زنده کپشن:"}
+                </div>
+                <div dir="auto" class="text-primary leading-relaxed whitespace-pre-line">
+                  {(me.user.presets?.caption_template || "{title}\n\n{platform} • {bot}")
+                    .replace("{title}", lang === "en" ? "Sample Video Title" : "عنوان نمونه ویدیو")
+                    .replace("{platform}", "YouTube")
+                    .replace("{bot}", watermark.trim())}
+                </div>
+              </div>
+            )}
           </div>
 
           <button

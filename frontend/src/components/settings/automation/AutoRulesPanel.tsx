@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { BookOpen, Plus, Trash2, Zap } from "lucide-preact";
+import { BookOpen, Pencil, Plus, Trash2, Zap } from "lucide-preact";
 import { api } from "../../../lib/api";
 import type { Lang } from "../../../lib/i18n";
 import { hapticImpact } from "../../../lib/telegram";
@@ -30,10 +30,14 @@ interface Props {
 
 export function AutoRulesPanel({ lang, open, onToggle, onReloadWatchers, onNotify }: Props) {
   const [rules, setRules] = useState<AutoRule[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [platform, setPlatform] = useState("");
+  const [urlContains, setUrlContains] = useState("");
   const [minMin, setMinMin] = useState("");
+  const [maxMin, setMaxMin] = useState("");
   const [targetFormat, setTargetFormat] = useState("mp3");
+  const [quality, setQuality] = useState("best");
   const [forwardChatId, setForwardChatId] = useState("");
   const [hashtag, setHashtag] = useState("");
   const [autoSub, setAutoSub] = useState(false);
@@ -64,19 +68,27 @@ export function AutoRulesPanel({ lang, open, onToggle, onReloadWatchers, onNotif
     setBusy(true);
     try {
       const res = await api.post<{ ok: boolean; rules: AutoRule[] }>("/api/user/auto-rules", {
+        ...(editingId ? { id: editingId } : {}),
         name: name.trim(),
         platform: platform.trim().toLowerCase(),
+        url_contains: urlContains.trim(),
         min_duration_sec: Math.max(0, Number(minMin || 0) * 60),
+        max_duration_sec: Math.max(0, Number(maxMin || 0) * 60),
         target_format: targetFormat,
+        quality,
         forward_chat_id: forwardChatId.trim(),
         hashtag: hashtag.trim(),
         auto_subtitle: autoSub,
       });
       setRules(res.rules || []);
+      setEditingId(null);
       setName("");
       setPlatform("");
+      setUrlContains("");
       setMinMin("");
+      setMaxMin("");
       setTargetFormat("mp3");
+      setQuality("best");
       setForwardChatId("");
       setHashtag("");
       setAutoSub(false);
@@ -86,6 +98,19 @@ export function AutoRulesPanel({ lang, open, onToggle, onReloadWatchers, onNotif
       onNotify((err as Error).message, true);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function toggleRuleEnabled(rule: AutoRule) {
+    try {
+      const res = await api.post<{ ok: boolean; rules: AutoRule[] }>("/api/user/auto-rules", {
+        ...rule,
+        enabled: !rule.enabled,
+      });
+      setRules(res.rules || []);
+      hapticImpact("light");
+    } catch (err) {
+      onNotify((err as Error).message, true);
     }
   }
 
@@ -184,6 +209,37 @@ export function AutoRulesPanel({ lang, open, onToggle, onReloadWatchers, onNotif
           </div>
           <input
             type="text"
+            value={urlContains}
+            onInput={(e) => setUrlContains((e.currentTarget as HTMLInputElement).value)}
+            placeholder={isEn ? "URL contains (optional)" : "شامل عبارت در لینک (اختیاری)"}
+            class="input-base text-meta w-full"
+            dir="ltr"
+          />
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              min={0}
+              value={maxMin}
+              onInput={(e) => setMaxMin((e.currentTarget as HTMLInputElement).value)}
+              placeholder={isEn ? "Max min." : "حداکثر دقیقه"}
+              class="input-base text-meta"
+            />
+            <select
+              value={quality}
+              onChange={(e) => setQuality((e.currentTarget as HTMLSelectElement).value)}
+              class="input-base text-meta"
+              dir="ltr"
+            >
+              <option value="best">best</option>
+              <option value="4k">4k</option>
+              <option value="1080p">1080p</option>
+              <option value="720p">720p</option>
+              <option value="480p">480p</option>
+              <option value="audio">audio</option>
+            </select>
+          </div>
+          <input
+            type="text"
             value={forwardChatId}
             onInput={(e) => setForwardChatId((e.currentTarget as HTMLInputElement).value)}
             placeholder={isEn ? "Forward channel (@mychannel)" : "کانال فوروارد خودکار (اختیاری: @mychannel)"}
@@ -195,10 +251,31 @@ export function AutoRulesPanel({ lang, open, onToggle, onReloadWatchers, onNotif
               <input type="checkbox" checked={autoSub} onChange={(e) => setAutoSub(e.currentTarget.checked)} />
               <span>{isEn ? "Burn subtitle" : "زیرنویس چسبان"}</span>
             </label>
-            <button type="button" disabled={busy} onClick={handleAddRule} class="btn-accent btn-sm px-3 flex items-center gap-1">
-              <Plus size={12} />
-              <span>{isEn ? "Add Rule" : "ثبت قانون"}</span>
-            </button>
+            <div class="flex items-center gap-1.5">
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(null);
+                    setName("");
+                    setPlatform("");
+                    setUrlContains("");
+                    setMinMin("");
+                    setMaxMin("");
+                    setForwardChatId("");
+                    setHashtag("");
+                    setAutoSub(false);
+                  }}
+                  class="btn-secondary btn-sm px-2.5"
+                >
+                  {isEn ? "Cancel" : "لغو"}
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={handleAddRule} class="btn-accent btn-sm px-3 flex items-center gap-1">
+                <Plus size={12} />
+                <span>{editingId ? (isEn ? "Update" : "ذخیره") : isEn ? "Add Rule" : "ثبت قانون"}</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -216,15 +293,46 @@ export function AutoRulesPanel({ lang, open, onToggle, onReloadWatchers, onNotif
                     {r.hashtag ? ` #${r.hashtag}` : ""}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={deletingId === r.id}
-                  onClick={() => handleDeleteRule(r.id)}
-                  class="btn-icon-sm badge-danger shrink-0 disabled:opacity-50"
-                  aria-label="Delete rule"
-                >
-                  <Trash2 size={12} />
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleRuleEnabled(r)}
+                    class={`px-2 py-0.5 rounded-full text-badge font-bold ${
+                      r.enabled ? "badge-success" : "badge-muted"
+                    }`}
+                  >
+                    {r.enabled ? (isEn ? "On" : "فعال") : isEn ? "Off" : "غیرفعال"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(r.id);
+                      setName(r.name);
+                      setPlatform(r.platform || "");
+                      setUrlContains(r.url_contains || "");
+                      setMinMin(r.min_duration_sec > 0 ? String(Math.round(r.min_duration_sec / 60)) : "");
+                      setMaxMin(r.max_duration_sec > 0 ? String(Math.round(r.max_duration_sec / 60)) : "");
+                      setTargetFormat(r.target_format || "original");
+                      setQuality(r.quality || "best");
+                      setForwardChatId(r.forward_chat_id || "");
+                      setHashtag(r.hashtag || "");
+                      setAutoSub(Boolean(r.auto_subtitle));
+                    }}
+                    class="btn-icon-sm badge-muted shrink-0"
+                    aria-label="Edit rule"
+                  >
+                    <Pencil size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId === r.id}
+                    onClick={() => handleDeleteRule(r.id)}
+                    class="btn-icon-sm badge-danger shrink-0 disabled:opacity-50"
+                    aria-label="Delete rule"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

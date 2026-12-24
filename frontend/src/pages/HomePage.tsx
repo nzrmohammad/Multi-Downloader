@@ -795,7 +795,28 @@ export function HomePage({
                   }
                   class="input-shell-field px-2.5 py-2"
                 />
-                {url.length > 0 && (
+                {url.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const clip = (await navigator.clipboard.readText()).trim();
+                        if (clip) {
+                          setUrl(clip);
+                          void analyzeUrl(clip);
+                        }
+                      } catch {
+                        onNotify(
+                          lang === "en" ? "Allow clipboard access to paste." : "دسترسی کلیپ‌بورد مجاز نیست.",
+                          true,
+                        );
+                      }
+                    }}
+                    class="px-2.5 py-1.5 rounded-control badge-accent text-badge font-bold shrink-0"
+                  >
+                    {lang === "en" ? "Paste" : "چسباندن"}
+                  </button>
+                ) : (
                   <button
                     type="button"
                     onClick={() => {
@@ -811,6 +832,28 @@ export function HomePage({
                     <X size={13} />
                   </button>
                 )}
+              </div>
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2">
+                {[
+                  { label: "DOI", sample: "https://doi.org/10.1038/s41586-020-2649-2" },
+                  { label: "Semantic Scholar", sample: "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776" },
+                  { label: "PubMed", sample: "https://pubmed.ncbi.nlm.nih.gov/32908283/" },
+                  { label: "OpenLibrary", sample: "https://openlibrary.org/works/OL45883W" },
+                  { label: "Zenodo", sample: "https://zenodo.org/records/1234567" },
+                  { label: "F-Droid", sample: "https://f-droid.org/en/packages/org.videolan.vlc/" },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => {
+                      setUrl(chip.sample);
+                      void analyzeUrl(chip.sample);
+                    }}
+                    class="px-2 py-1 rounded-full badge-muted text-badge font-bold shrink-0 hover:opacity-85"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
               </div>
 
               {isIgHandle && (

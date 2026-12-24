@@ -15,6 +15,7 @@ export interface UserInfo {
     auto_split?: boolean;
     watermark_text?: string;
     caption_template?: string;
+    recovery_alerts?: string[];
     strip_source_links?: boolean;
     data_saver?: boolean;
     platform_defaults?: Record<string, string>;
@@ -580,6 +581,7 @@ export interface DownloadJobItem {
   queue_position?: number | null;
   is_priority?: boolean;
   from_cache?: boolean;
+  defer_until?: string | null;
   duration_sec?: number | null;
   original_size_bytes?: number | null;
   tags?: string[];

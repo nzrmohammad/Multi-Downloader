@@ -33,16 +33,52 @@ def is_user_caused_error(error_msg: str) -> bool:
     return any(marker in low for marker in _USER_ERROR_MARKERS)
 
 
-async def record_provider_success(session: AsyncSession, platform_id: str) -> None:
+async def notify_provider_recovery(session: AsyncSession, bot: Bot | None, platform_id: str) -> int:
+    """Send Telegram DM to users opted into recovery_alerts for `platform_id` and clear their flag."""
+    if bot is None:
+        return 0
+    from sqlalchemy import select
+
+    from bot.db.models import User
+
+    users = (await session.execute(select(User).where(User.is_banned.is_(False)))).scalars().all()
+    sent = 0
+    for u in users:
+        presets = dict(u.presets_json or {})
+        alerts = [str(x) for x in (presets.get("recovery_alerts") or []) if isinstance(x, str)]
+        if platform_id not in alerts:
+            continue
+        presets["recovery_alerts"] = [x for x in alerts if x != platform_id]
+        u.presets_json = presets
+        lang = u.language or "fa"
+        msg = (
+            f"✅ <b>{platform_id.upper()}</b> is back online and healthy!"
+            if lang == "en"
+            else f"✅ سرویس <b>{platform_id.upper()}</b> دوباره در دسترس و سالم است!"
+        )
+        try:
+            await bot.send_message(u.telegram_id, msg, parse_mode="HTML")
+            sent += 1
+        except Exception:
+            pass
+    if sent:
+        await session.flush()
+    return sent
+
+
+async def record_provider_success(session: AsyncSession, platform_id: str, bot: Bot | None = None) -> None:
     cfg = await SessionPoolRepository(session).get_provider(platform_id)
     if cfg is None:
         return
+    prev_status = cfg.health_status
     _OUTAGE_REPORTERS.pop(platform_id, None)
     if cfg.consecutive_failures != 0 or cfg.health_status != "healthy":
         cfg.consecutive_failures = 0
         cfg.health_status = "healthy"
         cfg.last_error = None
         await session.flush()
+        if prev_status in ("degraded", "down"):
+            await notify_provider_recovery(session, bot, platform_id)
 
 
 async def record_provider_failure(
@@ -132,14 +168,17 @@ async def check_pool_expiry_alerts(session: AsyncSession, bot: Bot | None = None
     return {"ig_warnings": ig_warnings, "proxy_warnings": proxy_warnings}
 
 
-async def reset_provider_health(session: AsyncSession, platform_id: str) -> bool:
+async def reset_provider_health(session: AsyncSession, platform_id: str, bot: Bot | None = None) -> bool:
     cfg = await SessionPoolRepository(session).get_provider(platform_id)
     if cfg is None:
         return False
+    prev_status = cfg.health_status
     cfg.health_status = "healthy"
     cfg.consecutive_failures = 0
     cfg.last_error = None
     await session.flush()
+    if prev_status in ("degraded", "down"):
+        await notify_provider_recovery(session, bot, platform_id)
     return True
 
 

@@ -833,7 +833,7 @@ async def execute_download_job(
                     media_type=all_types[0],
                     file_size_bytes=total_size,
                 )
-                await record_provider_success(session, job.platform)
+                await record_provider_success(session, job.platform, bot=bot)
                 await session.commit()
                 if is_dedup_leader and dedup_key:
                     resolve_inflight_leader(dedup_key, None)
@@ -886,7 +886,7 @@ async def execute_download_job(
                         media_type="document",
                         file_size_bytes=size_bytes,
                     )
-                    await record_provider_success(session, job.platform)
+                    await record_provider_success(session, job.platform, bot=bot)
                     await session.commit()
                     if is_dedup_leader and dedup_key:
                         resolve_inflight_leader(dedup_key, None)
@@ -992,7 +992,7 @@ async def execute_download_job(
                 media_type=result.media_type,
                 file_size_bytes=size_bytes,
             )
-            await record_provider_success(session, job.platform)
+            await record_provider_success(session, job.platform, bot=bot)
             await session.commit()
             if is_dedup_leader and dedup_key and file_id and not is_adult:
                 resolve_inflight_leader(

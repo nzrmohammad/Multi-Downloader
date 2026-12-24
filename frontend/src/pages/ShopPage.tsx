@@ -351,6 +351,60 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
             </div>
           )}
 
+          {/* Loyalty Progress Strip */}
+          {me.loyalty && (
+            <div class="glass-card rounded-card p-3 space-y-1.5 text-meta">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold">
+                  {lang === "en" ? "Loyalty Level" : "سطح وفاداری"}:{" "}
+                  <span class="text-accent">
+                    {lang === "en" ? me.loyalty.label_en : me.loyalty.label_fa}
+                  </span>
+                </span>
+                <span class="badge-success badge-pill-md tabular-nums">
+                  {me.loyalty.points} {lang === "en" ? "pts" : "امتیاز"}
+                </span>
+              </div>
+              {me.loyalty.next_target_points != null && me.loyalty.next_target_points > me.loyalty.points && (
+                <>
+                  <ProgressBar
+                    value={Math.min(100, Math.round((me.loyalty.points / Math.max(1, me.loyalty.next_target_points)) * 100))}
+                    size="sm"
+                    tone="accent"
+                  />
+                  <div class="text-badge text-secondary">
+                    {lang === "en"
+                      ? `${me.loyalty.next_target_points - me.loyalty.points} pts to next discount tier`
+                      : `${me.loyalty.next_target_points - me.loyalty.points} امتیاز تا سطح تخفیف بعدی`}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Smart Plan Recommendation */}
+          {me.entitlements && (
+            <div class="glass-card rounded-card p-3 flex items-center justify-between gap-2 text-meta">
+              <div class="min-w-0">
+                <div class="font-bold truncate">
+                  {lang === "en" ? "Smart Recommendation" : "پیشنهاد هوشمند بر اساس مصرف"}
+                </div>
+                <div class="text-badge text-secondary truncate">
+                  {me.entitlements.used_today >= Math.max(1, me.entitlements.daily_quota) && me.entitlements.daily_quota > 0
+                    ? lang === "en"
+                      ? "You hit today's quota — a custom or Pro plan fits best."
+                      : "سقف امروز پر شده — پلن حرفه‌ای یا دلخواه به‌صرفه‌تر است."
+                    : lang === "en"
+                      ? `Current plan: ${me.entitlements.plan_name} · ${me.entitlements.used_today}/${me.entitlements.daily_quota || "∞"} today`
+                      : `پلن فعلی: ${me.entitlements.plan_name} · مصرف امروز: ${me.entitlements.used_today}/${me.entitlements.daily_quota || "∞"}`}
+                </div>
+              </div>
+              <span class="badge-info badge-pill-md shrink-0">
+                {me.entitlements.max_quality.toUpperCase()}
+              </span>
+            </div>
+          )}
+
           {/* Dynamic Plan Builder */}
           <CustomPlanBuilder
             lang={lang}

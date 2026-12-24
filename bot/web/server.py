@@ -257,17 +257,37 @@ async def security_guard_middleware(request: web.Request, handler):
         if req_user and req_user.get("id"):
             sf = request.app.get("session_factory")
             if sf is not None:
+                from bot.web.auth import decode_web_session_payload
+
+                auth_hdr = request.headers.get("Authorization", "")
+                raw_web_tok = (
+                    auth_hdr.removeprefix("WebToken ").strip()
+                    if auth_hdr.startswith("WebToken ")
+                    else (request.query.get("webToken", "") if request.method == "GET" else "")
+                )
                 async with sf() as session:
-                    is_banned = (
+                    row = (
                         await session.execute(
-                            select(User.is_banned).where(User.telegram_id == int(req_user["id"]))
+                            select(User.is_banned, User.presets_json).where(User.telegram_id == int(req_user["id"]))
                         )
-                    ).scalar_one_or_none()
-                if is_banned:
-                    return web.json_response(
-                        {"ok": False, "error": "حساب کاربری شما مسدود شده است."},
-                        status=403,
-                    )
+                    ).one_or_none()
+                if row is not None:
+                    is_banned, presets = row
+                    if is_banned:
+                        return web.json_response(
+                            {"ok": False, "error": "حساب کاربری شما مسدود شده است."},
+                            status=403,
+                        )
+                    if raw_web_tok:
+                        payload = decode_web_session_payload(raw_web_tok)
+                        if payload is not None:
+                            tok_tv = int(payload.get("tv") or 0)
+                            cur_tv = int((presets or {}).get("token_version") or 0) if isinstance(presets, dict) else 0
+                            if tok_tv < cur_tv:
+                                return web.json_response(
+                                    {"ok": False, "error": "نشست وب شما لغو شده است. لطفاً دوباره وارد شوید."},
+                                    status=401,
+                                )
     return await handler(request)
 
 

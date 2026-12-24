@@ -12,6 +12,7 @@ import { AutoRulesPanel } from "./automation/AutoRulesPanel";
 import { BrandCaptionPanel } from "./automation/BrandCaptionPanel";
 import { BridgeGroupsPanel } from "./automation/BridgeGroupsPanel";
 import { WatchersPanel } from "./automation/WatchersPanel";
+import { PlatformDefaultsPanel } from "./PlatformDefaultsPanel";
 
 interface Props {
   me: MePayload;
@@ -37,6 +38,14 @@ export function AutomationSection(props: Props) {
         lang={props.lang}
         openGroup={props.openGroup}
         onToggleGroup={props.onToggleGroup}
+        onReloadMe={props.onReloadMe}
+        onNotify={props.onNotify}
+      />
+      <PlatformDefaultsPanel
+        me={props.me}
+        lang={props.lang}
+        open={props.openGroup === "platform_defaults"}
+        onToggle={() => props.onToggleGroup("platform_defaults")}
         onReloadMe={props.onReloadMe}
         onNotify={props.onNotify}
       />

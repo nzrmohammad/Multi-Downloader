@@ -8,7 +8,15 @@ import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact, hapticNotify, openTelegramUrl } from "../lib/telegram";
 import type { SupportTicketItem } from "../types";
 
-type SupportTab = "new" | "history";
+type SupportTab = "new" | "history" | "roadmap";
+
+interface RoadmapItem {
+  id: string;
+  title_fa: string;
+  title_en: string;
+  votes: number;
+  voted: boolean;
+}
 
 interface Props {
   open: boolean;
@@ -30,6 +38,7 @@ export function SupportModal({
   const t = createT(lang);
   const [tab, setTab] = useState<SupportTab>("new");
   const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
+  const [roadmap, setRoadmap] = useState<RoadmapItem[]>([]);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,8 +52,32 @@ export function SupportModal({
     }
   }
 
+  async function loadRoadmap() {
+    try {
+      const res = await api.get<{ ok: boolean; items: RoadmapItem[] }>("/api/user/roadmap");
+      setRoadmap(res.items || []);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function toggleVote(id: string) {
+    try {
+      const res = await api.post<{ ok: boolean; item_id: string; votes: number; voted: boolean }>(
+        `/api/user/roadmap/${id}/vote`,
+      );
+      setRoadmap((prev) => prev.map((it) => (it.id === id ? { ...it, votes: res.votes, voted: res.voted } : it)));
+      hapticImpact("light");
+    } catch (err) {
+      onNotify((err as Error).message, true);
+    }
+  }
+
   useEffect(() => {
-    if (open) loadTickets();
+    if (open) {
+      loadTickets();
+      loadRoadmap();
+    }
   }, [open]);
 
   async function submitTicket() {
@@ -88,10 +121,28 @@ export function SupportModal({
         options={[
           { id: "new", label: t("support_tab_new") },
           { id: "history", label: `${t("support_tab_history")} (${tickets.length})` },
+          { id: "roadmap", label: lang === "en" ? "Roadmap" : "رأی‌دهی" },
         ]}
       />
 
-      {tab === "new" ? (
+      {tab === "roadmap" ? (
+        <div class="space-y-2 pb-1">
+          {roadmap.map((it) => (
+            <div key={it.id} class="inset-box rounded-control p-3 flex items-center justify-between gap-2 text-body">
+              <span class="font-bold truncate">{lang === "en" ? it.title_en : it.title_fa}</span>
+              <button
+                type="button"
+                onClick={() => toggleVote(it.id)}
+                class={`px-2.5 py-1 rounded-full text-badge font-extrabold tabular-nums shrink-0 transition active:scale-95 ${
+                  it.voted ? "badge-accent" : "badge-muted"
+                }`}
+              >
+                ▲ {it.votes}
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : tab === "new" ? (
         <div class="space-y-3">
           {/* Quick Topic Chips */}
           <div class="flex items-center gap-1.5 flex-wrap">

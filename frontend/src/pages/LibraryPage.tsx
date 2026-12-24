@@ -46,7 +46,7 @@ import { SegmentedBar } from "../components/settings/SettingControls";
 import { api } from "../lib/api";
 import { triggerBlobDownload } from "../lib/download";
 import { cleanMediaTitle, cleanProviderName, fmtChartDayLabel, fmtJalaliDate, FORMAT_LABELS } from "../lib/format";
-import { readStorage, writeStorage } from "../lib/storage";
+import { readStorage, readStorageJson, writeStorage, writeStorageJson } from "../lib/storage";
 import { createT, type Lang } from "../lib/i18n";
 import { downloadTelegramFile, getInitData, getWebSessionToken, hapticImpact, hapticNotify, isTelegramWebView, openExternalLink } from "../lib/telegram";
 import type { BadgeSideId } from "../lib/themePresets";
@@ -106,10 +106,15 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "audio" | "image" | "failed">("all");
   const [retryingFailed, setRetryingFailed] = useState(false);
-  const [sortBy, setSortBy] = useState<"recent" | "size">("recent");
+  const [sortBy, setSortBy] = useState<"recent" | "size" | "duration">("recent");
+  const [cachedOnly, setCachedOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [ftsJobs, setFtsJobs] = useState<DownloadJobItem[] | null>(null);
+  const [ftsLoading, setFtsLoading] = useState(false);
   const [searchNonce, setSearchNonce] = useState(0);
+  const [savedFilters, setSavedFilters] = useState<{ name: string; filter: string; mediaFilter: "all" | "video" | "audio" | "image" | "failed"; q: string }[]>(
+    () => readStorageJson("mp_saved_archive_filters") || [],
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ArchiveViewMode>("card");
   const pageSize = Math.max(5, me?.history_page_size || 20);
@@ -219,6 +224,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       return;
     }
     let cancelled = false;
+    setFtsLoading(true);
     const id = window.setTimeout(async () => {
       try {
         const platParam = filter !== "all" ? `&platform=${encodeURIComponent(filter)}` : "";
@@ -228,10 +234,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
         if (!cancelled) setFtsJobs(res.jobs || []);
       } catch {
         if (!cancelled) setFtsJobs(null);
+      } finally {
+        if (!cancelled) setFtsLoading(false);
       }
     }, 260);
     return () => {
       cancelled = true;
+      setFtsLoading(false);
       window.clearTimeout(id);
     };
   }, [searchQuery, filter, searchNonce, jobs.length]);
@@ -260,6 +269,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       if (mediaFilter === "image" && !["photo", "animation", "sticker"].includes(j.media_type || "") && !["thumbnail", "storyboard", "gif"].includes(j.target_format)) {
         return false;
       }
+      if (cachedOnly && !j.from_cache) return false;
       if (searchQuery.trim() && ftsJobs === null) {
         const q = searchQuery.trim().toLowerCase();
         const tagHit = (j.tags || []).some((tg) => tg.toLowerCase().includes(q));
@@ -267,7 +277,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       }
       return true;
     })
-    .sort((a, b) => (sortBy === "size" ? (b.file_size_bytes || 0) - (a.file_size_bytes || 0) : 0));
+    .sort((a, b) =>
+      sortBy === "size"
+        ? (b.file_size_bytes || 0) - (a.file_size_bytes || 0)
+        : sortBy === "duration"
+          ? (b.duration_sec || 0) - (a.duration_sec || 0)
+          : 0,
+    );
 
   function playNextInQueue() {
     if (!playingJob || queueUids.length === 0) return;
@@ -738,8 +754,174 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           (sortBy !== "recent" ? 1 : 0);
         return (
         <>
+          {/* Deferred / Off-Peak Queue Strip */}
+          {(() => {
+            const deferredJobs = jobs.filter((j) => j.status === "deferred");
+            if (deferredJobs.length === 0) return null;
+            return (
+              <div class="glass-card rounded-card p-3 space-y-2">
+                <div class="flex items-center justify-between text-meta font-bold">
+                  <span class="inline-flex items-center gap-1.5">
+                    <Clock size={13} class="text-status-info" />
+                    <span>{lang === "en" ? "Deferred / Off-Peak Queue" : "صف شبانه / معلق"}</span>
+                  </span>
+                  <span class="badge-info badge-pill-md tabular-nums">{deferredJobs.length}</span>
+                </div>
+                <div class="divide-y divide-subtle">
+                  {deferredJobs.slice(0, 5).map((dj) => (
+                    <div key={dj.job_uid} class="py-1.5 flex items-center justify-between gap-2 text-badge">
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate font-bold">{dj.title || dj.source_url}</div>
+                        {dj.defer_until && (
+                          <div class="text-secondary tabular-nums" dir="ltr">
+                            {new Date(dj.defer_until).toLocaleString(lang === "en" ? "en-US" : "fa-IR", {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.post(`/api/user/jobs/${dj.job_uid}/run-now`);
+                              hapticNotify("success");
+                              onNotify(lang === "en" ? "Started now!" : "اجرای فوری آغاز شد!");
+                              onRefresh();
+                            } catch (err) {
+                              onNotify((err as Error).message, true);
+                            }
+                          }}
+                          class="px-2 py-0.5 rounded-full badge-accent font-bold"
+                        >
+                          {lang === "en" ? "Run Now" : "اجرا"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.post(`/api/user/jobs/${dj.job_uid}/cancel`);
+                              onRefresh();
+                            } catch (err) {
+                              onNotify((err as Error).message, true);
+                            }
+                          }}
+                          class="px-2 py-0.5 rounded-full badge-danger font-bold"
+                        >
+                          {lang === "en" ? "Cancel" : "لغو"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Compact Search + Collapsible Filter Drawer + 3-Way View Switcher */}
           <div class="glass-card rounded-card p-2.5 space-y-2.5">
+            {(savedFilters.length > 0 || filter !== "all" || mediaFilter !== "all" || searchQuery.trim().length > 0) && (
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-badge">
+                {(filter !== "all" || mediaFilter !== "all" || searchQuery.trim().length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const label = searchQuery.trim() || `${filter}/${mediaFilter}`;
+                      const next = [{ name: label.slice(0, 18), filter, mediaFilter, q: searchQuery.trim() }, ...savedFilters].slice(0, 5);
+                      setSavedFilters(next);
+                      writeStorageJson("mp_saved_archive_filters", next);
+                      onNotify(lang === "en" ? "Filter saved!" : "فیلتر ذخیره شد!");
+                    }}
+                    class="px-2 py-0.5 rounded-full badge-accent font-bold shrink-0"
+                  >
+                    + {lang === "en" ? "Save" : "ذخیره فیلتر"}
+                  </button>
+                )}
+                {savedFilters.map((sf, idx) => (
+                  <span
+                    key={`${sf.name}-${idx}`}
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-muted font-bold shrink-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilter(sf.filter);
+                        setMediaFilter(sf.mediaFilter);
+                        setSearchQuery(sf.q);
+                      }}
+                    >
+                      {sf.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Remove filter"
+                      onClick={() => {
+                        const next = savedFilters.filter((_, i) => i !== idx);
+                        setSavedFilters(next);
+                        writeStorageJson("mp_saved_archive_filters", next);
+                      }}
+                      class="opacity-70 hover:opacity-100"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setCachedOnly((v) => !v)}
+                  class={`px-2 py-0.5 rounded-full font-bold shrink-0 ${cachedOnly ? "badge-success" : "badge-muted"}`}
+                >
+                  {lang === "en" ? "Cached" : "کش‌شده"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortBy((s) => (s === "duration" ? "recent" : "duration"))}
+                  class={`px-2 py-0.5 rounded-full font-bold shrink-0 ${sortBy === "duration" ? "badge-info" : "badge-muted"}`}
+                >
+                  {lang === "en" ? "Duration" : "مدت‌زمان"}
+                </button>
+                {jobs.some((j) => j.status === "failed") && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await api.post<{ ok: boolean; deleted: number }>("/api/user/jobs/clear-failed");
+                        onNotify(lang === "en" ? `Removed ${res.deleted} failed.` : `${res.deleted} مورد ناموفق پاک شد.`);
+                        onRefresh();
+                        setSearchNonce((v) => v + 1);
+                      } catch (err) {
+                        onNotify((err as Error).message, true);
+                      }
+                    }}
+                    class="px-2 py-0.5 rounded-full badge-danger font-bold shrink-0"
+                  >
+                    {lang === "en" ? "Clear Failed" : "پاک کردن ناموفق‌ها"}
+                  </button>
+                )}
+              </div>
+            )}
+            {searchQuery.trim().length >= 2 && (
+              <div class="text-badge text-secondary flex items-center justify-between">
+                <span>
+                  {ftsLoading
+                    ? lang === "en"
+                      ? "Searching full archive..."
+                      : "در حال جستجو در کل آرشیو..."
+                    : lang === "en"
+                      ? `Found ${ftsJobs?.length ?? 0} match(es) across archive`
+                      : `${ftsJobs?.length ?? 0} نتیجه از کل آرشیو`}
+                </span>
+                {(ftsJobs?.length ?? 0) >= 50 && (
+                  <span class="badge-warning px-1.5 py-0.5 rounded-full font-bold">
+                    {lang === "en" ? "Top 50 shown" : "سقف ۵۰ نتیجه"}
+                  </span>
+                )}
+              </div>
+            )}
             <div class="flex items-center gap-1.5">
               <div class="flex-1 min-w-0">
                 <SearchPillInput

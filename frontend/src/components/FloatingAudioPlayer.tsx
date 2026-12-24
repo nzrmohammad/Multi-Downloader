@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Film, Music2, Repeat, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-preact";
+import { Film, Moon, Music2, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-preact";
 import { SheetModal } from "./SheetModal";
 import { ProgressBar } from "./ProgressBar";
 import { SegmentedBar } from "./settings/SettingControls";
@@ -8,7 +8,8 @@ import { createT, type Lang } from "../lib/i18n";
 import { hapticImpact } from "../lib/telegram";
 import type { DownloadJobItem } from "../types";
 
-const SPEEDS = [0.75, 1, 1.25, 1.5] as const;
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
+const SLEEP_OPTS = [0, 15, 30, 60] as const;
 
 interface Props {
   job: DownloadJobItem | null;
@@ -36,8 +37,25 @@ export function FloatingAudioPlayer({
   const [looping, setLooping] = useState(false);
   const [muted, setMuted] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(1);
+  const [sleepMin, setSleepMin] = useState<number>(0);
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const speed = SPEEDS[speedIdx];
+
+  useEffect(() => {
+    if (sleepMin <= 0) return;
+    const id = window.setTimeout(() => {
+      if (mediaRef.current) mediaRef.current.pause();
+      setSleepMin(0);
+    }, sleepMin * 60_000);
+    return () => window.clearTimeout(id);
+  }, [sleepMin]);
+
+  function skipBy(deltaSec: number) {
+    const el = mediaRef.current;
+    if (!el || !Number.isFinite(el.currentTime)) return;
+    const maxT = Number.isFinite(el.duration) ? el.duration : el.currentTime + deltaSec;
+    el.currentTime = Math.max(0, Math.min(maxT, el.currentTime + deltaSec));
+  }
 
   useEffect(() => {
     setMediaErr(false);
@@ -196,6 +214,28 @@ export function FloatingAudioPlayer({
               type="button"
               onClick={() => {
                 hapticImpact("light");
+                skipBy(-15);
+              }}
+              aria-label="-15s"
+              class="btn-icon-lg-round inset-box text-secondary"
+            >
+              <RotateCcw size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                skipBy(15);
+              }}
+              aria-label="+15s"
+              class="btn-icon-lg-round inset-box text-secondary"
+            >
+              <RotateCw size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
                 setMuted((v) => !v);
               }}
               aria-label={muted ? "Unmute" : "Mute"}
@@ -213,6 +253,23 @@ export function FloatingAudioPlayer({
             options={SPEEDS.map((s, idx) => ({ id: String(idx), label: `${s}x` }))}
             value={String(speedIdx)}
             onChange={(next) => setSpeedIdx(Number(next))}
+          />
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-badge text-secondary pt-0.5">
+          <span class="inline-flex items-center gap-1 font-bold">
+            <Moon size={12} class="text-accent" />
+            <span>{lang === "en" ? "Sleep Timer" : "تایمر خواب"}</span>
+          </span>
+          <SegmentedBar
+            dir="ltr"
+            compact
+            options={SLEEP_OPTS.map((m) => ({
+              id: String(m),
+              label: m === 0 ? (lang === "en" ? "Off" : "خاموش") : `${m}m`,
+            }))}
+            value={String(sleepMin)}
+            onChange={(next) => setSleepMin(Number(next))}
           />
         </div>
       </div>

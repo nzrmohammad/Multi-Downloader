@@ -5,7 +5,9 @@ import { FieldLabel } from "../FieldLabel";
 import { api } from "../../lib/api";
 import { triggerBlobDownload } from "../../lib/download";
 import { createT, type Lang } from "../../lib/i18n";
-import { hapticImpact, hapticNotify } from "../../lib/telegram";
+import { hapticImpact, hapticNotify, setWebSessionToken } from "../../lib/telegram";
+import { AccountDataPanel } from "./AccountDataPanel";
+import { AiBudgetCard } from "./AiBudgetCard";
 import type { MePayload } from "../../types";
 import { copyWithToast } from "../../lib/clipboard";
 
@@ -101,6 +103,42 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
 
   return (
     <div class="space-y-2.5">
+      {showTools && <AiBudgetCard lang={lang} />}
+      {showSecurity && (
+        <AccountDataPanel
+          lang={lang}
+          open={openGroup === "account_data"}
+          onToggle={() => onToggleGroup("account_data")}
+          onReloadMe={onReloadMe}
+          onNotify={onNotify}
+        />
+      )}
+      {showSecurity && (
+        <div class="glass-card rounded-card p-3 flex items-center justify-between gap-2 text-meta">
+          <div class="min-w-0">
+            <div class="font-bold">{lang === "en" ? "Active Sessions" : "نشست‌های فعال وب"}</div>
+            <div class="text-badge text-secondary truncate">
+              {lang === "en" ? "Sign out all other web sessions immediately" : "لغو فوری همه‌ی نشست‌های وب‌توکن قدیمی"}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const res = await api.post<{ ok: boolean; web_token?: string }>("/api/user/sessions/revoke-all");
+                if (res.web_token) setWebSessionToken(res.web_token);
+                hapticNotify("success");
+                onNotify(lang === "en" ? "Other sessions revoked!" : "همه‌ی نشست‌های دیگر لغو شدند!");
+              } catch (err) {
+                onNotify((err as Error).message, true);
+              }
+            }}
+            class="btn-secondary btn-sm shrink-0"
+          >
+            {lang === "en" ? "Revoke Others" : "خروج از بقیه"}
+          </button>
+        </div>
+      )}
       {/* 1. Creative Studio */}
       {showTools && (
       <AccordionGroup
@@ -646,9 +684,44 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
                         class="input-base text-meta w-full"
                         dir="ltr"
                       />
-                      <button type="submit" class="btn-accent btn-sm w-full disabled:opacity-60">
-                        {lang === "en" ? "Save Brand" : "ذخیره برند"}
-                      </button>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <button type="submit" class="btn-accent btn-sm w-full disabled:opacity-60">
+                          {lang === "en" ? "Save Brand" : "ذخیره برند"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.post(`/api/user/reseller-keys/${k.id}/brand`, {
+                                brand_name: "",
+                                brand_logo_url: "",
+                                brand_accent: "",
+                                custom_domain: "",
+                              });
+                              hapticNotify("success");
+                              onNotify(lang === "en" ? "Brand reset." : "برند به پیش‌فرض برگشت.");
+                              await onReloadMe();
+                            } catch (err) {
+                              onNotify((err as Error).message, true);
+                            }
+                          }}
+                          class="btn-secondary btn-sm w-full"
+                        >
+                          {lang === "en" ? "Reset" : "پاک کردن"}
+                        </button>
+                      </div>
+                      {(k.brand_name || k.brand_logo_url || k.brand_accent) && (
+                        <div class="flex items-center gap-2 pt-1 text-badge text-secondary">
+                          <span
+                            class="w-3.5 h-3.5 rounded-full shrink-0 border border-subtle"
+                            style={k.brand_accent ? { background: k.brand_accent } : undefined}
+                          />
+                          {k.brand_logo_url && k.brand_logo_url.startsWith("https://") && (
+                            <img src={k.brand_logo_url} alt="" class="w-4 h-4 rounded object-cover shrink-0" />
+                          )}
+                          <span class="truncate font-bold">{k.brand_name || k.custom_domain || "Brand"}</span>
+                        </div>
+                      )}
                     </form>
                   </details>
                 </div>
