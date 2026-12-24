@@ -6,10 +6,11 @@ import { SegmentedBar } from "./settings/SettingControls";
 import { api } from "../lib/api";
 import { cleanProviderName } from "../lib/format";
 import { createT, type Lang } from "../lib/i18n";
+import { getPlatformMeta, type PlatformCategory } from "../lib/platforms";
 import { hapticImpact, hapticNotify } from "../lib/telegram";
 import type { ProviderItem } from "../types";
 
-type HealthFilter = "all" | "ok" | "issues";
+type HealthCategoryFilter = "all" | PlatformCategory;
 
 interface Props {
   open: boolean;
@@ -34,7 +35,7 @@ export function ProviderHealthModal({
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [confirmProvider, setConfirmProvider] = useState<ProviderItem | null>(null);
   const [reportNote, setReportNote] = useState("");
-  const [filter, setFilter] = useState<HealthFilter>("all");
+  const [filter, setFilter] = useState<HealthCategoryFilter>("all");
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
   const [recoveryAlerts, setRecoveryAlerts] = useState<Set<string>>(() => new Set(initialRecoveryAlerts));
   const [lastRefreshed, setLastRefreshed] = useState<Date>(() => new Date());
@@ -88,14 +89,20 @@ export function ProviderHealthModal({
     }
   }
 
+  const categoryMeta = (platformId: string): PlatformCategory =>
+    getPlatformMeta(platformId)?.category || "special";
+
+  const categories: { id: HealthCategoryFilter; label: string }[] = [
+    { id: "all", label: lang === "en" ? "All" : "همه" },
+    { id: "social", label: lang === "en" ? "Social" : "اجتماعی" },
+    { id: "basic", label: lang === "en" ? "Video & Core" : "ویدیو و پایه" },
+    { id: "audio", label: lang === "en" ? "Audio" : "موسیقی" },
+    { id: "special", label: lang === "en" ? "Tools & Open" : "ابزار و تخصصی" },
+  ];
+
   const healthyCount = providers.filter((p) => p.is_enabled && (p.health_status || "healthy") === "healthy").length;
   const visibleProviders = providers
-    .filter((p) => {
-      const isOk = p.is_enabled && (p.health_status || "healthy") === "healthy";
-      if (filter === "ok") return isOk;
-      if (filter === "issues") return !isOk;
-      return true;
-    })
+    .filter((p) => (filter === "all" ? true : categoryMeta(p.platform_id) === filter))
     .sort((a, b) => {
       const aOk = a.is_enabled && (a.health_status || "healthy") === "healthy" ? 1 : 0;
       const bOk = b.is_enabled && (b.health_status || "healthy") === "healthy" ? 1 : 0;
@@ -130,17 +137,32 @@ export function ProviderHealthModal({
         </button>
       }
     >
-      {/* Health Status Quick Filter */}
-      <SegmentedBar<HealthFilter>
-        compact
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { id: "all", label: t("health_filter_all") },
-          { id: "ok", label: t("health_filter_ok") },
-          { id: "issues", label: t("health_filter_issues") },
-        ]}
-      />
+      {/* Service-Type Category Filter */}
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {categories.map((cat) => {
+          const active = filter === cat.id;
+          const cnt =
+            cat.id === "all"
+              ? providers.length
+              : providers.filter((p) => categoryMeta(p.platform_id) === cat.id).length;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                hapticImpact("light");
+                setFilter(cat.id);
+              }}
+              class={`px-3 py-1.5 rounded-full text-badge font-bold shrink-0 inline-flex items-center gap-1 transition active:scale-95 ${
+                active ? "bg-accent-solid text-on-accent shadow-sm" : "inset-box text-secondary"
+              }`}
+            >
+              <span>{cat.label}</span>
+              <span dir="ltr" class="opacity-80 tabular-nums">({cnt})</span>
+            </button>
+          );
+        })}
+      </div>
 
       <div class="space-y-2 pb-1">
         {visibleProviders.map((p) => {

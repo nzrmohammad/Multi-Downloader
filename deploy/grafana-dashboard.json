@@ -1,0 +1,58 @@
+{
+  "title": "MediaPulse Overview",
+  "uid": "mediapulse-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Users",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "mediapulse_users_total", "legendFormat": "Users" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active Subscriptions",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "mediapulse_active_subscriptions", "legendFormat": "Active Subs" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Pending Topups",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "mediapulse_pending_topups", "legendFormat": "Pending" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active Download Jobs",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "targets": [{ "expr": "mediapulse_jobs_active", "legendFormat": "Active Jobs" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Completed Jobs & Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        { "expr": "mediapulse_jobs_done_total", "legendFormat": "Done Total" },
+        { "expr": "rate(mediapulse_jobs_done_total[5m]) * 60", "legendFormat": "Done / min" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Queue & Topups Over Time",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        { "expr": "mediapulse_jobs_active", "legendFormat": "Active Jobs" },
+        { "expr": "mediapulse_pending_topups", "legendFormat": "Pending Topups" }
+      ]
+    }
+  ]
+}

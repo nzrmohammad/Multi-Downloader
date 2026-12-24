@@ -551,34 +551,9 @@ export function App() {
           </div>
         </button>
 
-        <div class="app-header-actions flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              hapticImpact("light");
-              setNotifUnread(0);
-              setNotifModalOpen(true);
-            }}
-            title={lang === "en" ? "Notifications" : "اعلان‌ها"}
-            class="relative glass-card btn-icon-lg hover:opacity-85 transition text-accent"
-          >
-            <Bell size={17} />
-            {notifUnread > 0 && (
-              <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-status-danger border border-surface" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              hapticImpact("light");
-              setSupportModalOpen(true);
-            }}
-            title={t("support_title")}
-            class="glass-card btn-icon-lg hover:opacity-85 transition text-accent"
-          >
-            <Headphones size={15} />
-          </button>
+        <div class="app-header-actions glass-card rounded-full p-0.5 flex items-center divide-x divide-subtle shrink-0" dir="ltr">
           <ThemeToggleButton
+            unstyled
             theme={theme}
             lightLabel={t("theme_light")}
             darkLabel={t("theme_dark")}
@@ -588,6 +563,32 @@ export function App() {
               updateUiPref({ theme: next });
             }}
           />
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setSupportModalOpen(true);
+            }}
+            title={t("support_title")}
+            class="w-9 h-9 flex items-center justify-center hover:opacity-80 transition active:scale-95 text-accent"
+          >
+            <Headphones size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              hapticImpact("light");
+              setNotifUnread(0);
+              setNotifModalOpen(true);
+            }}
+            title={lang === "en" ? "Notifications" : "اعلان‌ها"}
+            class="relative w-9 h-9 flex items-center justify-center hover:opacity-80 transition active:scale-95 text-accent"
+          >
+            <Bell size={16} />
+            {notifUnread > 0 && (
+              <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-status-danger border border-surface" />
+            )}
+          </button>
         </div>
       </header>
 

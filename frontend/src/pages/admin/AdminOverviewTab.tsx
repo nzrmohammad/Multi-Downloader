@@ -37,6 +37,7 @@ import {
 import { SegmentedBar } from "../../components/settings/SettingControls";
 import { BroadcastModal } from "../../components/admin/BroadcastModal";
 import { AdminAiCostCard } from "../../components/admin/overview/AdminAiCostCard";
+import { AdminResellerBrandCard } from "../../components/admin/overview/AdminResellerBrandCard";
 import { OverviewServerTab } from "../../components/admin/overview/OverviewServerTab";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
@@ -663,6 +664,7 @@ export function AdminOverviewTab({
               refreshKey={data.total_users ?? 0}
             />
           )}
+          {isSuperAdmin && <AdminResellerBrandCard lang={lang} onNotify={onNotify} />}
           <OverviewServerTab
             lang={lang}
             isSuperAdmin={isSuperAdmin}

@@ -301,3 +301,22 @@ async def crypto_rate_sync_loop(session_factory: async_sessionmaker[AsyncSession
             raise
         except Exception as exc:
             logger.warning("crypto_rate_sync_loop error: %s", exc)
+
+
+async def deferred_jobs_loop(
+    session_factory: async_sessionmaker[AsyncSession],
+    bot: Bot,
+    cache=None,
+) -> None:
+    """Fallback dispatcher for deferred/off-peak jobs when running without an ARQ worker."""
+    from bot.worker import dispatch_deferred_happy_hour_jobs
+
+    ctx = {"session_factory": session_factory, "bot": bot, "cache": cache}
+    while True:
+        await asyncio.sleep(300)  # every 5 minutes
+        try:
+            await dispatch_deferred_happy_hour_jobs(ctx)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("deferred_jobs_loop error: %s", exc)

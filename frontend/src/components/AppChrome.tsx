@@ -34,10 +34,11 @@ interface ThemeToggleProps {
   theme: "dark" | "light";
   lightLabel: string;
   darkLabel: string;
+  unstyled?: boolean;
   onToggle: () => void;
 }
 
-export function ThemeToggleButton({ theme, lightLabel, darkLabel, onToggle }: ThemeToggleProps) {
+export function ThemeToggleButton({ theme, lightLabel, darkLabel, unstyled = false, onToggle }: ThemeToggleProps) {
   const label = theme === "dark" ? lightLabel : darkLabel;
   return (
     <button
@@ -48,7 +49,11 @@ export function ThemeToggleButton({ theme, lightLabel, darkLabel, onToggle }: Th
         hapticImpact("light");
         onToggle();
       }}
-      class="glass-card btn-icon-lg hover:opacity-85 transition text-secondary"
+      class={
+        unstyled
+          ? "w-9 h-9 flex items-center justify-center hover:opacity-80 transition active:scale-95 text-secondary"
+          : "glass-card btn-icon-lg hover:opacity-85 transition text-secondary"
+      }
     >
       {theme === "dark" ? (
         <Sun size={15} class="text-status-warning" />

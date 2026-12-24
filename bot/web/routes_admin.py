@@ -187,6 +187,7 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/ops/jobs/{job_uid}/cancel", handle_admin_cancel_job)
     app.router.add_get("/api/admin/telemetry", handle_admin_telemetry)
     app.router.add_get("/api/admin/ai/costs", handle_admin_ai_costs)
+    app.router.add_get("/api/admin/reseller/keys", handle_admin_list_reseller_keys)
     app.router.add_post("/api/admin/reseller/{key_id}/brand", handle_admin_update_reseller_brand)
     app.router.add_post("/api/admin/telemetry/cleanup", handle_cleanup_temp)
     app.router.add_post("/api/admin/ops/cleanup-temp", handle_cleanup_temp)
@@ -2577,6 +2578,37 @@ async def handle_admin_ai_costs(request: web.Request) -> web.Response:
     async with sf() as session:
         summary = await get_admin_ai_cost_summary(session, days=days)
     return web.json_response({"ok": True, **summary})
+
+
+async def handle_admin_list_reseller_keys(request: web.Request) -> web.Response:
+    from bot.db.models import ResellerApiKey
+
+    await require_admin_access(request, "superadmin_only")
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        rows = (
+            await session.execute(select(ResellerApiKey).order_by(ResellerApiKey.created_at.desc()).limit(100))
+        ).scalars().all()
+    return web.json_response(
+        {
+            "ok": True,
+            "keys": [
+                {
+                    "id": k.id,
+                    "user_telegram_id": k.user_telegram_id,
+                    "name": k.name,
+                    "key_prefix": k.key_prefix,
+                    "is_active": k.is_active,
+                    "requests_count": k.requests_count,
+                    "brand_name": k.brand_name,
+                    "brand_logo_url": k.brand_logo_url,
+                    "brand_accent": k.brand_accent,
+                    "custom_domain": k.custom_domain,
+                }
+                for k in rows
+            ],
+        }
+    )
 
 
 async def handle_admin_update_reseller_brand(request: web.Request) -> web.Response:

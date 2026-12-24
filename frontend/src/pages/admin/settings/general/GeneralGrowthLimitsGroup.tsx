@@ -210,6 +210,63 @@ export function GeneralGrowthLimitsGroup({ settings, onPatch, open, onToggle }: 
             </div>
           </div>
         </div>
+
+        <div class="space-y-2 pt-1 border-t border-subtle">
+          <div class="flex items-center gap-2 font-extrabold text-meta text-accent">
+            <IosTile color="green" icon={ShieldAlert} size={12} compact solid />
+            <span>دسترسی‌های کاربر رایگان و تنظیمات تکمیلی</span>
+          </div>
+          <IosToggleRow
+            title="استخر کوکی برای کاربر رایگان"
+            checked={Boolean(settings.free_allow_pooled_cookies)}
+            onToggle={() => onPatch({ free_allow_pooled_cookies: !settings.free_allow_pooled_cookies })}
+          />
+          <IosToggleRow
+            title="تلگرام قفل‌شده برای کاربر رایگان"
+            checked={Boolean(settings.free_allow_restricted_tg)}
+            onToggle={() => onPatch({ free_allow_restricted_tg: !settings.free_allow_restricted_tg })}
+          />
+          <IosToggleRow
+            title="محتوای +18 برای کاربر رایگان"
+            checked={Boolean(settings.free_allow_adult)}
+            onToggle={() => onPatch({ free_allow_adult: !settings.free_allow_adult })}
+          />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="field-hint block mb-0.5">شناسه تاپیک آرشیو</label>
+              <input
+                type="number"
+                dir="ltr"
+                value={settings.archive_topic_id ?? ""}
+                onInput={(e) => {
+                  const raw = (e.target as HTMLInputElement).value.trim();
+                  onPatch({ archive_topic_id: raw === "" ? null : Number(raw) });
+                }}
+                placeholder="اختیاری"
+                class="input-base py-1.5 text-meta font-mono text-start"
+              />
+            </div>
+            <div>
+              <label class="field-hint block mb-0.5">لینک کانال آموزش</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={settings.tutorial_channel_url ?? ""}
+                onInput={(e) => onPatch({ tutorial_channel_url: (e.target as HTMLInputElement).value })}
+                placeholder="https://t.me/..."
+                class="input-base py-1.5 text-meta font-mono text-start"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-badge text-secondary">
+            <div class="inset-box rounded-control p-2">
+              آموزش‌های تصویری ثبت‌شده: <strong class="tabular-nums">{(settings.visual_tutorials || []).length}</strong>
+            </div>
+            <div class="inset-box rounded-control p-2">
+              پراکسی‌های تلگرام ثبت‌شده: <strong class="tabular-nums">{(settings.telegram_proxies || []).length}</strong>
+            </div>
+          </div>
+        </div>
       </div>
     </AccordionGroup>
   );

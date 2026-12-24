@@ -330,3 +330,59 @@ async def test_autorenew_no_double_charge_and_autoforward_and_stale_quote(tmp_pa
     mock_bot.copy_message.assert_not_awaited()
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_provider_recovery_alert_and_token_version_and_user_cleanup(tmp_path) -> None:
+    from unittest.mock import AsyncMock
+
+    from sqlalchemy import delete
+
+    from bot.db.models import ProviderConfig
+    from bot.services.provider_health import record_provider_success
+    from bot.web.auth import create_web_session_token, decode_web_session_payload
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'recovery.db'}")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    sf = async_sessionmaker(engine, expire_on_commit=False)
+
+    async with sf() as session:
+        user = User(telegram_id=9001, username="watcher", language="en", presets_json={"recovery_alerts": ["youtube"], "token_version": 2})
+        prov = ProviderConfig(platform_id="youtube", display_name="YouTube", is_enabled=True, health_status="down", consecutive_failures=5)
+        session.add_all([user, prov])
+        session.add_all(
+            [
+                DownloadJob(job_uid="f1", user_telegram_id=9001, platform="youtube", source_url="https://youtu.be/1", status="failed"),
+                DownloadJob(job_uid="d1", user_telegram_id=9001, platform="youtube", source_url="https://youtu.be/2", status="done"),
+                DownloadJob(job_uid="q1", user_telegram_id=9001, platform="youtube", source_url="https://youtu.be/3", status="queued"),
+            ]
+        )
+        await session.commit()
+
+        mock_bot = AsyncMock()
+        mock_bot.send_message = AsyncMock()
+        await record_provider_success(session, "youtube", bot=mock_bot)
+        await session.commit()
+        mock_bot.send_message.assert_awaited_once()
+        await session.refresh(user)
+        assert "youtube" not in (user.presets_json or {}).get("recovery_alerts", [])
+
+        # Clearing history deletes done/failed/cancelled but keeps queued active job
+        await session.execute(
+            delete(DownloadJob).where(
+                DownloadJob.user_telegram_id == 9001,
+                DownloadJob.status.in_(("done", "failed", "cancelled")),
+            )
+        )
+        await session.commit()
+        remaining = await DownloadRepository(session).list_user_jobs(9001, limit=10)
+        assert [j.job_uid for j in remaining] == ["q1"]
+
+    # WebToken version check
+    old_tok = create_web_session_token({"id": 9001}, token_version=1)
+    new_tok = create_web_session_token({"id": 9001}, token_version=2)
+    assert decode_web_session_payload(old_tok)["tv"] == 1
+    assert decode_web_session_payload(new_tok)["tv"] == 2
+
+    await engine.dispose()

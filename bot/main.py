@@ -35,6 +35,7 @@ from bot.services.scheduler import (
     canary_health_loop,
     crypto_rate_sync_loop,
     crypto_watcher_loop,
+    deferred_jobs_loop,
     expiry_loop,
     media_watcher_loop,
     nightly_report_loop,
@@ -153,6 +154,8 @@ async def main() -> None:
         asyncio.create_task(crypto_rate_sync_loop(session_factory)),
         asyncio.create_task(birthday_sweep_loop(session_factory, bot)),
     ]
+    if arq_pool is None:
+        bg_tasks.append(asyncio.create_task(deferred_jobs_loop(session_factory, bot, cache)))
     try:
         if settings.BOT_UPDATE_MODE == "webhook":
             await asyncio.Event().wait()

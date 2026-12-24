@@ -833,28 +833,6 @@ export function HomePage({
                   </button>
                 )}
               </div>
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2">
-                {[
-                  { label: "DOI", sample: "https://doi.org/10.1038/s41586-020-2649-2" },
-                  { label: "Semantic Scholar", sample: "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776" },
-                  { label: "PubMed", sample: "https://pubmed.ncbi.nlm.nih.gov/32908283/" },
-                  { label: "OpenLibrary", sample: "https://openlibrary.org/works/OL45883W" },
-                  { label: "Zenodo", sample: "https://zenodo.org/records/1234567" },
-                  { label: "F-Droid", sample: "https://f-droid.org/en/packages/org.videolan.vlc/" },
-                ].map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    onClick={() => {
-                      setUrl(chip.sample);
-                      void analyzeUrl(chip.sample);
-                    }}
-                    class="px-2 py-1 rounded-full badge-muted text-badge font-bold shrink-0 hover:opacity-85"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
 
               {isIgHandle && (
                 <button
@@ -1136,6 +1114,17 @@ export function HomePage({
                   </div>
                 </div>
               )}
+
+              <StockAndPdfPanel
+                embedded
+                lang={lang}
+                onSelectUrl={(selectedUrl) => {
+                  setUrl(selectedUrl);
+                  setMode("link");
+                  analyzeUrl(selectedUrl);
+                }}
+                onNotify={onNotify}
+              />
             </div>
           )}
         </div>
@@ -1234,16 +1223,6 @@ export function HomePage({
         }}
         onRefreshJobs={onRefreshJobs}
         onOpenArchive={onOpenArchive}
-        onNotify={onNotify}
-      />
-
-      <StockAndPdfPanel
-        lang={lang}
-        onSelectUrl={(selectedUrl) => {
-          setUrl(selectedUrl);
-          setMode("link");
-          analyzeUrl(selectedUrl);
-        }}
         onNotify={onNotify}
       />
 
