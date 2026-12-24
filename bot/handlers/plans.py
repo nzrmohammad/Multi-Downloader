@@ -56,15 +56,17 @@ async def show_plans(call: CallbackQuery, bot: Bot, session: AsyncSession) -> No
 
 @router.callback_query(F.data.startswith("plan:buy:"))
 async def buy_plan(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
+    user_repo = UserRepository(session)
+    user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
+    lang = user.language or "fa"
     try:
         plan_id = int(call.data.split(":")[2])
     except (IndexError, ValueError):
-        await call.answer("شناسه پلن نامعتبر است.", show_alert=True)
+        await call.answer(t(lang, "plan_invalid_id"), show_alert=True)
         return
-    user_repo = UserRepository(session)
-    user = await user_repo.get_or_create(call.from_user.id, call.from_user.username)
     res = await purchase_subscription(session, user.telegram_id, plan_id)
     if not res.ok:
+        await session.rollback()
         await call.answer(res.message, show_alert=True)
         return
 
@@ -76,19 +78,23 @@ async def buy_plan(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None
         f"💰 مبلغ: <b>{fmt_toman(res.final_amount)} تومان</b>",
     )
     kb = InlineKeyboardBuilder()
-    kb.button(text="👤 مشاهده اشتراک من", callback_data="menu:profile")
-    kb.button(text="🏠 منوی اصلی", callback_data="nav:main_menu")
+    kb.button(text=t(lang, "btn_view_profile"), callback_data="menu:profile")
+    kb.button(text=t(lang, "btn_main_menu"), callback_data="nav:main_menu")
     kb.adjust(1)
     await render_menu(
         bot,
         user,
         user_repo,
-        f"✅ <b>{res.message}</b>\n"
-        f"🧾 شماره سفارش: <code>#{res.order_id}</code>\n"
-        f"👛 موجودی جدید: <b>{fmt_toman(res.new_balance)} تومان</b>",
+        t(
+            lang,
+            "plan_activated_body",
+            message=escape(res.message),
+            order_id=res.order_id,
+            balance=fmt_toman(res.new_balance),
+        ),
         kb.as_markup(),
     )
-    await call.answer("✅ اشتراک فعال شد!")
+    await call.answer(t(lang, "plan_activated_toast"))
 
 
 @router.callback_query(F.data == "menu:profile")

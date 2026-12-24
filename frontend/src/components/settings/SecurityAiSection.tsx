@@ -552,33 +552,105 @@ export function SecurityAiSection({ me, lang, mode = "all", openGroup, onToggleG
           {me.reseller_keys && me.reseller_keys.length > 0 && (
             <div class="divide-y divide-subtle border-t border-subtle">
               {me.reseller_keys.map((k) => (
-                <div key={k.id} class="py-2.5 flex items-center justify-between gap-2 text-body">
-                  <div class="min-w-0">
-                    <div class="font-bold truncate">{k.name}</div>
-                    <div class="field-hint flex items-center gap-1.5 mt-0.5">
-                      <code dir="ltr">{k.key_prefix}...</code>
-                      <span>·</span>
-                      <span class="tabular-nums">
-                        {k.requests_count} {lang === "en" ? "req" : "درخواست"}
-                      </span>
+                <div key={k.id} class="py-2.5 space-y-2 text-body">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-bold truncate">{k.name}</div>
+                      <div class="field-hint flex items-center gap-1.5 mt-0.5">
+                        <code dir="ltr">{k.key_prefix}...</code>
+                        <span>·</span>
+                        <span class="tabular-nums">
+                          {k.requests_count} {lang === "en" ? "req" : "درخواست"}
+                        </span>
+                        {k.custom_domain && (
+                          <>
+                            <span>·</span>
+                            <span dir="ltr" class="text-accent truncate">{k.custom_domain}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      aria-label={lang === "en" ? "Revoke API key" : "حذف کلید API"}
+                      onClick={async () => {
+                        try {
+                          await api.del(`/api/user/reseller-keys/${k.id}`);
+                          hapticNotify("success");
+                          onReloadMe();
+                        } catch (err) {
+                          onNotify((err as Error).message, true);
+                        }
+                      }}
+                      class="btn-icon-sm badge-danger shrink-0"
+                    >
+                      <Trash2 size={12} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={lang === "en" ? "Revoke API key" : "حذف کلید API"}
-                    onClick={async () => {
-                      try {
-                        await api.del(`/api/user/reseller-keys/${k.id}`);
-                        hapticNotify("success");
-                        onReloadMe();
-                      } catch (err) {
-                        onNotify((err as Error).message, true);
-                      }
-                    }}
-                    class="btn-icon-sm badge-danger"
-                  >
-                    <Trash2 size={12} />
-                  </button>
+                  <details class="inset-box rounded-control p-2">
+                    <summary class="cursor-pointer text-badge font-bold text-secondary">
+                      {lang === "en" ? "White-Label Brand" : "تنظیمات برند White-Label"}
+                    </summary>
+                    <form
+                      key={`${k.id}-${k.brand_name || ""}-${k.brand_accent || ""}-${k.custom_domain || ""}-${k.brand_logo_url || ""}`}
+                      class="space-y-2 pt-2"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const form = e.currentTarget as HTMLFormElement;
+                        const btn = form.querySelector("button[type='submit']") as HTMLButtonElement | null;
+                        const fd = new FormData(form);
+                        if (btn) btn.disabled = true;
+                        try {
+                          await api.post(`/api/user/reseller-keys/${k.id}/brand`, {
+                            brand_name: String(fd.get("brand_name") || ""),
+                            brand_logo_url: String(fd.get("brand_logo_url") || ""),
+                            brand_accent: String(fd.get("brand_accent") || ""),
+                            custom_domain: String(fd.get("custom_domain") || ""),
+                          });
+                          hapticNotify("success");
+                          onNotify(lang === "en" ? "Brand saved!" : "برند White-Label ذخیره شد!");
+                          await onReloadMe();
+                        } catch (err) {
+                          onNotify((err as Error).message, true);
+                        } finally {
+                          if (btn) btn.disabled = false;
+                        }
+                      }}
+                    >
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <input
+                          name="brand_name"
+                          defaultValue={k.brand_name || ""}
+                          placeholder={lang === "en" ? "Brand name" : "نام برند"}
+                          class="input-base text-meta"
+                        />
+                        <input
+                          name="brand_accent"
+                          defaultValue={k.brand_accent || ""}
+                          placeholder="#6366F1"
+                          class="input-base text-meta"
+                          dir="ltr"
+                        />
+                      </div>
+                      <input
+                        name="custom_domain"
+                        defaultValue={k.custom_domain || ""}
+                        placeholder="dl.yourdomain.com"
+                        class="input-base text-meta w-full"
+                        dir="ltr"
+                      />
+                      <input
+                        name="brand_logo_url"
+                        defaultValue={k.brand_logo_url || ""}
+                        placeholder="https://example.com/logo.png"
+                        class="input-base text-meta w-full"
+                        dir="ltr"
+                      />
+                      <button type="submit" class="btn-accent btn-sm w-full disabled:opacity-60">
+                        {lang === "en" ? "Save Brand" : "ذخیره برند"}
+                      </button>
+                    </form>
+                  </details>
                 </div>
               ))}
             </div>

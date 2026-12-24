@@ -51,13 +51,21 @@ def write_netscape_cookies(raw_cookies: str, dest_path: Path, *, platform: str =
         parsed = json.loads(text)
         items = parsed if isinstance(parsed, list) else [parsed]
         for c in items:
-            domain = c.get("domain", default_domain)
+            if not isinstance(c, dict):
+                continue
+            name = c.get("name")
+            value = c.get("value")
+            if not name or value is None:
+                continue
+            domain = str(c.get("domain") or default_domain)
             sub = "TRUE" if domain.startswith(".") else "FALSE"
-            path = c.get("path", "/")
+            path = str(c.get("path") or "/")
             secure = "TRUE" if c.get("secure", True) else "FALSE"
-            exp = str(int(c.get("expirationDate", 2147483647)))
-            name = c["name"]
-            value = c["value"]
+            raw_exp = c.get("expirationDate")
+            try:
+                exp = str(int(raw_exp)) if raw_exp is not None else "2147483647"
+            except (TypeError, ValueError):
+                exp = "2147483647"
             lines.append(f"{domain}\t{sub}\t{path}\t{secure}\t{exp}\t{name}\t{value}")
     else:
         # Bare sessionid string

@@ -54,14 +54,19 @@ def infer_media_tags(
     return tags[:5]
 
 
-def _resolve_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+def _resolve_font(size: int, *, prefer_body: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     root = Path(__file__).resolve().parents[2]
-    candidates = [
+    headline_fonts = [
         root / "frontend" / "public" / "fonts" / "Lalezar-Regular.ttf",
         root / "frontend" / "public" / "fonts" / "Vazirmatn-Bold.ttf",
         root / "bot" / "web" / "dist" / "fonts" / "Vazirmatn-Bold.ttf",
     ]
-    for path in candidates:
+    body_fonts = [
+        root / "frontend" / "public" / "fonts" / "Vazirmatn-Bold.ttf",
+        root / "bot" / "web" / "dist" / "fonts" / "Vazirmatn-Bold.ttf",
+        root / "frontend" / "public" / "fonts" / "Lalezar-Regular.ttf",
+    ]
+    for path in (body_fonts if prefer_body else headline_fonts):
         if path.exists():
             try:
                 return ImageFont.truetype(str(path), size=size)
@@ -121,10 +126,11 @@ async def create_photo_slideshow_reel(
     list_file = work_dir / "slides.txt"
     lines: list[str] = []
     for p in valid:
-        safe_p = str(p).replace("'", r"\'")
+        safe_p = str(p).replace("\\", "/").replace("'", r"'\''")
         lines.append(f"file '{safe_p}'")
         lines.append(f"duration {dur}")
-    lines.append(f"file '{str(valid[-1]).replace(chr(39), r'\\\'')}'")
+    last_p = str(valid[-1]).replace("\\", "/").replace("'", r"'\''")
+    lines.append(f"file '{last_p}'")
     list_file.write_text("\n".join(lines), encoding="utf-8")
 
     out_mp4 = work_dir / "slideshow_reel.mp4"

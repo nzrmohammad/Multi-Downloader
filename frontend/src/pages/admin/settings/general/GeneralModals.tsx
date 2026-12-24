@@ -20,6 +20,7 @@ import { OptionPickerModal, type PickerOption } from "../../../../components/Opt
 import { IosToggleRow } from "../../../../components/settings/SettingControls";
 import { SheetModal } from "../../../../components/SheetModal";
 import { api } from "../../../../lib/api";
+import { copyToClipboard } from "../../../../lib/clipboard";
 import { fmtJalaliShortDate } from "../../../../lib/format";
 import { hapticNotify } from "../../../../lib/telegram";
 import type {
@@ -249,7 +250,7 @@ export function GeneralSettingsModals(props: Props) {
                     const res = await api.post<{ code: string }>("/api/admin/access-policy/invites", {
                       max_uses: uses,
                     });
-                    await navigator.clipboard?.writeText(res.code).catch(() => {});
+                    await copyToClipboard(res.code);
                     hapticNotify("success");
                     onNotify(`کد دعوت ${res.code} ساخته و کپی شد.`);
                     await onReload();
@@ -281,7 +282,7 @@ export function GeneralSettingsModals(props: Props) {
                     <button
                       type="button"
                       onClick={async () => {
-                        await navigator.clipboard?.writeText(inv.code).catch(() => {});
+                        await copyToClipboard(inv.code);
                         onNotify(`کد ${inv.code} کپی شد.`);
                       }}
                       class="badge-info badge-tag shrink-0"

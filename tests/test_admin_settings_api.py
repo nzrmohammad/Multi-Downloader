@@ -32,6 +32,9 @@ async def test_admin_settings_crud_validation_and_runtime_propagation(db_session
 
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     app["uploads_dir"] = tmp_path / "uploads"
 
@@ -190,6 +193,9 @@ async def test_phase2_sales_promotions_referral_loyalty_and_tutorials(db_session
     get_settings.cache_clear()
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     app["uploads_dir"] = tmp_path / "uploads"
 
@@ -355,6 +361,9 @@ async def test_admin_executive_dashboard_endpoint_and_sync(db_session_factory, m
 
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
 
@@ -431,6 +440,9 @@ async def test_admin_user_management_dossier_quota_bulk_and_delete(db_session_fa
 
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
 
@@ -524,6 +536,9 @@ async def test_admin_services_plans_addons_batch_gifts_and_coupons(db_session_fa
 
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
 
@@ -691,6 +706,9 @@ async def test_admin_broadcast_campaigns_raffles_csv_and_txid(db_session_factory
     get_settings.cache_clear()
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
 
@@ -845,6 +863,9 @@ async def test_native_opera_and_psiphon_tunnels_fallback_and_quick_add(db_sessio
     monkeypatch.setattr(proxy_service, "check_proxy_health", AsyncMock(return_value={"healthy": True}))
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_TOKEN", {"id": 555, "first_name": "Admin"})}
 
@@ -916,6 +937,9 @@ async def test_admin_panel_runtime_infra_ai_and_pricing_settings(db_session_fact
 
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_RUNTIME", {"id": 555, "first_name": "Admin"})}
 
@@ -983,11 +1007,19 @@ async def test_admin_ops_cleanup_temp_and_csv_telegram_delivery(db_session_facto
 
 
 
+    import os
+    import time
+
     orphan_dir = dl_temp / "orphan_job"
     orphan_dir.mkdir(parents=True, exist_ok=True)
     (orphan_dir / "part.bin").write_bytes(b"0" * 4096)
+    old_ts = time.time() - 600
+    os.utime(orphan_dir, (old_ts, old_ts))
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {"X-Telegram-Init-Data": _build_init_data("123456:TEST_OPS", {"id": 555, "first_name": "Admin"})}
 
@@ -1050,6 +1082,9 @@ async def test_admin_proxy_check_records_error_and_canary_modal_skips_bot_chat(d
     monkeypatch.setattr(provider_health, "run_synthetic_canary_check", _fake_canary)
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     admin_headers = {
         "X-Telegram-Init-Data": _build_init_data("123456:TEST_POOL_CHECK", {"id": 555, "first_name": "Admin"})
@@ -1149,6 +1184,9 @@ async def test_bugfixes_crypto_invoice_dossier_campaigns_idor_and_rbac(db_sessio
         assert campaigns[0]["slug"] == "summer"
 
     fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.return_value = SimpleNamespace(id=-100999, type="supergroup", username=None)
+    fake_bot.get_chat_member.return_value = SimpleNamespace(status="administrator", can_send_messages=True, can_post_messages=True)
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     super_headers = {
         "X-Telegram-Init-Data": _build_init_data("123456:TEST_SECURITY", {"id": 555, "first_name": "Super"})

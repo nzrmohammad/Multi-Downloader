@@ -44,8 +44,23 @@ _EXT_TO_TYPE = {
 }
 
 
+_CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _is_blocked_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return (
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+        or (isinstance(ip_obj, ipaddress.IPv4Address) and ip_obj in _CGNAT_NET)
+    )
+
+
 def is_safe_public_url(url: str) -> bool:
-    """Reject non-HTTP(S) schemes and private/loopback/link-local hosts to prevent SSRF."""
+    """Reject non-HTTP(S) schemes and private/loopback/link-local/CGNAT hosts to prevent SSRF."""
     try:
         parsed = urlparse(url.strip())
     except Exception:
@@ -56,25 +71,19 @@ def is_safe_public_url(url: str) -> bool:
     if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or host.endswith((".local", ".internal", ".localhost")):  # nosec B104
         return False
     try:
-        ip = ipaddress.ip_address(host)
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+        if _is_blocked_ip(ipaddress.ip_address(host)):
             return False
     except ValueError:
         try:
             infos = socket.getaddrinfo(host, None)
+            if not infos:
+                return False
             for info in infos:
                 addr = info[4][0]
-                ip_obj = ipaddress.ip_address(addr.split("%")[0])
-                if (
-                    ip_obj.is_private
-                    or ip_obj.is_loopback
-                    or ip_obj.is_link_local
-                    or ip_obj.is_multicast
-                    or ip_obj.is_reserved
-                ):
+                if _is_blocked_ip(ipaddress.ip_address(addr.split("%")[0])):
                     return False
         except OSError:
-            return True
+            return False
     return True
 
 

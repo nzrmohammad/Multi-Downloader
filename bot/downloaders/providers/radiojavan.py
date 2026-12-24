@@ -96,12 +96,13 @@ class RadioJavanDownloader(BaseDownloader):
                 thumb_override=meta.thumbnail_url,
             )
         except Exception:
+            is_audio = req.target_format in ("mp3", "m4a", "flac", "voice")
             return await run_ytdlp_pipeline(
-                f"ytsearch1:{meta.title} audio",
+                f"ytsearch1:{meta.title} audio" if is_audio else f"ytsearch1:{meta.title}",
                 req,
                 ctx,
                 progress,
-                format_spec="bestaudio/best",
+                format_spec="bestaudio/best" if is_audio else "best",
                 default_title=meta.title,
                 title_override=meta.title,
                 thumb_override=meta.thumbnail_url,

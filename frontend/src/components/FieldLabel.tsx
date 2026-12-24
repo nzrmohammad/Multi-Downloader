@@ -14,9 +14,10 @@ export function FieldLabel({
   icon: Icon,
   required = false,
   optional = false,
-  optionalText = "اختیاری",
+  optionalText,
   inline = false,
 }: Props) {
+  const resolvedOptional = optionalText ?? (document.documentElement.lang === "en" ? "Optional" : "اختیاری");
   const content = (
     <>
       {Icon && <Icon size={11} class="shrink-0" />}
@@ -34,7 +35,7 @@ export function FieldLabel({
     return (
       <div class="flex items-center justify-between gap-2 mb-1">
         <label class={labelCls}>{content}</label>
-        <span class="pill-meta">{optionalText}</span>
+        <span class="pill-meta">{resolvedOptional}</span>
       </div>
     );
   }

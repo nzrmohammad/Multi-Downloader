@@ -2,28 +2,19 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
+from datetime import timedelta
 
 from aiogram import Bot
 from aiogram.types import Message
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.common.formatting import render_custom_caption
 from bot.common.helpers import resolve_bot_username
-from bot.db.models import ChannelBridgeRule
+from bot.db.models import ChannelBridgeRule, ScheduledPost, utcnow
 
 logger = logging.getLogger(__name__)
-_DELAYED_TASKS: set[asyncio.Task[object]] = set()
-
-
-def _on_delayed_bridge_done(task: asyncio.Task[object]) -> None:
-    _DELAYED_TASKS.discard(task)
-    if not task.cancelled():
-        exc = task.exception()
-        if exc is not None:
-            logger.warning("Delayed bridge copy failed: %s", exc)
 
 
 async def list_bridges(session: AsyncSession, user_telegram_id: int) -> list[ChannelBridgeRule]:
@@ -104,18 +95,16 @@ async def _send_bridge_copy(
     message: Message,
     new_caption: str,
     raw_caption: str,
-    delay_seconds: int = 0,
 ) -> None:
-    if delay_seconds > 0:
-        await asyncio.sleep(delay_seconds)
-    if message.text and not (message.photo or message.video or message.document or message.audio):
-        await bot.send_message(target, new_caption or raw_caption, parse_mode="HTML")
+    is_text_only = bool(message.text and not (message.photo or message.video or message.document or message.audio))
+    if is_text_only:
+        await bot.send_message(target, (new_caption or raw_caption)[:4096], parse_mode="HTML")
     else:
         await bot.copy_message(
             chat_id=target,
             from_chat_id=message.chat.id,
             message_id=message.message_id,
-            caption=new_caption,
+            caption=(new_caption or "")[:1024],
             parse_mode="HTML",
         )
 
@@ -125,17 +114,16 @@ async def process_incoming_channel_post(
     bot: Bot,
     session: AsyncSession,
 ) -> int:
-    """Re-brand and forward matching channel_post messages to configured target channels."""
-    candidates = [str(message.chat.id)]
+    """Re-brand and forward matching channel_post messages (delayed posts persist in ScheduledPost)."""
+    candidates = [str(message.chat.id).lower()]
     if message.chat.username:
-        candidates.append(f"@{message.chat.username}")
         candidates.append(f"@{message.chat.username.lower()}")
 
     rules = (
         await session.execute(
             select(ChannelBridgeRule).where(
                 ChannelBridgeRule.is_active.is_(True),
-                ChannelBridgeRule.source_chat_id.in_(candidates),
+                func.lower(ChannelBridgeRule.source_chat_id).in_(candidates),
             )
         )
     ).scalars().all()
@@ -143,6 +131,7 @@ async def process_incoming_channel_post(
         return 0
 
     raw_caption = message.caption or message.text or ""
+    is_text_only = bool(message.text and not (message.photo or message.video or message.document or message.audio))
     bot_uname = await resolve_bot_username(bot)
 
     forwarded = 0
@@ -159,20 +148,23 @@ async def process_incoming_channel_post(
         )
         try:
             target: int | str = int(rule.target_chat_id) if rule.target_chat_id.lstrip("-").isdigit() else rule.target_chat_id
-            delay_sec = max(0, int(rule.delay_minutes or 0)) * 60
-            if delay_sec > 0:
-                task = asyncio.create_task(
-                    _send_bridge_copy(
-                        bot,
-                        target=target,
-                        message=message,
-                        new_caption=new_caption,
-                        raw_caption=raw_caption,
-                        delay_seconds=delay_sec,
+            delay_min = max(0, int(rule.delay_minutes or 0))
+            if delay_min > 0:
+                ref_uid = (
+                    f"brgt:{message.chat.id}:{message.message_id}"
+                    if is_text_only
+                    else f"brg:{message.chat.id}:{message.message_id}"
+                )
+                session.add(
+                    ScheduledPost(
+                        user_telegram_id=rule.user_telegram_id,
+                        target_chat_id=str(rule.target_chat_id)[:64],
+                        job_uid=ref_uid[:64],
+                        caption=(new_caption or raw_caption)[:4096 if is_text_only else 1024],
+                        publish_at=utcnow() + timedelta(minutes=delay_min),
+                        status="pending",
                     )
                 )
-                _DELAYED_TASKS.add(task)
-                task.add_done_callback(_on_delayed_bridge_done)
             else:
                 await _send_bridge_copy(
                     bot,

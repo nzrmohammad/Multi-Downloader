@@ -119,6 +119,7 @@ services:
       TELEGRAM_LOCAL_API_ENABLED: ${TELEGRAM_LOCAL_API_ENABLED:-true}
     volumes:
       - shared_downloads:/app/data/downloads
+      - app_uploads:/app/data/uploads
     depends_on:
       postgres:
         condition: service_healthy

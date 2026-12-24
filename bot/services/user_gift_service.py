@@ -53,6 +53,16 @@ def _compute_packet_share(remaining_toman: int, remaining_claims: int, split_mod
     return max(0, remaining_toman // remaining_claims)
 
 
+async def _gift_limits(session: AsyncSession) -> tuple[int, int]:
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    return (
+        max(0, store.min_transfer_toman or MIN_TRANSFER_TOMAN),
+        max(0, store.min_packet_per_person_toman or MIN_PACKET_PER_PERSON_TOMAN),
+    )
+
+
 async def transfer_wallet_balance(
     session: AsyncSession,
     sender_id: int,
@@ -61,9 +71,10 @@ async def transfer_wallet_balance(
     note: str = "",
 ) -> dict:
     """Atomically transfer Toman balance from sender wallet to another user's wallet."""
+    min_transfer, _ = await _gift_limits(session)
     amount = int(amount_toman or 0)
-    if amount < MIN_TRANSFER_TOMAN:
-        raise ValueError(f"حداقل مبلغ انتقال {MIN_TRANSFER_TOMAN:,} تومان است.")
+    if amount < min_transfer:
+        raise ValueError(f"حداقل مبلغ انتقال {min_transfer:,} تومان است.")
 
     recipient = await resolve_recipient(session, recipient_query)
     if recipient is None:
@@ -132,10 +143,11 @@ async def send_user_gift(
     clean_mode = "direct" if delivery_mode == "direct" else "link"
     clean_split = "random" if split_mode == "random" else "equal"
 
+    min_transfer, min_packet_per = await _gift_limits(session)
     if clean_type == "wallet_credit":
         total_cost = int(amount_toman or 0)
-        if total_cost < MIN_TRANSFER_TOMAN:
-            raise ValueError(f"حداقل مبلغ هدیه {MIN_TRANSFER_TOMAN:,} تومان است.")
+        if total_cost < min_transfer:
+            raise ValueError(f"حداقل مبلغ هدیه {min_transfer:,} تومان است.")
     elif clean_type == "plan":
         if not plan_id:
             raise ValueError("بسته اشتراک انتخاب نشده است.")
@@ -147,7 +159,7 @@ async def send_user_gift(
         clean_mode = "packet"
         claims_limit = max(MIN_PACKET_PEOPLE, min(MAX_PACKET_PEOPLE, int(max_claims or 5)))
         total_cost = int(amount_toman or 0)
-        min_packet = MIN_PACKET_PER_PERSON_TOMAN * claims_limit
+        min_packet = min_packet_per * claims_limit
         if total_cost < min_packet:
             raise ValueError(f"حداقل مبلغ کل پاکت برای {claims_limit} نفر، {min_packet:,} تومان است.")
 
@@ -188,10 +200,10 @@ async def send_user_gift(
         elif clean_type == "plan" and plan is not None:
             await sub_repo.activate_plan(recipient.telegram_id, plan)
             await sub_repo.create_order(
-                telegram_id=recipient.telegram_id,
+                telegram_id=sender_id,
                 plan=plan,
                 amount=total_cost,
-                coupon_code=f"GIFT:{sender_id}:{code}",
+                coupon_code=f"GIFT:{recipient.telegram_id}:{code}",
             )
 
         gift = UserGift(
@@ -301,6 +313,8 @@ async def claim_user_gift(session: AsyncSession, claimer: User, raw_code: str) -
         .where(
             UserGift.id == gift.id,
             UserGift.status == "active",
+            UserGift.claimed_count == gift.claimed_count,
+            UserGift.remaining_toman == gift.remaining_toman,
             UserGift.claimed_count < UserGift.max_claims,
         )
         .values(
@@ -327,10 +341,10 @@ async def claim_user_gift(session: AsyncSession, claimer: User, raw_code: str) -
     elif plan is not None:
         await sub_repo.activate_plan(claimer.telegram_id, plan)
         await sub_repo.create_order(
-            telegram_id=claimer.telegram_id,
+            telegram_id=gift.sender_telegram_id,
             plan=plan,
             amount=gift.amount_toman,
-            coupon_code=f"GIFT:{gift.sender_telegram_id}:{gift.code}",
+            coupon_code=f"GIFT:{claimer.telegram_id}:{gift.code}",
         )
         message = f"🎁 اشتراک «{plan.name_en or plan.name_fa}» برای شما فعال شد!"
 

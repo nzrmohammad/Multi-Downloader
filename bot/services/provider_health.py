@@ -113,7 +113,7 @@ async def check_pool_expiry_alerts(session: AsyncSession, bot: Bot | None = None
     repo = SessionPoolRepository(session)
     ig_warnings: list[str] = []
     for ig in await repo.list_ig_sessions():
-        if ig.status != "active" or int(ig.failure_count or 0) >= 2:
+        if ig.status != "healthy" or int(ig.failure_count or 0) >= 2:
             ig_warnings.append(f"{ig.label} ({ig.status}, fail={ig.failure_count})")
 
     proxy_warnings: list[str] = []

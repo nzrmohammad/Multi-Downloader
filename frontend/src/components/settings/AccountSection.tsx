@@ -752,17 +752,22 @@ export function AccountSection({
                 <PickerField
                   compact
                   ltr
-                  title="ساعت شروع حالت سکوت"
+                  title={lang === "en" ? "Quiet hours start" : "ساعت شروع حالت سکوت"}
                   icon={Clock}
                   iconColor="indigo"
                   value={String(me.user.presets.quiet_hours.start_hour)}
                   onChange={async (val) => {
                     const h = Number(val);
                     const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
-                    await api.post("/api/user/settings", {
-                      presets: { quiet_hours: { ...curr, start_hour: h } },
-                    });
-                    onReloadMe();
+                    try {
+                      await api.post("/api/user/settings", {
+                        presets: { quiet_hours: { ...curr, start_hour: h } },
+                      });
+                      onReloadMe();
+                    } catch (err) {
+                      hapticNotify("error");
+                      onNotify((err as Error).message, true);
+                    }
                   }}
                   options={Array.from({ length: 24 }, (_, h) => ({
                     value: String(h),
@@ -775,17 +780,22 @@ export function AccountSection({
                 <PickerField
                   compact
                   ltr
-                  title="ساعت پایان حالت سکوت"
+                  title={lang === "en" ? "Quiet hours end" : "ساعت پایان حالت سکوت"}
                   icon={Clock}
                   iconColor="indigo"
                   value={String(me.user.presets.quiet_hours.end_hour)}
                   onChange={async (val) => {
                     const h = Number(val);
                     const curr = me.user.presets?.quiet_hours || { enabled: true, start_hour: 0, end_hour: 8 };
-                    await api.post("/api/user/settings", {
-                      presets: { quiet_hours: { ...curr, end_hour: h } },
-                    });
-                    onReloadMe();
+                    try {
+                      await api.post("/api/user/settings", {
+                        presets: { quiet_hours: { ...curr, end_hour: h } },
+                      });
+                      onReloadMe();
+                    } catch (err) {
+                      hapticNotify("error");
+                      onNotify((err as Error).message, true);
+                    }
                   }}
                   options={Array.from({ length: 24 }, (_, h) => ({
                     value: String(h),

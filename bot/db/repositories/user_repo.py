@@ -58,7 +58,7 @@ class UserRepository:
         return res.scalar_one_or_none()
 
     async def set_email(self, user: User, email: str | None) -> None:
-        user.email = email
+        user.email = email.strip().lower() if email and email.strip() else None
         await self.session.flush()
 
     async def set_menu_message_id(self, user: User, msg_id: int | None) -> None:
@@ -89,6 +89,7 @@ class UserRepository:
             stmt = stmt.where(
                 (User.username.ilike(q))
                 | (User.full_name.ilike(q))
+                | (User.email.ilike(q))
                 | (User.phone_number.ilike(q))
                 | (cast(User.telegram_id, String).ilike(q))
             )

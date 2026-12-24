@@ -24,6 +24,7 @@ _IG_PROFILE_RE = re.compile(
     re.IGNORECASE,
 )
 _RSS_HINT_RE = re.compile(r"(?:hnrss\.org|\.(?:rss|xml|atom)|/(?:rss|feed|feeds|atom)(?:/|\?|$))", re.IGNORECASE)
+_ARXIV_TOPIC_RE = re.compile(r"^arxiv:(?:topic:)?\s*(.+)$", re.IGNORECASE)
 
 CHANNEL_BUNDLES: tuple[dict[str, Any], ...] = (
     {
@@ -68,8 +69,10 @@ def extract_ig_profile_username(url: str) -> str | None:
 
 
 def is_social_feed_url(url: str) -> str | None:
-    """Return 'twitter_profile', 'instagram_profile', or 'rss_feed' when URL matches a monitored source."""
+    """Return 'twitter_profile', 'instagram_profile', 'arxiv_topic', or 'rss_feed' when URL matches."""
     clean = (url or "").strip()
+    if _ARXIV_TOPIC_RE.match(clean):
+        return "arxiv_topic"
     if _X_PROFILE_RE.match(clean):
         return "twitter_profile"
     if _IG_PROFILE_RE.match(clean):
@@ -203,7 +206,18 @@ async def fetch_social_feed_items(
     exclude_retweets: bool = True,
     proxy_url: str | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
-    m = _X_PROFILE_RE.match((source_url or "").strip())
+    clean = (source_url or "").strip()
+    tm = _ARXIV_TOPIC_RE.match(clean)
+    if tm:
+        from urllib.parse import quote
+
+        topic = tm.group(1).strip()[:120]
+        api_url = (
+            "https://export.arxiv.org/api/query"
+            f"?search_query=all:{quote(topic)}&sortBy=submittedDate&sortOrder=descending&max_results=10"
+        )
+        return "arxiv_topic", await fetch_rss_feed_items(api_url, proxy_url=proxy_url)
+    m = _X_PROFILE_RE.match(clean)
     if m:
         handle = m.group(1)
         return "twitter_profile", await fetch_twitter_profile_posts(
@@ -211,7 +225,7 @@ async def fetch_social_feed_items(
             exclude_retweets=exclude_retweets,
             proxy_url=proxy_url,
         )
-    return "rss_feed", await fetch_rss_feed_items(source_url, proxy_url=proxy_url)
+    return "rss_feed", await fetch_rss_feed_items(clean, proxy_url=proxy_url)
 
 
 def _load_httpx_cookies(cookies_file: Path | None) -> httpx.Cookies | None:

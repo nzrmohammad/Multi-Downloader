@@ -23,6 +23,9 @@ async def startup(ctx: dict) -> None:
     ctx["session_factory"] = session_factory
     ctx["bot"] = build_bot_instance()
     ctx["cache"] = FastCache(redis_client)
+    from bot.services.app_settings_service import refresh_cached_store_settings_from_redis
+
+    await refresh_cached_store_settings_from_redis(redis_client)
 
 
 async def shutdown(ctx: dict) -> None:
@@ -42,6 +45,10 @@ async def process_download_job(
     status_message_id: int | None = None,
     strip_caption: bool = False,
 ) -> None:
+    from bot.services.app_settings_service import refresh_cached_store_settings_from_redis
+
+    cache = ctx.get("cache")
+    await refresh_cached_store_settings_from_redis(getattr(cache, "redis", None))
     await execute_download_job(
         job_uid=job_uid,
         session_factory=ctx["session_factory"],
@@ -93,25 +100,43 @@ async def dispatch_deferred_happy_hour_jobs(ctx: dict) -> None:
         for job in rows:
             opts = job.options_json or {}
             defer_until_raw = opts.get("defer_until")
-            due = hh_open
+            if opts.get("off_peak"):
+                due = False
+            else:
+                due = hh_open
             if not due and isinstance(defer_until_raw, str):
                 try:
-                    due = datetime.fromisoformat(defer_until_raw) <= now
-                except ValueError:
+                    parsed_dt = datetime.fromisoformat(defer_until_raw)
+                    if parsed_dt.tzinfo is None:
+                        parsed_dt = parsed_dt.replace(tzinfo=UTC)
+                    due = parsed_dt <= now
+                except (ValueError, TypeError):
                     due = False
             if due:
-                job.status = "queued"
                 due_uids.append(job.job_uid)
-        if due_uids:
-            await session.commit()
+
+    import logging as _logging
 
     for uid in due_uids:
-        await execute_download_job(
-            job_uid=uid,
-            session_factory=sf,
-            bot=ctx["bot"],
-            cache=ctx["cache"],
-        )
+        try:
+            async with sf() as session:
+                job = (
+                    await session.execute(
+                        select(DownloadJob).where(DownloadJob.job_uid == uid, DownloadJob.status == "deferred")
+                    )
+                ).scalar_one_or_none()
+                if job is None:
+                    continue
+                job.status = "queued"
+                await session.commit()
+            await execute_download_job(
+                job_uid=uid,
+                session_factory=sf,
+                bot=ctx["bot"],
+                cache=ctx["cache"],
+            )
+        except Exception as exc:
+            _logging.getLogger(__name__).warning("Deferred job %s failed: %s", uid, exc)
 
 
 async def send_weekly_digests(ctx: dict) -> None:
@@ -127,6 +152,7 @@ async def send_weekly_digests(ctx: dict) -> None:
     sf = ctx["session_factory"]
     bot = ctx["bot"]
     since = datetime.now(UTC) - timedelta(days=7)
+    digests_to_send: list[tuple[int, str]] = []
     async with sf() as session:
         user_ids = (
             await session.execute(
@@ -142,10 +168,20 @@ async def send_weekly_digests(ctx: dict) -> None:
                 ).scalar_one_or_none()
                 if user is not None and is_in_quiet_hours(user.presets_json):
                     continue
-                digest_html = await build_weekly_user_digest_html(session, int(uid))
-                await bot.send_message(int(uid), digest_html, parse_mode="HTML")
+                digest_html = await build_weekly_user_digest_html(
+                    session,
+                    int(uid),
+                    lang=(user.language or "fa") if user is not None else "fa",
+                )
+                digests_to_send.append((int(uid), digest_html))
             except Exception:
                 continue
+
+    for uid, digest_html in digests_to_send:
+        try:
+            await bot.send_message(uid, digest_html, parse_mode="HTML")
+        except Exception:
+            continue
 
 
 async def run_pool_expiry_alerts(ctx: dict) -> None:

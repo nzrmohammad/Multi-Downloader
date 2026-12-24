@@ -8,6 +8,7 @@ import type {
   PendingModerationItem,
   WatchSubscriptionItem,
 } from "../../types";
+import { AutoRulesPanel } from "./automation/AutoRulesPanel";
 import { BrandCaptionPanel } from "./automation/BrandCaptionPanel";
 import { BridgeGroupsPanel } from "./automation/BridgeGroupsPanel";
 import { WatchersPanel } from "./automation/WatchersPanel";
@@ -37,6 +38,13 @@ export function AutomationSection(props: Props) {
         openGroup={props.openGroup}
         onToggleGroup={props.onToggleGroup}
         onReloadMe={props.onReloadMe}
+        onNotify={props.onNotify}
+      />
+      <AutoRulesPanel
+        lang={props.lang}
+        open={props.openGroup === "auto_rules"}
+        onToggle={() => props.onToggleGroup("auto_rules")}
+        onReloadWatchers={props.onReloadWatchers}
         onNotify={props.onNotify}
       />
       <WatchersPanel

@@ -138,6 +138,14 @@ async def _process_shazam(media_msg: Message, reply_to: Message, bot: Bot) -> No
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
+def _extract_media_duration_sec(msg: Message) -> int:
+    for attr in ("voice", "audio", "video", "video_note"):
+        obj = getattr(msg, attr, None)
+        if obj is not None and getattr(obj, "duration", None):
+            return max(1, int(obj.duration))
+    return 60
+
+
 @router.message(Command("transcript"))
 async def cmd_transcript(message: Message, bot: Bot, session: AsyncSession, state: FSMContext) -> None:
     if not await _ensure_ai_allowed(
@@ -149,7 +157,7 @@ async def cmd_transcript(message: Message, bot: Bot, session: AsyncSession, stat
 
     replied = message.reply_to_message
     if replied and _extract_media_file_id(replied):
-        await _process_transcript(replied, message, bot)
+        await _process_transcript(replied, message, bot, session)
         return
 
     await state.set_state(AIToolsStates.waiting_transcript)
@@ -169,13 +177,23 @@ async def handle_transcript_media(message: Message, bot: Bot, session: AsyncSess
         "🔒 تبدیل گفتار به متن و زیرنویس (Whisper) ویژه پلن <b>Pro (VIP)</b> است.",
     ):
         return
-    await _process_transcript(message, message, bot)
+    await _process_transcript(message, message, bot, session)
 
 
-async def _process_transcript(media_msg: Message, reply_to: Message, bot: Bot) -> None:
+async def _process_transcript(media_msg: Message, reply_to: Message, bot: Bot, session: AsyncSession) -> None:
+    from bot.services.ai_usage_service import check_ai_budget, record_ai_usage
+    from bot.services.app_settings_service import get_store_settings
+
     info = _extract_media_file_id(media_msg)
     if not info:
         return
+    uid = reply_to.from_user.id if reply_to.from_user else 0
+    if uid:
+        try:
+            await check_ai_budget(session, uid)
+        except ValueError as exc:
+            await reply_to.reply(f"⚠️ {escape(str(exc))}", parse_mode="HTML")
+            return
     file_id, ext = info
     wait = await reply_to.reply("🧠 در حال استخراج متن و زمان‌بندی زیرنویس با Whisper...")
     work_dir = get_settings().temp_dir_path / f"whisper_{uuid.uuid4().hex[:8]}"
@@ -184,6 +202,10 @@ async def _process_transcript(media_msg: Message, reply_to: Message, bot: Bot) -
         local_path = work_dir / f"input{ext}"
         await bot.download(file_id, destination=local_path)
         res = await transcribe_media(local_path, work_dir)
+        if uid:
+            store = await get_store_settings(session)
+            await record_ai_usage(session, uid, "whisper", store.whisper_model, _extract_media_duration_sec(media_msg))
+            await session.commit()
         if not res.text:
             await wait.edit_text("⚠️ گفتاری در این فایل تشخیص داده نشد.")
             return
@@ -211,7 +233,7 @@ async def cmd_summary(message: Message, bot: Bot, session: AsyncSession, state: 
         return
     replied = message.reply_to_message
     if replied and _extract_media_file_id(replied):
-        await _process_summary(replied, message, bot)
+        await _process_summary(replied, message, bot, session)
         return
     await state.set_state(AIToolsStates.waiting_summary)
     await message.reply(
@@ -230,13 +252,23 @@ async def handle_summary_media(message: Message, bot: Bot, session: AsyncSession
         "🔒 خلاصه‌ساز هوشمند ویدیو/ویس ویژه پلن <b>Pro (VIP)</b> است.",
     ):
         return
-    await _process_summary(message, message, bot)
+    await _process_summary(message, message, bot, session)
 
 
-async def _process_summary(media_msg: Message, reply_to: Message, bot: Bot) -> None:
+async def _process_summary(media_msg: Message, reply_to: Message, bot: Bot, session: AsyncSession) -> None:
+    from bot.services.ai_usage_service import check_ai_budget, record_ai_usage
+    from bot.services.app_settings_service import get_store_settings
+
     info = _extract_media_file_id(media_msg)
     if not info:
         return
+    uid = reply_to.from_user.id if reply_to.from_user else 0
+    if uid:
+        try:
+            await check_ai_budget(session, uid)
+        except ValueError as exc:
+            await reply_to.reply(f"⚠️ {escape(str(exc))}", parse_mode="HTML")
+            return
     file_id, ext = info
     wait = await reply_to.reply("🧠 در حال پیاده‌سازی و خلاصه‌سازی محتوا...")
     work_dir = get_settings().temp_dir_path / f"sum_{uuid.uuid4().hex[:8]}"
@@ -245,10 +277,18 @@ async def _process_summary(media_msg: Message, reply_to: Message, bot: Bot) -> N
         local_path = work_dir / f"input{ext}"
         await bot.download(file_id, destination=local_path)
         tr = await transcribe_media(local_path, work_dir)
+        store = await get_store_settings(session)
+        if uid:
+            await record_ai_usage(session, uid, "whisper", store.whisper_model, _extract_media_duration_sec(media_msg))
+            await session.commit()
         if not tr.text:
             await wait.edit_text("⚠️ گفتاری برای خلاصه‌سازی یافت نشد.")
             return
         summary = await summarize_transcript(tr.text, lang="fa")
+        if uid:
+            est_tokens = max(120, (len(tr.text) + len(summary)) // 4)
+            await record_ai_usage(session, uid, "llm", store.llm_model, est_tokens)
+            await session.commit()
         await wait.edit_text(f"✨ <b>خلاصه هوشمند محتوا:</b>\n\n{escape(summary[:3500])}", parse_mode="HTML")
     except Exception as exc:
         await wait.edit_text(f"⚠️ خطا در خلاصه‌سازی:\n<code>{escape(str(exc)[:250])}</code>", parse_mode="HTML")
@@ -362,3 +402,31 @@ async def _process_removebg(photo_msg: Message, reply_to: Message, bot: Bot) -> 
         await wait.edit_text(f"⚠️ {escape(str(exc)[:250])}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+@router.message(Command("stock"))
+async def cmd_stock_search(message: Message, session: AsyncSession) -> None:
+    """Search configured free stock APIs (Pexels / Unsplash / Pixabay / Freesound)."""
+    from bot.services.stock_search_service import search_free_stock
+
+    raw = (message.text or "").split(maxsplit=1)
+    query = raw[1].strip() if len(raw) > 1 else ""
+    if not query:
+        await message.reply("🖼 استفاده: <code>/stock sunset beach</code>", parse_mode="HTML")
+        return
+    res = await search_free_stock(session, query, limit=5)
+    if not res.get("ok"):
+        await message.reply(f"⚠️ {escape(str(res.get('error') or 'خطا در جستجو'))}")
+        return
+    hits = res.get("results") or []
+    if not hits:
+        await message.reply("نتیجه‌ای یافت نشد.")
+        return
+    lines = [f"🖼 <b>نتایج استوک برای: {escape(query)}</b>\n"]
+    for idx, h in enumerate(hits[:8], 1):
+        lines.append(
+            f"{idx}. [{escape(str(h['source']).upper())}] "
+            f"<a href=\"{escape(str(h['page_url']))}\">{escape(str(h['title'])[:60])}</a>"
+        )
+    lines.append("\n💡 برای دانلود مستقیم، یکی از لینک‌ها را برای ربات بفرستید.")
+    await message.reply("\n".join(lines), parse_mode="HTML", disable_web_page_preview=True)

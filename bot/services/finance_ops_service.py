@@ -113,6 +113,13 @@ def resolve_broadcast_photo(photo_url: str, uploads_dir: Path | None) -> tuple[s
     return clean, None
 
 
+def _csv_safe(value: Any) -> Any:
+    """Neutralize spreadsheet formula injection in CSV string cells."""
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{value}"
+    return value
+
+
 async def execute_broadcast(
     bot: Bot,
     recipient_ids: list[int],
@@ -126,7 +133,11 @@ async def execute_broadcast(
     for uid in recipient_ids:
         try:
             if photo is not None:
-                await bot.send_photo(uid, photo=photo, caption=text[:1024], parse_mode="HTML")
+                if len(text) > 1024:
+                    await bot.send_photo(uid, photo=photo)
+                    await bot.send_message(uid, text, parse_mode="HTML")
+                else:
+                    await bot.send_photo(uid, photo=photo, caption=text, parse_mode="HTML")
             else:
                 await bot.send_message(uid, text, parse_mode="HTML")
             sent += 1
@@ -200,7 +211,7 @@ async def build_finance_csv(session: AsyncSession, *, kind: str = "all", days: i
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["ID", "Type", "UserTelegramID", "AmountToman", "StatusOrKind", "Reference", "CreatedAt"])
-    writer.writerows(rows_out)
+    writer.writerows([[_csv_safe(c) for c in row] for row in rows_out])
     return buf.getvalue().encode("utf-8-sig")
 
 

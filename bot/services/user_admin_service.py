@@ -301,7 +301,10 @@ async def get_admin_user_detail(session: AsyncSession, tg_id: int) -> dict | Non
         int(
             (
                 await session.execute(
-                    select(func.coalesce(func.sum(Order.amount), 0)).where(Order.user_telegram_id.in_(invited_ids))
+                    select(func.coalesce(func.sum(Order.amount), 0)).where(
+                        Order.user_telegram_id.in_(invited_ids),
+                        Order.status == "paid",
+                    )
                 )
             ).scalar_one()
             or 0

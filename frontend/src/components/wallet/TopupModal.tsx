@@ -402,12 +402,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard
-                        .writeText(cryptoInvoice.expected_coin_amount)
-                        .then(() => onNotify(t("copied_toast")))
-                        .catch(() => {});
-                    }}
+                    onClick={() => copyWithToast(cryptoInvoice.expected_coin_amount, onNotify, t("copied_toast"))}
                     class="badge-info badge-tag shrink-0"
                   >
                     <Copy size={11} />
@@ -420,12 +415,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard
-                        .writeText(cryptoInvoice.wallet_address)
-                        .then(() => onNotify(t("copied_toast")))
-                        .catch(() => {});
-                    }}
+                    onClick={() => copyWithToast(cryptoInvoice.wallet_address, onNotify, t("copied_toast"))}
                     class="badge-muted badge-tag shrink-0"
                   >
                     <Copy size={11} />
@@ -439,12 +429,7 @@ export function TopupModal({ open, me, lang, initialAmount, onClose, onReloadMe,
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        navigator.clipboard
-                          .writeText(cryptoInvoice.memo || "")
-                          .then(() => onNotify(t("copied_toast")))
-                          .catch(() => {});
-                      }}
+                      onClick={() => copyWithToast(cryptoInvoice.memo || "", onNotify, t("copied_toast"))}
                       class="badge-warning badge-tag shrink-0"
                     >
                       <Copy size={11} />

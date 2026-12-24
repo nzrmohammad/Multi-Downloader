@@ -66,6 +66,7 @@ def _dir_size_mb(path: Path) -> float:
 
 async def collect_server_telemetry(cache=None) -> dict:
     settings = get_settings()
+    settings.temp_dir_path.mkdir(parents=True, exist_ok=True)
     disk = shutil.disk_usage(settings.temp_dir_path)
     mem_used_mb, mem_total_mb = await asyncio.to_thread(_memory_stats_mb)
     temp_mb = await asyncio.to_thread(_dir_size_mb, settings.temp_dir_path)
@@ -91,15 +92,20 @@ async def collect_server_telemetry(cache=None) -> dict:
     }
 
 
-def cleanup_temp_dir_detailed() -> tuple[int, float]:
-    """Delete leftover temp job subdirectories/files and return (removed_count, freed_mb)."""
+def cleanup_temp_dir_detailed(min_age_seconds: int = 300) -> tuple[int, float]:
+    """Delete leftover temp job subdirectories/files older than min_age_seconds."""
+    import time
+
     temp_dir = get_settings().temp_dir_path
     if not temp_dir.exists():
         return 0, 0.0
+    cutoff = time.time() - max(0, min_age_seconds)
     before_mb = _dir_size_mb(temp_dir)
     removed = 0
     for entry in temp_dir.iterdir():
         try:
+            if entry.stat().st_mtime > cutoff:
+                continue
             if entry.is_dir():
                 shutil.rmtree(entry, ignore_errors=True)
                 removed += 1

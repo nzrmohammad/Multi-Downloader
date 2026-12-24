@@ -175,43 +175,46 @@ async def get_wheel_status(session: AsyncSession, telegram_id: int) -> dict:
 
 
 async def spin_lucky_wheel(session: AsyncSession, telegram_id: int) -> dict:
-    if not await can_spin_wheel_today(session, telegram_id):
-        return {"ok": False, "error": "شما امروز گردونه شانس را چرخانده‌اید! فردا دوباره سر بزنید."}
+    from bot.services.quota_service import user_quota_lock
 
-    weights = [p[3] for p in WHEEL_PRIZES]
-    total = sum(weights)
-    pick = secrets.randbelow(total)
-    cumulative = 0
-    chosen_index = 0
-    chosen = WHEEL_PRIZES[0]
-    for idx, prize in enumerate(WHEEL_PRIZES):
-        cumulative += prize[3]
-        if pick < cumulative:
-            chosen_index = idx
-            chosen = prize
-            break
+    async with user_quota_lock(telegram_id):
+        if not await can_spin_wheel_today(session, telegram_id):
+            return {"ok": False, "error": "شما امروز گردونه شانس را چرخانده‌اید! فردا دوباره سر بزنید."}
 
-    reward_type, reward_value, label, _ = chosen
-    user = await UserRepository(session).get_or_create(telegram_id)
-    if reward_type == "bonus_downloads":
-        user.bonus_daily_downloads += reward_value
-    elif reward_type == "wallet_toman":
-        await WalletRepository(session).adjust_balance(
-            telegram_id,
-            reward_value,
-            kind="wheel",
-            reference="lucky_wheel",
-            note=label,
+        weights = [p[3] for p in WHEEL_PRIZES]
+        total = sum(weights)
+        pick = secrets.randbelow(total)
+        cumulative = 0
+        chosen_index = 0
+        chosen = WHEEL_PRIZES[0]
+        for idx, prize in enumerate(WHEEL_PRIZES):
+            cumulative += prize[3]
+            if pick < cumulative:
+                chosen_index = idx
+                chosen = prize
+                break
+
+        reward_type, reward_value, label, _ = chosen
+        user = await UserRepository(session).get_or_create(telegram_id)
+        if reward_type == "bonus_downloads":
+            user.bonus_daily_downloads += reward_value
+        elif reward_type == "wallet_toman":
+            await WalletRepository(session).adjust_balance(
+                telegram_id,
+                reward_value,
+                kind="wheel",
+                reference="lucky_wheel",
+                note=label,
+            )
+
+        spin = LuckyWheelSpin(
+            user_telegram_id=telegram_id,
+            reward_type=reward_type,
+            reward_value=reward_value,
+            label=label,
         )
-
-    spin = LuckyWheelSpin(
-        user_telegram_id=telegram_id,
-        reward_type=reward_type,
-        reward_value=reward_value,
-        label=label,
-    )
-    session.add(spin)
-    await session.flush()
+        session.add(spin)
+        await session.flush()
     return {
         "ok": True,
         "prize_index": chosen_index,
@@ -243,6 +246,7 @@ async def create_shared_payment_link(
         creator_telegram_id=creator_telegram_id,
         plan_id=plan.id,
         amount=final_amount,
+        coupon_code=_cp.code if _cp is not None else None,
         status="pending",
     )
     session.add(row)
@@ -281,8 +285,32 @@ async def settle_shared_payment_link(
         return {"ok": False, "error": "این لینک پرداخت معتبر نیست یا قبلاً پرداخت شده است."}
 
     if not await reserve_limited_plan_stock(session, plan):
-        await session.rollback()
+        await session.execute(
+            update(SharedPaymentLink)
+            .where(SharedPaymentLink.id == link.id)
+            .values(status="pending", payer_telegram_id=None, paid_at=None)
+        )
         return {"ok": False, "error": "ظرفیت فروش این بسته محدود به اتمام رسیده است."}
+
+    if link.coupon_code:
+        from bot.db.models import Coupon
+
+        cp_upd = await session.execute(
+            update(Coupon)
+            .where(
+                Coupon.code == link.coupon_code,
+                Coupon.is_active.is_(True),
+                Coupon.used_count < Coupon.max_uses,
+            )
+            .values(used_count=Coupon.used_count + 1)
+        )
+        if cp_upd.rowcount != 1:
+            await session.execute(
+                update(SharedPaymentLink)
+                .where(SharedPaymentLink.id == link.id)
+                .values(status="pending", payer_telegram_id=None, paid_at=None)
+            )
+            return {"ok": False, "error": "ظرفیت استفاده از کد تخفیف این لینک تکمیل شده است."}
 
     if link.amount > 0:
         try:
@@ -294,7 +322,11 @@ async def settle_shared_payment_link(
                 note=f"پرداخت اشتراکی برای کاربر {link.creator_telegram_id}",
             )
         except ValueError:
-            await session.rollback()
+            await session.execute(
+                update(SharedPaymentLink)
+                .where(SharedPaymentLink.id == link.id)
+                .values(status="pending", payer_telegram_id=None, paid_at=None)
+            )
             return {"ok": False, "error": f"موجودی کیف پول شما کافی نیست (نیاز: {link.amount:,} تومان)."}
 
     prior_paid_count = int(

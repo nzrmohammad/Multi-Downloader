@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from pathlib import Path
@@ -9,10 +10,7 @@ from typing import Any
 
 import httpx
 
-from bot.downloaders.providers.direct_file import (
-    build_safe_http_client,
-    stream_url_to_file,
-)
+from bot.downloaders.providers.direct_file import stream_url_to_file
 from bot.downloaders.ytdlp_helper import is_youtube_url
 
 logger = logging.getLogger(__name__)
@@ -158,10 +156,31 @@ async def fetch_via_fallback(
     if not cobalt_urls and not piped_urls:
         return None
 
-    async with build_safe_http_client(
-        timeout=httpx.Timeout(45.0, connect=10.0),
-        proxy_url=proxy_url,
-    ) as client:
+    from urllib.parse import urlsplit
+
+    trusted_origins = {
+        (urlsplit(u).scheme, urlsplit(u).netloc.lower())
+        for u in (*cobalt_urls, *piped_urls)
+        if urlsplit(u).scheme in ("http", "https") and urlsplit(u).netloc
+    }
+
+    async def _guard_external_only(request: httpx.Request) -> None:
+        if (request.url.scheme, request.url.netloc.lower()) in trusted_origins:
+            return
+        from bot.downloaders.providers.direct_file import is_safe_public_url
+
+        if not await asyncio.to_thread(is_safe_public_url, str(request.url)):
+            raise ValueError("ریدایرکت به آدرس شبکه داخلی یا غیرمجاز مسدود شد.")
+
+    client_kwargs: dict[str, Any] = {
+        "timeout": httpx.Timeout(45.0, connect=10.0),
+        "follow_redirects": True,
+        "event_hooks": {"request": [_guard_external_only]},
+    }
+    if proxy_url:
+        client_kwargs["proxy"] = proxy_url
+
+    async with httpx.AsyncClient(**client_kwargs) as client:
         for cobalt_url in cobalt_urls:
             try:
                 res = await _try_cobalt(client, cobalt_url, url, work_dir, quality, target_format)

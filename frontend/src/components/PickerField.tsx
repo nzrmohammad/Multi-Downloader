@@ -28,11 +28,12 @@ export function PickerField<T extends string>({
   iconColor = "cyan",
   ltr = false,
   compact = false,
-  placeholder = "انتخاب...",
+  placeholder,
   class: extraClass = "",
 }: Props<T>) {
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
+  const resolvedPlaceholder = placeholder ?? (document.documentElement.lang === "en" ? "Select..." : "انتخاب...");
 
   return (
     <>
@@ -53,7 +54,7 @@ export function PickerField<T extends string>({
             selected ? "text-primary" : "text-secondary"
           }`}
         >
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : resolvedPlaceholder}
         </span>
         <ChevronDown size={compact ? 13 : 14} class="text-secondary shrink-0" />
       </button>

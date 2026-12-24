@@ -21,12 +21,46 @@ def setup_reseller_routes(app: web.Application) -> None:
 
 
 async def _require_reseller(request: web.Request):
+    from sqlalchemy import select
+
+    from bot.db.models import User
+
     raw_key = request.headers.get("X-API-Key") or ""
     sf = request.app["session_factory"]
     async with sf() as session:
         row = await authenticate_reseller_key(session, raw_key)
+        if row is not None:
+            is_banned = (
+                await session.execute(select(User.is_banned).where(User.telegram_id == row.user_telegram_id))
+            ).scalar_one_or_none()
+            if is_banned:
+                return None
         await session.commit()
         return row
+
+
+async def _is_provider_allowed(session, provider, user_telegram_id: int | None = None) -> tuple[bool, str | None]:
+    from bot.db.repositories.session_repo import SessionPoolRepository
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    if provider.requires_age_verification:
+        if not store.adult_enabled:
+            return False, "Service disabled"
+        if user_telegram_id is not None:
+            from sqlalchemy import select
+
+            from bot.db.models import User
+
+            age_ok = (
+                await session.execute(select(User.is_age_verified).where(User.telegram_id == user_telegram_id))
+            ).scalar_one_or_none()
+            if not age_ok:
+                return False, "Age verification required"
+    cfg = await SessionPoolRepository(session).get_provider(provider.platform_id)
+    if cfg is not None and not cfg.is_enabled:
+        return False, "Provider disabled"
+    return True, None
 
 
 async def handle_reseller_analyze(request: web.Request) -> web.Response:
@@ -42,17 +76,17 @@ async def handle_reseller_analyze(request: web.Request) -> web.Response:
     settings = get_settings()
     sf = request.app["session_factory"]
     async with sf() as session:
-        from bot.services.app_settings_service import get_store_settings
-
-        store = await get_store_settings(session)
-        if provider.requires_age_verification and not store.adult_enabled:
-            return web.json_response({"ok": False, "error": "Service disabled"}, status=403)
+        allowed, err = await _is_provider_allowed(session, provider, user_telegram_id=key_row.user_telegram_id)
+        if not allowed:
+            return web.json_response({"ok": False, "error": err}, status=403)
         proxy_url = await acquire_healthy_proxy(session)
 
     work_dir = settings.temp_dir_path / f"reseller_{uuid.uuid4().hex[:8]}"
     work_dir.mkdir(parents=True, exist_ok=True)
     try:
         meta = await provider.extract(url, DownloadContext(work_dir=work_dir, proxy_url=proxy_url))
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": f"Extraction failed: {exc}"}, status=502)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
     return web.json_response(
@@ -84,9 +118,10 @@ async def handle_reseller_download(request: web.Request) -> web.Response:
     async with sf() as session:
         from bot.services.app_settings_service import get_store_settings
 
+        allowed, err = await _is_provider_allowed(session, provider, user_telegram_id=key_row.user_telegram_id)
+        if not allowed:
+            return web.json_response({"ok": False, "error": err}, status=403)
         store = await get_store_settings(session)
-        if provider.requires_age_verification and not store.adult_enabled:
-            return web.json_response({"ok": False, "error": "Service disabled"}, status=403)
         wallet_repo = WalletRepository(session)
         fee = store.reseller_fee_toman
         if fee > 0:
@@ -108,7 +143,7 @@ async def handle_reseller_download(request: web.Request) -> web.Response:
             url=url,
             quality=quality,
             target_format=target_format,
-            enforce_cap=False,
+            enforce_cap=True,
         )
         await session.commit()
     return web.json_response({"ok": True, "job_uid": job_uid, "fee_toman": fee})

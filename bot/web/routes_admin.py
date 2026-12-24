@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
@@ -185,6 +186,8 @@ def setup_admin_routes(app: web.Application) -> None:
     app.router.add_post("/api/admin/ops/jobs/{job_uid}/retry", handle_admin_retry_job)
     app.router.add_post("/api/admin/ops/jobs/{job_uid}/cancel", handle_admin_cancel_job)
     app.router.add_get("/api/admin/telemetry", handle_admin_telemetry)
+    app.router.add_get("/api/admin/ai/costs", handle_admin_ai_costs)
+    app.router.add_post("/api/admin/reseller/{key_id}/brand", handle_admin_update_reseller_brand)
     app.router.add_post("/api/admin/telemetry/cleanup", handle_cleanup_temp)
     app.router.add_post("/api/admin/ops/cleanup-temp", handle_cleanup_temp)
     app.router.add_post("/api/admin/health/canary", handle_run_canary_check)
@@ -469,7 +472,7 @@ async def handle_bank_sms_webhook(request: web.Request) -> web.Response:
         request.headers.get("X-SMS-Secret")
         or request.headers.get("X-API-Key")
         or request.headers.get("X-SMS-Token")
-        or request.query.get("secret", "")
+        or ""
     )
     if not secret or not hmac.compare_digest(secret, store.sms_webhook_secret):
         return web.json_response({"ok": False, "error": "Invalid secret"}, status=401)
@@ -480,10 +483,19 @@ async def handle_bank_sms_webhook(request: web.Request) -> web.Response:
     if parsed is None:
         return web.json_response({"ok": True, "matched": False, "reason": "not_a_deposit"})
 
+    sms_hash = hashlib.sha256(raw_text.strip().encode("utf-8")).hexdigest()
     sf = request.app["session_factory"]
     bot = request.app["bot"]
     matched_id: int | None = None
     async with sf() as session:
+        from bot.db.repositories.app_setting_repo import AppSettingRepository
+
+        setting_repo = AppSettingRepository(session)
+        seen_raw = await setting_repo.get("processed_sms_hashes", {"hashes": []})
+        seen_hashes: list[str] = list(seen_raw.get("hashes") or [])
+        if sms_hash in seen_hashes:
+            return web.json_response({"ok": True, "matched": False, "reason": "duplicate_sms"})
+
         res = await session.execute(
             select(TopupRequest)
             .where(
@@ -495,7 +507,14 @@ async def handle_bank_sms_webhook(request: web.Request) -> web.Response:
         candidates = list(res.scalars().all())
         if len(candidates) == 1:
             target = candidates[0]
-            await WalletRepository(session).resolve_topup(target, approved=True, admin_note="Auto SMS match")
+            try:
+                await WalletRepository(session).resolve_topup(
+                    target, approved=True, admin_note=f"Auto SMS match ({sms_hash[:12]})"
+                )
+            except ValueError:
+                return web.json_response({"ok": True, "matched": False, "reason": "already_resolved"})
+            seen_hashes.append(sms_hash)
+            await setting_repo.set("processed_sms_hashes", {"hashes": seen_hashes[-500:]})
             await session.commit()
             matched_id = target.id
             try:
@@ -506,6 +525,10 @@ async def handle_bank_sms_webhook(request: web.Request) -> web.Response:
                 )
             except Exception:
                 pass
+        else:
+            seen_hashes.append(sms_hash)
+            await setting_repo.set("processed_sms_hashes", {"hashes": seen_hashes[-500:]})
+            await session.commit()
 
     await notify_admin_topic(
         bot,
@@ -559,7 +582,11 @@ async def handle_list_plans(request: web.Request) -> web.Response:
     await require_admin_access(request, "plans")
     sf = request.app["session_factory"]
     async with sf() as session:
-        plans = await SubscriptionRepository(session).list_plans(active_only=False)
+        plans = [
+            p
+            for p in await SubscriptionRepository(session).list_plans(active_only=False)
+            if not (p.slug or "").startswith("custom-")
+        ]
     return web.json_response(
         {
             "ok": True,
@@ -585,6 +612,7 @@ async def handle_list_plans(request: web.Request) -> web.Response:
                     "allow_pooled_cookies": bool(getattr(p, "allow_pooled_cookies", False)),
                     "allow_restricted_tg": bool(getattr(p, "allow_restricted_tg", False)),
                     "allow_adult": bool(getattr(p, "allow_adult", False)),
+                    "ai_monthly_budget_toman": int(getattr(p, "ai_monthly_budget_toman", 0) or 0),
                     "is_active": p.is_active,
                     "sort_order": p.sort_order,
                     "max_purchases": p.max_purchases,
@@ -638,6 +666,7 @@ async def handle_create_plan(request: web.Request) -> web.Response:
             allow_pooled_cookies=bool(body.get("allow_pooled_cookies", False)),
             allow_restricted_tg=bool(body.get("allow_restricted_tg", False)),
             allow_adult=bool(body.get("allow_adult", False)),
+            ai_monthly_budget_toman=max(0, int(body.get("ai_monthly_budget_toman") or 0)),
             is_active=bool(body.get("is_active", True)),
             max_purchases=max_purchases,
             badge_text=badge_text,
@@ -700,6 +729,8 @@ async def handle_update_plan(request: web.Request) -> web.Response:
             plan.max_quality = str(body["max_quality"]).strip()[:16]
         if "allow_playlist" in body:
             plan.allow_playlist = bool(body["allow_playlist"])
+        if "ai_monthly_budget_toman" in body:
+            plan.ai_monthly_budget_toman = max(0, int(body["ai_monthly_budget_toman"] or 0))
         if "allow_format_convert" in body:
             plan.allow_format_convert = bool(body["allow_format_convert"])
         if "allow_private_ig" in body:
@@ -748,7 +779,11 @@ async def handle_bulk_toggle_plans(request: web.Request) -> web.Response:
     is_active = bool((body or {}).get("is_active", True))
     sf = request.app["session_factory"]
     async with sf() as session:
-        await session.execute(update(SubscriptionPlan).values(is_active=is_active))
+        await session.execute(
+            update(SubscriptionPlan)
+            .where(~SubscriptionPlan.slug.like("custom-%"))
+            .values(is_active=is_active)
+        )
         await session.commit()
     cache = request.app.get("cache")
     if cache is not None:
@@ -762,7 +797,11 @@ async def handle_reorder_plans(request: web.Request) -> web.Response:
     plan_ids = [int(x) for x in (body or {}).get("plan_ids") or []]
     sf = request.app["session_factory"]
     async with sf() as session:
-        plans = await SubscriptionRepository(session).list_plans(active_only=False)
+        plans = [
+            p
+            for p in await SubscriptionRepository(session).list_plans(active_only=False)
+            if not (p.slug or "").startswith("custom-")
+        ]
         by_id = {p.id: p for p in plans}
         for idx, pid in enumerate(plan_ids):
             if pid in by_id:
@@ -2222,7 +2261,20 @@ async def handle_update_admin_settings(request: web.Request) -> web.Response:
         else:
             birthday_cfg = await get_birthday_reward_config(session)
 
-        sensitive = {"sms_webhook_secret", "metrics_token", "ton_wallet_address", "trx_wallet_address"}
+        sensitive = {
+            "sms_webhook_secret",
+            "metrics_token",
+            "ton_wallet_address",
+            "trx_wallet_address",
+            "toncenter_api_key",
+            "audd_api_token",
+            "whisper_api_key",
+            "llm_api_key",
+            "pexels_api_key",
+            "unsplash_api_key",
+            "pixabay_api_key",
+            "freesound_api_key",
+        }
         changed_safe = [k for k in body.keys() if k not in sensitive]
         if birthday_patch is not None:
             changed_safe.append("birthday")
@@ -2242,6 +2294,7 @@ async def handle_update_admin_settings(request: web.Request) -> web.Response:
     payload = updated.to_dict()
     payload["card_bank_name"] = lookup_bank_name(updated.card_number, "fa")
     payload["immutable_admin_ids"] = list(get_settings().ADMIN_IDS)
+    payload["bot_username"] = await resolve_bot_username(request.app.get("bot"))
     payload["birthday"] = birthday_cfg
     payload["default_birthday_template"] = DEFAULT_BIRTHDAY_TEMPLATE
     return web.json_response({"ok": True, "settings": payload, "warnings": warnings})
@@ -2510,5 +2563,65 @@ async def handle_sync_crypto_rates(request: web.Request) -> web.Response:
         res = await sync_crypto_rates_once(session, force=True)
         await session.commit()
     return web.json_response(res)
+
+
+async def handle_admin_ai_costs(request: web.Request) -> web.Response:
+    from bot.services.ai_usage_service import get_admin_ai_cost_summary
+
+    await require_admin_access(request, "finance")
+    try:
+        days = max(1, min(365, int(request.query.get("days") or 30)))
+    except ValueError:
+        days = 30
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        summary = await get_admin_ai_cost_summary(session, days=days)
+    return web.json_response({"ok": True, **summary})
+
+
+async def handle_admin_update_reseller_brand(request: web.Request) -> web.Response:
+    from bot.services.addons_and_reseller import update_reseller_branding
+
+    admin = await require_admin_access(request, "superadmin_only")
+    try:
+        key_id = int(request.match_info.get("key_id", "0"))
+        body = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "error": "درخواست نامعتبر است."}, status=400)
+    sf = request.app["session_factory"]
+    async with sf() as session:
+        try:
+            row = await update_reseller_branding(
+                session,
+                key_id,
+                brand_name=str((body or {}).get("brand_name") or ""),
+                brand_logo_url=str((body or {}).get("brand_logo_url") or ""),
+                brand_accent=str((body or {}).get("brand_accent") or ""),
+                custom_domain=str((body or {}).get("custom_domain") or ""),
+            )
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        if row is None:
+            return web.json_response({"ok": False, "error": "کلید Reseller یافت نشد."}, status=404)
+        session.add(
+            AdminLog(
+                admin_telegram_id=int(admin["id"]),
+                action="update_reseller_brand",
+                target=f"reseller:{key_id}",
+                details={"brand_name": row.brand_name, "custom_domain": row.custom_domain},
+            )
+        )
+        await session.commit()
+    return web.json_response(
+        {
+            "ok": True,
+            "brand": {
+                "brand_name": row.brand_name,
+                "brand_logo_url": row.brand_logo_url,
+                "brand_accent": row.brand_accent,
+                "custom_domain": row.custom_domain,
+            },
+        }
+    )
 
 

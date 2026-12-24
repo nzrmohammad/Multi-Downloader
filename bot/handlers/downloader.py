@@ -286,11 +286,12 @@ async def cmd_group_config(message: Message, bot: Bot, session: AsyncSession) ->
         return
     try:
         member = await bot.get_chat_member(message.chat.id, message.from_user.id)
-        if member.status not in ("administrator", "creator"):
-            await message.reply("⛔ فقط مدیران گروه می‌توانند تنظیمات گروه را ثبت کنند.")
-            return
     except Exception:
-        pass
+        await message.reply("⚠️ امکان بررسی وضعیت مدیریت شما در گروه وجود ندارد. لطفاً دوباره تلاش کنید.")
+        return
+    if member.status not in ("administrator", "creator"):
+        await message.reply("⛔ فقط مدیران گروه می‌توانند تنظیمات گروه را ثبت کنند.")
+        return
 
     from bot.services.group_config_service import upsert_group_config
 

@@ -97,7 +97,7 @@ async def fetch_live_crypto_rates(*, force_refresh: bool = False) -> dict[str, A
         _RATES_CACHE = payload
         _RATES_CACHE_TS = now
         return payload
-    if _RATES_CACHE and (now - _RATES_CACHE_TS < 300.0):
+    if not force_refresh and _RATES_CACHE and (now - _RATES_CACHE_TS < 300.0):
         return _RATES_CACHE
     return {**payload, "error": "خطا در دریافت نرخ لحظه‌ای از صرافی‌ها"}
 

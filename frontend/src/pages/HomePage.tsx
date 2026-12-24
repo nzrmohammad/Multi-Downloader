@@ -31,6 +31,7 @@ import {
 import { DashboardMediaOptions } from "../components/home/DashboardMediaOptions";
 import { DashboardOnboardingCard } from "../components/home/DashboardOnboardingCard";
 import { DashboardQueueAndMixes } from "../components/home/DashboardQueueAndMixes";
+import { StockAndPdfPanel } from "../components/home/StockAndPdfPanel";
 import { DashboardQuotaCard } from "../components/home/DashboardQuotaCard";
 import { HomeAnalyzeErrorModal } from "../components/home/HomeAnalyzeErrorModal";
 import { HomeLiveJobModal, type TrackingJobSnapshot } from "../components/home/HomeLiveJobModal";
@@ -161,6 +162,16 @@ export function HomePage({
   const [trending, setTrending] = useState<TrendingItem[]>([]);
   const [communityMixes, setCommunityMixes] = useState<CommunityMixItem[]>([]);
   const [searchingMusic, setSearchingMusic] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shared = (params.get("share_url") || params.get("share_text") || "").trim();
+    if (shared && !initialUrl) {
+      const m = shared.match(/https?:\/\/\S+/i);
+      setUrl(m ? m[0] : shared);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [initialUrl]);
 
   useEffect(() => {
     api
@@ -435,7 +446,7 @@ export function HomePage({
     return !hasValidCompress && !hasTrim && !canAutoSplit;
   }
 
-  async function startDownload(deferHappyHour = false) {
+  async function startDownload(deferHappyHour = false, offPeak = false) {
     if (!preview) return;
     if (isSizeCapBlocked(preview)) {
       const maxFileMb = me.entitlements.max_file_mb || 0;
@@ -461,7 +472,9 @@ export function HomePage({
         title: preview.title,
         thumbnail_url: preview.thumbnail_url,
         predicted_size_mb: pred.mb,
+        duration_sec: preview.duration_sec || null,
         defer_happy_hour: deferHappyHour,
+        off_peak: offPeak,
         trim_start: trimStart.trim() ? Number(trimStart) : null,
         trim_end: trimEnd.trim() ? Number(trimEnd) : null,
         compress_mb: compressMb.trim() ? Number(compressMb) : null,
@@ -478,9 +491,13 @@ export function HomePage({
       hapticNotify("success");
       if (dlRes.deferred) {
         onNotify(
-          lang === "en"
-            ? "Queued for the next free Happy Hour window!"
-            : "دانلود برای شروع بازه رایگان رزرو شد!",
+          offPeak
+            ? lang === "en"
+              ? "Queued for the next off-peak night window!"
+              : "دانلود برای صف زمان‌بندی شبانه رزرو شد!"
+            : lang === "en"
+              ? "Queued for the next free Happy Hour window!"
+              : "دانلود برای شروع بازه رایگان رزرو شد!",
         );
       } else {
         setTrackingJob({
@@ -705,6 +722,11 @@ export function HomePage({
         onFocusUrl={() => {
           setMode("link");
           urlInputRef.current?.focus();
+        }}
+        onTrySample={(sampleUrl) => {
+          setMode("link");
+          setUrl(sampleUrl);
+          void analyzeUrl(sampleUrl);
         }}
         onOpenWheel={onOpenWheel}
         onOpenReferral={onOpenReferral}
@@ -1169,6 +1191,16 @@ export function HomePage({
         }}
         onRefreshJobs={onRefreshJobs}
         onOpenArchive={onOpenArchive}
+        onNotify={onNotify}
+      />
+
+      <StockAndPdfPanel
+        lang={lang}
+        onSelectUrl={(selectedUrl) => {
+          setUrl(selectedUrl);
+          setMode("link");
+          analyzeUrl(selectedUrl);
+        }}
         onNotify={onNotify}
       />
 

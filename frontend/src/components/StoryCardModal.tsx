@@ -57,7 +57,7 @@ export function StoryCardModal({ open, me, report, lang, onClose, onNotify }: Pr
   const displayName = me.user.full_name || me.user.username || `ID ${me.user.telegram_id}`;
   const inviteLink =
     me.referral?.invite_link ||
-    (me.bot_username ? `https://t.me/${me.bot_username}?start=ref_${me.user.telegram_id}` : "");
+    (me.bot_username ? `https://t.me/${me.bot_username.replace(/^@/, "")}?start=ref_${me.user.telegram_id}` : "");
 
   async function downloadPosterPng() {
     setDownloading(true);

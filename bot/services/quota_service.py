@@ -25,7 +25,8 @@ _USER_QUOTA_LOCKS: dict[int, asyncio.Lock] = {}
 def user_quota_lock(telegram_id: int) -> asyncio.Lock:
     """Return an asyncio lock per Telegram user to serialize concurrent quota checks/debits."""
     if len(_USER_QUOTA_LOCKS) > 5000:
-        _USER_QUOTA_LOCKS.clear()
+        for k in [key for key, lk in _USER_QUOTA_LOCKS.items() if not lk.locked() and key != telegram_id]:
+            _USER_QUOTA_LOCKS.pop(k, None)
     lock = _USER_QUOTA_LOCKS.get(telegram_id)
     if lock is None:
         lock = asyncio.Lock()
@@ -200,8 +201,8 @@ async def resolve_entitlements(
     hh_mode = str(hh_cfg.get("mode") or "free") if hh_active else ""
 
     if active is None:
-        daily = store.free_daily_quota + bonus
-        if hh_active:
+        daily = 0 if store.free_daily_quota <= 0 else store.free_daily_quota + bonus
+        if hh_active and daily > 0:
             daily = 0 if hh_mode == "free" else (daily * 2)
         return EffectiveEntitlements(
             plan_name="رایگان" if settings.DEFAULT_LANGUAGE == "fa" else "Free",

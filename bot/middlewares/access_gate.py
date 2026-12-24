@@ -34,19 +34,23 @@ class AccessGateMiddleware(BaseMiddleware):
 
         # 1) Global Maintenance Mode gate
         if policy.get("maintenance_mode"):
+            from html import escape
+
             if is_cb and str(getattr(target, "data", "") or "").startswith("maint:"):
                 return await handler(event, data)
-            eta = str(policy.get("maintenance_eta") or "").strip()
-            msg = str(policy.get("maintenance_message") or "🛠 ربات در حال تعمیرات است.")
+            eta = escape(str(policy.get("maintenance_eta") or "").strip())
+            msg = escape(str(policy.get("maintenance_message") or "🛠 ربات در حال تعمیرات است."))
             text = f"🛠 <b>حالت تعمیرات فعال است</b>\n\n{msg}"
             if eta:
                 text += f"\n⏳ زمان تقریبی بازگشت: <b>{eta}</b>"
 
             kb = InlineKeyboardBuilder()
             kb.button(text="🔔 وقتی وصل شد خبرم کن", callback_data="maint:notify")
+            from aiogram.types import InlineQuery, PreCheckoutQuery
+
             if is_cb:
                 await target.answer("🛠 ربات در حال تعمیرات است.", show_alert=True)
-            elif hasattr(target, "answer"):
+            elif hasattr(target, "answer") and not isinstance(target, (InlineQuery, PreCheckoutQuery)):
                 await target.answer(text, reply_markup=kb.as_markup(), parse_mode="HTML")
             return None
 
@@ -67,9 +71,11 @@ class AccessGateMiddleware(BaseMiddleware):
                     "• اگر کد دعوت دارید (مانند <code>INV-XXXXXX</code>) همینجا ارسال کنید.\n"
                     "• یا روی دکمه زیر بزنید تا در صف انتظار تایید ادمین قرار بگیرید."
                 )
+                from aiogram.types import InlineQuery, PreCheckoutQuery
+
                 if is_cb:
                     await target.answer("🔐 ربات فعلاً فقط با دعوت‌نامه فعال است.", show_alert=True)
-                elif hasattr(target, "answer"):
+                elif hasattr(target, "answer") and not isinstance(target, (InlineQuery, PreCheckoutQuery)):
                     await target.answer(invite_msg, reply_markup=kb.as_markup(), parse_mode="HTML")
                 return None
 

@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Frontend-Preact%20%2B%20Vite%20%2B%20Tailwind-6366F1.svg?style=for-the-badge&logo=preact&logoColor=white" alt="Preact + Vite" />
   <img src="https://img.shields.io/badge/Database-PostgreSQL%2016%20%7C%20Redis%207-blueviolet.svg?style=for-the-badge&logo=postgresql" alt="PostgreSQL & Redis" />
   <img src="https://img.shields.io/badge/Queue-ARQ%20%2B%20FFmpeg%20Async-success.svg?style=for-the-badge" alt="ARQ & FFmpeg" />
-  <img src="https://img.shields.io/badge/Plugins-23%20Built--In%20Providers-E1306C.svg?style=for-the-badge" alt="23 Built-In Providers" />
+  <img src="https://img.shields.io/badge/Plugins-31%20Built--In%20Providers-E1306C.svg?style=for-the-badge" alt="31 Built-In Providers" />
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## 📖 Table of Contents
 - [⚡ Key Highlights](#-key-highlights)
-- [🌐 Supported Platforms (23 Built-In Plugins)](#-supported-platforms-23-built-in-plugins)
+- [🌐 Supported Platforms (31 Built-In Plugins)](#-supported-platforms-31-built-in-plugins)
 - [✨ Core Capabilities](#-core-capabilities)
 - [🏛 System Architecture](#-system-architecture)
 - [🔌 Adding a New Downloader Plugin (DRY)](#-adding-a-new-downloader-plugin-dry)
@@ -44,35 +44,41 @@
 - **📡 Social-to-Channel Auto-Publisher & Monitoring**:
   - Monitor **Instagram Profiles** (`instagram.com/username/` or `ig:@username`), **X/Twitter Profiles**, **RSS/Atom Feeds**, and video channels with **per-username customization** (Posts/Reels, Stories, Live broadcast alerts, Bio changes, Notify-Only vs Auto-Download, and custom alert headers).
   - Built-in **Admin Moderation Queue** (`✅ Approve` / `❌ Reject`), **AI Auto-Translation**, **Scheduled Daily Digests**, **1-Click Channel Bundles**, and **n8n/Zapier Webhooks**.
-- **🔐 Access Governance & Crisis Controls**:
+- **🔐 Security, Access Governance & Operational Hardening**:
+  - **Salted `v2:` PBKDF2-HMAC-SHA256 Encryption** (200k iterations, legacy fallback in `decrypt_secret`) for IG cookies & MTProto sessions, strict `presets_json` allowlist, upload path confinement, and `urlsplit`-validated CORS.
+  - **Web & Webhook Safety**: `is_banned` guard on `/api/user/*`, fail-closed `/metrics` when token is unset, future `auth_date` rejection, persistent SHA-256 Bank SMS deduplication, atomic gift/paylink/birthday transactions, and disk-cached chunked HTTP `206` Range streaming.
   - **Maintenance Mode + Notify-Me** (custom message, ETA, and automatic resume notifications when lifted), **Graceful Drain Mode**, **Invite-Only + Waitlist** (`INV-XXXXXX` codes & user invite quotas), **Emergency VIP-Only Gate**, and **Per-User Anti-Spam Cooldown**.
 - **🛡 Anti-Ban, Deduplication & Operational Resilience**:
   - **Multi-Engine Fallback + Weighted Proxy Pool** (11 isolated Docker sidecars including **WARP**, **Gluetun**, **Opera Proxy**, **Psiphon**, **Hide.me**, **Windscribe**, **NordVPN**, **Lantern**, and **Geph5**) with live speedtests, latency timeline charts, **per-service Canary proxy matrix testing** (`POST /api/admin/health/canary/{platform_id}/proxies`), **2-Level Cache & SHA-256 Deduplication**, and encrypted full-DB JSON/ZIP backups.
 
 ---
 
-## 🌐 Supported Platforms (23 Built-In Plugins)
+## 🌐 Supported Platforms (31 Built-In Plugins)
 
 | Category | Platforms | Capabilities |
 | :--- | :--- | :--- |
-| **Social & Short Video** | **Instagram** (Posts, Reels, Stories, Profiles & Live), **TikTok**, **Threads**, **Twitter / X**, **Facebook**, **Pinterest**, **Reddit** | Multi-slide Carousels, GIFs, PDF export, Encrypted IG Session Pool, Profile/Live Watcher |
+| **Social & Short Video** | **Instagram** (Posts, Reels, Stories, Profiles & Live), **TikTok**, **Threads**, **Twitter / X**, **Facebook**, **Pinterest**, **Reddit**, **Social Video Extra** (`Kick`, `Rumble`, `Odysee`, `BitChute`, `Bandcamp`, `Mixcloud`, `Audiomack`, `VK`, `Rutube`, `OK.ru`, `Imgur`, `Giphy`, `Tenor`, `Streamable`, `Bluesky`, `Tumblr`, `LinkedIn`, `Namasha`, `Tamasha`) | Multi-slide Carousels, GIFs, PDF export, Encrypted IG Session Pool, Profile/Live Watcher |
 | **Video Streaming** | **YouTube**, **Aparat**, **Twitch** | Up to 4K, Shorts, Live VODs, Audio extract, Trimming, Smart Compression |
 | **Music & Audio Spaces** | **Spotify**, **Apple Music**, **SoundCloud**, **YouTube Music**, **RadioJavan**, **Podcasts (RSS / Apple)**, **Clubhouse** | Tracklist selection, Cover & ID3 tags, FLAC/MP3 320k/M4A, Clubhouse room/replay audio, Global Search |
-| **Academy & Documents** | **Academy/Edu** (`Vimeo`, `TED`, `Coursera`, `Udemy`, `KhanAcademy`, `Dailymotion`, `Bilibili`), **Documents** (`arXiv`, `PDF`, `EPUB`, `DOCX`, `PPTX`, `XLSX`) | Educational video streams, direct arXiv PDFs, SSRF-safe document fetching, arXiv paper search |
-| **Telegram & Direct / P2P** | **Telegram** (Public & Restricted), **Direct File** (HTTP/HTTPS), **Torrent / Magnet**, **18+ Gate (`adult_18`)** | MTProto Userbot Pool, Local Bot API up to 2 GB, scheduled auto-delete privacy timer (`adult_18`) |
+| **Stock, Creative & Design** | **Free Stock** (`Pexels`, `Unsplash`, `Pixabay`, `Coverr`, `Mixkit`, `Wikimedia`, `NASA`), **Creative Assets** (`Freesound`, `Jamendo`, `Iconify`, `SVG Repo`, `LottieFiles`), **Design & Cloud** (`Dribbble`, `Behance`, `ArtStation`, `DeviantArt`, `Google Drive`, `Dropbox`, `GitHub Gist`, `Pastebin`), **Fonts & Open Edu** (`Google Fonts`, `Project Gutenberg`, `MIT OCW`, `PeerTube`) | Official API-backed Live Stock Search (`/stock`, inline `@bot stock`, Mini App panel), royalty-free photos/videos/audio/SVGs, open fonts & ebooks |
+| **Academy, Open Archives & Apps** | **Academy/Edu** (`Vimeo`, `TED`, `Coursera`, `Udemy`, `KhanAcademy`, `Dailymotion`, `Bilibili`), **Documents** (`arXiv`, `PDF`, `EPUB`, `DOCX`, `PPTX`, `XLSX`), **Open Science & Books** (`DOI`, `Semantic Scholar`, `PubMed/PMC`, `OpenLibrary`, `Zenodo`), **Open Archives** (`GitHub Releases`, `Archive.org`, `SlideShare`, `RSS`), **F-Droid** (open-source APKs) | Educational video streams, direct arXiv/Open-Access PDFs, SSRF-safe document/APK fetching, open-source releases |
+| **Telegram & Direct / P2P** | **Telegram** (Public & Restricted), **Direct File** (HTTP/HTTPS), **Torrent / Magnet**, **18+ Gate (`adult_18`)** | MTProto Userbot Pool, Local Bot API up to 2 GB, configurable auto-delete privacy timer (`adult_18`) |
 
 ---
 
 ## ✨ Core Capabilities
 
-- **🎬 Async FFmpeg Media Toolbox & Creative Studio**:
+- **🎬 Async FFmpeg Media Toolbox, Creative Studio & Web Utilities**:
   - Quality selection (`360p`–`4K`, `Best Audio`, `FLAC`) and bidirectional conversion (`MP4`, `MP3 320k`, `M4A`, `FLAC`, Telegram `.ogg` Voice Note, `1:1` Video Note, VP9 `.webm` Video Sticker, animated GIF, Thumbnail, Carousel-to-PDF).
   - Time-range **Trimming**, target-MB **Smart Compression**, Creator Watermarking (`/watermark`), **Voice/Audio FX**, **Karaoke Vocal Removal**, **Video-to-GIF**, **Auto Telegram Sticker Pack Creator**, and **Image Tools**.
+  - **Live Free Stock Search**: `/stock`, inline `@bot stock <query>`, and the Mini App Stock panel powered by official `Pexels`, `Unsplash`, `Pixabay`, and `Freesound` API keys configured in Admin Settings.
+  - **Reader-Mode Article → PDF, MediaInfo (`ffprobe`) & 10s Preview Teaser (`MP4`/`GIF`)**: Built directly into the Mini App Home & Library tools (`POST /api/user/studio/article-pdf`, `/api/user/tools/mediainfo`, `/api/user/tools/teaser`). *Note: For proper Persian/Arabic RTL glyph shaping inside generated PDFs, optionally install `arabic-reshaper` and `python-bidi`.*
+  - **PWA Share Target & Chrome/Edge MV3 Extension (`browser_extension/`)**: Share links straight from mobile OS share sheets (`/?share_url=...`) or send the active browser tab with one click (enforces `https:` or `localhost` origin and `http(s)` tabs only, auto-switches EN/FA).
 - **🧠 Pro AI Suite**:
   - **`/shazam`**: Recognize tracks from voice notes, audio, or clips with 1-tap search/download.
   - **`/transcript` & `/summary`**: Speech-to-text, `.srt` subtitle export, and AI summaries + post translation via Whisper/LLM-compatible APIs.
 - **🤖 Channel Bridge & Managed Group Rules**:
-  - **Channel Auto-Forward & Re-Brand Bridge**: Mirror posts between channels with optional delay, link stripping, and custom captions.
+  - **Channel Auto-Forward & Re-Brand Bridge**: Mirror posts between channels with persistent delayed publishing (`ScheduledPost`), link stripping, and custom captions.
   - **Per-Group Policies (`/group_config`)**: Enforce allowed platforms, max file MB, VIP-only gate, and admin tags per group.
 - **💳 Monetization, Verification & Growth**:
   - **Phone Verification Gate**, **Card-to-Card + Bank SMS Auto-Approval**, **Telegram Stars (`XTR`)**, and **On-Chain Crypto (`TON` / `TRX`)**.
@@ -87,7 +93,8 @@
 
 ```text
 Multi_Downloader/
-├── alembic/                      # Async PostgreSQL/SQLite migrations (0001_initial_schema)
+├── alembic/                      # Async PostgreSQL/SQLite migrations (0001_initial_schema – 0005_fks_and_bridge_width)
+├── browser_extension/            # Chrome/Edge Manifest V3 quick-send extension (bilingual EN/FA)
 ├── bot/
 │   ├── main.py                   # aiogram Bot + aiohttp Mini App + Background Schedulers
 │   ├── worker.py                 # ARQ Media Worker Pool + Stale temp cleanup cron
@@ -103,7 +110,7 @@ Multi_Downloader/
 │   │   ├── media_pipeline.py     # Async FFmpeg media & PDF pipeline
 │   │   ├── session_pool.py       # Encrypted IG Session & Proxy Pool
 │   │   ├── userbot_pool.py       # Encrypted MTProto Userbot Pool
-│   │   └── providers/            # 23 modular platform plugins
+│   │   └── providers/            # 31 modular platform plugins
 │   ├── handlers/                 # Bot routers (start, downloader, wallet, plans, ai_tools, payment_stars, referral, channel_bridge, admin)
 │   ├── services/                 # Quotas, billing, crypto, Shazam, Whisper, Creative Studio, Social/IG Monitor, Access Policy, Bridge, Groups, Backups, Reports
 │   └── web/                      # aiohttp API (User, Admin, Public Mix, Reseller X-API-Key, SSE, Bank SMS, JSON error middleware)
@@ -477,8 +484,8 @@ cd frontend && npm ci && npm run build && cd ..
 ruff check bot/ alembic/ tests/ scripts/
 bandit -r bot/ scripts/ -ll -q -x bot/web/dist
 
-# 3. Full pytest suite (including Design Token SSOT, DRY & Alembic guards)
-pytest -v
+# 3. Full pytest suite (including Design Token SSOT, DRY, Security & Alembic guards)
+pytest -q --tb=short
 ```
 
 ---

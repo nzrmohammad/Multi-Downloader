@@ -34,6 +34,7 @@ import {
   ShopPlanFeaturesModal,
   ShopSuggestAddonModal,
 } from "../components/shop/ShopModals";
+import { CustomPlanBuilder } from "../components/shop/CustomPlanBuilder";
 import { TopupModal } from "../components/wallet/TopupModal";
 import { api } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
@@ -349,6 +350,15 @@ export function ShopPage({ me, lang, badgeSide = "auto", onReloadMe, onNotify }:
               )}
             </div>
           )}
+
+          {/* Dynamic Plan Builder */}
+          <CustomPlanBuilder
+            lang={lang}
+            balance={me.wallet.balance}
+            activePaidPlanName={me.entitlements.is_paid ? me.entitlements.plan_name : undefined}
+            onPurchased={onReloadMe}
+            onNotify={onNotify}
+          />
 
           {/* Compact Collapsible Free vs VIP Comparison Strip */}
           <div class="glass-card rounded-card p-3 space-y-2">

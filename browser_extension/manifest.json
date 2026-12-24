@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "MediaPulse Quick Downloader",
+  "version": "1.0.0",
+  "description": "Send the active browser tab URL to your MediaPulse downloader in one click.",
+  "permissions": ["activeTab", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Send to MediaPulse"
+  }
+}

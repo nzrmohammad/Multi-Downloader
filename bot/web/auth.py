@@ -163,7 +163,9 @@ def verify_telegram_init_data(init_data: str, bot_token: str, max_age_seconds: i
     auth_date_raw = pairs.get("auth_date", "0")
     if not auth_date_raw.isdigit():
         return None
-    if time.time() - int(auth_date_raw) > max_age_seconds:
+    auth_ts = int(auth_date_raw)
+    now_ts = time.time()
+    if now_ts - auth_ts > max_age_seconds or auth_ts > now_ts + 300:
         return None
 
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
@@ -182,18 +184,24 @@ def verify_telegram_init_data(init_data: str, bot_token: str, max_age_seconds: i
         return None
 
 
+def _allows_query_auth(request: web.Request) -> bool:
+    return request.method == "GET" and request.path.endswith(("/stream", "/events", "/download"))
+
+
 def get_request_user(request: web.Request) -> dict | None:
     auth_hdr = request.headers.get("Authorization", "")
     if auth_hdr.startswith("WebToken "):
         user = verify_web_session_token(auth_hdr.removeprefix("WebToken ").strip())
         if user:
             return user
-    web_q = request.query.get("webToken", "")
-    if web_q:
-        user = verify_web_session_token(web_q)
-        if user:
-            return user
-    init_data = request.headers.get("X-Telegram-Init-Data") or request.query.get("initData", "")
+    init_data = request.headers.get("X-Telegram-Init-Data", "")
+    if not init_data and _allows_query_auth(request):
+        web_q = request.query.get("webToken", "")
+        if web_q:
+            user = verify_web_session_token(web_q)
+            if user:
+                return user
+        init_data = request.query.get("initData", "")
     if not init_data:
         return None
     return verify_telegram_init_data(init_data, get_settings().BOT_TOKEN)

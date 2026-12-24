@@ -40,6 +40,7 @@ import { IosToggleRow } from "../../../components/settings/SettingControls";
 import { api } from "../../../lib/api";
 import { hapticImpact, hapticNotify } from "../../../lib/telegram";
 import { GeneralSettingsModals, type AccessModeValue } from "./general/GeneralModals";
+import { GeneralGrowthLimitsGroup } from "./general/GeneralGrowthLimitsGroup";
 import { GeneralInfraAiGroup } from "./general/GeneralInfraAiGroup";
 import type {
   AccessInviteItem,
@@ -54,7 +55,7 @@ import type {
 import { copyWithToast } from "../../../lib/clipboard";
 import { FieldLabel } from "../../../components/FieldLabel";
 
-export type GeneralBoxId = "general" | "access" | "limits" | "topics" | "branding" | "banner" | "rbac" | "infra_ai";
+export type GeneralBoxId = "general" | "access" | "limits" | "topics" | "branding" | "banner" | "rbac" | "infra_ai" | "growth_limits";
 
 interface Props {
   mode?: "all" | "general" | "infra";
@@ -1147,6 +1148,15 @@ export function SettingsGeneralSection({
             </div>
           </div>
         </AccordionGroup>
+      )}
+
+      {(mode === "all" || mode === "general") && matchesSearch("winback بازگشت هدیه پاکت انتقال adult +18 پلن دلخواه custom budget بودجه whisper llm off-peak شبانه") && (
+        <GeneralGrowthLimitsGroup
+          settings={settings}
+          onPatch={onPatch}
+          open={openBox === "growth_limits"}
+          onToggle={() => onToggleBox("growth_limits")}
+        />
       )}
 
       {(mode === "all" || mode === "infra") && matchesSearch("پروکسی warp opera psiphon windscribe nordvpn hideme hide.me gluetun cobalt piped canary هوش مصنوعی whisper llm audd shazam") && (

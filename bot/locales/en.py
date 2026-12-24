@@ -40,7 +40,7 @@ EN: dict[str, str] = {
     ),
     "unsupported_link": (
         "⚠️ This link is not supported or its provider is currently disabled.\n"
-        "Supported: <b>Instagram · Telegram · YouTube · YT Music · Spotify · Apple Music · TikTok · X · Podcasts · SoundCloud · Aparat · RadioJavan</b>"
+        "Supported: <b>Instagram · Telegram · YouTube · YT Music · Spotify · Apple Music · TikTok · X · Podcasts · SoundCloud · Aparat · RadioJavan · Pinterest · Reddit · Threads · Kick · Bandcamp · Pexels/Unsplash/Pixabay · Freesound · Google Fonts · Dribbble/Behance · Drive/Dropbox · GitHub/Archive/RSS</b>"
     ),
     "analyzing_link": "🔍 Analyzing link & extracting available qualities...",
     "quota_exceeded": (
@@ -60,4 +60,56 @@ EN: dict[str, str] = {
         "🚦 <b>Concurrent queue cap reached ({active}/{cap}).</b>\n"
         "Please wait for one active download to finish or cancel one first."
     ),
+    "stars_disabled": "Telegram Stars payments are currently disabled.",
+    "stars_invalid_amount": "Invalid Stars amount or outside the allowed range.",
+    "stars_menu_title": (
+        "⭐ <b>Instant Wallet Top-Up with Telegram Stars</b>\n\n"
+        "Current rate: 1 Star = <b>{rate} Toman</b>\n"
+        "Choose an amount below:"
+    ),
+    "stars_option_btn": "⭐ {stars} Stars ({toman} T)",
+    "stars_invoice_title": "{app_name} Wallet Top-Up",
+    "stars_invoice_desc": "Add {toman} Toman credit ({stars} Stars)",
+    "stars_precheckout_err": "Telegram Stars payment is currently disabled or invalid.",
+    "stars_paid": (
+        "⭐ <b>Telegram Stars payment succeeded!</b>\n"
+        "💰 Credit added: <b>{toman} Toman</b>\n"
+        "👛 New balance: <b>{balance} Toman</b>"
+    ),
+    "inline_stock_unconfigured_title": "Stock search is not configured",
+    "inline_stock_unconfigured_msg": "Configure Pexels/Unsplash/Pixabay API keys in the admin panel to enable stock search.",
+    "inline_link_title": "Download from {provider}",
+    "inline_link_msg": "⬇️ <b>Ready to download ({provider})</b>\n{url}",
+    "inline_hint_title": "{app_name} — Search or paste link",
+    "inline_hint_desc": "Type a cached filename or paste a supported link.",
+    "inline_hint_msg": "Send your link to the bot for a fast download.",
+    "plan_invalid_id": "Invalid plan ID.",
+    "plan_activated_toast": "✅ Subscription activated!",
+    "plan_activated_body": (
+        "✅ <b>{message}</b>\n"
+        "🧾 Order ID: <code>#{order_id}</code>\n"
+        "👛 New balance: <b>{balance} Toman</b>"
+    ),
+    "btn_view_profile": "👤 View My Subscription",
+    "btn_main_menu": "🏠 Main Menu",
+    "expiry_reminder_24h": (
+        "⏳ <b>Subscription Expiry Reminder</b>\n"
+        "Less than 24 hours remain on your <b>{plan_name}</b> plan."
+    ),
+    "autorenew_success": "🔄 <b>Your {plan_name} plan has been auto-renewed!</b>",
+    "crypto_paid": (
+        "💎 <b>Crypto deposit ({coin}) confirmed!</b>\n"
+        "💰 Wallet credited: <b>{toman} Toman</b>\n"
+        "👛 New balance: <b>{balance} Toman</b>"
+    ),
+    "weekly_digest_body": (
+        "📊 <b>Your {app_name} Weekly Summary</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "⬇️ Completed downloads: <b>{completed}</b>\n"
+        "📦 Total size: <b>{bytes_fmt}</b>\n"
+        "🔥 Top platform: <b>{top_plat}</b>\n"
+        "{rank_line}"
+        "⚡ Instant cache hits: <b>{cached_count}</b>"
+    ),
+    "weekly_digest_rank": "🏆 Weekly rank: <b>#{rank}</b> of {total}\n",
 }

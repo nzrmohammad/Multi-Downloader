@@ -167,6 +167,13 @@ async def _find_year_birthday_coupon(session: AsyncSession, telegram_id: int, ja
 
 
 async def _already_claimed_this_year(session: AsyncSession, telegram_id: int, jalali_year: int) -> bool:
+    user_presets = (
+        await session.execute(select(User.presets_json).where(User.telegram_id == telegram_id))
+    ).scalar_one_or_none()
+    if isinstance(user_presets, dict):
+        claimed_years = user_presets.get("birthday_claimed_years") or []
+        if jalali_year in claimed_years:
+            return True
     if await _find_year_birthday_coupon(session, telegram_id, jalali_year) is not None:
         return True
     ref = f"bday:{jalali_year}"
@@ -223,7 +230,11 @@ async def claim_birthday_gift(
     if cfg.get("require_paid_order"):
         paid_order = (
             await session.execute(
-                select(Order.id).where(Order.user_telegram_id == user.telegram_id).limit(1)
+                select(Order.id).where(
+                    Order.user_telegram_id == user.telegram_id,
+                    Order.amount > 0,
+                    Order.status == "paid",
+                ).limit(1)
             )
         ).first()
         if paid_order is None:
@@ -248,7 +259,20 @@ async def claim_birthday_gift(
     wallet_gift = max(0, int(cfg.get("wallet_bonus_toman") or 0))
 
     if bonus_dl > 0:
-        user.extra_quota_balance += bonus_dl
+        from sqlalchemy import update as sa_update
+
+        await session.execute(
+            sa_update(User)
+            .where(User.telegram_id == user.telegram_id)
+            .values(extra_quota_balance=User.extra_quota_balance + bonus_dl)
+        )
+
+    presets = dict(user.presets_json or {})
+    claimed_years = [int(y) for y in (presets.get("birthday_claimed_years") or []) if str(y).isdigit()]
+    if today_j.year not in claimed_years:
+        claimed_years.append(today_j.year)
+    presets["birthday_claimed_years"] = claimed_years[-10:]
+    user.presets_json = presets
 
     coupon_code: str | None = None
     if discount_pct > 0:
@@ -276,6 +300,9 @@ async def claim_birthday_gift(
     await session.flush()
 
     if bot is not None:
+        from html import escape
+
+        safe_name = escape(user.full_name or "دوست عزیز")
         custom_tpl = str(cfg.get("custom_message") or "").strip()
         if custom_tpl:
             class _SafeFmt(dict):
@@ -284,7 +311,7 @@ async def claim_birthday_gift(
 
             msg = custom_tpl.format_map(
                 _SafeFmt(
-                    first_name=user.full_name or "دوست عزیز",
+                    first_name=safe_name,
                     bonus_downloads=bonus_dl,
                     discount_pct=discount_pct,
                     coupon_code=coupon_code or "—",
@@ -304,7 +331,7 @@ async def claim_birthday_gift(
             body = "\n".join(gift_lines) if gift_lines else "🎁 یک پکیج هدیه تولد برایتان فعال شد!"
             msg = (
                 "🎂 <b>زادروزتان فرخنده و مبارک باد!</b> 🎉\n\n"
-                f"{user.full_name or 'دوست عزیز'}، سالروز تولدتان را صمیمانه تبریک می‌گوییم! 🌸\n\n"
+                f"{safe_name}، سالروز تولدتان را صمیمانه تبریک می‌گوییم! 🌸\n\n"
                 f"{body}\n\n"
                 "با آرزوی بهترین لحظه‌ها و دانلودهای پرسرعت 💫"
             )

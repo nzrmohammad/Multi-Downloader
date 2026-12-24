@@ -119,6 +119,23 @@ _NUMERIC_BOUNDS: dict[str, tuple[int, int, str]] = {
     "proxy_cooldown_seconds": (30, 7200, "مدت قرنطینه پروکسی"),
     "reseller_fee_toman": (0, 10_000_000, "تعرفه هر درخواست ریسلر"),
     "gift_drop_price_per_download_toman": (0, 10_000_000, "قیمت هر دانلود گیفت‌دراپ"),
+    "winback_discount_percent": (1, 90, "درصد تخفیف بازگشت کاربر"),
+    "winback_churn_days": (1, 365, "روزهای غیرفعال بازگشت کاربر"),
+    "winback_cooldown_days": (1, 365, "فاصله ارسال مجدد بازگشت کاربر"),
+    "winback_coupon_hours": (1, 720, "اعتبار کوپن بازگشت کاربر"),
+    "min_transfer_toman": (0, 100_000_000, "حداقل مبلغ انتقال"),
+    "min_packet_per_person_toman": (0, 100_000_000, "حداقل سهم پاکت هدیه"),
+    "adult_auto_delete_seconds": (5, 3600, "زمان حذف خودکار +18"),
+    "custom_plan_base_toman": (0, 100_000_000, "هزینه پایه پلن دلخواه"),
+    "custom_plan_per_daily_dl_toman": (0, 10_000_000, "تعرفه هر دانلود روزانه پلن دلخواه"),
+    "custom_plan_per_100mb_toman": (0, 10_000_000, "تعرفه هر 100MB پلن دلخواه"),
+    "custom_plan_4k_toman": (0, 50_000_000, "تعرفه افزونه 4K پلن دلخواه"),
+    "custom_plan_ai_toman": (0, 50_000_000, "تعرفه افزونه AI پلن دلخواه"),
+    "ai_whisper_cost_per_min_toman": (0, 10_000_000, "هزینه هر دقیقه Whisper"),
+    "ai_llm_cost_per_1k_tok_toman": (0, 10_000_000, "هزینه هر 1000 توکن LLM"),
+    "ai_free_monthly_budget_toman": (0, 100_000_000, "بودجه ماهانه AI رایگان"),
+    "off_peak_start_hour": (0, 23, "ساعت شروع صف شبانه"),
+    "off_peak_end_hour": (0, 23, "ساعت پایان صف شبانه"),
 }
 
 
@@ -256,6 +273,32 @@ class StoreSettings:
     llm_api_url: str = "https://api.openai.com/v1/chat/completions"
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
+    pexels_api_key: str = ""
+    unsplash_api_key: str = ""
+    pixabay_api_key: str = ""
+    freesound_api_key: str = ""
+
+    # Retention, Peer Gifts & Privacy Defaults
+    winback_discount_percent: int = 25
+    winback_churn_days: int = 7
+    winback_cooldown_days: int = 30
+    winback_coupon_hours: int = 24
+    min_transfer_toman: int = 5_000
+    min_packet_per_person_toman: int = 5_000
+    adult_auto_delete_seconds: int = 30
+
+    # Dynamic Plan Builder, AI Cost Control & Off-Peak Queue
+    custom_plan_base_toman: int = 15_000
+    custom_plan_per_daily_dl_toman: int = 1_000
+    custom_plan_per_100mb_toman: int = 2_000
+    custom_plan_4k_toman: int = 25_000
+    custom_plan_ai_toman: int = 30_000
+    ai_whisper_cost_per_min_toman: int = 400
+    ai_llm_cost_per_1k_tok_toman: int = 50
+    ai_free_monthly_budget_toman: int = 10_000
+    off_peak_enabled: bool = True
+    off_peak_start_hour: int = 2
+    off_peak_end_hour: int = 7
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -473,6 +516,28 @@ def _defaults_from_env() -> dict[str, Any]:
         "llm_api_url": env.LLM_API_URL,
         "llm_api_key": env.LLM_API_KEY,
         "llm_model": env.LLM_MODEL,
+        "pexels_api_key": "",
+        "unsplash_api_key": "",
+        "pixabay_api_key": "",
+        "freesound_api_key": "",
+        "winback_discount_percent": 25,
+        "winback_churn_days": 7,
+        "winback_cooldown_days": 30,
+        "winback_coupon_hours": 24,
+        "min_transfer_toman": 5_000,
+        "min_packet_per_person_toman": 5_000,
+        "adult_auto_delete_seconds": env.ADULT_AUTO_DELETE_SECONDS,
+        "custom_plan_base_toman": 15_000,
+        "custom_plan_per_daily_dl_toman": 1_000,
+        "custom_plan_per_100mb_toman": 2_000,
+        "custom_plan_4k_toman": 25_000,
+        "custom_plan_ai_toman": 30_000,
+        "ai_whisper_cost_per_min_toman": 400,
+        "ai_llm_cost_per_1k_tok_toman": 50,
+        "ai_free_monthly_budget_toman": 10_000,
+        "off_peak_enabled": True,
+        "off_peak_start_hour": 2,
+        "off_peak_end_hour": 7,
     }
 
 
@@ -717,10 +782,86 @@ def _coerce_store_settings(merged: dict[str, Any]) -> StoreSettings:
         llm_api_url=str(merged.get("llm_api_url") or "https://api.openai.com/v1/chat/completions").strip()[:500],
         llm_api_key=str(merged.get("llm_api_key") or "").strip()[:255],
         llm_model=str(merged.get("llm_model") or "gpt-4o-mini").strip()[:64] or "gpt-4o-mini",
+        pexels_api_key=str(merged.get("pexels_api_key") or "").strip()[:255],
+        unsplash_api_key=str(merged.get("unsplash_api_key") or "").strip()[:255],
+        pixabay_api_key=str(merged.get("pixabay_api_key") or "").strip()[:255],
+        freesound_api_key=str(merged.get("freesound_api_key") or "").strip()[:255],
+        winback_discount_percent=min(max(_as_int(merged.get("winback_discount_percent"), 25), 1), 90),
+        winback_churn_days=min(max(_as_int(merged.get("winback_churn_days"), 7), 1), 365),
+        winback_cooldown_days=min(max(_as_int(merged.get("winback_cooldown_days"), 30), 1), 365),
+        winback_coupon_hours=min(max(_as_int(merged.get("winback_coupon_hours"), 24), 1), 720),
+        min_transfer_toman=max(0, _as_int(merged.get("min_transfer_toman"), 5_000)),
+        min_packet_per_person_toman=max(0, _as_int(merged.get("min_packet_per_person_toman"), 5_000)),
+        adult_auto_delete_seconds=min(max(_as_int(merged.get("adult_auto_delete_seconds"), 30), 5), 3600),
+        custom_plan_base_toman=max(0, _as_int(merged.get("custom_plan_base_toman"), 15_000)),
+        custom_plan_per_daily_dl_toman=max(0, _as_int(merged.get("custom_plan_per_daily_dl_toman"), 1_000)),
+        custom_plan_per_100mb_toman=max(0, _as_int(merged.get("custom_plan_per_100mb_toman"), 2_000)),
+        custom_plan_4k_toman=max(0, _as_int(merged.get("custom_plan_4k_toman"), 25_000)),
+        custom_plan_ai_toman=max(0, _as_int(merged.get("custom_plan_ai_toman"), 30_000)),
+        ai_whisper_cost_per_min_toman=max(0, _as_int(merged.get("ai_whisper_cost_per_min_toman"), 400)),
+        ai_llm_cost_per_1k_tok_toman=max(0, _as_int(merged.get("ai_llm_cost_per_1k_tok_toman"), 50)),
+        ai_free_monthly_budget_toman=max(0, _as_int(merged.get("ai_free_monthly_budget_toman"), 10_000)),
+        off_peak_enabled=_as_bool(merged.get("off_peak_enabled"), True),
+        off_peak_start_hour=min(max(_as_int(merged.get("off_peak_start_hour"), 2), 0), 23),
+        off_peak_end_hour=min(max(_as_int(merged.get("off_peak_end_hour"), 7), 0), 23),
     )
 
 
 _RUNTIME_STORE_CACHE: tuple[Any, StoreSettings] | None = None
+
+
+_SETTINGS_REDIS_KEY = "mediapulse:store_settings_snapshot"
+
+
+async def _publish_settings_snapshot_redis(settings_obj: StoreSettings) -> None:
+    """Mirror updated StoreSettings snapshot into Redis so bot and ARQ workers stay synchronized."""
+    import json
+
+    redis_url = get_settings().REDIS_URL
+    if not redis_url:
+        return
+    try:
+        from redis.asyncio import from_url as redis_from_url
+
+        client = redis_from_url(redis_url, decode_responses=True)
+        try:
+            await client.set(_SETTINGS_REDIS_KEY, json.dumps(settings_obj.to_dict()), ex=3600)
+        finally:
+            await client.aclose()
+    except Exception:
+        pass
+
+
+async def refresh_cached_store_settings_from_redis(redis_client=None) -> StoreSettings | None:
+    """Pull latest StoreSettings snapshot from Redis into this process's runtime cache."""
+    import json
+
+    global _RUNTIME_STORE_CACHE
+    raw: str | None = None
+    try:
+        if redis_client is not None:
+            raw = await redis_client.get(_SETTINGS_REDIS_KEY)
+        else:
+            redis_url = get_settings().REDIS_URL
+            if not redis_url:
+                return None
+            from redis.asyncio import from_url as redis_from_url
+
+            tmp = redis_from_url(redis_url, decode_responses=True)
+            try:
+                raw = await tmp.get(_SETTINGS_REDIS_KEY)
+            finally:
+                await tmp.aclose()
+        if not raw:
+            return None
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            return None
+        coerced = _coerce_store_settings(parsed)
+        _RUNTIME_STORE_CACHE = (get_settings(), coerced)
+        return coerced
+    except Exception:
+        return None
 
 
 def get_cached_store_settings() -> StoreSettings:
@@ -777,6 +918,17 @@ def validate_store_settings_payload(body: dict[str, Any], prev: StoreSettings) -
             if not validate_wallet_address(coin, str(body[field_name])):
                 return f"فرمت آدرس کیف پول {coin} معتبر نیست."
 
+    for iso_field, label in (
+        ("flash_sale_ends_at", "پایان تخفیف ویژه"),
+        ("wallet_bonus_ends_at", "پایان بونوس کیف پول"),
+    ):
+        if iso_field in body and str(body[iso_field] or "").strip():
+            raw_iso = str(body[iso_field]).strip().replace("Z", "+00:00")
+            try:
+                datetime.fromisoformat(raw_iso)
+            except ValueError:
+                return f"فرمت تاریخ/ساعت «{label}» باید ISO معتبر باشد."
+
     return None
 
 
@@ -806,14 +958,16 @@ async def update_store_settings(session: AsyncSession, body: dict[str, Any]) -> 
         else:
             merged[k] = v
 
-    # Keep master crypto_enabled synchronized when either TON or TRX is enabled
+    # Keep master crypto_enabled synchronized when admin enables TON/TRX, unless explicitly turned off
     coerced = _coerce_store_settings(merged)
-    if coerced.ton_enabled or coerced.trx_enabled:
+    explicit_crypto_off = "crypto_enabled" in body and not coerced.crypto_enabled
+    if not explicit_crypto_off and (coerced.ton_enabled or coerced.trx_enabled):
         coerced.crypto_enabled = True
 
     await repo.set(STORE_SETTINGS_KEY, coerced.to_dict())
     global _RUNTIME_STORE_CACHE
     _RUNTIME_STORE_CACHE = (get_settings(), coerced)
+    await _publish_settings_snapshot_redis(coerced)
 
     warnings: list[str] = []
     if coerced.card_auto_enabled and not coerced.sms_webhook_secret:

@@ -204,6 +204,19 @@ async def purchase_subscription(
                 note=f"خرید اشتراک {plan.name_fa}",
             )
         except ValueError:
+            # Refund coupon & limited plan stock so failed debit never leaks reservations
+            if applied_coupon is not None:
+                await session.execute(
+                    update(Coupon)
+                    .where(Coupon.id == applied_coupon.id, Coupon.used_count > 0)
+                    .values(used_count=Coupon.used_count - 1)
+                )
+            if plan.max_purchases is not None:
+                await session.execute(
+                    update(SubscriptionPlan)
+                    .where(SubscriptionPlan.id == plan.id, SubscriptionPlan.purchases_count > 0)
+                    .values(purchases_count=SubscriptionPlan.purchases_count - 1)
+                )
             return PurchaseResult(
                 ok=False,
                 message="موجودی کیف پول کافی نیست.",
@@ -217,6 +230,7 @@ async def purchase_subscription(
                 select(func.count(Order.id)).where(
                     Order.user_telegram_id == telegram_id,
                     Order.amount > 0,
+                    Order.status == "paid",
                 )
             )
         ).scalar_one()

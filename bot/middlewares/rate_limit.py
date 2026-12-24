@@ -41,9 +41,11 @@ class RateLimitMiddleware(BaseMiddleware):
         while bucket and now - bucket[0] > self.window:
             bucket.popleft()
         if len(bucket) >= self.max_events:
+            from aiogram.types import InlineQuery, PreCheckoutQuery
+
             if is_cb:
                 await target.answer("⏳ کمی صبر کنید...", show_alert=False)
-            elif hasattr(target, "answer"):
+            elif hasattr(target, "answer") and not isinstance(target, (InlineQuery, PreCheckoutQuery)):
                 await target.answer("⏳ لطفاً کمی آهسته‌تر ارسال کنید.")
             return None
         bucket.append(now)

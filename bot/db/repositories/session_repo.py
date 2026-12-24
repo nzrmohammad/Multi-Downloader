@@ -81,8 +81,14 @@ class SessionPoolRepository:
         platform: str = "instagram",
         exclude_ids: set[int] | None = None,
     ) -> IGSession | None:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        from bot.config import get_settings
+
         now = utcnow()
-        today_str = now.date().isoformat()
+        tz = ZoneInfo(get_settings().TIMEZONE or "Asia/Tehran")
+        today_str = datetime.now(tz).date().isoformat()
         target_platform = (platform or "instagram").strip().lower()
         stmt = select(IGSession).where(
             IGSession.platform == target_platform,
@@ -93,13 +99,15 @@ class SessionPoolRepository:
         )
         if exclude_ids:
             stmt = stmt.where(IGSession.id.not_in(exclude_ids))
-        res = await self.session.execute(
-            stmt.order_by(
-                IGSession.last_used_at.asc().nullsfirst(),
-                IGSession.failure_count.asc(),
-                IGSession.request_count.asc(),
-            )
+        bind = self.session.get_bind()
+        ordered_stmt = stmt.order_by(
+            IGSession.last_used_at.asc().nullsfirst(),
+            IGSession.failure_count.asc(),
+            IGSession.request_count.asc(),
         )
+        if bind is not None and bind.dialect.name == "postgresql":
+            ordered_stmt = ordered_stmt.with_for_update(skip_locked=True)
+        res = await self.session.execute(ordered_stmt)
         candidates = list(res.scalars().all())
         chosen: IGSession | None = None
         for row in candidates:
@@ -190,9 +198,11 @@ class SessionPoolRepository:
         stmt = select(TGUserbotSession).where(TGUserbotSession.status == "healthy")
         if exclude_ids:
             stmt = stmt.where(TGUserbotSession.id.not_in(exclude_ids))
-        res = await self.session.execute(
-            stmt.order_by(TGUserbotSession.last_used_at.asc().nullsfirst()).limit(1)
-        )
+        ordered_stmt = stmt.order_by(TGUserbotSession.last_used_at.asc().nullsfirst()).limit(1)
+        bind = self.session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            ordered_stmt = ordered_stmt.with_for_update(skip_locked=True)
+        res = await self.session.execute(ordered_stmt)
         row = res.scalar_one_or_none()
         if row is not None:
             row.last_used_at = utcnow()

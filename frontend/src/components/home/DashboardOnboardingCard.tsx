@@ -14,9 +14,12 @@ interface Props {
   wheelSpun: boolean;
   invitedCount: number;
   onFocusUrl: () => void;
+  onTrySample?: (sampleUrl: string) => void;
   onOpenWheel?: () => void;
   onOpenReferral?: () => void;
 }
+
+const SAMPLE_LINK = "https://arxiv.org/abs/1706.03762";
 
 export function DashboardOnboardingCard({
   lang,
@@ -25,6 +28,7 @@ export function DashboardOnboardingCard({
   wheelSpun,
   invitedCount,
   onFocusUrl,
+  onTrySample,
   onOpenWheel,
   onOpenReferral,
 }: Props) {
@@ -87,6 +91,18 @@ export function DashboardOnboardingCard({
           </button>
         ))}
       </div>
+      {!hasAnyJob && onTrySample && (
+        <button
+          type="button"
+          onClick={() => {
+            hapticImpact("light");
+            onTrySample(SAMPLE_LINK);
+          }}
+          class="btn-secondary btn-sm w-full"
+        >
+          {lang === "en" ? "Try Sample Link (1-tap)" : "تست سریع با لینک نمونه (۱ کلیک)"}
+        </button>
+      )}
     </div>
   );
 }

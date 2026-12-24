@@ -11,12 +11,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.config import get_settings
-from bot.db.models import SubscriptionPlan, UserSubscription, utcnow
-from bot.db.repositories.subscription_repo import SubscriptionRepository
-from bot.db.repositories.wallet_repo import WalletRepository
+from bot.db.models import SubscriptionPlan, User, UserSubscription, utcnow
+from bot.locales.texts import t
 from bot.services.backup_service import build_encrypted_backup_bytes, push_offsite_backup_mirror
 
 logger = logging.getLogger(__name__)
+
+
+async def _user_lang(session: AsyncSession, telegram_id: int) -> str:
+    lang = (await session.execute(select(User.language).where(User.telegram_id == telegram_id))).scalar_one_or_none()
+    return "en" if lang == "en" else "fa"
 
 
 async def run_expiry_and_autorenew_once(session: AsyncSession, bot: Bot | None = None) -> dict[str, int]:
@@ -41,9 +45,11 @@ async def run_expiry_and_autorenew_once(session: AsyncSession, bot: Bot | None =
         stats["reminded"] += 1
         if bot is not None:
             try:
+                lang = await _user_lang(session, sub.user_telegram_id)
+                plan_label = (plan.name_en or plan.name_fa) if lang == "en" else plan.name_fa
                 await bot.send_message(
                     sub.user_telegram_id,
-                    f"⏳ <b>یادآوری پایان اشتراک</b>\nکمتر از 24 ساعت تا پایان اشتراک <b>{plan.name_fa}</b> باقی مانده است.",
+                    t(lang, "expiry_reminder_24h", plan_name=plan_label),
                     parse_mode="HTML",
                 )
             except Exception:
@@ -58,37 +64,29 @@ async def run_expiry_and_autorenew_once(session: AsyncSession, bot: Bot | None =
             UserSubscription.expires_at <= now,
         )
     )
-    wallet_repo = WalletRepository(session)
-    sub_repo = SubscriptionRepository(session)
     for sub, plan in res_exp.all():
         if sub.auto_renew and plan.is_active:
-            wallet = await wallet_repo.get_wallet(sub.user_telegram_id)
-            if wallet.balance >= plan.price_toman:
-                try:
-                    if plan.price_toman > 0:
-                        await wallet_repo.adjust_balance(
+            from bot.services.purchase_service import purchase_subscription
+
+            prev_expires_at = sub.expires_at
+            res = await purchase_subscription(session, sub.user_telegram_id, plan.id)
+            if res.ok:
+                sub.status = "expired"
+                sub.auto_renew = False
+                stats["renewed"] += 1
+                if bot is not None:
+                    try:
+                        lang = await _user_lang(session, sub.user_telegram_id)
+                        plan_label = (plan.name_en or plan.name_fa) if lang == "en" else plan.name_fa
+                        await bot.send_message(
                             sub.user_telegram_id,
-                            -plan.price_toman,
-                            kind="auto_renew",
-                            reference=f"plan:{plan.slug}",
-                            note=f"تمدید خودکار {plan.name_fa}",
+                            t(lang, "autorenew_success", plan_name=plan_label),
+                            parse_mode="HTML",
                         )
-                    sub.expires_at = now + timedelta(days=plan.duration_days)
-                    sub.reminded_before_expiry = False
-                    await sub_repo.create_order(sub.user_telegram_id, plan, plan.price_toman)
-                    stats["renewed"] += 1
-                    if bot is not None:
-                        try:
-                            await bot.send_message(
-                                sub.user_telegram_id,
-                                f"🔄 <b>اشتراک {plan.name_fa} به‌صورت خودکار تمدید شد!</b>",
-                                parse_mode="HTML",
-                            )
-                        except Exception:
-                            pass
-                    continue
-                except ValueError:
-                    pass
+                    except Exception:
+                        pass
+                continue
+            sub.expires_at = prev_expires_at
 
         sub.status = "expired"
         stats["expired"] += 1

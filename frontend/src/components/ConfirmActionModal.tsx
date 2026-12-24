@@ -1,10 +1,12 @@
 import { AlertTriangle } from "lucide-preact";
+import type { Lang } from "../lib/i18n";
 import { SheetModal } from "./SheetModal";
 
 interface Props {
   open: boolean;
   title: string;
   message: string;
+  lang?: Lang;
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
@@ -17,13 +19,18 @@ export function ConfirmActionModal({
   open,
   title,
   message,
-  confirmLabel = "تایید و انجام",
-  cancelLabel = "انصراف",
+  lang,
+  confirmLabel,
+  cancelLabel,
   danger = true,
   busy = false,
   onConfirm,
   onCancel,
 }: Props) {
+  const isEn = (lang ?? (document.documentElement.lang === "en" ? "en" : "fa")) === "en";
+  const resolvedConfirm = confirmLabel ?? (isEn ? "Confirm" : "تایید و انجام");
+  const resolvedCancel = cancelLabel ?? (isEn ? "Cancel" : "انصراف");
+  const busyLabel = isEn ? "Working..." : "در حال انجام...";
   return (
     <SheetModal
       open={open}
@@ -40,7 +47,7 @@ export function ConfirmActionModal({
             onClick={onCancel}
             class="btn-secondary btn-md"
           >
-            {cancelLabel}
+            {resolvedCancel}
           </button>
           <button
             type="button"
@@ -48,7 +55,7 @@ export function ConfirmActionModal({
             onClick={onConfirm}
             class={`${danger ? "btn-danger" : "btn-accent"} py-2.5 font-extrabold`}
           >
-            {busy ? "در حال انجام..." : confirmLabel}
+            {busy ? busyLabel : resolvedConfirm}
           </button>
         </div>
       }

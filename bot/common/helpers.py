@@ -106,7 +106,7 @@ async def expand_short_url(url: str, proxy_url: str | None = None) -> str:
         is_safe_public_url,
     )
 
-    if not is_safe_public_url(url):
+    if not await asyncio.to_thread(is_safe_public_url, url):
         return url
 
     try:

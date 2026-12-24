@@ -27,11 +27,21 @@ export class ApiRequestError extends Error {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = buildAuthHeaders(options.body instanceof FormData);
   const res = await fetch(path, { cache: "no-store", ...options, headers });
-  const data = await res.json().catch(() => ({ ok: false, error: "خطای سرور" }));
+  const fallbackErr = document.documentElement.lang === "en" ? "Server error" : "خطای سرور";
+  const data = await res.json().catch(() => ({ ok: false, error: fallbackErr }));
   if (!res.ok || data.ok === false) {
     throw new ApiRequestError(data.error || `HTTP ${res.status}`, data.admin_error);
   }
   return data as T;
+}
+
+async function requestBlob(path: string, options: RequestInit, isFormData = false): Promise<Blob> {
+  const res = await fetch(path, { cache: "no-store", ...options, headers: buildAuthHeaders(isFormData) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    throw new ApiRequestError(err.error || `HTTP ${res.status}`, err.admin_error);
+  }
+  return res.blob();
 }
 
 export const api = {
@@ -40,22 +50,12 @@ export const api = {
     request<T>(path, { method: "POST", body: JSON.stringify(body) }),
   upload: <T>(path: string, formData: FormData) =>
     request<T>(path, { method: "POST", body: formData }),
-  uploadBlob: async (path: string, formData: FormData): Promise<Blob> => {
-    const res = await fetch(path, { method: "POST", headers: buildAuthHeaders(true), body: formData });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-      throw new Error(err.error || `HTTP ${res.status}`);
-    }
-    return res.blob();
-  },
-  downloadBlob: async (path: string): Promise<Blob> => {
-    const res = await fetch(path, { method: "GET", headers: buildAuthHeaders(true) });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-      throw new Error(err.error || `HTTP ${res.status}`);
-    }
-    return res.blob();
-  },
+  uploadBlob: (path: string, formData: FormData): Promise<Blob> =>
+    requestBlob(path, { method: "POST", body: formData }, true),
+  downloadBlob: (path: string): Promise<Blob> =>
+    requestBlob(path, { method: "GET" }, true),
+  postBlob: (path: string, body: unknown = {}): Promise<Blob> =>
+    requestBlob(path, { method: "POST", body: JSON.stringify(body) }, false),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
   measureLatency: async (): Promise<{ ms: number; ok: boolean }> => {
     const start = performance.now();

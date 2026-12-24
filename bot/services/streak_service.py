@@ -94,13 +94,21 @@ async def record_daily_activity(
     for m_days, bonus_dl, discount_pct in _MILESTONES:
         if new_days == m_days and m_days not in claimed:
             claimed.append(m_days)
-            user.extra_quota_balance += bonus_dl
+            if bonus_dl > 0:
+                from sqlalchemy import update as sa_update
+
+                await session.execute(
+                    sa_update(User)
+                    .where(User.telegram_id == user.telegram_id)
+                    .values(extra_quota_balance=User.extra_quota_balance + bonus_dl)
+                )
             coupon_code: str | None = None
             if discount_pct > 0:
                 coupon_code = f"STK{m_days}-{secrets.token_hex(3).upper()}"
                 session.add(
                     Coupon(
                         code=coupon_code,
+                        bound_telegram_id=user.telegram_id,
                         discount_percent=discount_pct,
                         discount_amount=0,
                         max_uses=1,

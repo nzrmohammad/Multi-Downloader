@@ -30,9 +30,17 @@ async def performance_middleware(request: web.Request, handler):
 
 @web.middleware
 async def cors_middleware(request: web.Request, handler):
+    from urllib.parse import urlsplit
+
     settings = get_settings()
     origin = request.headers.get("Origin", "").rstrip("/")
-    allowed = origin in settings.trusted_origins_set or origin.startswith("http://localhost") or origin.startswith("http://127.0.0.1")
+    parsed = urlsplit(origin) if origin else None
+    is_local_origin = bool(
+        parsed
+        and parsed.scheme in ("http", "https")
+        and parsed.hostname in ("localhost", "127.0.0.1")
+    )
+    allowed = bool(origin) and (origin in settings.trusted_origins_set or is_local_origin)
 
     if request.method == "OPTIONS":
         resp = web.Response(status=204)
@@ -130,11 +138,12 @@ async def handle_metrics(request: web.Request) -> web.Response:
     async with sf() as session:
         store = await get_store_settings(session)
         token = store.metrics_token.strip()
-        if token:
-            auth_hdr = request.headers.get("Authorization", "")
-            supplied = auth_hdr.removeprefix("Bearer ").strip() if auth_hdr.startswith("Bearer ") else ""
-            if not supplied or not hmac.compare_digest(supplied, token):
-                return web.Response(text="Unauthorized", status=401)
+        if not token:
+            return web.Response(text="Metrics disabled (configure metrics_token)", status=403)
+        auth_hdr = request.headers.get("Authorization", "")
+        supplied = auth_hdr.removeprefix("Bearer ").strip() if auth_hdr.startswith("Bearer ") else ""
+        if not supplied or not hmac.compare_digest(supplied, token):
+            return web.Response(text="Unauthorized", status=401)
         total_users = int((await session.execute(select(func.count(User.id)))).scalar_one() or 0)
         active_subs = int(
             (await session.execute(select(func.count(UserSubscription.id)).where(UserSubscription.status == "active"))).scalar_one()
@@ -226,8 +235,46 @@ async def api_error_middleware(request: web.Request, handler):
         raise
 
 
+@web.middleware
+async def security_guard_middleware(request: web.Request, handler):
+    """Block unauthenticated access to private user upload dirs and enforce is_banned on user APIs."""
+    import re
+
+    if request.path.startswith("/media/uploads/"):
+        rel = request.path.removeprefix("/media/uploads/").lstrip("/")
+        first_seg = rel.split("/", 1)[0]
+        if re.fullmatch(r"\d+", first_seg):
+            return web.json_response({"ok": False, "error": "Forbidden"}, status=403)
+        return await handler(request)
+
+    if request.path.startswith("/api/user/") and not request.path.startswith("/api/user/auth/"):
+        from sqlalchemy import select
+
+        from bot.db.models import User
+        from bot.web.auth import get_request_user
+
+        req_user = get_request_user(request)
+        if req_user and req_user.get("id"):
+            sf = request.app.get("session_factory")
+            if sf is not None:
+                async with sf() as session:
+                    is_banned = (
+                        await session.execute(
+                            select(User.is_banned).where(User.telegram_id == int(req_user["id"]))
+                        )
+                    ).scalar_one_or_none()
+                if is_banned:
+                    return web.json_response(
+                        {"ok": False, "error": "حساب کاربری شما مسدود شده است."},
+                        status=403,
+                    )
+    return await handler(request)
+
+
 def create_web_app(session_factory, bot, cache=None) -> web.Application:
-    app = web.Application(middlewares=[cors_middleware, performance_middleware, api_error_middleware])
+    app = web.Application(
+        middlewares=[cors_middleware, performance_middleware, security_guard_middleware, api_error_middleware]
+    )
     app["session_factory"] = session_factory
     app["bot"] = bot
     app["cache"] = cache

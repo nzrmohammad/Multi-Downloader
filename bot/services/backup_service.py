@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 import zipfile
 from datetime import datetime, timezone
 from typing import Any
@@ -12,6 +13,8 @@ from typing import Any
 import httpx
 from sqlalchemy import DateTime, delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
 
 from bot.common.security import decrypt_secret, encrypt_secret
 from bot.config import get_settings
@@ -252,8 +255,22 @@ async def restore_encrypted_backup(
         raise ValueError("حالت ریستور باید merge یا replace باشد.")
 
     snapshot, _ = decrypt_and_parse_backup(zip_bytes, password=password)
-    # Create pre-restore safety snapshot before touching current rows
+    # Create & persist pre-restore safety snapshot before touching current rows
     safety_name, safety_bytes = await build_encrypted_backup_bytes(session, password=password)
+    try:
+        from pathlib import Path
+
+        safety_dir = Path("data") / "backups"
+        safety_dir.mkdir(parents=True, exist_ok=True)
+        (safety_dir / f"pre_restore_{safety_name}").write_bytes(safety_bytes)
+        from bot.services.app_settings_service import get_cached_store_settings
+
+        keep_n = max(1, int(get_cached_store_settings().backup_keep_count or 10))
+        existing_snaps = sorted(safety_dir.glob("pre_restore_*"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for old_snap in existing_snaps[keep_n:]:
+            old_snap.unlink(missing_ok=True)
+    except Exception as exc:
+        logger.warning("Could not persist pre-restore safety backup: %s", exc)
 
     restored_counts: dict[str, int] = {}
 
@@ -274,16 +291,23 @@ async def restore_encrypted_backup(
                 await session.flush()
             restored_counts[key] = count
 
-        # Reset PostgreSQL serial sequences when restoring onto Postgres
+        # Reset PostgreSQL serial sequences (handles Integer & BigInteger PKs + empty tables)
         bind = session.get_bind()
         if bind is not None and bind.dialect.name == "postgresql":
             for _, model, _ in _BACKUP_TABLES:
                 pks = list(model.__table__.primary_key.columns)
-                if len(pks) == 1 and str(pks[0].type).upper().startswith("INT"):
+                if len(pks) == 1 and any(k in str(pks[0].type).upper() for k in ("INT", "SERIAL")):
                     max_val = (await session.execute(select(func.max(pks[0])))).scalar_one_or_none()
                     await session.execute(
-                        text("SELECT setval(pg_get_serial_sequence(:tbl, :col), :val)"),
-                        {"tbl": model.__tablename__, "col": pks[0].name, "val": int(max_val or 1)},
+                        text(
+                            "SELECT setval(pg_get_serial_sequence(:tbl, :col), :val, :called)"
+                        ),
+                        {
+                            "tbl": model.__tablename__,
+                            "col": pks[0].name,
+                            "val": int(max_val) if max_val is not None and int(max_val) > 0 else 1,
+                            "called": max_val is not None and int(max_val) > 0,
+                        },
                     )
     else:
         for key, model, uq_cols in _BACKUP_TABLES:
@@ -338,5 +362,6 @@ async def push_offsite_backup_mirror(filename: str, payload: bytes) -> bool:
                 files={"backup": (filename, payload, "application/zip")},
             )
             return resp.status_code < 400
-    except Exception:
+    except Exception as exc:
+        logger.warning("Offsite backup mirror push failed for %s: %s", filename, exc)
         return False

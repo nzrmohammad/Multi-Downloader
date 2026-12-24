@@ -171,7 +171,8 @@ async def run_with_resilience[T](
         ctx.proxy_url = await acquire_healthy_proxy(session, platform=platform_id)
 
     proxy_hops = 0
-    ig_switched = False
+    ig_hops = 0
+    max_ig_hops = 3
     while True:
         if ctx.proxy_url:
             tried_proxies.add(ctx.proxy_url)
@@ -183,7 +184,7 @@ async def run_with_resilience[T](
         except Exception as exc:
             err_str = str(exc)
 
-            if ig_mgr is not None and is_auth_or_session_error(err_str) and not ig_switched:
+            if ig_mgr is not None and is_auth_or_session_error(err_str) and ig_hops < max_ig_hops:
                 if ig_session_id is not None:
                     await ig_mgr.report_failure(ig_session_id, err_str)
                 fallback_auth = await ig_mgr.acquire_for_job(
@@ -201,7 +202,7 @@ async def run_with_resilience[T](
                     ctx.cookies_file = fallback_auth.cookies_file
                     if fallback_auth.proxy_url:
                         ctx.proxy_url = fallback_auth.proxy_url
-                    ig_switched = True
+                    ig_hops += 1
                     continue
 
             if ub_pool is not None and tg_session_id is not None and any(
@@ -469,6 +470,35 @@ async def _maybe_push_export_webhook(
             await push_job_to_export_webhook(webhook_url, payload)
 
 
+async def _auto_forward_if_configured(
+    bot: Bot,
+    opts: dict,
+    user_id: int,
+    from_chat_id: int | str,
+    sent_msg_id: int | None,
+    *,
+    is_adult: bool,
+    job_uid: str,
+) -> None:
+    if is_adult or not sent_msg_id:
+        return
+    fwd_chat = str(opts.get("auto_forward_chat_id") or "").strip()
+    if not fwd_chat:
+        return
+    try:
+        from bot.services.channel_publisher_service import verify_channel_post_access
+
+        ok_access, canonical_dest, _ = await verify_channel_post_access(bot, fwd_chat, user_id)
+        if ok_access and canonical_dest:
+            await bot.copy_message(chat_id=canonical_dest, from_chat_id=from_chat_id, message_id=sent_msg_id)
+    except Exception:
+        logger.debug("auto_forward skipped for job %s -> %s", job_uid, fwd_chat)
+
+
+def _merge_job_tags(opts: dict, auto_tags: list[str]) -> list[str]:
+    return list(dict.fromkeys([*auto_tags, *list(opts.get("tags") or [])]))
+
+
 async def _deliver_reused_media(
     *,
     bot: Bot,
@@ -601,7 +631,7 @@ async def execute_download_job(
                 strip_caption=strip_caption,
                 remove_footer=ent.remove_watermark_footer,
                 is_adult=is_adult,
-                auto_delete_seconds=settings.ADULT_AUTO_DELETE_SECONDS,
+                auto_delete_seconds=store.adult_auto_delete_seconds,
             )
 
             # 1. Check MediaCache for instant delivery (never cache 18+ self-destructing items)
@@ -614,7 +644,8 @@ async def execute_download_job(
                 )
                 if cached is not None:
                     cache_tags = _build_auto_tags(job.platform, cached.media_type, job.target_format, None, from_cache=True)
-                    job.options_json = {**opts, "from_cache": True, "tags": cache_tags}
+                    merged_tags = list(dict.fromkeys([*cache_tags, *list(opts.get("tags") or [])]))
+                    job.options_json = {**opts, "from_cache": True, "tags": merged_tags}
                     await _deliver_reused_media(
                         bot=bot,
                         session=session,
@@ -746,7 +777,8 @@ async def execute_download_job(
                     sub_dir.mkdir(parents=True, exist_ok=True)
                     sub_prov = get_registry().match_url(item_url) or provider
                     sub_proxy = await acquire_healthy_proxy(session) or ctx.proxy_url
-                    sub_ctx = DownloadContext(work_dir=sub_dir, cookies_file=ctx.cookies_file, proxy_url=sub_proxy)
+                    sub_cookies = ctx.cookies_file if sub_prov.platform_id == provider.platform_id else None
+                    sub_ctx = DownloadContext(work_dir=sub_dir, cookies_file=sub_cookies, proxy_url=sub_proxy)
                     sub_req = DownloadRequest(
                         url=item_url,
                         quality=job.quality,
@@ -801,7 +833,10 @@ async def execute_download_job(
                     media_type=all_types[0],
                     file_size_bytes=total_size,
                 )
+                await record_provider_success(session, job.platform)
                 await session.commit()
+                if is_dedup_leader and dedup_key:
+                    resolve_inflight_leader(dedup_key, None)
                 await _publish(100, "done")
                 await _maybe_push_export_webhook(
                     session,
@@ -853,6 +888,8 @@ async def execute_download_job(
                     )
                     await record_provider_success(session, job.platform)
                     await session.commit()
+                    if is_dedup_leader and dedup_key:
+                        resolve_inflight_leader(dedup_key, None)
                     if not is_adult and first_fid:
                         await mirror_to_archive_channel(
                             bot,
@@ -893,9 +930,10 @@ async def execute_download_job(
                     bot, user_id, owner_label, result.file_path
                 )
                 result.media_type = "sticker"
+                safe_pack_url = escape(pack_url)
                 await bot.send_message(
                     target_chat_id,
-                    f"✨ <b>استیکر به پک اختصاصی شما اضافه شد!</b>\n📦 <a href=\"{pack_url}\">{pack_url}</a>",
+                    f"✨ <b>استیکر به پک اختصاصی شما اضافه شد!</b>\n📦 <a href=\"{safe_pack_url}\">{safe_pack_url}</a>",
                     parse_mode="HTML",
                 )
 
@@ -918,7 +956,7 @@ async def execute_download_job(
 
             if is_adult:
                 schedule_auto_delete_message(
-                    bot, target_chat_id, sent_msg_id, settings.ADULT_AUTO_DELETE_SECONDS
+                    bot, target_chat_id, sent_msg_id, store.adult_auto_delete_seconds
                 )
             elif file_id and job.media_id:
                 await dl_repo.upsert_cached_media(
@@ -937,13 +975,14 @@ async def execute_download_job(
                 opts["duration_sec"] = int(result.duration_sec)
             if result.original_size_bytes and result.original_size_bytes > size_bytes:
                 opts["original_size_bytes"] = int(result.original_size_bytes)
-            opts["tags"] = _build_auto_tags(
+            auto_tags = _build_auto_tags(
                 job.platform,
                 result.media_type,
                 job.target_format,
                 result.duration_sec,
                 from_cache=False,
             )
+            opts["tags"] = list(dict.fromkeys([*auto_tags, *list(opts.get("tags") or [])]))
             job.options_json = opts
             await dl_repo.mark_status(
                 job,
@@ -967,6 +1006,15 @@ async def execute_download_job(
                 )
                 is_dedup_leader = False
             if not is_adult:
+                await _auto_forward_if_configured(
+                    bot,
+                    opts,
+                    user_id,
+                    target_chat_id,
+                    sent_msg_id,
+                    is_adult=is_adult,
+                    job_uid=job_uid,
+                )
                 await mirror_to_archive_channel(
                     bot,
                     result.media_type,

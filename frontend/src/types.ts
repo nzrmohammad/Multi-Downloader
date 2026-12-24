@@ -160,6 +160,10 @@ export interface ResellerKeyItem {
   key_prefix: string;
   requests_count: number;
   is_active: boolean;
+  brand_name?: string;
+  brand_logo_url?: string;
+  brand_accent?: string;
+  custom_domain?: string;
 }
 
 export interface AdminAnalytics {
@@ -1108,6 +1112,28 @@ export interface AdminStoreSettings {
   llm_api_url: string;
   llm_api_key: string;
   llm_model: string;
+  pexels_api_key: string;
+  unsplash_api_key: string;
+  pixabay_api_key: string;
+  freesound_api_key: string;
+  winback_discount_percent?: number;
+  winback_churn_days?: number;
+  winback_cooldown_days?: number;
+  winback_coupon_hours?: number;
+  min_transfer_toman?: number;
+  min_packet_per_person_toman?: number;
+  adult_auto_delete_seconds?: number;
+  custom_plan_base_toman?: number;
+  custom_plan_per_daily_dl_toman?: number;
+  custom_plan_per_100mb_toman?: number;
+  custom_plan_4k_toman?: number;
+  custom_plan_ai_toman?: number;
+  ai_whisper_cost_per_min_toman?: number;
+  ai_llm_cost_per_1k_tok_toman?: number;
+  ai_free_monthly_budget_toman?: number;
+  off_peak_enabled?: boolean;
+  off_peak_start_hour?: number;
+  off_peak_end_hour?: number;
 }
 
 export interface CryptoLiveRatesPayload {

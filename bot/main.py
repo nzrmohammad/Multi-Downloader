@@ -86,8 +86,8 @@ async def main() -> None:
     bot.arq_pool = arq_pool
 
     dp = Dispatcher(storage=storage)
-    dp.update.middleware(DbSessionMiddleware(session_factory))
     dp.update.middleware(RateLimitMiddleware())
+    dp.update.middleware(DbSessionMiddleware(session_factory))
     dp.update.middleware(BanCheckMiddleware())
     dp.update.middleware(AccessGateMiddleware())
     register_routers(dp)
@@ -162,6 +162,8 @@ async def main() -> None:
     finally:
         for task in bg_tasks:
             task.cancel()
+        if bg_tasks:
+            await asyncio.gather(*bg_tasks, return_exceptions=True)
         if runner is not None:
             await runner.cleanup()
         if arq_pool is not None:

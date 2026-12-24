@@ -61,8 +61,8 @@ async def upgrade_head() -> None:
     cfg = _alembic_cfg()
     scripts = ScriptDirectory.from_config(cfg)
     valid_revs = {rev.revision for rev in scripts.walk_revisions()}
-    head_rev = scripts.get_current_head() or "0001_initial_schema"
+    base_rev = "0001_initial_schema" if "0001_initial_schema" in valid_revs else (scripts.get_current_head() or "0001_initial_schema")
     settings = get_settings()
     if settings.DATABASE_URL and ":memory:" not in settings.DATABASE_URL:
-        await _rebase_stale_revision(settings.DATABASE_URL, valid_revs, head_rev)
+        await _rebase_stale_revision(settings.DATABASE_URL, valid_revs, base_rev)
     await asyncio.to_thread(upgrade_head_sync)

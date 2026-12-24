@@ -113,6 +113,7 @@ async def create_watcher(
         platform=platform_id,
         source_url=clean_url[:500],
         label=(label.strip() or default_label)[:120],
+        interval_hours=hours,
         target_format=(target_format or "original").strip()[:24],
         target_chat_id=(target_chat_id or "").strip()[:64],
         require_moderation=bool(require_moderation),
@@ -245,9 +246,10 @@ async def _dispatch_social_text_post(
     caption: str,
     media_url: str = "",
 ) -> None:
-    if media_url and any(media_url.lower().endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp")):
+    clean_media_path = media_url.split("?", 1)[0].lower() if media_url else ""
+    if clean_media_path and any(clean_media_path.endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp")):
         await bot.send_photo(target_chat, media_url, caption=caption[:1000], parse_mode="HTML")
-    elif media_url and ".mp4" in media_url.lower():
+    elif clean_media_path and (clean_media_path.endswith(".mp4") or ".mp4" in media_url.lower()):
         await bot.send_video(target_chat, media_url, caption=caption[:1000], parse_mode="HTML")
     else:
         await bot.send_message(target_chat, caption[:4000], parse_mode="HTML", disable_web_page_preview=False)
@@ -351,6 +353,9 @@ async def decide_moderation_item(
             await _dispatch_social_text_post(bot, target_chat=target, caption=item.caption, media_url=item.media_url)
         except Exception as exc:
             logger.warning("Moderation publish %s failed: %s", mod_id, exc)
+            item.status = "pending"
+            await session.flush()
+            return False
     return True
 
 
@@ -377,9 +382,14 @@ async def flush_watcher_digests_once(
         pending = list(filters.get("pending_digest") or [])
         if not pending:
             continue
-        lines = [f"🗞 <b>خلاصه روزانه ({escape(w.label)})</b>\n"]
+        lines = [f"🗞 <b>خلاصه روزانه ({escape(w.label[:80])})</b>\n"]
+        cur_len = len(lines[0])
         for idx, it in enumerate(pending[:15], start=1):
-            lines.append(f"{idx}. <a href=\"{escape(str(it['url']))}\">{escape(str(it['title']))}</a>")
+            line = f"{idx}. <a href=\"{escape(str(it['url'])[:300])}\">{escape(str(it['title'])[:120])}</a>"
+            if cur_len + len(line) + 1 > 3950:
+                break
+            lines.append(line)
+            cur_len += len(line) + 1
         target = _resolve_chat_target(w.target_chat_id, w.user_telegram_id)
         try:
             await bot.send_message(target, "\n".join(lines), parse_mode="HTML", disable_web_page_preview=True)
@@ -503,7 +513,7 @@ async def _process_instagram_profile_watcher(
             kb.button(text="❌ رد", callback_data=f"mod:reject:{mod.id}")
             await bot.send_message(
                 watcher.user_telegram_id,
-                f"📝 <b>تایید انتشار از @{username}:</b>\n\n{caption[:3200]}",
+                f"📝 <b>تایید انتشار از @{escape(username)}:</b>\n\n{caption[:3200]}",
                 reply_markup=kb.as_markup(),
                 parse_mode="HTML",
             )
@@ -565,7 +575,7 @@ async def process_due_watchers_once(session: AsyncSession, bot: Bot) -> int:
                 triggered += await _process_instagram_profile_watcher(session, bot, watcher, ent, work_dir)
                 continue
 
-            if watcher.platform in ("twitter_profile", "rss_feed"):
+            if watcher.platform in ("twitter_profile", "rss_feed", "arxiv_topic"):
                 exclude_rt = bool((watcher.filters_json or {}).get("exclude_retweets", True))
                 watch_proxy = await acquire_healthy_proxy(session)
                 feed_kwargs: dict = {"exclude_retweets": exclude_rt}

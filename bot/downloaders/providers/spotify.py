@@ -27,10 +27,13 @@ _TRACK_LINK_RE = re.compile(r'https://open\.spotify\.com/track/([A-Za-z0-9]+)"[^
 
 
 def _make_spotify_client(proxy_url: str | None = None) -> httpx.AsyncClient:
-    kwargs: dict = {"timeout": 15.0, "follow_redirects": True, "headers": {"User-Agent": "Mozilla/5.0"}}
-    if proxy_url:
-        kwargs["proxy"] = proxy_url
-    return httpx.AsyncClient(**kwargs)
+    from bot.downloaders.providers.direct_file import build_safe_http_client
+
+    return build_safe_http_client(
+        timeout=httpx.Timeout(15.0, connect=8.0),
+        proxy_url=proxy_url,
+        headers={"User-Agent": "Mozilla/5.0"},
+    )
 
 
 async def _fetch_spotify_oembed(url: str, proxy_url: str | None = None) -> dict:

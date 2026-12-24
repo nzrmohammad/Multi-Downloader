@@ -79,15 +79,25 @@ async def _fetch_adult_page_html(target_url: str, *, proxy_url: str | None = Non
         "Referer": origin,
         "Accept-Language": "en-US,en;q=0.9",
     }
+    if not await asyncio.to_thread(is_safe_public_url, target_url):
+        raise ValueError("آدرس صفحه عمومی یا مجاز نیست.")
     if importlib.util.find_spec("curl_cffi") is not None:
         try:
             from curl_cffi import requests as cffi_req
 
             def _get() -> str:
-                kw: dict = {"timeout": 20, "impersonate": "chrome", "headers": headers, "cookies": _AGE_BYPASS_COOKIES}
+                kw: dict = {
+                    "timeout": 20,
+                    "impersonate": "chrome",
+                    "headers": headers,
+                    "cookies": _AGE_BYPASS_COOKIES,
+                    "allow_redirects": False,
+                }
                 if proxy_url:
                     kw["proxies"] = {"http": proxy_url, "https": proxy_url}
                 r = cffi_req.get(target_url, **kw)
+                if 300 <= r.status_code < 400:
+                    raise ValueError("redirect")
                 r.raise_for_status()
                 return r.text
 
@@ -142,7 +152,7 @@ async def _extract_adult_html_data(
         if not cleaned:
             return
         resolved = urljoin(fetched_url, cleaned)
-        if resolved not in seen and is_safe_public_url(resolved):
+        if resolved not in seen:
             seen.add(resolved)
             candidates.append(resolved)
 
@@ -156,9 +166,10 @@ async def _extract_adult_html_data(
             resolved_defs: list[dict] = []
             for item in raw_defs:
                 vurl = str(item.get("videoUrl") or "")
-                if "get_media" in vurl and is_safe_public_url(urljoin(fetched_url, vurl)):
+                gm_url = urljoin(fetched_url, vurl)
+                if "get_media" in vurl and await asyncio.to_thread(is_safe_public_url, gm_url):
                     try:
-                        gm_body = await _fetch_adult_page_html(urljoin(fetched_url, vurl), proxy_url=proxy_url)
+                        gm_body = await _fetch_adult_page_html(gm_url, proxy_url=proxy_url)
                         gm_list = json.loads(gm_body)
                         if isinstance(gm_list, list):
                             resolved_defs.extend(g for g in gm_list if isinstance(g, dict) and g.get("videoUrl"))

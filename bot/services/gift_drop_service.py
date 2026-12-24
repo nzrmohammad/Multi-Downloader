@@ -75,13 +75,34 @@ async def claim_gift_drop(session: AsyncSession, user: User, raw_code: str) -> d
     if user.telegram_id == drop.creator_telegram_id and user.telegram_id not in get_settings().ADMIN_IDS:
         return {"ok": False, "error": "نمی‌توانید لینک هدیه خودتان را دریافت کنید."}
 
-    claimers.append(user.telegram_id)
-    drop.claimers_json = claimers
-    drop.claimed_count += 1
-    if drop.claimed_count >= drop.max_claims:
-        drop.is_active = False
+    from sqlalchemy import update
 
-    user.extra_quota_balance += drop.downloads_per_claim
+    new_claimers = claimers + [user.telegram_id]
+    new_count = drop.claimed_count + 1
+    still_active = new_count < drop.max_claims
+    upd = await session.execute(
+        update(GiftDropLink)
+        .where(
+            GiftDropLink.id == drop.id,
+            GiftDropLink.is_active.is_(True),
+            GiftDropLink.claimed_count == drop.claimed_count,
+            GiftDropLink.claimed_count < GiftDropLink.max_claims,
+        )
+        .values(
+            claimers_json=new_claimers,
+            claimed_count=new_count,
+            is_active=still_active,
+        )
+    )
+    if upd.rowcount != 1:
+        return {"ok": False, "error": "ظرفیت این لینک هدیه هم‌اکنون تکمیل شد."}
+
+    await session.execute(
+        update(User)
+        .where(User.telegram_id == user.telegram_id)
+        .values(extra_quota_balance=User.extra_quota_balance + drop.downloads_per_claim)
+    )
+    await session.refresh(drop)
     await session.flush()
     return {
         "ok": True,

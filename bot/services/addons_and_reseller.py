@@ -123,6 +123,83 @@ async def list_reseller_keys(session: AsyncSession, telegram_id: int) -> list[Re
     return list(res.scalars().all())
 
 
+def _normalize_domain(raw: str) -> str:
+    clean = (raw or "").strip().lower()
+    if "://" in clean:
+        from urllib.parse import urlsplit
+
+        clean = urlsplit(clean).hostname or ""
+    return clean.split(":")[0].strip(".")[:128]
+
+
+async def update_reseller_branding(
+    session: AsyncSession,
+    key_id: int,
+    *,
+    owner_telegram_id: int | None = None,
+    brand_name: str = "",
+    brand_logo_url: str = "",
+    brand_accent: str = "",
+    custom_domain: str = "",
+) -> ResellerApiKey | None:
+    import re
+
+    stmt = select(ResellerApiKey).where(ResellerApiKey.id == int(key_id))
+    if owner_telegram_id is not None:
+        stmt = stmt.where(ResellerApiKey.user_telegram_id == int(owner_telegram_id))
+    row = (await session.execute(stmt)).scalar_one_or_none()
+    if row is None:
+        return None
+
+    logo = (brand_logo_url or "").strip()[:500]
+    if logo and not logo.startswith("https://"):
+        raise ValueError("آدرس لوگوی برند باید با https:// شروع شود.")
+    accent = (brand_accent or "").strip()
+    if accent and not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+        raise ValueError("کد رنگ برند باید به فرمت HEX مانند #6366F1 باشد.")
+    domain = _normalize_domain(custom_domain)
+    if domain:
+        conflict = (
+            await session.execute(
+                select(ResellerApiKey.id).where(
+                    ResellerApiKey.custom_domain == domain,
+                    ResellerApiKey.id != int(key_id),
+                )
+            )
+        ).scalars().first()
+        if conflict is not None:
+            raise ValueError("این دامنه اختصاصی قبلاً برای کلید دیگری ثبت شده است.")
+
+    row.brand_name = (brand_name or "").strip()[:64]
+    row.brand_logo_url = logo
+    row.brand_accent = accent
+    row.custom_domain = domain
+    await session.flush()
+    return row
+
+
+async def get_white_label_by_domain(session: AsyncSession, raw_domain: str) -> dict | None:
+    domain = _normalize_domain(raw_domain)
+    if not domain:
+        return None
+    row = (
+        await session.execute(
+            select(ResellerApiKey).where(
+                ResellerApiKey.custom_domain == domain,
+                ResellerApiKey.is_active.is_(True),
+            )
+        )
+    ).scalars().first()
+    if row is None:
+        return None
+    return {
+        "brand_name": row.brand_name,
+        "brand_logo_url": row.brand_logo_url,
+        "brand_accent": row.brand_accent,
+        "custom_domain": row.custom_domain,
+    }
+
+
 async def authenticate_reseller_key(session: AsyncSession, raw_key: str) -> ResellerApiKey | None:
     if not raw_key or not raw_key.startswith("mp_live_"):
         return None

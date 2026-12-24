@@ -19,6 +19,7 @@ export interface AdminPlan {
   allow_pooled_cookies?: boolean;
   allow_restricted_tg?: boolean;
   allow_adult?: boolean;
+  ai_monthly_budget_toman?: number;
   is_active: boolean;
   sort_order?: number;
   max_purchases?: number | null;

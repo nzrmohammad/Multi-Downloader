@@ -167,14 +167,45 @@ export function App() {
   const t = createT(lang);
 
   async function loadMe() {
+    let wlAccent: string | null = null;
+    const defaultTitle = document.title;
+    const existingIconHref = (document.querySelector("link[rel~='icon']") as HTMLLinkElement | null)?.href || "";
+    const wlPromise = api
+      .get<{ ok: boolean; white_label?: boolean; brand_name?: string; brand_logo_url?: string; brand_accent?: string }>(
+        `/api/public/brand?domain=${encodeURIComponent(window.location.hostname)}`,
+      )
+      .then((brandRes) => {
+        if (!brandRes.white_label) {
+          document.title = defaultTitle;
+          const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+          if (link && existingIconHref) link.href = existingIconHref;
+          return;
+        }
+        if (brandRes.brand_name) document.title = brandRes.brand_name;
+        if (brandRes.brand_logo_url && brandRes.brand_logo_url.startsWith("https://")) {
+          let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+          if (!link) {
+            link = document.createElement("link");
+            link.rel = "icon";
+            document.head.appendChild(link);
+          }
+          link.href = brandRes.brand_logo_url;
+        }
+        if (brandRes.brand_accent && /^#[0-9a-fA-F]{6}$/.test(brandRes.brand_accent)) {
+          wlAccent = brandRes.brand_accent;
+          setAccent(brandRes.brand_accent);
+        }
+      })
+      .catch(() => undefined);
     try {
       const res = await api.get<MePayload>("/api/user/me");
+      await wlPromise;
       setMe(res);
       writeStorageJson(CACHE_ME_KEY, res);
       setError(null);
       const prefs = res.user.ui_preferences || {};
       if (prefs.theme === "light" || prefs.theme === "dark") setTheme(prefs.theme);
-      if (prefs.accent) setAccent(prefs.accent);
+      if (prefs.accent && !wlAccent) setAccent(prefs.accent);
       if (prefs.font === "handwriting" || prefs.font === "vazirmatn") {
         setFont(prefs.font);
       } else if (prefs.font) {
@@ -320,21 +351,24 @@ export function App() {
         try {
           const update = JSON.parse(ev.data) as { job_uid: string; progress: number; status: string };
           const isTerminal = update.status === "done" || update.status === "failed" || update.status === "cancelled";
-          let matchedExisting = false;
-          setJobs((prev) =>
-            prev.map((j) => {
+          setJobs((prev) => {
+            const exists = prev.some((j) => j.job_uid === update.job_uid);
+            if (!exists) {
+              if (!isTerminal) loadJobs();
+              return prev;
+            }
+            return prev.map((j) => {
               if (j.job_uid !== update.job_uid) return j;
-              matchedExisting = true;
               return {
                 ...j,
                 progress: isTerminal || update.status !== j.status ? update.progress : Math.max(j.progress, update.progress),
                 status: update.status,
               };
-            }),
-          );
-          if (isTerminal || !matchedExisting) {
+            });
+          });
+          if (isTerminal) {
             loadJobs();
-            if (isTerminal) loadMe();
+            loadMe();
           }
         } catch {
           // ignore heartbeat

@@ -16,9 +16,17 @@ logger = logging.getLogger(__name__)
 
 
 async def run_winback_offers_once(session: AsyncSession, bot: Bot | None = None) -> int:
-    """Issue a one-time 24h 25% discount coupon to users whose paid plan expired >= 7 days ago."""
+    """Issue a one-time personal discount coupon to users whose paid plan lapsed past churn_days."""
+    from bot.services.app_settings_service import get_store_settings
+
+    store = await get_store_settings(session)
+    discount_pct = store.winback_discount_percent
+    churn_days = store.winback_churn_days
+    cooldown_days = store.winback_cooldown_days
+    coupon_hours = store.winback_coupon_hours
+
     now = utcnow()
-    churn_cutoff = now - timedelta(days=7)
+    churn_cutoff = now - timedelta(days=churn_days)
     res = await session.execute(
         select(UserSubscription)
         .where(UserSubscription.status == "expired", UserSubscription.expires_at <= churn_cutoff)
@@ -45,7 +53,7 @@ async def run_winback_offers_once(session: AsyncSession, bot: Bot | None = None)
         if last_raw:
             try:
                 last_dt = datetime.fromisoformat(str(last_raw))
-                if last_dt > now - timedelta(days=30):
+                if last_dt > now - timedelta(days=cooldown_days):
                     continue
             except ValueError:
                 pass
@@ -53,10 +61,11 @@ async def run_winback_offers_once(session: AsyncSession, bot: Bot | None = None)
         code = f"WIN{str(uid)[-4:]}{uuid.uuid4().hex[:4].upper()}"
         coupon = Coupon(
             code=code,
-            discount_percent=25,
+            bound_telegram_id=uid,
+            discount_percent=discount_pct,
             discount_amount=0,
             max_uses=1,
-            expires_at=now + timedelta(hours=24),
+            expires_at=now + timedelta(hours=coupon_hours),
         )
         session.add(coupon)
         presets["last_winback_at"] = now.isoformat()
@@ -67,11 +76,11 @@ async def run_winback_offers_once(session: AsyncSession, bot: Bot | None = None)
             lang = user.language or "fa"
             msg = (
                 f"💌 <b>دلتنگ شما شدیم!</b>\n"
-                f"یک کد تخفیف ویژه <b>25٪</b> با اعتبار 24 ساعت فقط برای تمدید اشتراک شما صادر شد:\n\n"
+                f"یک کد تخفیف ویژه <b>{discount_pct}٪</b> با اعتبار {coupon_hours} ساعت فقط برای تمدید اشتراک شما صادر شد:\n\n"
                 f"🎁 کد: <code>{code}</code>"
                 if lang == "fa"
                 else f"💌 <b>We miss you!</b>\n"
-                f"Here is a personal <b>25% OFF</b> coupon valid for 24 hours on your renewal:\n\n"
+                f"Here is a personal <b>{discount_pct}% OFF</b> coupon valid for {coupon_hours} hours on your renewal:\n\n"
                 f"🎁 Code: <code>{code}</code>"
             )
             try:
@@ -109,17 +118,27 @@ async def run_wallet_auto_renew_once(session: AsyncSession, bot: Bot | None = No
         user = (
             await session.execute(select(User).where(User.telegram_id == sub.user_telegram_id))
         ).scalar_one_or_none()
-        if user is None or not (user.presets_json or {}).get("auto_renew_wallet"):
+        if user is None:
+            continue
+        presets = dict(user.presets_json or {})
+        if not (presets.get("auto_renew_wallet") or sub.auto_renew):
+            continue
+        exp_key = f"{sub.id}:{sub.expires_at.date().isoformat() if sub.expires_at else ''}"
+        if presets.get("last_auto_renew_key") == exp_key:
             continue
         res = await purchase_subscription(session, user.telegram_id, sub.plan_id)
-        if res.get("ok"):
+        if res.ok:
+            presets["last_auto_renew_key"] = exp_key
+            user.presets_json = presets
             renewed += 1
             if bot is not None:
                 try:
-                    await bot.send_message(
-                        user.telegram_id,
-                        "✅ اشتراک شما به‌صورت خودکار از موجودی کیف پول تمدید شد.",
+                    msg = (
+                        "✅ Your subscription was auto-renewed from your wallet balance."
+                        if (user.language or "fa") == "en"
+                        else "✅ اشتراک شما به‌صورت خودکار از موجودی کیف پول تمدید شد."
                     )
+                    await bot.send_message(user.telegram_id, msg)
                 except Exception:
                     pass
     return renewed

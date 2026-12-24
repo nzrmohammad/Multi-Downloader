@@ -160,11 +160,16 @@ async def strip_media_metadata(media_path: Path, work_dir: Path) -> Path:
 
         def _strip_img() -> Path:
             with Image.open(media_path) as im:
-                raw_pixels = im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()
-                data = list(raw_pixels)
-                out_im = Image.new(im.mode, im.size)
-                out_im.putdata(data)
+                if im.mode == "P":
+                    out_im = im.convert("RGBA")
+                elif im.mode in ("RGBA", "LA", "RGB", "L"):
+                    out_im = im.copy()
+                    out_im.info = {}
+                else:
+                    out_im = im.convert("RGB")
                 fmt_name = "JPEG" if ext in (".jpg", ".jpeg") else ext.lstrip(".").upper()
+                if fmt_name == "JPEG" and out_im.mode != "RGB":
+                    out_im = out_im.convert("RGB")
                 out_im.save(cleaned, format=fmt_name)
             return cleaned
 
@@ -205,7 +210,16 @@ def build_subtitle_filter(srt_path: Path | None) -> str | None:
     """Build an FFmpeg libass subtitle burn-in filter string safely across Windows/POSIX paths."""
     if not srt_path or not srt_path.exists():
         return None
-    escaped = str(srt_path).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
+    escaped = (
+        str(srt_path)
+        .replace("\\", "/")
+        .replace(":", r"\:")
+        .replace("'", r"\'\\\'\'")
+        .replace(",", r"\,")
+        .replace(";", r"\;")
+        .replace("[", r"\[")
+        .replace("]", r"\]")
+    )
     return f"subtitles='{escaped}':force_style='FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=2'"
 
 
@@ -656,8 +670,8 @@ async def convert_media(
         return out, "audio"
 
     if fmt == "vertical_9_16":
-        # Auto-frame horizontal video into 9:16 Reels/Shorts with blurred backdrop
-        out = work_dir / f"{stem}_reels_9x16.mp4"
+        # Auto-frame horizontal video into 9:16 Reels/Shorts with blurred backdrop + full branding pipeline
+        raw_reels = work_dir / f"{stem}_reels_raw.mp4"
         fg_extra = f",{video_vf}" if video_vf else ""
         fc = (
             "[0:v]split=2[bg][fg];"
@@ -672,11 +686,24 @@ async def convert_media(
             *af_args,
             "-c:a", "aac", "-b:a", "128k",
             "-movflags", "+faststart",
-            str(out),
+            str(raw_reels),
         ]
         await _run_ffmpeg(cmd)
-        if privacy_clean:
-            out = await strip_media_metadata(out, work_dir)
-        return out, "video"
+        final_reels = await _finalize_video_pipeline(
+            raw_reels,
+            work_dir,
+            stem=f"{stem}_reels_9x16",
+            out_name=f"{stem}_reels_9x16.mp4",
+            force_transcode=False,
+            compress_mb=compress_mb,
+            video_vf=None,
+            af_filter=None,
+            af_args=af_args,
+            overlay_logo_path=overlay_logo_path,
+            intro_clip_path=intro_clip_path,
+            outro_clip_path=outro_clip_path,
+            privacy_clean=privacy_clean,
+        )
+        return final_reels, "video"
 
     return working, "document"

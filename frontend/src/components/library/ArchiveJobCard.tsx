@@ -11,6 +11,7 @@ import {
   Play,
   RefreshCw,
   Send,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-preact";
 import { PlatformBrandTile, PlatformThumb } from "../PlatformThumb";
@@ -82,6 +83,7 @@ interface Props {
   onQuickAddCol: () => void;
   onSchedule: () => void;
   onExportCloud: () => void;
+  onMediaTools?: () => void;
   onReconvert?: (targetFormat: "mp3" | "ringtone" | "vertical_9_16" | "gif") => void;
   onOpenError: () => void;
 }
@@ -110,6 +112,7 @@ export function ArchiveJobCard({
   onQuickAddCol,
   onSchedule,
   onExportCloud,
+  onMediaTools,
   onReconvert,
   onOpenError,
 }: Props) {
@@ -655,6 +658,19 @@ export function ArchiveJobCard({
                   <CloudUpload size={13} class="shrink-0" />
                   <span class="truncate">{lang === "en" ? "Cloud Link" : "فضای ابری"}</span>
                 </button>
+                {onMediaTools && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onMediaTools();
+                    }}
+                    class="rounded-control py-2 px-2 text-meta font-bold flex items-center justify-center gap-1.5 inset-box transition active:scale-95"
+                  >
+                    <SlidersHorizontal size={13} class="shrink-0" />
+                    <span class="truncate">{lang === "en" ? "MediaInfo" : "جزئیات / تیزر"}</span>
+                  </button>
+                )}
               </div>
               {onReconvert && (
                 <div class="space-y-1">

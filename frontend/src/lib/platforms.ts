@@ -33,6 +33,14 @@ export const PLATFORM_CATALOG: readonly PlatformMeta[] = [
   // Special / Tools
   { id: "academy_edu", label: "دوره‌های آموزشی", category: "special", color: "#6366F1" },
   { id: "documents", label: "اسناد و فایل‌ها", category: "special", color: "#64748B" },
+  { id: "free_stock", label: "استوک رایگان", category: "special", color: "#10B981" },
+  { id: "creative_assets", label: "صوت و آیکون", category: "audio", color: "#8B5CF6" },
+  { id: "social_video_extra", label: "ویدیو و شبکه اجتماعی", category: "social", color: "#F43F5E" },
+  { id: "open_archives", label: "آرشیو و اسلاید", category: "special", color: "#0EA5E9" },
+  { id: "open_science", label: "مقالات و کتاب باز", category: "special", color: "#0EA5E9" },
+  { id: "design_cloud", label: "طراحی و کلود", category: "special", color: "#EC4899" },
+  { id: "fonts_books", label: "فونت و کتاب", category: "special", color: "#14B8A6" },
+  { id: "fdroid", label: "F-Droid", category: "special", color: "#1976D2" },
   { id: "torrent", label: "تورنت", category: "special", color: "#14B8A6" },
   { id: "adult_18", label: "محتوای +18", category: "special", color: "#E11D48" },
 ];
@@ -69,6 +77,93 @@ const URL_MATCH_RULES: readonly { id: string; test: (u: string) => boolean }[] =
   { id: "apple_music", test: (u) => u.includes("music.apple.com") },
   { id: "twitter", test: (u) => u.includes("twitter.com") || u.includes("x.com") || u.includes("t.co/") },
   { id: "telegram", test: (u) => u.includes("t.me/") || u.includes("telegram.me/") },
+  {
+    id: "free_stock",
+    test: (u) =>
+      u.includes("pexels.com") ||
+      u.includes("unsplash.com") ||
+      u.includes("pixabay.com") ||
+      u.includes("coverr.co") ||
+      u.includes("mixkit.co") ||
+      u.includes("commons.wikimedia.org") ||
+      u.includes("images.nasa.gov"),
+  },
+  {
+    id: "creative_assets",
+    test: (u) =>
+      u.includes("freesound.org") ||
+      u.includes("jamendo.com") ||
+      u.includes("iconify.design") ||
+      u.includes("svgrepo.com") ||
+      u.includes("lottiefiles.com"),
+  },
+  {
+    id: "social_video_extra",
+    test: (u) =>
+      u.includes("kick.com") ||
+      u.includes("rumble.com") ||
+      u.includes("odysee.com") ||
+      u.includes("bitchute.com") ||
+      u.includes("bandcamp.com") ||
+      u.includes("mixcloud.com") ||
+      u.includes("audiomack.com") ||
+      u.includes("vk.com/video") ||
+      u.includes("vkvideo.ru") ||
+      u.includes("rutube.ru") ||
+      u.includes("ok.ru/video") ||
+      u.includes("imgur.com") ||
+      u.includes("giphy.com") ||
+      u.includes("tenor.com") ||
+      u.includes("streamable.com") ||
+      u.includes("bsky.app") ||
+      u.includes("tumblr.com") ||
+      u.includes("linkedin.com") ||
+      u.includes("namasha.com") ||
+      u.includes("tamasha.com"),
+  },
+  {
+    id: "open_archives",
+    test: (u) =>
+      (u.includes("github.com") && u.includes("/releases/")) ||
+      u.includes("archive.org") ||
+      u.includes("slideshare.net") ||
+      u.includes("speakerdeck.com") ||
+      /^https?:\/\/[^\s]+\.(rss|xml)(\?.*)?$/i.test(u),
+  },
+  {
+    id: "design_cloud",
+    test: (u) =>
+      u.includes("dribbble.com") ||
+      u.includes("behance.net") ||
+      u.includes("artstation.com") ||
+      u.includes("deviantart.com") ||
+      u.includes("drive.google.com") ||
+      u.includes("dropbox.com") ||
+      u.includes("gist.github.com") ||
+      u.includes("raw.githubusercontent.com") ||
+      u.includes("pastebin.com"),
+  },
+  {
+    id: "fonts_books",
+    test: (u) =>
+      u.includes("fonts.google.com") ||
+      u.includes("gutenberg.org") ||
+      u.includes("ocw.mit.edu") ||
+      u.includes("framatube.org") ||
+      u.includes("tilvids.com"),
+  },
+  { id: "fdroid", test: (u) => u.includes("f-droid.org/") },
+  {
+    id: "open_science",
+    test: (u) =>
+      u.includes("doi.org/") ||
+      u.startsWith("doi:") ||
+      u.includes("semanticscholar.org/paper/") ||
+      u.includes("pubmed.ncbi.nlm.nih.gov/") ||
+      u.includes("pmc.ncbi.nlm.nih.gov/articles/") ||
+      u.includes("openlibrary.org/") ||
+      u.includes("zenodo.org/record"),
+  },
   { id: "torrent", test: (u) => /^magnet:\?xt=urn:btih:/i.test(u) },
   {
     id: "direct_file",

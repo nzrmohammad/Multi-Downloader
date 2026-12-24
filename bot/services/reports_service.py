@@ -47,7 +47,12 @@ async def compute_analytics_summary(session: AsyncSession, days: int = 7) -> dic
         or 0
     )
     total_revenue = int(
-        (await session.execute(select(func.coalesce(func.sum(Order.amount), 0)))).scalar_one() or 0
+        (
+            await session.execute(
+                select(func.coalesce(func.sum(Order.amount), 0)).where(Order.status == "paid")
+            )
+        ).scalar_one()
+        or 0
     )
     approved_topups = int(
         (
@@ -80,6 +85,7 @@ async def compute_analytics_summary(session: AsyncSession, days: int = 7) -> dic
         platform_counts[plat] = platform_counts.get(plat, 0) + 1
         total_bytes += int(size_b or 0)
 
+    settings.temp_dir_path.mkdir(parents=True, exist_ok=True)
     usage = shutil.disk_usage(settings.temp_dir_path)
     return {
         "total_users": total_users,
@@ -1215,7 +1221,7 @@ async def compute_user_reports_hub(
                 "used_today": ent.used_today,
                 "remaining_today": ent.remaining_today,
                 "extra_quota_balance": ent.extra_quota_balance,
-                "expires_at": ent.expires_at.isoformat() if ent.expires_at else None,
+                "expires_at": ent.expires_at if isinstance(ent.expires_at, str) or ent.expires_at is None else ent.expires_at.isoformat(),
             },
             "cache_savings": {
                 "cached_count": cached_count,
@@ -1311,23 +1317,34 @@ async def compute_provider_timeline_24h(session: AsyncSession) -> list[dict]:
     return out
 
 
-async def build_weekly_user_digest_html(session: AsyncSession, telegram_id: int) -> str:
+async def build_weekly_user_digest_html(
+    session: AsyncSession,
+    telegram_id: int,
+    *,
+    lang: str = "fa",
+    app_name: str | None = None,
+) -> str:
     """Render a compact Telegram HTML Weekly Wrapped Digest summarizing a user's last 7 days."""
+    from bot.locales.texts import t
+    from bot.services.app_settings_service import get_store_settings
+
+    brand = app_name or (await get_store_settings(session)).app_name
     hub = await compute_user_reports_hub(session, telegram_id, month_offset=0)
     wk = hub["weekly"]
     lb = hub["analytics"]["leaderboard"]["7d"]
     top_plat = wk["platforms"][0]["platform"].upper() if wk["platforms"] else "—"
     rank_line = (
-        f"🏆 رتبه هفتگی شما: <b>#{lb['rank']}</b> از {lb['total_participants']}\n"
+        t(lang, "weekly_digest_rank", rank=lb["rank"], total=lb["total_participants"])
         if lb["rank"] is not None
         else ""
     )
-    return (
-        "📊 <b>خلاصه هفتگی MediaPulse شما</b>\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"⬇️ دانلودهای موفق: <b>{wk['completed']}</b>\n"
-        f"📦 حجم کل: <b>{fmt_bytes(wk['bytes'])}</b>\n"
-        f"🔥 سرویس محبوب: <b>{top_plat}</b>\n"
-        f"{rank_line}"
-        f"⚡ تحویل آنی از کش: <b>{hub['analytics']['cache_savings']['cached_count']}</b> مورد"
+    return t(
+        lang,
+        "weekly_digest_body",
+        app_name=brand,
+        completed=wk["completed"],
+        bytes_fmt=fmt_bytes(wk["bytes"]),
+        top_plat=top_plat,
+        rank_line=rank_line,
+        cached_count=hub["analytics"]["cache_savings"]["cached_count"],
     )

@@ -207,7 +207,17 @@ async def test_community_mixes_bridges_groups_and_admin_ops_api(db_session_facto
     monkeypatch.setattr("bot.services.proxy_service.httpx.AsyncClient", FakeSpeedClient)
     monkeypatch.setattr("bot.services.download_orchestrator.execute_download_job", AsyncMock())
 
-    app = create_web_app(session_factory=db_session_factory, bot=AsyncMock(), cache=None)
+    fake_bot = AsyncMock()
+    fake_bot.get_me.return_value = SimpleNamespace(id=999999)
+    fake_bot.get_chat.side_effect = lambda ref: SimpleNamespace(
+        id=ref if isinstance(ref, int) else -100555,
+        type="channel" if isinstance(ref, str) and ref.startswith("@") else "supergroup",
+        username=ref.lstrip("@") if isinstance(ref, str) and ref.startswith("@") else None,
+    )
+    fake_bot.get_chat_member.return_value = SimpleNamespace(
+        status="administrator", can_post_messages=True, can_send_messages=True
+    )
+    app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
     h1 = {"X-Telegram-Init-Data": _build_init_data("123456:OPS_TOKEN", {"id": 101, "first_name": "Creator"})}
     h2 = {"X-Telegram-Init-Data": _build_init_data("123456:OPS_TOKEN", {"id": 202, "first_name": "Voter"})}
     ha = {"X-Telegram-Init-Data": _build_init_data("123456:OPS_TOKEN", {"id": 999, "first_name": "Admin"})}

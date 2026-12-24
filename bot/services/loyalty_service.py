@@ -44,6 +44,7 @@ async def get_user_loyalty_status(session: AsyncSession, telegram_id: int) -> di
             await session.execute(
                 select(func.coalesce(func.sum(Order.amount), 0)).where(
                     Order.user_telegram_id == telegram_id,
+                    Order.status == "paid",
                 )
             )
         ).scalar_one()

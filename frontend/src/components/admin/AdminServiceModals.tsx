@@ -131,6 +131,7 @@ export function ServiceEditorModal({
   const [allowFormatConvert, setAllowFormatConvert] = useState(true);
   const [allowPrivateIg, setAllowPrivateIg] = useState(true);
   const [allowAiTools, setAllowAiTools] = useState(false);
+  const [aiMonthlyBudget, setAiMonthlyBudget] = useState("0");
   const [priorityQueue, setPriorityQueue] = useState(true);
   const [removeWatermark, setRemoveWatermark] = useState(true);
   const [allowedPlatforms, setAllowedPlatforms] = useState<string[]>([]);
@@ -162,6 +163,7 @@ export function ServiceEditorModal({
       setAllowFormatConvert(editPlan.allow_format_convert ?? true);
       setAllowPrivateIg(Boolean(editPlan.allow_private_ig));
       setAllowAiTools(Boolean(editPlan.allow_ai_tools));
+      setAiMonthlyBudget(String(editPlan.ai_monthly_budget_toman ?? 0));
       setPriorityQueue(Boolean(editPlan.priority_queue));
       setRemoveWatermark(editPlan.remove_watermark_footer ?? true);
       setAllowedPlatforms(editPlan.allowed_platforms || []);
@@ -193,6 +195,7 @@ export function ServiceEditorModal({
       setAllowFormatConvert(true);
       setAllowPrivateIg(true);
       setAllowAiTools(false);
+      setAiMonthlyBudget("0");
       setPriorityQueue(true);
       setRemoveWatermark(true);
       setAllowedPlatforms([]);
@@ -214,6 +217,33 @@ export function ServiceEditorModal({
     const cleanSlug =
       slug.trim().toLowerCase().replace(/\s+/g, "_") ||
       `${kind}_${Date.now().toString(36)}`;
+    if (kind === "plan") {
+      const parsedBudget = aiMonthlyBudget.trim() === "" ? NaN : Number(aiMonthlyBudget);
+      if (!Number.isFinite(parsedBudget) || parsedBudget < 0) {
+        hapticNotify("warning");
+        onNotify("مقدار بودجه ماهانه AI نامعتبر است (0 برای نامحدود).", true);
+        return;
+      }
+      const parsedPrice = Number(price || 0);
+      const parsedQuota = Number(dailyQuota || 0);
+      const parsedDays = Number(durationDays || 30);
+      const parsedMb = Number(maxFileMb || 500);
+      if (
+        !Number.isFinite(parsedPrice) ||
+        !Number.isFinite(parsedQuota) ||
+        !Number.isFinite(parsedDays) ||
+        !Number.isFinite(parsedMb)
+      ) {
+        hapticNotify("warning");
+        onNotify("مقادیر عددی پلن نامعتبر هستند.", true);
+        return;
+      }
+    }
+    const safeBudget = Math.round(Number(aiMonthlyBudget || 0));
+    const parsedPrice = Math.round(Number(price || 0));
+    const parsedQuota = Math.round(Number(dailyQuota || 0));
+    const parsedDays = Math.round(Number(durationDays || 30));
+    const parsedMb = Math.round(Number(maxFileMb || 500));
     setBusy(true);
     hapticImpact("medium");
     try {
@@ -222,11 +252,11 @@ export function ServiceEditorModal({
           slug: cleanSlug,
           name_fa: nameFa.trim(),
           description_fa: descFa.trim(),
-          price_toman: Math.max(0, Number(price || 0)),
-          original_price_toman: originalPrice.trim() ? Math.max(0, Number(originalPrice)) : null,
-          daily_quota: Math.max(0, Number(dailyQuota || 0)),
-          duration_days: Math.max(1, Number(durationDays || 30)),
-          max_file_mb: Math.max(10, Number(maxFileMb || 500)),
+          price_toman: Math.max(0, parsedPrice),
+          original_price_toman: originalPrice.trim() ? Math.max(0, Number(originalPrice) || 0) : null,
+          daily_quota: Math.max(0, parsedQuota),
+          duration_days: Math.max(1, parsedDays),
+          max_file_mb: Math.max(10, parsedMb),
           max_quality: maxQuality,
           max_purchases: maxPurchases.trim() ? Number(maxPurchases) : null,
           badge_text: badgeText.trim() || null,
@@ -234,6 +264,7 @@ export function ServiceEditorModal({
           allow_format_convert: allowFormatConvert,
           allow_private_ig: allowPrivateIg,
           allow_ai_tools: allowAiTools,
+          ai_monthly_budget_toman: Math.max(0, safeBudget),
           priority_queue: priorityQueue,
           remove_watermark_footer: removeWatermark,
           allowed_platforms: allowedPlatforms,
@@ -522,6 +553,18 @@ export function ServiceEditorModal({
                   checked={allowAiTools}
                   onToggle={() => setAllowAiTools((v) => !v)}
                 />
+                <div class="col-span-2 inset-box rounded-control p-2">
+                  <label class="field-hint block mb-0.5">بودجه ماهانه AI (تومان — 0 = نامحدود برای پلن فعال)</label>
+                  <input
+                    type="number"
+                    dir="ltr"
+                    min={0}
+                    step={1000}
+                    value={aiMonthlyBudget}
+                    onInput={(e) => setAiMonthlyBudget((e.target as HTMLInputElement).value)}
+                    class="input-base py-1.5 text-meta font-mono text-start"
+                  />
+                </div>
                 <FeatureToggleCard
                   icon={Zap}
                   color="amber"

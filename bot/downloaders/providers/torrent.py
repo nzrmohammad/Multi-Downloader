@@ -71,7 +71,7 @@ class MagnetTorrentDownloader(BaseDownloader):
         ]
         if ctx.proxy_url and ctx.proxy_url.startswith(("http://", "https://")):
             cmd.append(f"--all-proxy={ctx.proxy_url}")
-        cmd.extend(["-d", str(dl_dir), req.url])
+        cmd.extend(["-d", str(dl_dir), "--", req.url])
 
         proc = await asyncio.create_subprocess_exec(
             *cmd,

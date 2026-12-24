@@ -42,9 +42,10 @@ class DownloaderRegistry:
         return list(self._providers.values())
 
     def match_url(self, url: str) -> BaseDownloader | None:
-        specific = [p for p in self._providers.values() if not p.is_fallback]
+        specific = [p for p in self._providers.values() if not p.is_fallback and p.platform_id != "documents"]
+        generic_docs = [p for p in self._providers.values() if p.platform_id == "documents"]
         fallbacks = [p for p in self._providers.values() if p.is_fallback]
-        for provider in (*specific, *fallbacks):
+        for provider in (*specific, *generic_docs, *fallbacks):
             if provider.matches(url):
                 return provider
         return None

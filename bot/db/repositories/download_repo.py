@@ -68,6 +68,43 @@ class DownloadRepository:
         res = await self.session.execute(stmt)
         return list(res.scalars().all())
 
+    async def search_user_jobs(
+        self,
+        telegram_id: int,
+        query: str,
+        *,
+        platform: str | None = None,
+        limit: int = 40,
+    ) -> list[DownloadJob]:
+        """Full-text-style multi-token search over title, URL, platform, and options_json (tags/transcript/caption)."""
+        from sqlalchemy import Text, cast, or_
+
+        tokens = [tok.strip() for tok in (query or "").split() if tok.strip()][:6]
+        stmt = (
+            select(DownloadJob)
+            .where(DownloadJob.user_telegram_id == telegram_id)
+            .order_by(DownloadJob.created_at.desc())
+            .limit(max(1, min(100, int(limit))))
+        )
+        if platform:
+            stmt = stmt.where(DownloadJob.platform == platform)
+        if tokens:
+            opts_text = cast(DownloadJob.options_json, Text)
+            for tok in tokens:
+                escaped = tok.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                pattern = f"%{escaped}%"
+                stmt = stmt.where(
+                    or_(
+                        DownloadJob.title.ilike(pattern, escape="\\"),
+                        DownloadJob.source_url.ilike(pattern, escape="\\"),
+                        DownloadJob.platform.ilike(pattern, escape="\\"),
+                        DownloadJob.media_type.ilike(pattern, escape="\\"),
+                        opts_text.ilike(pattern, escape="\\"),
+                    )
+                )
+        res = await self.session.execute(stmt)
+        return list(res.scalars().all())
+
     async def count_today_usage(self, telegram_id: int, tz_name: str = "Asia/Tehran") -> int:
         tz = ZoneInfo(tz_name)
         local_now = datetime.now(tz)
@@ -88,6 +125,8 @@ class DownloadRepository:
         media_key: str,
         quality: str,
         target_format: str,
+        *,
+        increment_hits: bool = True,
     ) -> MediaCache | None:
         res = await self.session.execute(
             select(MediaCache).where(
@@ -98,7 +137,7 @@ class DownloadRepository:
             )
         )
         row = res.scalar_one_or_none()
-        if row is not None:
+        if row is not None and increment_hits:
             row.hits += 1
             await self.session.flush()
         return row
@@ -114,7 +153,9 @@ class DownloadRepository:
         file_size_bytes: int = 0,
         title: str | None = None,
     ) -> MediaCache:
-        existing = await self.get_cached_media(platform, media_key, quality, target_format)
+        existing = await self.get_cached_media(
+            platform, media_key, quality, target_format, increment_hits=False
+        )
         if existing is not None:
             existing.telegram_file_id = telegram_file_id
             existing.file_size_bytes = file_size_bytes

@@ -87,7 +87,7 @@ interface Props {
   getDisplayFormats: (p: AnalyzedMedia) => string[];
   estimateSelectedSize: (p: AnalyzedMedia, q: string, f: string) => { mb: number | null; exact: boolean };
   isSizeCapBlocked: (p: AnalyzedMedia) => boolean;
-  onStartDownload: (defer: boolean) => void;
+  onStartDownload: (defer: boolean, offPeak?: boolean) => void;
   onStartBatchDownload: () => void;
   onClose: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -499,15 +499,26 @@ export function HomePreviewModal(props: Props) {
                   </span>
                 </button>
                 {!me.entitlements.happy_hour_active && !blockedBySizeLimit && (
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => props.onStartDownload(true)}
-                    class="w-full py-2.5 inset-box text-body font-bold flex items-center justify-center gap-1.5 text-secondary hover:text-primary active:scale-95 disabled:opacity-50"
-                  >
-                    <Clock size={14} class="text-accent" />
-                    <span>{lang === "en" ? "Defer to Free Hours" : "موکول به ساعت رایگان"}</span>
-                  </button>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => props.onStartDownload(true, false)}
+                      class="w-full py-2.5 inset-box text-meta font-bold flex items-center justify-center gap-1.5 text-secondary hover:text-primary active:scale-95 disabled:opacity-50"
+                    >
+                      <Clock size={13} class="text-accent" />
+                      <span>{lang === "en" ? "Free Hours" : "ساعت رایگان"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => props.onStartDownload(false, true)}
+                      class="w-full py-2.5 inset-box text-meta font-bold flex items-center justify-center gap-1.5 text-secondary hover:text-primary active:scale-95 disabled:opacity-50"
+                    >
+                      <Clock size={13} class="text-status-info" />
+                      <span>{lang === "en" ? "Off-Peak Night" : "صف شبانه"}</span>
+                    </button>
+                  </div>
                 )}
               </div>
             )}

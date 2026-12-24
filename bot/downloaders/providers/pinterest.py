@@ -33,7 +33,7 @@ class PinterestDownloader(BaseDownloader):
     display_name = "Pinterest"
     accent_color = "#E60023"
     supported_patterns = (
-        re.compile(r"(?:https?://)?(?:[a-z]{2}\.)?pinterest\.(?:com|de|fr|co\.uk)/pin/", re.IGNORECASE),
+        re.compile(r"(?:https?://)?(?:www\.)?(?:[a-z]{2}\.)?pinterest\.(?:com|de|fr|co\.uk)/pin/", re.IGNORECASE),
         re.compile(r"(?:https?://)?pin\.it/[A-Za-z0-9]+", re.IGNORECASE),
     )
     capabilities = ProviderCapabilities(

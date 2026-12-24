@@ -124,7 +124,9 @@ async def cancel_scheduled_post(session: AsyncSession, post_id: int, user_telegr
 
 
 async def process_due_scheduled_posts_once(session: AsyncSession, bot: Bot) -> int:
-    """Publish pending scheduled posts whose publish_at has arrived."""
+    """Atomically claim and publish pending scheduled posts & persistent delayed bridge posts."""
+    from sqlalchemy import update
+
     now = utcnow()
     rows = (
         await session.execute(
@@ -138,13 +140,44 @@ async def process_due_scheduled_posts_once(session: AsyncSession, bot: Bot) -> i
     published = 0
     dl_repo = DownloadRepository(session)
     for post in rows:
+        claim = await session.execute(
+            update(ScheduledPost)
+            .where(ScheduledPost.id == post.id, ScheduledPost.status == "pending")
+            .values(status="publishing")
+        )
+        if claim.rowcount != 1:
+            continue
         try:
+            target: str | int = int(post.target_chat_id) if post.target_chat_id.lstrip("-").isdigit() else post.target_chat_id
+            if post.job_uid.startswith("brgt:"):
+                await bot.send_message(target, (post.caption or "")[:4096], parse_mode="HTML")
+                post.status = "published"
+                published += 1
+                continue
+            if post.job_uid.startswith("brg:"):
+                parts = post.job_uid.split(":", 2)
+                if len(parts) != 3:
+                    post.status = "failed"
+                    post.error_message = "Invalid bridge reference"
+                    continue
+                from_chat_id = int(parts[1])
+                message_id = int(parts[2])
+                await bot.copy_message(
+                    chat_id=target,
+                    from_chat_id=from_chat_id,
+                    message_id=message_id,
+                    caption=(post.caption or "")[:1024],
+                    parse_mode="HTML",
+                )
+                post.status = "published"
+                published += 1
+                continue
+
             job = await dl_repo.get_by_uid(post.job_uid)
             if job is None or not job.telegram_file_id or not job.media_type:
                 post.status = "failed"
                 post.error_message = "Media file unavailable"
                 continue
-            target: str | int = int(post.target_chat_id) if post.target_chat_id.lstrip("-").isdigit() else post.target_chat_id
             await send_cached_or_file(
                 bot,
                 target,  # type: ignore[arg-type]

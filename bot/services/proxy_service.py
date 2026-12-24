@@ -497,7 +497,7 @@ def _store_tunnel_urls(store) -> dict[str, str]:
         "lantern": store.lantern_proxy_url.strip(),
         "geph": store.geph_proxy_url.strip(),
         "gluetun": store.outbound_proxy_url.strip(),
-        "gluetun2": "",
+        "gluetun2": getattr(store, "gluetun2_proxy_url", "").strip(),
     }
 
 

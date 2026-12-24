@@ -32,11 +32,14 @@ class WalletRepository:
         stmt = update(Wallet).where(Wallet.user_telegram_id == telegram_id)
         if delta < 0:
             stmt = stmt.where(Wallet.balance >= abs(delta))
-        res = await self.session.execute(stmt.values(balance=Wallet.balance + delta))
-        if res.rowcount != 1:
+        res = await self.session.execute(
+            stmt.values(balance=Wallet.balance + delta).returning(Wallet.balance)
+        )
+        new_bal_row = res.first()
+        if new_bal_row is None:
             raise ValueError("Insufficient wallet balance")
+        new_balance = int(new_bal_row[0])
         await self.session.refresh(wallet)
-        new_balance = int(wallet.balance)
         self.session.add(
             WalletLedger(
                 user_telegram_id=telegram_id,

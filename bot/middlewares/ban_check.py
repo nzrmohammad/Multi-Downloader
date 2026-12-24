@@ -32,9 +32,11 @@ class BanCheckMiddleware(BaseMiddleware):
         user = await UserRepository(session).get_by_telegram_id(from_user.id)
         if user is not None and user.is_banned:
             msg = "⛔ حساب شما مسدود شده است." if (user.language or "fa") == "fa" else "⛔ Your account is suspended."
+            from aiogram.types import InlineQuery, PreCheckoutQuery
+
             if is_cb:
                 await target.answer(msg, show_alert=True)
-            elif hasattr(target, "answer"):
+            elif hasattr(target, "answer") and not isinstance(target, (InlineQuery, PreCheckoutQuery)):
                 await target.answer(msg)
             return None
         return await handler(event, data)

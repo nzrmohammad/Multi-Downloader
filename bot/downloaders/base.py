@@ -130,7 +130,10 @@ class BaseDownloader(ABC):
 
     @classmethod
     def matches(cls, url: str) -> bool:
-        return any(p.search(url) for p in cls.supported_patterns)
+        clean = (url or "").strip()
+        if not clean:
+            return False
+        return any(p.match(clean) for p in cls.supported_patterns)
 
     @abstractmethod
     async def extract(self, url: str, ctx: DownloadContext) -> MediaMetadata:

@@ -243,8 +243,10 @@ async def redeem_gift_code(session: AsyncSession, user_telegram_id: int, raw_cod
     gift = (await session.execute(select(GiftCode).where(GiftCode.code == clean_code))).scalar_one_or_none()
     if gift is None or not gift.is_active:
         return {"ok": False, "error": "کد هدیه نامعتبر یا غیرفعال است."}
-    if gift.expires_at and gift.expires_at < utcnow():
-        return {"ok": False, "error": "کد هدیه منقضی شده است."}
+    if gift.expires_at is not None:
+        exp = gift.expires_at if gift.expires_at.tzinfo else gift.expires_at.replace(tzinfo=utcnow().tzinfo)
+        if exp < utcnow():
+            return {"ok": False, "error": "کد هدیه منقضی شده است."}
     if gift.used_count >= gift.max_uses:
         return {"ok": False, "error": "ظرفیت استفاده از این کد هدیه تکمیل شده است."}
 

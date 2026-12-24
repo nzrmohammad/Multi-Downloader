@@ -33,6 +33,7 @@ import { SearchPillInput } from "../components/SearchPillInput";
 import { SheetModal } from "../components/SheetModal";
 import { SkeletonCard } from "../components/SkeletonCard";
 import { ArchiveJobCard, type ArchiveViewMode } from "../components/library/ArchiveJobCard";
+import { LibraryMediaToolsModal } from "../components/library/LibraryMediaToolsModal";
 import {
   LibraryCloudExportModal,
   LibraryJobErrorModal,
@@ -107,6 +108,8 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [retryingFailed, setRetryingFailed] = useState(false);
   const [sortBy, setSortBy] = useState<"recent" | "size">("recent");
   const [searchQuery, setSearchQuery] = useState("");
+  const [ftsJobs, setFtsJobs] = useState<DownloadJobItem[] | null>(null);
+  const [searchNonce, setSearchNonce] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ArchiveViewMode>("card");
   const pageSize = Math.max(5, me?.history_page_size || 20);
@@ -128,6 +131,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
   const [confirmDeleteCol, setConfirmDeleteCol] = useState<LibraryCollectionItem | null>(null);
   const [confirmTryMp3Job, setConfirmTryMp3Job] = useState<DownloadJobItem | null>(null);
   const [cloudModalJob, setCloudModalJob] = useState<DownloadJobItem | null>(null);
+  const [mediaToolsJob, setMediaToolsJob] = useState<DownloadJobItem | null>(null);
   const [cloudLinkUrl, setCloudLinkUrl] = useState<string>("");
   const [cloudBusy, setCloudBusy] = useState(false);
   const [playlistPickerJob, setPlaylistPickerJob] = useState<DownloadJobItem | null>(null);
@@ -166,6 +170,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       onNotify((err as Error).message, true);
     } finally {
       setRetryingUid(null);
+      setSearchNonce((v) => v + 1);
     }
   }
 
@@ -202,9 +207,39 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
     loadCollections();
   }, []);
 
-  const activeCol = collections.find((c) => c.id === activeColId) || null;
+  useEffect(() => {
+    setVisibleLimit(pageSize);
+    setSelectedUids(new Set());
+  }, [searchQuery, filter, mediaFilter, activeColId, pageSize]);
 
-  const visible = jobs
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setFtsJobs(null);
+      return;
+    }
+    let cancelled = false;
+    const id = window.setTimeout(async () => {
+      try {
+        const platParam = filter !== "all" ? `&platform=${encodeURIComponent(filter)}` : "";
+        const res = await api.get<{ ok: boolean; jobs: DownloadJobItem[] }>(
+          `/api/user/archive/search?q=${encodeURIComponent(q)}${platParam}&limit=50`,
+        );
+        if (!cancelled) setFtsJobs(res.jobs || []);
+      } catch {
+        if (!cancelled) setFtsJobs(null);
+      }
+    }, 260);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+  }, [searchQuery, filter, searchNonce, jobs.length]);
+
+  const activeCol = collections.find((c) => c.id === activeColId) || null;
+  const sourceJobs = ftsJobs !== null ? ftsJobs : jobs;
+
+  const visible = sourceJobs
     .filter((j) => {
       if (activeCol && !activeCol.job_uids.includes(j.job_uid)) return false;
       if (dateFilter) {
@@ -225,7 +260,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       if (mediaFilter === "image" && !["photo", "animation", "sticker"].includes(j.media_type || "") && !["thumbnail", "storyboard", "gif"].includes(j.target_format)) {
         return false;
       }
-      if (searchQuery.trim()) {
+      if (searchQuery.trim() && ftsJobs === null) {
         const q = searchQuery.trim().toLowerCase();
         const tagHit = (j.tags || []).some((tg) => tg.toLowerCase().includes(q));
         return tagHit || (j.title || "").toLowerCase().includes(q) || (j.source_url || "").toLowerCase().includes(q);
@@ -242,7 +277,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
       setQueueUids([]);
       return;
     }
-    const nextJob = jobs.find((j) => j.job_uid === nextUid && isPlayableMedia(j));
+    const nextJob = sourceJobs.find((j) => j.job_uid === nextUid && isPlayableMedia(j));
     if (nextJob) {
       setPlayingJob(nextJob);
     } else {
@@ -255,7 +290,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
     const idx = queueUids.indexOf(playingJob.job_uid);
     const prevUid = idx > 0 ? queueUids[idx - 1] : null;
     if (!prevUid) return;
-    const prevJob = jobs.find((j) => j.job_uid === prevUid && isPlayableMedia(j));
+    const prevJob = sourceJobs.find((j) => j.job_uid === prevUid && isPlayableMedia(j));
     if (prevJob) setPlayingJob(prevJob);
   }
 
@@ -1116,6 +1151,7 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
                     setCloudLinkUrl("");
                     setCloudModalJob(job);
                   }}
+                  onMediaTools={() => setMediaToolsJob(job)}
                   onReconvert={async (targetFormat) => {
                     hapticImpact("light");
                     try {
@@ -1249,6 +1285,13 @@ export function LibraryPage({ me = null, jobs, providers, lang, badgeSide: _badg
           setCloudModalJob(null);
           setCloudLinkUrl("");
         }}
+        onNotify={onNotify}
+      />
+
+      <LibraryMediaToolsModal
+        job={mediaToolsJob}
+        lang={lang}
+        onClose={() => setMediaToolsJob(null)}
         onNotify={onNotify}
       />
     </div>

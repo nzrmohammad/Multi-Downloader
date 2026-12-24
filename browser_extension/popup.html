@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <title>MediaPulse Quick Downloader</title>
+  <style>
+    body { width: 290px; margin: 0; padding: 14px; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f1f5f9; }
+    h3 { margin: 0 0 10px; font-size: 14px; }
+    label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 12px; margin-bottom: 10px; }
+    button { width: 100%; padding: 9px; border: 0; border-radius: 8px; background: #6366f1; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; }
+    button:hover { background: #4f46e5; }
+    #status { margin-top: 8px; font-size: 11px; color: #34d399; text-align: center; }
+    #status.err { color: #fb7185; }
+  </style>
+</head>
+<body>
+  <h3 id="titleEl">MediaPulse — Quick Send</h3>
+  <label id="labelEl" for="appUrl">Your MediaPulse Web App URL</label>
+  <input id="appUrl" type="url" placeholder="https://app.example.com" />
+  <button id="sendBtn" type="button">Send Current Tab URL</button>
+  <div id="status" role="status" aria-live="polite"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

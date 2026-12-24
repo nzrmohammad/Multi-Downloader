@@ -51,6 +51,8 @@ async def get_enabled_crypto_coins_async(session: AsyncSession) -> list[dict]:
 
 
 async def create_crypto_invoice(session: AsyncSession, telegram_id: int, coin: str, amount_toman: int) -> CryptoInvoice:
+    if amount_toman <= 0:
+        raise ValueError("مبلغ فاکتور باید بزرگ‌تر از صفر باشد.")
     coin_u = coin.upper().strip()
     coins = {c["coin"]: c for c in await get_enabled_crypto_coins_async(session)}
     if coin_u not in coins:
@@ -65,10 +67,28 @@ async def create_crypto_invoice(session: AsyncSession, telegram_id: int, coin: s
         expected_str = f"{base_amt:.3f}"
         memo = code
     else:
-        # TRX matches by unique 6-decimal suffix when no memo is available
-        suffix_num = 100 + secrets.randbelow(899)
-        expected_val = (base_amt + Decimal(f"0.000{suffix_num}")).quantize(Decimal("0.000001"))
-        expected_str = f"{expected_val:.6f}"
+        # TRX matches by unique 6-decimal suffix when no memo is available; avoid active collisions
+        used_amounts = {
+            str(x)
+            for x in (
+                await session.execute(
+                    select(CryptoInvoice.expected_coin_amount).where(
+                        CryptoInvoice.coin == "TRX",
+                        CryptoInvoice.status == "pending",
+                    )
+                )
+            ).scalars().all()
+        }
+        expected_str = ""
+        for _ in range(20):
+            suffix_num = 100 + secrets.randbelow(9899)
+            cand = (base_amt + Decimal(suffix_num) / Decimal(1_000_000)).quantize(Decimal("0.000001"))
+            cand_str = f"{cand:.6f}"
+            if cand_str not in used_amounts:
+                expected_str = cand_str
+                break
+        if not expected_str:
+            raise ValueError("در حال حاضر امکان ساخت فاکتور TRX نیست؛ لحظاتی بعد تلاش کنید.")
         memo = None
 
     inv = CryptoInvoice(
@@ -148,8 +168,6 @@ async def poll_crypto_invoices_once(session: AsyncSession, bot: Bot | None = Non
 
     settings = get_settings()
     store = await get_store_settings(session)
-    if not store.crypto_enabled:
-        return 0
     now = utcnow()
     res = await session.execute(
         select(CryptoInvoice).where(CryptoInvoice.status == "pending")
@@ -158,8 +176,15 @@ async def poll_crypto_invoices_once(session: AsyncSession, bot: Bot | None = Non
     if not pending:
         return 0
 
-    ton_txs: list[dict] | None = None
-    trx_txs: list[dict] | None = None
+    if not store.crypto_enabled:
+        for inv in pending:
+            exp_at = inv.expires_at if inv.expires_at.tzinfo else inv.expires_at.replace(tzinfo=now.tzinfo)
+            if exp_at <= now:
+                inv.status = "expired"
+        return 0
+
+    ton_txs_by_addr: dict[str, list[dict]] = {}
+    trx_txs_by_addr: dict[str, list[dict]] = {}
     paid_count = 0
     wallet_repo = WalletRepository(session)
     used_hashes: set[str] = {
@@ -177,25 +202,27 @@ async def poll_crypto_invoices_once(session: AsyncSession, bot: Bot | None = Non
         matched_hash: str | None = None
         expected = Decimal(inv.expected_coin_amount)
         if inv.coin == "TON":
-            if ton_txs is None:
+            if inv.wallet_address not in ton_txs_by_addr:
                 try:
-                    ton_txs = await _fetch_ton_incoming(inv.wallet_address, store.toncenter_api_key or settings.TONCENTER_API_KEY)
+                    ton_txs_by_addr[inv.wallet_address] = await _fetch_ton_incoming(
+                        inv.wallet_address, store.toncenter_api_key or settings.TONCENTER_API_KEY
+                    )
                 except Exception as exc:
                     logger.warning("TON watcher error: %s", exc)
-                    ton_txs = []
-            for tx in ton_txs:
+                    ton_txs_by_addr[inv.wallet_address] = []
+            for tx in ton_txs_by_addr[inv.wallet_address]:
                 h = str(tx.get("hash") or "")
                 if h and h not in used_hashes and tx["memo"] == inv.memo and tx["amount"] >= expected * Decimal("0.99"):
                     matched_hash = h
                     break
         elif inv.coin == "TRX":
-            if trx_txs is None:
+            if inv.wallet_address not in trx_txs_by_addr:
                 try:
-                    trx_txs = await _fetch_trx_incoming(inv.wallet_address)
+                    trx_txs_by_addr[inv.wallet_address] = await _fetch_trx_incoming(inv.wallet_address)
                 except Exception as exc:
                     logger.warning("TRX watcher error: %s", exc)
-                    trx_txs = []
-            for tx in trx_txs:
+                    trx_txs_by_addr[inv.wallet_address] = []
+            for tx in trx_txs_by_addr[inv.wallet_address]:
                 h = str(tx.get("hash") or "")
                 if h and h not in used_hashes and abs(tx["amount"] - expected) <= Decimal("0.000005"):
                     matched_hash = h
@@ -229,11 +256,22 @@ async def poll_crypto_invoices_once(session: AsyncSession, bot: Bot | None = Non
             paid_count += 1
             if bot is not None:
                 try:
+                    from bot.db.models import User
+                    from bot.locales.texts import t
+
+                    ul = (
+                        await session.execute(select(User.language).where(User.telegram_id == inv.user_telegram_id))
+                    ).scalar_one_or_none()
+                    lang = "en" if ul == "en" else "fa"
                     await bot.send_message(
                         inv.user_telegram_id,
-                        f"💎 <b>واریز کریپتو ({inv.coin}) تایید شد!</b>\n"
-                        f"💰 شارژ کیف پول: <b>{inv.amount_toman:,} تومان</b>\n"
-                        f"👛 موجودی جدید: <b>{wallet.balance:,} تومان</b>",
+                        t(
+                            lang,
+                            "crypto_paid",
+                            coin=inv.coin,
+                            toman=f"{inv.amount_toman:,}",
+                            balance=f"{wallet.balance:,}",
+                        ),
                         parse_mode="HTML",
                     )
                 except Exception:

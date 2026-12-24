@@ -60,12 +60,17 @@ def _sync_additive_columns(sync_conn) -> None:
         if "original_price_toman" not in plan_cols:
             sync_conn.execute(text("ALTER TABLE subscription_plans ADD COLUMN original_price_toman INTEGER"))
         if "sale_ends_at" not in plan_cols:
-            sync_conn.execute(text("ALTER TABLE subscription_plans ADD COLUMN sale_ends_at TIMESTAMP"))
+            ts_type = "TIMESTAMP WITH TIME ZONE" if sync_conn.dialect.name == "postgresql" else "TIMESTAMP"
+            sync_conn.execute(text(f"ALTER TABLE subscription_plans ADD COLUMN sale_ends_at {ts_type}"))
     if insp.has_table("coupons"):
         coupon_cols = {c["name"] for c in insp.get_columns("coupons")}
         if "bound_telegram_id" not in coupon_cols:
             sync_conn.execute(text("ALTER TABLE coupons ADD COLUMN bound_telegram_id BIGINT"))
             sync_conn.execute(text("CREATE INDEX IF NOT EXISTS ix_coupons_bound_telegram_id ON coupons (bound_telegram_id)"))
+    if insp.has_table("shared_payment_links"):
+        spl_cols = {c["name"] for c in insp.get_columns("shared_payment_links")}
+        if "coupon_code" not in spl_cols:
+            sync_conn.execute(text("ALTER TABLE shared_payment_links ADD COLUMN coupon_code VARCHAR(48)"))
 
 
 async def init_db(engine: AsyncEngine) -> None:

@@ -112,7 +112,7 @@ export function GeneralInfraAiGroup({ settings, onPatch, open, onToggle }: Props
                   dir="ltr"
                   value={settings.ytdlp_sleep_requests}
                   onInput={(e) =>
-                    onPatch({ ytdlp_sleep_requests: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })
+                    onPatch({ ytdlp_sleep_requests: Math.min(5, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)) })
                   }
                   class="input-base py-1.5 text-meta font-mono text-start"
                 />
@@ -259,6 +259,35 @@ export function GeneralInfraAiGroup({ settings, onPatch, open, onToggle }: Props
               onInput={(e) => onPatch({ llm_api_url: (e.target as HTMLInputElement).value })}
               class="input-base py-1.5 text-meta font-mono text-start"
             />
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-subtle space-y-2.5">
+          <div class="flex items-center gap-2 font-extrabold text-meta text-accent">
+            <IosTile color="green" icon={Globe} size={12} compact solid />
+            <span>کلیدهای جستجو و دانلود استوک رایگان (Stock API)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            {(
+              [
+                ["pexels_api_key", "Pexels API Key"],
+                ["unsplash_api_key", "Unsplash Access Key"],
+                ["pixabay_api_key", "Pixabay API Key"],
+                ["freesound_api_key", "Freesound API Token"],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key}>
+                <label class="field-hint block mb-0.5">{label}</label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={settings[key] || ""}
+                  onInput={(e) => onPatch({ [key]: (e.target as HTMLInputElement).value } as Partial<AdminStoreSettings>)}
+                  placeholder="API Key..."
+                  class="input-base py-1.5 text-meta font-mono text-start"
+                />
+              </div>
+            ))}
           </div>
         </div>
       </div>

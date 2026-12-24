@@ -79,6 +79,7 @@ class SubscriptionPlan(Base):
     allow_pooled_cookies: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     allow_restricted_tg: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     allow_adult: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ai_monthly_budget_toman: Mapped[int] = mapped_column(Integer, default=0, nullable=False)  # 0 = store default/unlimited
     max_purchases: Mapped[int | None] = mapped_column(Integer, nullable=True)
     purchases_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     badge_text: Mapped[str | None] = mapped_column(String(48), nullable=True)
@@ -117,7 +118,7 @@ class WalletLedger(Base):
     __tablename__ = "wallet_ledger"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_telegram_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     delta: Mapped[int] = mapped_column(Integer, nullable=False)
     balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[str] = mapped_column(String(32), nullable=False)  # topup, purchase, referral, admin_adjust, refund
@@ -130,7 +131,7 @@ class TopupRequest(Base):
     __tablename__ = "topup_requests"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_telegram_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     method: Mapped[str] = mapped_column(String(24), default="card_manual", nullable=False)  # card_manual, card_auto
     status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False, index=True)  # pending, approved, rejected
@@ -147,7 +148,7 @@ class Order(Base):
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_telegram_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     plan_id: Mapped[int] = mapped_column(Integer, ForeignKey("subscription_plans.id"), nullable=False)
     plan_name: Mapped[str] = mapped_column(String(96), nullable=False)
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -302,7 +303,7 @@ class SupportTicket(Base):
     __tablename__ = "support_tickets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_telegram_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     subject: Mapped[str] = mapped_column(String(128), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     admin_reply: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -315,7 +316,7 @@ class LuckyWheelSpin(Base):
     __tablename__ = "lucky_wheel_spins"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_telegram_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     reward_type: Mapped[str] = mapped_column(String(32), nullable=False)  # bonus_downloads, wallet_toman, nothing
     reward_value: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     label: Mapped[str] = mapped_column(String(96), nullable=False)
@@ -327,9 +328,10 @@ class SharedPaymentLink(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
-    creator_telegram_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    creator_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     plan_id: Mapped[int] = mapped_column(Integer, ForeignKey("subscription_plans.id"), nullable=False)
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    coupon_code: Mapped[str | None] = mapped_column(String(48), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)  # pending, paid
     payer_telegram_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -341,7 +343,7 @@ class CryptoInvoice(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
-    user_telegram_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     coin: Mapped[str] = mapped_column(String(12), nullable=False)  # TON, TRX
     amount_toman: Mapped[int] = mapped_column(Integer, nullable=False)
     expected_coin_amount: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -377,6 +379,10 @@ class ResellerApiKey(Base):
     key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     requests_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    brand_name: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    brand_logo_url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    brand_accent: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    custom_domain: Mapped[str] = mapped_column(String(128), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -441,7 +447,7 @@ class ScheduledPost(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
     target_chat_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    job_uid: Mapped[str] = mapped_column(String(32), nullable=False)
+    job_uid: Mapped[str] = mapped_column(String(64), nullable=False)
     caption: Mapped[str] = mapped_column(Text, default="", nullable=False)
     publish_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="pending", index=True, nullable=False)
@@ -556,7 +562,7 @@ class UserGift(Base):
     gift_type: Mapped[str] = mapped_column(String(24), nullable=False)  # wallet_credit | plan | group_packet
     delivery_mode: Mapped[str] = mapped_column(String(16), nullable=False)  # direct | link | packet
     recipient_telegram_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
-    plan_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    plan_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("subscription_plans.id", ondelete="SET NULL"), nullable=True)
     amount_toman: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     remaining_toman: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_claims: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
@@ -567,6 +573,18 @@ class UserGift(Base):
     status: Mapped[str] = mapped_column(String(24), default="active", index=True, nullable=False)  # sent | active | claimed | expired
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AiUsageLog(Base):
+    __tablename__ = "ai_usage_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_telegram_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.telegram_id"), index=True, nullable=False)
+    provider: Mapped[str] = mapped_column(String(24), index=True, nullable=False)  # whisper | llm
+    model: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    units: Mapped[int] = mapped_column(Integer, default=0, nullable=False)  # seconds (whisper) or est. tokens (llm)
+    estimated_cost_toman: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
 
 Index("ix_download_jobs_user_created", DownloadJob.user_telegram_id, DownloadJob.created_at)

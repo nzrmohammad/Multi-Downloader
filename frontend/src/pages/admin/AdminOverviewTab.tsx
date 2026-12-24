@@ -36,6 +36,7 @@ import {
 } from "../../components/admin/DashboardCharts";
 import { SegmentedBar } from "../../components/settings/SettingControls";
 import { BroadcastModal } from "../../components/admin/BroadcastModal";
+import { AdminAiCostCard } from "../../components/admin/overview/AdminAiCostCard";
 import { OverviewServerTab } from "../../components/admin/overview/OverviewServerTab";
 import { IosTile, type IosTileColor } from "../../components/IosTile";
 import { PlatformBrandTile } from "../../components/PlatformThumb";
@@ -655,18 +656,26 @@ export function AdminOverviewTab({
       )}
 
       {dashTab === "server" && (
-        <OverviewServerTab
-          lang={lang}
-          isSuperAdmin={isSuperAdmin}
-          data={data}
-          telemetry={telemetry}
-          detailedReport={detailedReport}
-          queueJobs={queueJobs}
-          queueActiveCount={queueActiveCount}
-          ramPct={ramPct}
-          onReload={onReload}
-          onNotify={onNotify}
-        />
+        <div class="space-y-3">
+          {(isSuperAdmin || adminRole === "finance") && (
+            <AdminAiCostCard
+              lang={lang}
+              refreshKey={data.total_users ?? 0}
+            />
+          )}
+          <OverviewServerTab
+            lang={lang}
+            isSuperAdmin={isSuperAdmin}
+            data={data}
+            telemetry={telemetry}
+            detailedReport={detailedReport}
+            queueJobs={queueJobs}
+            queueActiveCount={queueActiveCount}
+            ramPct={ramPct}
+            onReload={onReload}
+            onNotify={onNotify}
+          />
+        </div>
       )}
 
       {/* Bottom 2-Column Executive Quick Action Bar */}

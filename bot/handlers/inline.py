@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from bot.common.formatting import fmt_bytes
 from bot.db.models import MediaCache
 from bot.downloaders.registry import get_registry
+from bot.locales.texts import t
 
 router = Router(name="inline")
 
@@ -34,18 +35,57 @@ async def handle_inline_query(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     q = (inline_query.query or "").strip()
+    raw_lc = ((inline_query.from_user.language_code if inline_query.from_user else None) or "fa").lower()
+    lang = "en" if raw_lc.startswith("en") else "fa"
     results: list = []
+
+    if q.lower().startswith("stock "):
+        stock_q = q[6:].strip()
+        if stock_q:
+            from bot.services.stock_search_service import search_free_stock
+
+            async with session_factory() as session:
+                stock_res = await search_free_stock(session, stock_q, limit=6)
+            for idx, hit in enumerate((stock_res.get("results") or [])[:10]):
+                results.append(
+                    InlineQueryResultArticle(
+                        id=_result_id("stk", f"{idx}:{hit['page_url']}"),
+                        title=f"[{hit['source'].upper()}] {hit['title'][:64]}",
+                        description=f"{hit['kind']} • {hit.get('author') or ''}",
+                        thumbnail_url=hit.get("preview_url") or None,
+                        input_message_content=InputTextMessageContent(
+                            message_text=(
+                                f"🖼 <b>{escape(hit['title'][:80])}</b>\n"
+                                f"{escape(hit['source'].upper())} • {escape(hit.get('author') or '')}\n"
+                                f"{escape(hit['page_url'])}"
+                            ),
+                            parse_mode="HTML",
+                        ),
+                    )
+                )
+            if not results and not stock_res.get("ok"):
+                unconf_msg = t(lang, "inline_stock_unconfigured_msg")
+                results.append(
+                    InlineQueryResultArticle(
+                        id="stk_unconfigured",
+                        title=t(lang, "inline_stock_unconfigured_title"),
+                        description=str(stock_res.get("error") or unconf_msg),
+                        input_message_content=InputTextMessageContent(message_text=unconf_msg),
+                    )
+                )
+            await inline_query.answer(results[:20], cache_time=30, is_personal=False)
+            return
 
     if q.startswith(("http://", "https://")):
         prov = get_registry().match_url(q)
-        if prov is not None and prov.platform_id != "adult":
+        if prov is not None and prov.platform_id not in ("adult", "adult_18"):
             results.append(
                 InlineQueryResultArticle(
                     id=_result_id("lnk", q),
-                    title=f"دانلود از {prov.display_name}",
+                    title=t(lang, "inline_link_title", provider=prov.display_name),
                     description=q[:120],
                     input_message_content=InputTextMessageContent(
-                        message_text=f"⬇️ <b>آماده دانلود ({escape(prov.display_name)})</b>\n{escape(q)}",
+                        message_text=t(lang, "inline_link_msg", provider=escape(prov.display_name), url=escape(q)),
                         parse_mode="HTML",
                     ),
                 )
@@ -54,14 +94,17 @@ async def handle_inline_query(
     async with session_factory() as session:
         stmt = (
             select(MediaCache)
-            .where(MediaCache.platform != "adult")
+            .where(MediaCache.platform.notin_(("adult", "adult_18")))
             .order_by(MediaCache.id.desc())
             .limit(10)
         )
         if q and not q.startswith(("http://", "https://")):
             stmt = (
                 select(MediaCache)
-                .where(MediaCache.platform != "adult", MediaCache.title.ilike(f"%{q[:64]}%"))
+                .where(
+                    MediaCache.platform.notin_(("adult", "adult_18")),
+                    MediaCache.title.ilike(f"%{q[:64]}%"),
+                )
                 .order_by(MediaCache.id.desc())
                 .limit(10)
             )
@@ -104,13 +147,16 @@ async def handle_inline_query(
             )
 
     if not results:
+        from bot.config import get_settings
+
+        app_name = get_settings().APP_NAME
         results.append(
             InlineQueryResultArticle(
                 id="mp_hint",
-                title="MediaPulse — جستجو یا ارسال لینک",
-                description="نام فایل کش‌شده یا یک لینک پشتیبانی‌شده را بنویسید.",
+                title=t(lang, "inline_hint_title", app_name=app_name),
+                description=t(lang, "inline_hint_desc"),
                 input_message_content=InputTextMessageContent(
-                    message_text="برای دانلود سریع لینک خود را برای ربات ارسال کنید.",
+                    message_text=t(lang, "inline_hint_msg"),
                 ),
             )
         )

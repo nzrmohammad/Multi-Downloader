@@ -441,7 +441,7 @@ async def download_with_ytdlp(
             if max_filesize_bytes and max_filesize_bytes > 0 and not extract_audio_fmt:
                 if total_exact > max_filesize_bytes or downloaded > max_filesize_bytes:
                     limit_mb = max(1, max_filesize_bytes // (1024 * 1024))
-                    raise RuntimeError(f"حجم فایل از سقف پلن شما ({limit_mb} MB) بیشتر است.")
+                    raise RuntimeError(f"حجم فایل از سقف پلن شما ({limit_mb} MB) بیشتر است.") from None
             if progress_cb is None:
                 return
             frag_count = d.get("fragment_count") or 0
@@ -516,7 +516,7 @@ async def download_with_ytdlp(
         if not candidates:
             if max_filesize_bytes and max_filesize_bytes > 0:
                 limit_mb = max(1, max_filesize_bytes // (1024 * 1024))
-                raise RuntimeError(f"حجم فایل بیشتر از سقف مجاز پلن شما ({limit_mb} MB) است.")
+                raise RuntimeError(f"حجم فایل از سقف پلن شما ({limit_mb} MB) بیشتر است.") from None
             raise FileNotFoundError("Downloaded file not found in work directory")
         path = candidates[0]
     return path, info
@@ -701,6 +701,12 @@ async def run_ytdlp_pipeline(
         if fallback_res is None:
             raise ytdlp_exc
         raw_path, info = fallback_res
+        if max_filesize_bytes and max_filesize_bytes > 0 and raw_path.exists():
+            actual_sz = raw_path.stat().st_size
+            if actual_sz > max_filesize_bytes:
+                raw_path.unlink(missing_ok=True)
+                limit_mb = max(1, max_filesize_bytes // (1024 * 1024))
+                raise RuntimeError(f"حجم فایل از سقف پلن شما ({limit_mb} MB) بیشتر است.") from None
     title = (title_override or str(info.get("title") or default_title))[:120]
     artist = artist_override if artist_override is not None else str(info.get("uploader") or info.get("creator") or "")
     cover = await download_thumbnail(

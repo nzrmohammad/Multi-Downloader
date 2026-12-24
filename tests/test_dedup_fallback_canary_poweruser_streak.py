@@ -195,16 +195,18 @@ def test_extract_all_urls_deduplicates_and_cleans_tracking():
 
 
 @pytest.mark.asyncio
-async def test_public_export_supports_http_range_partial_content(db_session_factory, monkeypatch):
+async def test_public_export_supports_http_range_partial_content(db_session_factory, monkeypatch, tmp_path):
     monkeypatch.setenv("BOT_TOKEN", "123456:RANGE_TOKEN")
     monkeypatch.setenv("ADMIN_IDS", "[777]")
     monkeypatch.setenv("WEB_APP_URL", "https://tma.example.com")
     get_settings.cache_clear()
 
     payload_bytes = b"0123456789ABCDEF"
+    cached_file = tmp_path / "cached.mp4"
+    cached_file.write_bytes(payload_bytes)
     fake_bot = AsyncMock()
     app = create_web_app(session_factory=db_session_factory, bot=fake_bot, cache=None)
-    monkeypatch.setattr("bot.web.routes_user._fetch_telegram_file_bytes", AsyncMock(return_value=payload_bytes))
+    monkeypatch.setattr("bot.web.routes_user._ensure_cached_telegram_file", AsyncMock(return_value=cached_file))
 
     async with db_session_factory() as session:
         await DownloadRepository(session).create_job(

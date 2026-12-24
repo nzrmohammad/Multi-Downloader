@@ -104,11 +104,41 @@ export const ACCENT_SWATCHES: readonly AccentSwatch[] = [
   },
 ];
 
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return null;
+  return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+}
+
 export function resolveAccentTokens(accentHex: string | undefined, theme: "dark" | "light") {
-  const swatch = ACCENT_SWATCHES.find((s) => s.hex === accentHex) || ACCENT_SWATCHES[0];
+  const normalized = (accentHex || "").trim().toLowerCase();
+  const swatch = ACCENT_SWATCHES.find((s) => s.hex.toLowerCase() === normalized);
+  if (swatch) {
+    return theme === "light"
+      ? { hex: swatch.lightHex, soft: swatch.lightSoft, border: swatch.lightBorder, solid: swatch.solidHex }
+      : { hex: swatch.darkHex, soft: swatch.darkSoft, border: swatch.darkBorder, solid: swatch.solidHex };
+  }
+  const rgb = hexToRgb(normalized);
+  if (rgb) {
+    const [r, g, b] = rgb;
+    return theme === "light"
+      ? {
+          hex: normalized,
+          soft: `rgba(${r}, ${g}, ${b}, 0.09)`,
+          border: `rgba(${r}, ${g}, ${b}, 0.26)`,
+          solid: normalized,
+        }
+      : {
+          hex: normalized,
+          soft: `rgba(${r}, ${g}, ${b}, 0.14)`,
+          border: `rgba(${r}, ${g}, ${b}, 0.32)`,
+          solid: normalized,
+        };
+  }
+  const fallback = ACCENT_SWATCHES[0];
   return theme === "light"
-    ? { hex: swatch.lightHex, soft: swatch.lightSoft, border: swatch.lightBorder, solid: swatch.solidHex }
-    : { hex: swatch.darkHex, soft: swatch.darkSoft, border: swatch.darkBorder, solid: swatch.solidHex };
+    ? { hex: fallback.lightHex, soft: fallback.lightSoft, border: fallback.lightBorder, solid: fallback.solidHex }
+    : { hex: fallback.darkHex, soft: fallback.darkSoft, border: fallback.darkBorder, solid: fallback.solidHex };
 }
 
 export type SkinId = "default" | "aurora" | "amoled" | "sunset" | "paper" | "midnight";
